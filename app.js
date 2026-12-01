@@ -200,6 +200,7 @@ $('sidebarBtn').onclick = openSidebar;
 $('overlay').onclick = closeSidebar;
 $('closeSide').onclick = closeSidebar;
 function stop() {
+    voiceRelayCache = null;
     leaveVoice();
     if (poll)
         clearInterval(poll);
@@ -1589,9 +1590,11 @@ function drawVoice() {
     const h = $('history'), c = selectedChannel(), v = voice;
     h.replaceChildren();
     const room = el('div', 'voice-room'), hero = el('div', 'voice-hero');
-    hero.append(el('div', 'voice-symbol', '🎧'), el('h2', '', c.name), el('p', 'muted', v ? 'Voice connected — your microphone is ' + (v.muted ? 'muted.' : 'on.') : 'Join the room to talk to other members.'));
-    if (v)
-        hero.append(el('span', 'voice-live', '● Joined voice room'));
+    hero.append(el('div', 'voice-symbol', '🎧'), el('h2', '', c.name), el('p', 'muted', v ? 'In voice room — your microphone is ' + (v.muted || v.deafened ? 'muted.' : 'on.') : 'Join the room to talk to other members.'));
+    if (v) {
+        const connected = [...v.peers.values()].filter(p => p.pc.connectionState === 'connected').length;
+        hero.append(el('span', 'voice-live', connected ? `● Media connected to ${connected} ${connected === 1 ? 'person' : 'people'}` : '● Room joined · waiting for media connection'));
+    }
     room.append(hero);
     if (c.archived) {
         room.append(el('p', 'muted', 'This voice channel is archived.'));
@@ -1653,10 +1656,23 @@ function drawVoice() {
         const cam = btn(v.cameraBusy ? 'Camera…' : v.camera ? 'Turn camera off' : 'Turn camera on', () => guarded(() => toggleCamera(v)), 'primary');
         cam.disabled = v.cameraBusy;
         controls.prepend(cam);
-        if (v.warning)
-            room.append(el('p', 'error', v.warning));
+        if (v.relayWarning) room.append(el('p', 'muted', v.relayWarning));
+        if (v.warning) room.append(el('p', 'error', v.warning));
+        const diag = el('details');
+        diag.append(el('summary', '', 'Connection diagnostics'));
+        diag.append(el('p', 'muted', v.relayEnabled ? 'TURN relay: configured for this call' : 'TURN relay: not available; direct connection only'));
+        for (const p of v.peers.values()) {
+            diag.append(el('p', 'muted', `${voiceProfile(p.uid).username}: ICE ${p.pc.iceConnectionState}; signalling ${p.pc.signalingState}; relay candidates ${p.relayCandidates || 0}; ICE errors ${[...(p.iceErrors || [])].join(', ') || 'none'}`));
+        }
+        // Keep the diagnostics open after the periodic room refresh.
+        diag.open = !!v.diagnosticsOpen;
+        diag.ontoggle = () => { v.diagnosticsOpen = diag.open; };
+        room.append(diag);
+        if ([...v.peers.values()].some(p => ['failed','disconnected'].includes(p.pc.connectionState))) {
+            controls.append(btn('Retry connection', () => guarded(async () => { leaveVoice(); await joinVoice(); })));
+        }
     }
-    room.append(controls, el('small', 'muted', 'Voice & video beta · Up to 6 people (video works best in small groups). Camera starts off. Media is peer-to-peer, not recorded by Nexus. Peers may see network addresses. Some networks need a relay service; backgrounding your phone may disconnect the call.'));
+    room.append(controls, el('small', 'muted', 'Voice & video beta · Up to 6 people (video works best in small groups). Camera starts off. Media is encrypted by WebRTC and may use a relay; Nexus does not record calls. Peers may see network addresses on direct connections; backgrounding your phone may disconnect the call.'));
     h.append(room);
 }
 function closeVoicePeer(p) {
@@ -1691,6 +1707,26 @@ function leaveVoice() {
         rpc('nx_voice_leave', { p_session: v.id }).catch(() => {
         });
 }
+// Credentials stay in memory and are scoped to the signed-in user.
+let voiceRelayCache = null;
+async function voiceIceConfig(sessionId) {
+    const direct = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+    if (voiceRelayCache?.uid === user?.id && voiceRelayCache.expires > Date.now()) {
+        return { iceServers: [...direct, ...voiceRelayCache.servers], relayEnabled: true, relayWarning: '' };
+    }
+    try {
+        const { data, error } = await db.functions.invoke('nexus-turn', { body: { session: sessionId } });
+        if (error) throw error;
+        if (!Array.isArray(data?.iceServers)) throw Error('Missing ICE servers');
+        const servers = data.iceServers.filter(s => s.username && s.credential && (Array.isArray(s.urls) ? s.urls : [s.urls]).some(u => typeof u === 'string' && /^turns?:/.test(u)));
+        if (!servers.length) throw Error('No TURN servers');
+        voiceRelayCache = { uid: user.id, servers, expires: Date.now() + Math.max(0, Number(data.ttl || 0) - 900) * 1000 };
+        return { iceServers: [...direct, ...servers], relayEnabled: true, relayWarning: '' };
+    } catch (error) {
+        let status = error?.context?.status;
+        return { iceServers: direct, relayEnabled: false, relayWarning: `Relay unavailable${status ? ' (HTTP ' + status + ')' : ''}. Calls may fail across different networks.` };
+    }
+}
 async function joinVoice() {
     if (voice || voiceStarting)
         return;
@@ -1709,7 +1745,10 @@ async function joinVoice() {
         id = await rpc('nx_voice_join', { p_channel: c.id });
         if (token !== voiceGeneration || channel !== c.id)
             throw Error('Voice join cancelled.');
-        const v = { id, channel: c.id, stream, peers: new Map(), muted: false, polling: false, warning: '', timer: null, camera: null, cameraBusy: false };
+        const ice = await voiceIceConfig(id);
+        if (token !== voiceGeneration || channel !== c.id)
+            throw Error('Voice join cancelled.');
+        const v = { id, channel: c.id, stream, peers: new Map(), muted: false, polling: false, warning: '', timer: null, camera: null, cameraBusy: false, ...ice };
         voice = v;
         stream = null;
         id = null;
@@ -1745,7 +1784,7 @@ async function voiceSignal(v, peer, payload) {
 function voicePeer(v, remote) {
     if (v.peers.has(remote.id))
         return v.peers.get(remote.id);
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }), p = { pc, uid: remote.user_id, candidates: [], audio: null };
+    const pc = new RTCPeerConnection({ iceServers: v.iceServers, iceTransportPolicy: 'all' }), p = { pc, uid: remote.user_id, candidates: [], audio: null, relayCandidates: 0, iceErrors: new Set() };
     v.peers.set(remote.id, p);
     for (const t of v.stream.getAudioTracks())
         pc.addTrack(t, v.stream);
@@ -1756,9 +1795,13 @@ function voicePeer(v, remote) {
             });
     }
     pc.onicecandidate = e => {
-        if (e.candidate)
+        if (e.candidate) {
+            if (e.candidate.type === 'relay') p.relayCandidates++;
             voiceSignal(v, remote.id, { type: 'ice', candidate: e.candidate.toJSON() });
+        }
     };
+    pc.onicecandidateerror = e => { if (e.errorCode) p.iceErrors.add(e.errorCode); };
+    pc.oniceconnectionstatechange = () => { if (voice === v) drawVoice(); };
     pc.ontrack = e => {
         if (voice !== v)
             return;
