@@ -38,6 +38,7 @@ function navDecor(b, k, label, full = label) {
     return b;
 }
 let db, user, me, servers = [], memberships = [], channels = [], people = [], view = 'home', server = null, channel = null, realtime = null, reportSub = null, poll = null, epoch = 0, loadSeq = 0, mode = 'login', busy = false, refreshJob = null, pendingImageData = '', pendingImageName = '', uploadVersion = 0, uploadProcessing = false, reportRequest = 0;
+let replyDraft = null;
 const isPlatform = () => user?.id === PLATFORM_OWNER;
 const role = () => memberships.find(m => m.server_id === server)?.role;
 const manager = () => ['owner', 'admin'].includes(role());
@@ -201,6 +202,7 @@ $('overlay').onclick = closeSidebar;
 $('closeSide').onclick = closeSidebar;
 function stop() {
     voiceRelayCache = null;
+    clearReply();
     leaveVoice();
     if (poll)
         clearInterval(poll);
@@ -237,6 +239,14 @@ function clear() {
         $('dialog').close();
     closeSidebar();
 }
+async function showAccountBan(reason) {
+    clear();
+    $('app').hidden = true;
+    $('auth').hidden = false;
+    setMode('login');
+    try { await db.auth.signOut({ scope: 'local' }); } catch (_) {}
+    authError('Your Nexus account is banned. Reason: ' + (reason || 'Platform moderation'));
+}
 async function start(session) {
     clear();
     if (!session?.user) {
@@ -247,6 +257,9 @@ async function start(session) {
     const token = epoch;
     user = session.user;
     try {
+        const status = await rpc("nx_account_status", {});
+        if (token !== epoch) return;
+        if (status?.banned) { await showAccountBan(status.reason); return; }
         me = await unwrap(db.from('profiles').select(PROFILE_FIELDS).eq('id', user.id).single());
         if (token !== epoch)
             return;
@@ -282,6 +295,9 @@ async function refresh(force = false) {
     }
     const token = epoch;
     const job = (async () => {
+        const status = await rpc("nx_account_status", {});
+        if (token !== epoch) return;
+        if (status?.banned) { await showAccountBan(status.reason); return; }
         const [s, m] = await Promise.all([unwrap(db.from('nx_servers').select('*').order('created_at').order('id')), unwrap(db.from('nx_members').select('server_id,role').eq('user_id', user.id).order('server_id'))]);
         if (token !== epoch)
             return;
@@ -350,6 +366,7 @@ function drawRail() {
     $('platformBtn').classList.toggle('active', view === 'platform');
 }
 async function setView(v) {
+    clearReply();
     leaveVoice();
     loadSeq++;
     dmId = null;
@@ -375,6 +392,7 @@ async function openServer(id) {
         return;
     leaveVoice();
     stopReportFeed();
+    clearReply();
     clearPendingUpload();
     loadSeq++;
     dmId = null;
@@ -506,7 +524,7 @@ async function drawMain() {
         const chip = el('span', 'live-chip', 'Connecting report feed');
         chip.id = 'reportConnection';
         head.append(chip);
-        m.append(head);
+        m.append(head, btn('Manage platform accounts', () => openPlatformUsers(), 'primary'));
         const g = el('div', 'grid');
         g.id = 'platformDirectory';
         m.append(btn('Join by server ID', openPlatformJoin, 'primary'), g, el('h2', '', 'Reports · messages and users'));
@@ -608,6 +626,7 @@ async function renderPlatformReports(list) {
             d.append(img);
         }
         d.append(state);
+        if ((r.target_id || r.author_id) !== user.id) d.append(btn('Manage reported account', () => openPlatformUsers(r.target_id || r.author_id), 'ghost'));
         if (r.status === 'open')
             d.append(btn('Mark resolved', () => guarded(async () => {
                 await rpc(r.type === 'server' ? 'nx_resolve_report' : 'nx_resolve_user_report', { p_report: r.id });
@@ -652,6 +671,7 @@ async function activateChannel(id) {
     if (channel !== id)
         clearPendingUpload();
     channel = id;
+    if (replyDraft && replyDraft.scope !== id) clearReply();
     closeSidebar();
     if (realtime) {
         db.removeChannel(realtime);
@@ -685,9 +705,11 @@ async function loadMessages(force) {
     const id = channel, token = epoch, seq = ++loadSeq;
     if (!id || view !== 'server' || selectedChannel()?.kind === 'voice')
         return;
-    const rows = await unwrap(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at').eq('channel_id', id).order('created_at', { ascending: false }).limit(100));
+    const rows = await unwrap(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at,reply_to').eq('channel_id', id).order('created_at', { ascending: false }).limit(100));
     if (token !== epoch || seq !== loadSeq || id !== channel || view !== 'server')
         return;
+    const quotes = await replyQuotes(rows, false, id);
+    if (token !== epoch || seq !== loadSeq || id !== channel || view !== 'server') return;
     const h = $('history'), near = h.scrollHeight - h.scrollTop - h.clientHeight < 100;
     h.replaceChildren();
     if (selectedChannel()?.kind === 'rules')
@@ -699,7 +721,9 @@ async function loadMessages(force) {
         const n = profile?.username || 'Former member';
         const d = el('article', 'message'), body = el('div', 'body'), head = el('div');
         head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'), el('small', '', new Date(r.created_at).toLocaleString() + (r.edited_at ? ' · edited' : '')));
+        d.id = 'nx-message-' + r.id;
         body.append(head);
+        appendReplyQuote(body, r, quotes, false);
         if (r.body && r.body !== '[image]')
             body.append(el('div', r.image_data ? 'message-caption' : '', r.body));
         if (r.image_data) {
@@ -743,9 +767,10 @@ $('composer').onsubmit = e => {
     $('sendBtn').disabled = true;
     guarded(async () => {
         try {
-            await unwrap(db.from('nx_messages').insert({ channel_id: id, body, image_data }));
+            await unwrap(db.from('nx_messages').insert({ channel_id: id, body, image_data, reply_to: selectedReply(false, id) }));
             if (channel === id) {
                 $('message').value = '';
+                clearReply();
                 clearPendingUpload();
                 await loadMessages(true);
             }
@@ -880,33 +905,165 @@ function openInvite() {
 }
 function openMembers() {
     const d = modal('Server members'), id = server;
+    if (role() === 'owner') action(d, 'Server ban list', () => openServerBans(id));
     for (const p of people) {
         const row = el('div', 'listrow'), info = el('div');
         info.append(btn(p.profiles?.username || 'Member', () => p.profiles && openProfile(p.profiles, p.role), 'ghost'), el('div', 'muted', p.role));
         row.append(avatarNode(p.profiles || { username: 'Member' }), info);
-        if (role() === 'owner' && p.role !== 'owner') {
-            const sel = el('select');
-            for (const r of ['member', 'admin']) {
-                const o = el('option', '', r);
-                o.value = r;
-                o.selected = p.role === r;
-                sel.append(o);
-            }
-            sel.onchange = () => guarded(async () => {
-                await rpc('nx_member_action', { p_server: id, p_user: p.user_id, p_action: sel.value });
-                await refresh(true);
-                openMembers();
-            }, dialogError);
-            row.append(sel, btn('Remove', () => guarded(async () => {
-                if (!confirm('Remove member? They may rejoin a public server.'))
-                    return;
-                await rpc('nx_member_action', { p_server: id, p_user: p.user_id, p_action: 'remove' });
-                await refresh(true);
-                openMembers();
-            }, dialogError), 'danger'));
-        }
+        if (p.user_id !== user.id && p.role !== 'owner' && (role() === 'owner' || (role() === 'admin' && p.role === 'member')))
+            row.append(btn('Manage', () => openServerMember(id, p), 'ghost'));
         d.append(row);
     }
+}
+function openServerMember(id, member) {
+    if (server !== id || !manager()) return;
+    const name = member.profiles?.username || 'Member';
+    const d = modal('Manage ' + name);
+    d.append(el('p', 'muted', 'Server role: ' + member.role));
+    if (role() === 'owner') {
+        const sel = el('select');
+        for (const r of ['member', 'admin']) {
+            const o = el('option', '', r); o.value = r; o.selected = member.role === r; sel.append(o);
+        }
+        d.append(el('label', '', 'Assign role'), sel);
+        action(d, 'Save role', async () => {
+            await rpc('nx_server_member_action', { p_server: id, p_user: member.user_id, p_action: sel.value });
+            await refresh(true); if (server === id) openMembers();
+        });
+    }
+    const reason = field(d, 'Moderation reason', '', 300);
+    for (const [key, label, warning] of [['kick', 'Kick from server', 'They can rejoin later.'], ['ban', 'Ban from server', 'They cannot rejoin until the owner unbans them.']]) {
+        const b = action(d, label, async () => {
+            if (reason.value.trim().length < 3) throw Error('Enter a reason first.');
+            if (!confirm(label + '? ' + warning)) return;
+            await rpc('nx_server_member_action', { p_server: id, p_user: member.user_id, p_action: key, p_reason: reason.value.trim() });
+            await refresh(true); if (server === id) openMembers();
+        });
+        b.classList.add('danger');
+    }
+    action(d, 'Back to members', openMembers);
+}
+async function openServerBans(id) {
+    if (server !== id || role() !== 'owner') return;
+    const d = modal('Server bans');
+    action(d, 'Back to members', openMembers);
+    const result = el('div'); d.append(result);
+    try {
+        const rows = await rpc('nx_server_banned_users', { p_server: id });
+        if (!result.isConnected || server !== id) return;
+        if (!rows.length) result.append(el('p', 'muted', 'No banned accounts.'));
+        for (const row of rows) {
+            const card = el('div', 'nx-mod-card');
+            card.append(el('strong', '', row.username), el('p', 'muted', row.reason));
+            action(card, 'Unban', async () => {
+                if (!confirm('Allow ' + row.username + ' to join this server again?')) return;
+                await rpc('nx_server_member_action', { p_server: id, p_user: row.id, p_action: 'unban' });
+                await openServerBans(id);
+            }); result.append(card);
+        }
+    } catch (e) { if (result.isConnected) dialogError(e); }
+}
+function openPlatformUsers(initial = '') {
+    if (!isPlatform()) return;
+    const d = modal('CEO · Platform accounts');
+    d.append(el('p', 'muted', 'Ban or restore access to Nexus. This does not delete messages, accounts or server memberships.'));
+    const search = field(d, 'Search username or account ID', initial, 80);
+    const result = el('div'); let offset = 0, request = 0;
+    const load = async () => {
+        const seq = ++request;
+        result.replaceChildren(el('p', 'muted', 'Loading accounts…'));
+        try {
+            const rows = await rpc('nx_platform_users', { p_query: search.value.trim(), p_offset: offset });
+            if (!result.isConnected || seq !== request) return;
+            result.replaceChildren();
+            if (!rows.length) result.append(el('p', 'muted', 'No accounts found.'));
+            for (const row of rows) {
+                const card = el('div', 'nx-mod-card');
+                card.append(el('strong', '', row.username), el('small', 'muted', row.id), el('p', 'muted', row.banned ? 'Banned: ' + row.reason : 'Active account'));
+                if (row.id !== user.id) action(card, row.banned ? 'Restore account' : 'Ban from Nexus', () => openPlatformBan(row));
+                else card.append(el('small', 'muted', 'CEO · Protected account'));
+                result.append(card);
+            }
+            if (offset > 0) result.append(btn('Previous', () => { offset = Math.max(0, offset - 40); load(); }));
+            if (rows.length === 40) result.append(btn('Next', () => { offset += 40; load(); }));
+        } catch (e) { if (result.isConnected && seq === request) { result.replaceChildren(); dialogError(e); } }
+    };
+    action(d, 'Search', () => { offset = 0; return load(); });
+    search.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); offset = 0; load(); } };
+    d.append(result); load();
+}
+function openPlatformBan(row) {
+    if (!isPlatform() || row.id === user.id) return;
+    const d = modal((row.banned ? 'Restore ' : 'Ban ') + row.username);
+    d.append(el('p', 'muted', row.banned ? 'Restore access without deleting the ban audit record.' : 'This blocks Nexus access on every server, including DMs and voice. Existing history is preserved.'));
+    const reason = field(d, 'Reason', '', 300);
+    const b = action(d, row.banned ? 'Restore access' : 'Confirm platform ban', async () => {
+        if (reason.value.trim().length < 3) throw Error('Enter a reason first.');
+        if (!confirm(row.banned ? 'Restore this account?' : 'Ban this account from the entire platform?')) return;
+        await rpc('nx_platform_ban', { p_user: row.id, p_ban: !row.banned, p_reason: reason.value.trim() });
+        openPlatformUsers(row.id);
+    });
+    b.classList.add('danger');
+    action(d, 'Cancel', () => openPlatformUsers(row.id));
+}
+
+// Message replies
+function replyAuthor(row, dm) {
+    const uid = dm ? row.sender_id : row.user_id;
+    if (uid === user?.id) return me?.username || 'You';
+    if (dm) return friendProfiles.get(uid)?.username || 'Member';
+    return people.find(p => p.user_id === uid)?.profiles?.username || 'Former member';
+}
+function replySnippet(row) {
+    if (!row) return 'Original message unavailable';
+    return row.body === '[image]' ? 'Image attachment' : String(row.body || '').slice(0, 160);
+}
+function beginReply(row, dm) {
+    const scope = dm ? dmId : channel;
+    if (!scope || (dm ? view !== 'dm' : view !== 'server' || !canPost(selectedChannel()))) return;
+    replyDraft = { id: row.id, dm, scope };
+    $('nxReplyText').textContent = 'Replying to ' + replyAuthor(row, dm) + ': ' + replySnippet(row);
+    $('nxReplyPreview').hidden = false;
+    $('message').focus();
+}
+function clearReply() {
+    replyDraft = null;
+    $('nxReplyPreview').hidden = true;
+    $('nxReplyText').textContent = '';
+}
+$('nxCancelReply').onclick = clearReply;
+function selectedReply(dm, scope) {
+    return replyDraft?.dm === dm && replyDraft.scope === scope ? replyDraft.id : null;
+}
+async function replyQuotes(rows, dm, scope) {
+    const items = new Map(rows.map(r => [r.id, r]));
+    const loaded = new Set(items.keys());
+    const missing = [...new Set(rows.map(r => r.reply_to).filter(id => id && !items.has(id)))];
+    if (missing.length) {
+        try {
+            const found = await unwrap(db.from(dm ? 'nx_dm_messages' : 'nx_messages')
+                .select('id,body,' + (dm ? 'sender_id' : 'user_id'))
+                .eq(dm ? 'friendship_id' : 'channel_id', scope).in('id', missing));
+            for (const row of found) items.set(row.id, row);
+        } catch (_) { /* A deleted or inaccessible original stays unavailable. */ }
+    }
+    return { items, loaded };
+}
+function appendReplyQuote(body, row, quotes, dm) {
+    if (!row.reply_to) return;
+    const parent = quotes.items.get(row.reply_to);
+    const label = parent ? '↳ ' + replyAuthor(parent, dm) + ': ' + replySnippet(parent) : '↳ Original message unavailable';
+    if (quotes.loaded.has(row.reply_to)) {
+        const b = btn(label, () => {
+            const target = $('nx-message-' + row.reply_to);
+            if (!target) return;
+            target.scrollIntoView({ block: 'center' });
+            target.classList.add('nx-reply-highlight');
+            setTimeout(() => target.classList.remove('nx-reply-highlight'), 1500);
+        }, 'nx-reply-quote');
+        b.title = 'Jump to original message';
+        body.append(b);
+    } else body.append(el('div', 'nx-reply-quote', label));
 }
 
 // Message actions
@@ -918,6 +1075,8 @@ function messageMenu(r, dm) {
 function openMessageMenu(r, dm) {
     const mine = (dm ? r.sender_id : r.user_id) === user.id, d = modal('Message actions'), table = dm ? 'nx_dm_messages' : 'nx_messages';
     d.append(el('p', 'muted', r.body === '[image]' ? 'Image attachment' : r.body));
+    if (dm || canPost(selectedChannel())) action(d, 'Reply', () => { $('dialog').close(); beginReply(r, dm); });
+    if (r.body !== '[image]') action(d, 'Copy text', async () => { await navigator.clipboard.writeText(r.body); dialogError('Copied'); });
     if (mine)
         action(d, 'Edit message', () => {
             const e = modal('Edit message'), input = el('textarea');
@@ -1010,7 +1169,7 @@ function updateIdentity() {
 function badgeStrip(p, serverRole) {
     const d = el('div', 'badge-strip');
     if (p.id === PLATFORM_OWNER)
-        d.append(el('span', 'profile-badge gold', '◆ Nexus founder'));
+        d.append(el('span', 'profile-badge gold', '◆ Nexus CEO / Founder'));
     if (serverRole === 'owner')
         d.append(el('span', 'profile-badge gold', '♛ Server owner'));
     if (serverRole === 'admin')
@@ -1078,6 +1237,7 @@ function openProfile(p, serverRole) {
     else
         d.append(el('p', 'muted', 'Friend request pending.'));
     action(d, 'Report user', () => openUserReport(p));
+    if (isPlatform()) action(d, 'Manage platform account', () => openPlatformUsers(p.id));
 }
 function drawFriendsSidebar(b) {
     $('sideTitle').textContent = 'Messages';
@@ -1186,6 +1346,7 @@ async function openDM(id) {
     $('composer').hidden = false;
     $('attachBtn').disabled = false;
     stopReportFeed();
+    clearReply();
     clearPendingUpload();
     loadSeq++;
     if (realtime) {
@@ -1218,9 +1379,11 @@ async function loadDM(force) {
     const f = friends.find(x => x.id === id);
     if (!f || f.state !== 'accepted')
         return;
-    const rows = await unwrap(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at').eq('friendship_id', id).order('created_at', { ascending: false }).limit(100));
+    const rows = await unwrap(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at,reply_to').eq('friendship_id', id).order('created_at', { ascending: false }).limit(100));
     if (token !== epoch || seq !== loadSeq || view !== 'dm' || id !== dmId)
         return;
+    const quotes = await replyQuotes(rows, true, id);
+    if (token !== epoch || seq !== loadSeq || id !== dmId || view !== 'dm') return;
     const h = $('history'), near = h.scrollHeight - h.scrollTop - h.clientHeight < 100, p = friendProfile(f);
     h.replaceChildren();
     const intro = el('div', 'dm-header');
@@ -1229,7 +1392,9 @@ async function loadDM(force) {
     for (const r of rows.reverse()) {
         const profile = r.sender_id === user.id ? me : p, d = el('article', 'message'), body = el('div', 'body'), head = el('div');
         head.append(btn(profile.username, () => openProfile(profile), 'profile-link'), el('small', '', new Date(r.created_at).toLocaleString() + (r.edited_at ? ' · edited' : '')));
+        d.id = 'nx-message-' + r.id;
         body.append(head);
+        appendReplyQuote(body, r, quotes, true);
         if (r.body && r.body !== '[image]')
             body.append(el('div', r.image_data ? 'message-caption' : '', r.body));
         if (r.image_data) {
@@ -1263,9 +1428,10 @@ async function sendDM() {
     dmSending = true;
     $('sendBtn').disabled = true;
     try {
-        await unwrap(db.from('nx_dm_messages').insert({ friendship_id: id, body, image_data }));
+        await unwrap(db.from('nx_dm_messages').insert({ friendship_id: id, body, image_data, reply_to: selectedReply(true, id) }));
         if (view === 'dm' && dmId === id) {
             $('message').value = '';
+            clearReply();
             clearPendingUpload();
             await loadDM(true);
         }
@@ -1449,7 +1615,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.3 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await unwrap(db.auth.signOut());
