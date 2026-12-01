@@ -1,6 +1,7 @@
 const NX_VERIFY_REDIRECT = 'https://svaierzsolt7-web.github.io/my-chat-app/verify.html';
 const SUPABASE_URL = 'https://ihtitouawwcobnsmhcso.supabase.co';
 const KEY = 'sb_publishable_hvDH3_s-ccg6xcnPFtAqfA_s2lL1nm0';
+const OFFICIAL_COMMUNITY = '65ec3d28-223c-48fe-a754-62cae0198b3d';
 const PLATFORM_OWNER = '37181b5b-9893-4fa1-b358-781e10359bda';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, txt) => {
@@ -27,6 +28,8 @@ const btn = (txt, fn, cls = '') => {
     return b;
 };
 const NX_ICONS = { "chat": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z\"/><path d=\"M9 11h.01M12 11h.01M15 11h.01\" stroke-width=\"3\"/></svg>", "plus": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>", "compass": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m16 8-2.5 5.5L8 16l2.5-5.5Z\"/></svg>", "invite": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-6-5.7l-1.5 1.5M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 6 5.7l1.5-1.5\"/></svg>", "shield": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6Z\"/><path d=\"m9 12 2 2 4-4\"/></svg>", "gear": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m10 3-.7 2.4-2 .9-2.3-1-2 3.5 1.7 1.8v2.8L3 15.2l2 3.5 2.3-1 2 .9.7 2.4h4l.7-2.4 2-.9 2.3 1 2-3.5-1.7-1.8v-2.8L21 8.8l-2-3.5-2.3 1-2-.9L14 3Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>", "refresh": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 1 0-2 6M20 4v7h-7\"/></svg>", "panel": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M15 4v16M18 8h.01M18 12h.01M18 16h.01\"/></svg>", "close": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 6 12 12M18 6 6 18\"/></svg>", "presence": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\" fill=\"currentColor\"/></svg>", "people": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2\"/></svg>", "hash": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m10 3-4 18m12-18-4 18M4 9h16M3 15h16\"/></svg>", "more": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/></svg>", "leave": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 4H4v16h6M10 12h11m-4-4 4 4-4 4\"/></svg>" };
+NX_ICONS.voice = '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>';
+NX_ICONS.rules = '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg>';
 function navDecor(b, k, label, full = label) {
     b.replaceChildren();
     const t = document.createElement("template");
@@ -235,6 +238,8 @@ function clear() {
     $('main').replaceChildren();
     $('sideBody').replaceChildren();
     $('servers').replaceChildren();
+    $('nxOfficialServer').replaceChildren();
+    $('nxRailAdmin').hidden = true;
     if ($('dialog').open)
         $('dialog').close();
     closeSidebar();
@@ -350,20 +355,40 @@ async function refresh(force = false) {
 
 // Server navigation
 function drawRail() {
-    const rail = $('servers');
+    const rail = $('servers'), official = $('nxOfficialServer');
     rail.replaceChildren();
-    for (const s of servers.filter(x => !x.suspended && memberships.some(m => m.server_id === x.id))) {
-        const b = btn(s.name.trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase(), () => guarded(() => openServer(s.id)), view === 'server' && server === s.id ? 'active' : '');
+    official.replaceChildren();
+    const joined = id => memberships.some(m => m.server_id === id);
+    function serverButton(s, featured = false) {
+        const active = view === 'server' && server === s.id;
+        const b = btn('', () => guarded(async () => {
+            if (joined(s.id)) return openServer(s.id);
+            // Public official community can be opened through the existing join flow.
+            if (featured && s.is_public) {
+                const d = modal('Nexus Community');
+                d.append(tile(s));
+            }
+        }), active ? 'active' : '');
+        const initials = s.name.trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
         b.title = s.name;
         b.setAttribute('aria-label', s.name);
-        const initials = b.textContent;
-        b.replaceChildren(el('span', 'server-mark', initials), el('span', 'nav-label server-label', s.name));
+        if (active) b.setAttribute('aria-current', 'page');
+        b.append(el('span', 'server-mark', initials), el('span', 'nav-label server-label', featured ? 'Official' : s.name));
         b.classList.add('server-nav');
-        rail.append(b);
+        if (featured) b.classList.add('nx-official-nav');
+        return b;
     }
-    $('homeBtn').classList.toggle('active', (view === 'home' || view === 'dm'));
-    $('discoverBtn').classList.toggle('active', view === 'discover');
-    $('platformBtn').classList.toggle('active', view === 'platform');
+    for (const s of servers.filter(x => !x.suspended && x.id !== OFFICIAL_COMMUNITY && joined(x.id))) {
+        rail.append(serverButton(s));
+    }
+    const featured = servers.find(s => s.id === OFFICIAL_COMMUNITY && !s.suspended && (s.is_public || joined(s.id)));
+    if (featured) official.append(serverButton(featured, true));
+    $('nxRailAdmin').hidden = !isPlatform();
+    for (const [id, active] of [['homeBtn', view === 'home' || view === 'dm'], ['discoverBtn', view === 'discover'], ['platformBtn', view === 'platform']]) {
+        const b = $(id);
+        b.classList.toggle('active', active);
+        if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    }
 }
 async function setView(v) {
     clearReply();
@@ -453,6 +478,7 @@ function drawSidebar() {
             const row = el('div', 'channel ' + (c.id === channel ? 'active' : ''));
             const cb = btn((c.kind === 'voice' ? '🔊 ' : c.kind === 'rules' ? '▤ ' : '# ') + c.name, () => guarded(() => activateChannel(c.id)));
             if (c.kind === 'voice' || c.kind === 'rules') {
+                navDecor(cb, c.kind === 'voice' ? 'voice' : 'rules', c.name, (c.kind === 'voice' ? 'Voice channel: ' : 'Rules channel: ') + c.name);
                 cb.classList.add(c.kind === 'voice' ? 'voice-channel-nav' : 'rules-channel-nav');
                 cb.title = (c.kind === 'voice' ? 'Voice channel: ' : 'Rules channel: ') + c.name;
                 cb.setAttribute('aria-label', cb.title);
@@ -473,14 +499,21 @@ function drawSidebar() {
         }), 'nav danger'));
 }
 function tile(s, join = false) {
-    const d = el('article', 'tile'), ic = el('div', 'logo', s.name.slice(0, 1).toUpperCase());
-    d.append(ic, el('h3', '', s.name), el('p', 'muted', s.description || 'A Nexus community'), el('p', 'muted', s.is_public ? 'Public server' : 'Private server'));
+    const d = el('article', 'tile nx-community-card'), ic = el('div', 'logo', s.name.slice(0, 1).toUpperCase());
+    const cover = el('div', 'nx-community-cover');
+    const hue = [...s.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360;
+    cover.style.setProperty('--cover-hue', hue);
+    cover.append(ic);
+    const body = el('div', 'nx-community-body');
+    body.append(el('span', 'nx-community-meta', s.id === OFFICIAL_COMMUNITY ? 'Official Nexus community' : s.is_public ? 'Public server' : 'Private server'), el('h3', '', s.name), el('p', 'muted', s.description || 'A Nexus community'));
+    d.append(cover, body);
     const joined = memberships.some(m => m.server_id === s.id);
-    d.append(btn(joined ? 'Open server' : 'Join server', () => guarded(async () => {
+    body.append(btn(joined ? 'Open server' : 'Join server', () => guarded(async () => {
         if (!joined) {
             await rpc('nx_join_server', { p_server: s.id });
             await refresh(true);
         }
+        if ($('dialog').open) $('dialog').close();
         await openServer(s.id);
     }), 'primary'));
     return d;
@@ -701,6 +734,22 @@ async function activateChannel(id) {
         return;
     realtime = db.channel('nx-' + id + '-' + crypto.randomUUID()).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nx_messages', filter: 'channel_id=eq.' + id }, () => guarded(() => loadMessages(false))).subscribe();
 }
+function messageTimestamp(r) {
+    const date = new Date(r.created_at);
+    const t = el('small', 'nx-message-time', date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + (r.edited_at ? ' · edited' : ''));
+    t.title = date.toLocaleString() + (r.edited_at ? ' · edited' : '');
+    t.setAttribute('aria-label', t.title);
+    return t;
+}
+function appendMessageDay(history, dateValue, previousDay) {
+    const date = new Date(dateValue), day = date.toDateString();
+    if (day !== previousDay) {
+        const line = el('div', 'nx-message-day');
+        line.append(el('span', '', date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })));
+        history.append(line);
+    }
+    return day;
+}
 async function loadMessages(force) {
     const id = channel, token = epoch, seq = ++loadSeq;
     if (!id || view !== 'server' || selectedChannel()?.kind === 'voice')
@@ -716,11 +765,13 @@ async function loadMessages(force) {
         h.append(el('div', 'rules-banner', 'Rules channel · Only server owners and administrators can post.'));
     if (!rows.length)
         h.append(el('p', 'muted', 'This is the beginning of #' + (selectedChannel()?.name || 'chat') + '. Say hello!'));
+    let previousDay = null;
     for (const r of rows.reverse()) {
+        previousDay = appendMessageDay(h, r.created_at, previousDay);
         const person = people.find(p => p.user_id === r.user_id), profile = person?.profiles;
         const n = profile?.username || 'Former member';
         const d = el('article', 'message'), body = el('div', 'body'), head = el('div');
-        head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'), el('small', '', new Date(r.created_at).toLocaleString() + (r.edited_at ? ' · edited' : '')));
+        head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'), messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         body.append(head);
         appendReplyQuote(body, r, quotes, false);
@@ -1241,9 +1292,7 @@ function openProfile(p, serverRole) {
 }
 function drawFriendsSidebar(b) {
     $('sideTitle').textContent = 'Messages';
-    b.append(btn('◎  Friends', () => guarded(() => setView('home')), 'nav ' + (view === 'home' ? 'active' : '')), btn('⌕  Discover communities', () => guarded(() => setView('discover')), 'nav ' + (view === 'discover' ? 'active' : '')), btn('+  Create server', openCreate, 'nav'), btn('↗  Join with invite', openJoin, 'nav'));
-    if (isPlatform())
-        b.append(btn('♢  Platform moderation', () => guarded(() => setView('platform')), 'nav'));
+    b.append(btn('◎  Friends', () => guarded(() => setView('home')), 'nav ' + (view === 'home' ? 'active' : '')));
     const cap = el('div', 'category', 'DIRECT MESSAGES');
     cap.append(btn('+', openAddFriend, 'ghost'));
     b.append(cap);
@@ -1254,6 +1303,9 @@ function drawFriendsSidebar(b) {
     }
     if (!friends.some(x => x.state === 'accepted'))
         b.append(el('p', 'muted', 'Add friends to start a conversation.'));
+    b.append(el('div', 'category nx-side-community', 'COMMUNITY'), btn('⌕  Discover communities', () => guarded(() => setView('discover')), 'nav ' + (view === 'discover' ? 'active' : '')), btn('↗  Join with invite', openJoin, 'nav'), btn('+  Create server', openCreate, 'nav'));
+    if (isPlatform()) b.append(el('div', 'category nx-side-community', 'PLATFORM'), btn('♢  Platform moderation', () => guarded(() => setView('platform')), 'nav'));
+
 }
 function drawFriendsHome(m) {
     $('title').textContent = 'Friends';
@@ -1389,9 +1441,11 @@ async function loadDM(force) {
     const intro = el('div', 'dm-header');
     intro.append(avatarNode(p, true), el('h3', '', p.username), el('p', 'muted', 'This is your direct conversation.'), btn('View profile', () => openProfile(p), 'ghost'));
     h.append(intro);
+    let previousDay = null;
     for (const r of rows.reverse()) {
+        previousDay = appendMessageDay(h, r.created_at, previousDay);
         const profile = r.sender_id === user.id ? me : p, d = el('article', 'message'), body = el('div', 'body'), head = el('div');
-        head.append(btn(profile.username, () => openProfile(profile), 'profile-link'), el('small', '', new Date(r.created_at).toLocaleString() + (r.edited_at ? ' · edited' : '')));
+        head.append(btn(profile.username, () => openProfile(profile), 'profile-link'), messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         body.append(head);
         appendReplyQuote(body, r, quotes, true);
@@ -1615,7 +1669,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.3 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.4 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await unwrap(db.auth.signOut());
@@ -1756,7 +1810,11 @@ function drawVoice() {
     const h = $('history'), c = selectedChannel(), v = voice;
     h.replaceChildren();
     const room = el('div', 'voice-room'), hero = el('div', 'voice-hero');
-    hero.append(el('div', 'voice-symbol', '🎧'), el('h2', '', c.name), el('p', 'muted', v ? 'In voice room — your microphone is ' + (v.muted || v.deafened ? 'muted.' : 'on.') : 'Join the room to talk to other members.'));
+    const symbol = el('div', 'voice-symbol');
+    const icon = document.createElement('template');
+    icon.innerHTML = NX_ICONS.voice;
+    symbol.append(icon.content.cloneNode(true));
+    hero.append(symbol, el('h2', '', c.name), el('p', 'muted', v ? 'In voice room — your microphone is ' + (v.muted || v.deafened ? 'muted.' : 'on.') : 'Join the room to talk to other members.'));
     if (v) {
         const connected = [...v.peers.values()].filter(p => p.pc.connectionState === 'connected').length;
         hero.append(el('span', 'voice-live', connected ? `● Media connected to ${connected} ${connected === 1 ? 'person' : 'people'}` : '● Room joined · waiting for media connection'));
