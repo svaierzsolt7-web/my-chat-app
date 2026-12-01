@@ -74,6 +74,8 @@ function installWorkspace() {
         }, 'nx-member');
         const body = el('span', 'nx-member-label');
         body.append(el('strong', '', p.username || 'Member'), el('small', 'muted', p.presence === 'invisible' ? 'Status hidden' : p.status_text || presenceLabel(p.presence)));
+        const custom = r ? customRolesFor(p.id) : [];
+        if (custom.length) body.append(roleChips(custom));
         b.append(avatarNode(p, true), body);
         return b;
     }
@@ -226,7 +228,7 @@ function installWorkspace() {
     }
     function aboutSettings() {
         const d = modal('About Nexus');
-        d.append(el('h3', '', 'Nexus V10.4'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
+        d.append(el('h3', '', 'Nexus V10.5'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
         action(d, 'Back to settings', settings);
     }
     function mediaSettings() {

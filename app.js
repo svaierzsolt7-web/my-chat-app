@@ -42,6 +42,37 @@ function navDecor(b, k, label, full = label) {
 }
 let db, user, me, servers = [], memberships = [], channels = [], people = [], view = 'home', server = null, channel = null, realtime = null, reportSub = null, poll = null, epoch = 0, loadSeq = 0, mode = 'login', busy = false, refreshJob = null, pendingImageData = '', pendingImageName = '', uploadVersion = 0, uploadProcessing = false, reportRequest = 0;
 let replyDraft = null;
+let customRoleState = { server: null, roles: [], assignments: [], error: '' };
+function resetCustomRoles() {
+    customRoleState = { server: null, roles: [], assignments: [], error: '' };
+}
+function customRolesFor(uid) {
+    if (view !== 'server' || !server || customRoleState.server !== server) return [];
+    const ids = new Set(customRoleState.assignments.filter(a => a.user_id === uid).map(a => a.role_id));
+    return customRoleState.roles.filter(r => ids.has(r.id));
+}
+function roleChip(r) {
+    const chip = el('span', 'nx-role-chip'), dot = el('span', 'nx-role-dot');
+    dot.style.backgroundColor = /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#808080';
+    chip.append(dot, el('span', '', r.name));
+    chip.title = 'Server role: ' + r.name + ' (display only)';
+    return chip;
+}
+function roleChips(rows) {
+    const box = el('div', 'nx-role-chips');
+    for (const r of rows) box.append(roleChip(r));
+    return box;
+}
+async function getCustomRoles(id) {
+    try {
+        const data = await rpc('nx_custom_roles_get', { p_server: id });
+        if (!data || !Array.isArray(data.roles) || !Array.isArray(data.assignments)) throw Error('Role data unavailable');
+        return { server: id, roles: data.roles, assignments: data.assignments, error: '' };
+    } catch (e) {
+        return { server: id, roles: [], assignments: [], error: e.message || String(e) };
+    }
+}
+
 const isPlatform = () => user?.id === PLATFORM_OWNER;
 const role = () => memberships.find(m => m.server_id === server)?.role;
 const manager = () => ['owner', 'admin'].includes(role());
@@ -226,6 +257,7 @@ function clear() {
     memberships = [];
     channels = [];
     people = [];
+    resetCustomRoles();
     server = null;
     channel = null;
     view = 'home';
@@ -400,6 +432,7 @@ async function setView(v) {
     channel = null;
     channels = [];
     people = [];
+    resetCustomRoles();
     if (realtime) {
         db.removeChannel(realtime);
         realtime = null;
@@ -426,17 +459,19 @@ async function openServer(id) {
     channel = null;
     channels = [];
     people = [];
+    resetCustomRoles();
     closeSidebar();
     drawRail();
     await loadServer(true);
 }
 async function loadServer(force) {
     const id = server, token = epoch;
-    const [c, p] = await Promise.all([unwrap(db.from('nx_channels').select('*').eq('server_id', id).order('position').order('name')), unwrap(db.from('nx_members').select('user_id,role,profiles(' + PROFILE_FIELDS + ')').eq('server_id', id))]);
+    const [c, p, custom] = await Promise.all([unwrap(db.from('nx_channels').select('*').eq('server_id', id).order('position').order('name')), unwrap(db.from('nx_members').select('user_id,role,profiles(' + PROFILE_FIELDS + ')').eq('server_id', id)), getCustomRoles(id)]);
     if (token !== epoch || view !== 'server' || id !== server)
         return;
     channels = c;
-    people = p;
+    customRoleState = custom;
+    people = p.map(person => ({ ...person, customRoles: customRolesFor(person.user_id) }));
     const old = channel;
     if (!channels.some(x => x.id === channel))
         channel = (channels.find(x => x.name === 'general' && !x.archived) || channels.find(x => !x.archived))?.id || null;
@@ -465,6 +500,7 @@ function drawSidebar() {
     if (manager())
         b.append(btn('+  Create channel', () => openChannel(), 'nav'), btn('Create voice channel', () => openChannel(null, 'voice'), 'nav'), btn('↗  Invite members', openInvite, 'nav'));
     b.append(btn('◎  Members · ' + people.length, openMembers, 'nav'));
+    if (role() === 'owner') b.append(btn('Manage roles', () => openCustomRoles(server), 'nav'));
     const groups = new Map();
     for (const c of channels) {
         const g = c.archived ? 'Archived' : c.category;
@@ -929,6 +965,7 @@ function openServerSettings() {
         return;
     const s = selectedServer(), d = modal('Server settings'), name = field(d, 'Server name', s.name), desc = field(d, 'Description', s.description, 300), pub = check(d, 'Public server — anyone can find and join', s.is_public);
     d.append(el('p', 'settings-note', 'Enable this to show the server in Discover. Disable it for invite-only access. Existing members keep their membership.'));
+    action(d, 'Manage custom roles', () => openCustomRoles(s.id));
     action(d, 'Save settings', async () => {
         const saved = await unwrap(db.from('nx_servers').update({ name: name.value.trim(), description: desc.value.trim(), is_public: pub.checked }).eq('id', s.id).select('id,is_public').single());
         $('dialog').close();
@@ -956,11 +993,16 @@ function openInvite() {
 }
 function openMembers() {
     const d = modal('Server members'), id = server;
-    if (role() === 'owner') action(d, 'Server ban list', () => openServerBans(id));
+    if (role() === 'owner') {
+        action(d, 'Manage custom roles', () => openCustomRoles(id));
+        action(d, 'Server ban list', () => openServerBans(id));
+    }
     for (const p of people) {
         const row = el('div', 'listrow'), info = el('div');
         info.append(btn(p.profiles?.username || 'Member', () => p.profiles && openProfile(p.profiles, p.role), 'ghost'), el('div', 'muted', p.role));
+        if (p.customRoles?.length) info.append(roleChips(p.customRoles));
         row.append(avatarNode(p.profiles || { username: 'Member' }), info);
+        if (role() === 'owner' && p.user_id === user.id) row.append(btn('Custom roles', () => openCustomRoleAssignment(id, p), 'ghost'));
         if (p.user_id !== user.id && p.role !== 'owner' && (role() === 'owner' || (role() === 'admin' && p.role === 'member')))
             row.append(btn('Manage', () => openServerMember(id, p), 'ghost'));
         d.append(row);
@@ -981,6 +1023,7 @@ function openServerMember(id, member) {
             await rpc('nx_server_member_action', { p_server: id, p_user: member.user_id, p_action: sel.value });
             await refresh(true); if (server === id) openMembers();
         });
+        action(d, 'Assign custom roles', () => openCustomRoleAssignment(id, member));
     }
     const reason = field(d, 'Moderation reason', '', 300);
     for (const [key, label, warning] of [['kick', 'Kick from server', 'They can rejoin later.'], ['ban', 'Ban from server', 'They cannot rejoin until the owner unbans them.']]) {
@@ -993,6 +1036,74 @@ function openServerMember(id, member) {
         b.classList.add('danger');
     }
     action(d, 'Back to members', openMembers);
+}
+function ownsCurrentServer(id) {
+    return view === 'server' && server === id && role() === 'owner';
+}
+async function openCustomRoles(id) {
+    if (!ownsCurrentServer(id)) return;
+    const d = modal('Server roles'), panel = el('div', 'nx-role-panel');
+    d.append(el('p', 'muted', 'Create colored roles for this server. Only its owner can create, edit, delete or assign them. Custom roles are labels; the built-in admin role controls moderation permissions.'), panel);
+    action(d, 'Back to members', openMembers);
+    panel.append(el('p', 'muted', 'Loading roles…'));
+    const data = await getCustomRoles(id);
+    if (!ownsCurrentServer(id) || !panel.isConnected) return;
+    panel.replaceChildren();
+    if (data.error) { panel.append(el('p', 'error', 'Roles unavailable: ' + data.error)); return; }
+    panel.append(el('small', 'muted', data.roles.length + ' / 50 custom roles'));
+    action(panel, 'Create role', () => openCustomRoleEditor(id, null));
+    for (const r of data.roles) {
+        const card = el('div', 'nx-role-card'), count = data.assignments.filter(a => a.role_id === r.id).length;
+        card.append(roleChip(r), el('small', 'muted', count + ' assigned'), btn('Edit', () => openCustomRoleEditor(id, r), 'ghost'));
+        panel.append(card);
+    }
+}
+function openCustomRoleEditor(id, existing) {
+    if (!ownsCurrentServer(id)) return;
+    const d = modal(existing ? 'Edit role' : 'Create role');
+    const name = field(d, 'Role name', existing?.name || '', 32);
+    const label = el('label', '', 'Role color'), color = el('input', 'nx-role-color');
+    color.type = 'color'; color.value = existing?.color || '#7462e7';
+    label.append(color); d.append(label);
+    action(d, 'Save custom role', async () => {
+        await rpc('nx_custom_role_save', { p_server: id, p_role: existing?.id || null, p_name: name.value.trim(), p_color: color.value });
+        await refresh(true); if (ownsCurrentServer(id)) await openCustomRoles(id);
+    });
+    if (existing) {
+        const del = action(d, 'Delete role', async () => {
+            if (!confirm('Delete this custom role from everyone in this server?')) return;
+            await rpc('nx_custom_role_delete', { p_server: id, p_role: existing.id });
+            await refresh(true); if (ownsCurrentServer(id)) await openCustomRoles(id);
+        });
+        del.classList.add('danger');
+    }
+    action(d, 'Back to roles', () => openCustomRoles(id));
+}
+async function openCustomRoleAssignment(id, member) {
+    if (!ownsCurrentServer(id)) return;
+    const d = modal('Custom roles · ' + (member.profiles?.username || 'Member'));
+    const panel = el('div', 'nx-role-panel'); d.append(el('p', 'muted', 'Select all roles that apply to this member. This does not change their moderation permissions.'), panel);
+    action(d, 'Back to members', openMembers);
+    panel.append(el('p', 'muted', 'Loading roles…'));
+    const data = await getCustomRoles(id);
+    if (!ownsCurrentServer(id) || !panel.isConnected) return;
+    panel.replaceChildren();
+    if (data.error) { panel.append(el('p', 'error', 'Roles unavailable: ' + data.error)); return; }
+    if (!data.roles.length) {
+        panel.append(el('p', 'muted', 'Create your first custom role before assigning it.'));
+        action(panel, 'Manage custom roles', () => openCustomRoles(id)); return;
+    }
+    const selected = new Set(data.assignments.filter(a => a.user_id === member.user_id).map(a => a.role_id));
+    const checks = [];
+    for (const r of data.roles) {
+        const label = el('label', 'nx-role-option'), input = el('input');
+        input.type = 'checkbox'; input.checked = selected.has(r.id); input.value = r.id;
+        label.append(input, roleChip(r)); panel.append(label); checks.push(input);
+    }
+    action(panel, 'Save custom roles', async () => {
+        await rpc('nx_custom_roles_assign', { p_server: id, p_user: member.user_id, p_roles: checks.filter(c => c.checked).map(c => c.value) });
+        await refresh(true); if (ownsCurrentServer(id)) openMembers();
+    });
 }
 async function openServerBans(id) {
     if (server !== id || role() !== 'owner') return;
@@ -1217,6 +1328,27 @@ function updateIdentity() {
     $('meName').textContent = me.username;
     $('meRole').textContent = presenceLabel(me.presence) + (view === 'server' ? ' · ' + (role() || 'Member') : '');
 }
+// Membership milestones use completed calendar months, not approximate 30-day periods.
+function membershipMilestone(createdAt, now = new Date()) {
+    if (!createdAt) return null;
+    const joined = new Date(createdAt);
+    if (!Number.isFinite(joined.getTime()) || joined > now) return null;
+    let months = (now.getUTCFullYear() - joined.getUTCFullYear()) * 12 + now.getUTCMonth() - joined.getUTCMonth();
+    const anniversary = new Date(joined);
+    anniversary.setUTCDate(1);
+    anniversary.setUTCMonth(anniversary.getUTCMonth() + months);
+    const lastDay = new Date(Date.UTC(anniversary.getUTCFullYear(), anniversary.getUTCMonth() + 1, 0)).getUTCDate();
+    anniversary.setUTCDate(Math.min(joined.getUTCDate(), lastDay));
+    if (anniversary > now) months--;
+    const tiers = [
+        [24, 'Veteran', '2 years', 'veteran', '✦'],
+        [12, 'Anniversary', '1 year', 'anniversary', '✷'],
+        [6, 'Dedicated', '6 months', 'dedicated', '◆'],
+        [3, 'Regular', '3 months', 'regular', '✧'],
+        [1, 'Established', '1 month', 'established', '✦']
+    ];
+    return tiers.find(t => months >= t[0]) || [0, 'New member', 'Joined less than a month ago', 'new', '✦'];
+}
 function badgeStrip(p, serverRole) {
     const d = el('div', 'badge-strip');
     if (p.id === PLATFORM_OWNER)
@@ -1228,12 +1360,20 @@ function badgeStrip(p, serverRole) {
     if (p.avatar_data)
         d.append(el('span', 'profile-badge green', '● Custom avatar'));
     d.append(el('span', 'profile-badge', '✦ Nexus member'));
+    const tier = membershipMilestone(p.created_at);
+    if (tier) {
+        const badge = el('span', 'profile-badge nx-tenure nx-tenure-' + tier[3], tier[4] + ' ' + tier[1] + ' · ' + tier[2]);
+        badge.title = 'Membership milestone: ' + tier[2];
+        d.append(badge);
+    }
     return d;
 }
 function profileCard(p, serverRole) {
     const card = el('div', 'profile-hero'), banner = el('div', 'profile-banner'), body = el('div', 'profile-content');
     banner.style.background = 'linear-gradient(125deg,' + (p.accent || '#7469ed') + ',#222638)';
     body.append(avatarNode(p, true), el('h2', '', p.username || 'Member'), badgeStrip(p, serverRole), el('p', 'muted', p.id === user?.id ? presenceLabel(p.presence) : p.presence === 'invisible' ? 'Status hidden' : presenceLabel(p.presence)));
+    const custom = serverRole ? customRolesFor(p.id) : [];
+    if (custom.length) body.append(el('p', 'muted', 'SERVER ROLES'), roleChips(custom));
     if (p.status_text && (p.id === user?.id || p.presence !== 'invisible'))
         body.append(el('p', '', p.status_text));
     body.append(el('p', 'muted', 'ABOUT ME'), el('p', '', p.bio || 'No bio yet.'));
@@ -1669,7 +1809,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.4 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.5 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await unwrap(db.auth.signOut());

@@ -2406,3 +2406,23 @@ dialog { border-radius:14px; padding:20px; box-shadow:0 24px 80px #0005; }
 .dm-header { margin:0 18px 14px; padding:18px; border-radius:12px; background:var(--panel); border:1px solid var(--line); }
 .dm-header .avatar { width:48px; height:48px; margin-bottom:10px; }
 @media(max-width:1000px) { .nx-message-day { margin-inline:10px; } .dm-header { margin-inline:10px; } }
+
+/* Membership milestones and owner-managed server role labels */
+.nx-tenure { background:#313b4c; color:#dce9fc; }
+.nx-tenure-new { background:#24443d; color:#a9f0d4; }
+.nx-tenure-established { background:#33455c; color:#d1e6ff; }
+.nx-tenure-regular { background:#41335b; color:#e6d6ff; }
+.nx-tenure-dedicated { background:#164b4f; color:#b4f5f6; }
+.nx-tenure-anniversary { background:#5b4022; color:#ffe0a3; }
+.nx-tenure-veteran { background:#533653; color:#ffd3fa; }
+html[data-theme=light] .profile-badge.nx-tenure { background:#e7e2fb; color:#453178; border-color:#c8bde9; }
+.nx-role-chips { display:flex; flex-wrap:wrap; gap:5px; margin:5px 0; min-width:0; }
+.nx-role-chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:6px; padding:4px 7px; font-size:11px; line-height:1.3; max-width:100%; overflow-wrap:anywhere; }
+.nx-role-dot { width:10px; height:10px; border-radius:50%; flex:none; border:1px solid #9997; }
+.nx-role-panel { display:grid; gap:9px; margin-top:12px; min-width:0; }
+.nx-role-card { display:flex; align-items:center; flex-wrap:wrap; gap:10px; border:1px solid var(--line); border-radius:8px; padding:10px; }
+.nx-role-card button { margin-left:auto; }
+.nx-role-color { display:block; height:45px; max-width:100%; padding:4px; }
+.nx-role-option { display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--line); border-radius:8px; }
+.nx-role-option input { width:auto; flex:none; accent-color:var(--accent); }
+.nx-member-label .nx-role-chips { margin-bottom:0; }
