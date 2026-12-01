@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Nexus \u2014 Friends & Communities",
+  "short_name": "Nexus",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#151922",
+  "theme_color": "#151922",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
