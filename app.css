@@ -2426,3 +2426,22 @@ html[data-theme=light] .profile-badge.nx-tenure { background:#e7e2fb; color:#453
 .nx-role-option { display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--line); border-radius:8px; }
 .nx-role-option input { width:auto; flex:none; accent-color:var(--accent); }
 .nx-member-label .nx-role-chips { margin-bottom:0; }
+
+/* Compact profile emblems and award controls */
+.nx-badge-panel { margin: 9px 0 13px; min-width: 0; }
+.nx-emblem-strip { align-items:center; gap: 5px; margin:0; }
+.nx-emblem-strip .nx-emblem { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; padding:3px; margin:0; width:39px; height:39px; min-height:0; background:transparent; border:1px solid transparent; border-radius:9px; box-shadow:none; }
+.nx-emblem-strip .nx-emblem svg { width:31px; height:31px; flex:none; filter:drop-shadow(0 2px 2px #0004); }
+.nx-emblem-strip .nx-emblem:hover,.nx-emblem-strip .nx-emblem[aria-pressed=true] { border-color:var(--line); background:color-mix(in srgb,var(--text) 8%,transparent); }
+.nx-emblem-strip .nx-emblem:focus-visible { outline:2px solid #a89dff; outline-offset:1px; }
+.nx-badge-details { padding:9px 11px; border:1px solid var(--line); border-radius:9px; margin-top:5px; font-size:12px; overflow-wrap:anywhere; }
+.nx-badge-details:not([hidden]) { display:grid; gap:3px; }
+.nx-badge-details span { color:var(--muted); }
+.nx-badge-status { display:block; margin-top:5px; color:var(--muted); font-size:12px; }
+.nx-badge-status[hidden] { display:none; }
+.nx-award-panel { display:grid; gap:8px; }
+.nx-award-panel .nx-award-row { display:grid; grid-template-columns:36px minmax(0,1fr) 22px; align-items:center; gap:10px; padding:10px; margin:0; border:1px solid var(--line); border-radius:10px; cursor:pointer; }
+.nx-award-row svg { width:34px; height:34px; }
+.nx-award-row div { display:grid; gap:3px; }
+.nx-award-row input[type=checkbox] { width:18px; height:18px; min-height:0; margin:0; accent-color:var(--accent); }
+@media(max-width:480px){ .nx-emblem-strip .nx-emblem { width:40px;height:40px; } }

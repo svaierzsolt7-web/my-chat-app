@@ -1144,6 +1144,7 @@ function openPlatformUsers(initial = '') {
                 card.append(el('strong', '', row.username), el('small', 'muted', row.id), el('p', 'muted', row.banned ? 'Banned: ' + row.reason : 'Active account'));
                 if (row.id !== user.id) action(card, row.banned ? 'Restore account' : 'Ban from Nexus', () => openPlatformBan(row));
                 else card.append(el('small', 'muted', 'CEO · Protected account'));
+                action(card, 'Manage badges', () => openBadgeAwards(row));
                 result.append(card);
             }
             if (offset > 0) result.append(btn('Previous', () => { offset = Math.max(0, offset - 40); load(); }));
@@ -1328,45 +1329,121 @@ function updateIdentity() {
     $('meName').textContent = me.username;
     $('meRole').textContent = presenceLabel(me.presence) + (view === 'server' ? ' · ' + (role() || 'Member') : '');
 }
-// Membership milestones use completed calendar months, not approximate 30-day periods.
-function membershipMilestone(createdAt, now = new Date()) {
-    if (!createdAt) return null;
-    const joined = new Date(createdAt);
-    if (!Number.isFinite(joined.getTime()) || joined > now) return null;
-    let months = (now.getUTCFullYear() - joined.getUTCFullYear()) * 12 + now.getUTCMonth() - joined.getUTCMonth();
-    const anniversary = new Date(joined);
-    anniversary.setUTCDate(1);
-    anniversary.setUTCMonth(anniversary.getUTCMonth() + months);
-    const lastDay = new Date(Date.UTC(anniversary.getUTCFullYear(), anniversary.getUTCMonth() + 1, 0)).getUTCDate();
-    anniversary.setUTCDate(Math.min(joined.getUTCDate(), lastDay));
-    if (anniversary > now) months--;
-    const tiers = [
-        [24, 'Veteran', '2 years', 'veteran', '✦'],
-        [12, 'Anniversary', '1 year', 'anniversary', '✷'],
-        [6, 'Dedicated', '6 months', 'dedicated', '◆'],
-        [3, 'Regular', '3 months', 'regular', '✧'],
-        [1, 'Established', '1 month', 'established', '✦']
-    ];
-    return tiers.find(t => months >= t[0]) || [0, 'New member', 'Joined less than a month ago', 'new', '✦'];
+// Platform badges: the server verifies every award; icons never grant privileges.
+const badgeDesigns = {
+    founder: ['#ffe5a1','#a86a21','M5 8l4 4 3-7 3 7 4-4-2 10H7z','M8 21h8'],
+    launch: ['#d7c7ff','#7351c6','M12 3l2.8 5.2 5.7 1-4 4.1.9 5.7L12 16.4 6.6 19l.9-5.7-4-4.1 5.7-1z','M12 8v5m-2-2h4'],
+    staff: ['#ffd0e0','#a93b73','M12 3l8 4v6c0 4-5 7-8 9-3-2-8-5-8-9V7z','m8 12 3 3 5-6'],
+    developer: ['#98e8ff','#236cae','M4 5h16v14H4z','m9 9-3 3 3 3m6-6 3 3-3 3m-2-7-2 10'],
+    bug_hunter: ['#baf4ad','#367b47','M8 9h8v7a4 4 0 0 1-8 0z M9 9V7a3 3 0 0 1 6 0v2','m5 7 3 3m11-3-3 3M4 13h4m8 0h4m-15 6 3-3m11 3-3-3M12 10v7'],
+    early_supporter: ['#ffd5b2','#b25841','M12 20S3 14 3 8a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 6-9 12-9 12z','m8 12 3 3 5-6'],
+    member: ['#bfccff','#435ba9','M12 3l8 5v8l-8 5-8-5V8z','m8 12 3 3 5-6'],
+    new: ['#adf6e1','#237e68','M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z','M12 8v8m-4-4h8'],
+    established: ['#b9e0ff','#386fbc','M12 3l8 4v6c0 4-5 7-8 9-3-2-8-5-8-9V7z','M12 8v8m-3-5h6'],
+    regular: ['#dac4ff','#7351c6','M12 3l2.8 5.2 5.7 1-4 4.1.9 5.7L12 16.4 6.6 19l.9-5.7-4-4.1 5.7-1z','M12 8v7m-3-3h6'],
+    dedicated: ['#a5f9ec','#258f91','M7 4h10l5 7-10 10L2 11z','M2 11h20M7 4l5 17 5-17'],
+    anniversary: ['#ffe8a1','#b37928','M7 4h10v7a5 5 0 0 1-10 0z M7 6H3v3a5 5 0 0 0 4 5m10-8h4v3a5 5 0 0 1-4 5','M12 16v4m-5 0h10'],
+    veteran: ['#ffc7ed','#9a428d','M12 2l3 4 5 1 1 5-3 4-1 5-5-2-5 2-1-5-3-4 1-5 5-1z','m8 11 3 3 5-6'],
+    server_owner: ['#ffe2a1','#a77a35','M5 8l4 4 3-7 3 7 4-4-2 10H7z','M8 21h8'],
+    server_admin: ['#c3d9ff','#416cbe','M12 3l8 4v6c0 4-5 7-8 9-3-2-8-5-8-9V7z','M12 8v8m-4-4h8'],
+    custom_avatar: ['#b9f6d0','#388759','M4 4h16v16H4z','m5 17 5-5 3 3 2-2 4 4M15 8h.1']
+};
+const optionalBadges = [
+    {code:'staff',title:'Platform staff',description:'Recognised member of the Nexus team.'},
+    {code:'developer',title:'Developer',description:'Contributed to Nexus development.'},
+    {code:'bug_hunter',title:'Bug hunter',description:'Recognised for finding or reporting bugs.'},
+    {code:'early_supporter',title:'Early supporter',description:'Recognised for supporting the early community.'}
+];
+let badgeSequence = 0;
+const badgeRequests = new Map();
+function badgeArt(code) {
+    const [light,dark,shape,detail] = badgeDesigns[code] || badgeDesigns.member;
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 32 32');
+    svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('focusable','false');
+    const node=(name,attrs,parent=svg)=>{const e=document.createElementNS(ns,name);for(const [key,value] of Object.entries(attrs))e.setAttribute(key,value);parent.append(e);return e;};
+    const id='nx-badge-gradient-'+(++badgeSequence);
+    const defs=node('defs',{}), gradient=node('linearGradient',{id,x1:'0%',y1:'0%',x2:'100%',y2:'100%'},defs);
+    node('stop',{offset:'0%','stop-color':light},gradient);
+    node('stop',{offset:'100%','stop-color':dark},gradient);
+    node('path',{d:'M16 1.5 28 8.2 30 16 26 25 16 30.5 6 25 2 16 4 8.2Z',fill:dark,stroke:light,'stroke-width':'1.2'});
+    node('path',{d:'M16 4 26 10 27.5 16 24 23 16 27.5 8 23 4.5 16 6 10Z',fill:'url(#'+id+')',opacity:'.94'});
+    const g=node('g',{transform:'translate(5.2 5.2) scale(.9)','stroke-linecap':'round','stroke-linejoin':'round'});
+    node('path',{d:shape,fill:'#17223a','fill-opacity':'.88',stroke:'#17223a','stroke-width':'1.1'},g);
+    node('path',{d:detail,fill:'none',stroke:light,'stroke-width':'1.7'},g);
+    return svg;
+}
+function badgeButton(b, showDetails) {
+    const button=el('button','nx-emblem nx-emblem-'+b.code);
+    button.type='button';button.title=b.title;button.setAttribute('aria-label',b.title);button.setAttribute('aria-pressed','false');
+    button.append(badgeArt(b.code));
+    button.onclick=()=>showDetails(b,button);
+    return button;
+}
+// Coalesce repeated profile previews while the request is running. No persistent award cache.
+function fetchBadges(id) {
+    const key=String(epoch)+':'+user?.id+':'+id;
+    if (badgeRequests.has(key)) return badgeRequests.get(key);
+    const request=rpc('nx_badges_get',{p_user:id}).then(rows=>{
+        if(!Array.isArray(rows))throw Error('Invalid badge response');return rows;
+    });
+    badgeRequests.set(key,request);
+    request.finally(()=>{if(badgeRequests.get(key)===request)badgeRequests.delete(key);}).catch(()=>{});
+    return request;
 }
 function badgeStrip(p, serverRole) {
-    const d = el('div', 'badge-strip');
-    if (p.id === PLATFORM_OWNER)
-        d.append(el('span', 'profile-badge gold', '◆ Nexus CEO / Founder'));
-    if (serverRole === 'owner')
-        d.append(el('span', 'profile-badge gold', '♛ Server owner'));
-    if (serverRole === 'admin')
-        d.append(el('span', 'profile-badge blue', '⬟ Server admin'));
-    if (p.avatar_data)
-        d.append(el('span', 'profile-badge green', '● Custom avatar'));
-    d.append(el('span', 'profile-badge', '✦ Nexus member'));
-    const tier = membershipMilestone(p.created_at);
-    if (tier) {
-        const badge = el('span', 'profile-badge nx-tenure nx-tenure-' + tier[3], tier[4] + ' ' + tier[1] + ' · ' + tier[2]);
-        badge.title = 'Membership milestone: ' + tier[2];
-        d.append(badge);
-    }
-    return d;
+    const wrap=el('div','nx-badge-panel'), strip=el('div','badge-strip nx-emblem-strip'), details=el('div','nx-badge-details');
+    details.setAttribute('aria-live','polite');details.hidden=true;
+    wrap.append(strip,details);
+    const show=(badge,button)=>{
+        const wasSelected=button.getAttribute('aria-pressed')==='true';
+        for(const item of strip.children)item.setAttribute('aria-pressed','false');
+        details.hidden=wasSelected;
+        if(!wasSelected){button.setAttribute('aria-pressed','true');details.replaceChildren(el('strong','',badge.title),el('span','',badge.description));}
+    };
+    const context=[];
+    if(serverRole==='owner')context.push({code:'server_owner',title:'Server owner',description:'Owns this server.'});
+    if(serverRole==='admin')context.push({code:'server_admin',title:'Server administrator',description:'Has administrator permissions in this server.'});
+    if(p.avatar_data)context.push({code:'custom_avatar',title:'Custom avatar',description:'Uses a personalised profile picture.'});
+    const status=el('small','nx-badge-status','Loading badges…');wrap.append(status);
+    const paint=rows=>{
+        strip.replaceChildren();details.hidden=true;
+        for(const badge of [...rows,...context]){
+            const b=badgeButton(badge,show);if(['new','established','regular','dedicated','anniversary','veteran'].includes(badge.code))b.classList.add('nx-tenure');strip.append(b);
+        }
+    };
+    paint([]);
+    const load=async()=>{
+        status.hidden=false;status.textContent='Loading badges…';
+        const token=epoch, viewer=user?.id;
+        try{const rows=await fetchBadges(p.id);if(token!==epoch||viewer!==user?.id||!wrap.isConnected)return;paint(rows);status.hidden=true;}
+        catch(e){if(token!==epoch||viewer!==user?.id||!wrap.isConnected)return;status.replaceChildren(document.createTextNode('Badges unavailable. '),btn('Retry',load,'ghost'));}
+    };
+    load();return wrap;
+}
+async function openBadgeAwards(row) {
+    if(!isPlatform())return;
+    const d=modal('Badges · '+row.username), panel=el('div','nx-award-panel');
+    d.append(el('p','muted','Recognise contributors with optional platform badges. Badges are cosmetic and never grant staff or server permissions.'),panel);
+    panel.append(el('p','muted','Loading awards…'));
+    try{
+        const rows=await fetchBadges(row.id);if(!panel.isConnected)return;
+        panel.replaceChildren();
+        const selected=new Set(rows.filter(b=>b.manual).map(b=>b.code));
+        const inputs=optionalBadges.map(b=>{
+            const label=el('label','nx-award-row'), input=el('input');input.type='checkbox';input.checked=selected.has(b.code);
+            const art=badgeArt(b.code), info=el('div');info.append(el('strong','',b.title),el('small','muted',b.description));label.append(art,info,input);panel.append(label);return [b.code,input];
+        });
+        const reason=field(panel,'Reason for award changes','',200);
+        action(panel,'Save badges',async()=>{
+            if(reason.value.trim().length<3)throw Error('Enter a reason for the badge changes.');
+            await rpc('nx_badges_set',{p_user:row.id,p_codes:inputs.filter(([,input])=>input.checked).map(([code])=>code),p_reason:reason.value.trim()});
+            notice('Platform badges updated.');openBadgeAwards(row);
+        });
+        action(panel,'Back to accounts',()=>openPlatformUsers(row.id));
+    }catch(e){if(panel.isConnected){panel.replaceChildren(el('p','muted','Unable to load platform badges. Check that the V10.6 database update is installed.'));dialogError(e);action(panel,'Retry',()=>openBadgeAwards(row));}}
 }
 function profileCard(p, serverRole) {
     const card = el('div', 'profile-hero'), banner = el('div', 'profile-banner'), body = el('div', 'profile-content');
@@ -1410,6 +1487,7 @@ function openProfile(p, serverRole) {
     d.append(profileCard(p, serverRole));
     if (p.id === user.id) {
         action(d, 'Edit profile', openAccount);
+        if (isPlatform()) action(d, 'Manage badges', () => openBadgeAwards({id:p.id,username:p.username}));
         return;
     }
     const f = friends.find(x => otherId(x) === p.id);
@@ -1428,7 +1506,10 @@ function openProfile(p, serverRole) {
     else
         d.append(el('p', 'muted', 'Friend request pending.'));
     action(d, 'Report user', () => openUserReport(p));
-    if (isPlatform()) action(d, 'Manage platform account', () => openPlatformUsers(p.id));
+    if (isPlatform()) {
+        action(d, 'Manage platform account', () => openPlatformUsers(p.id));
+        action(d, 'Manage badges', () => openBadgeAwards({id:p.id,username:p.username}));
+    }
 }
 function drawFriendsSidebar(b) {
     $('sideTitle').textContent = 'Messages';
@@ -1809,7 +1890,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.5 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.6 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await unwrap(db.auth.signOut());
