@@ -1,24 +1,148 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#171923"><title>Email verification • Nexus</title>
-<style> *{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 20% 0%,#34305b,#171923 65%);color:#f2f3f7;font:16px/1.5 system-ui,sans-serif}.card{width:min(100%,440px);padding:32px;background:#232735;border:1px solid #3c4255;border-radius:22px;text-align:center;box-shadow:0 24px 80px #0005}.brand{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:750;letter-spacing:.04em}.logo{background:#7462e7;color:white;border-radius:12px;width:38px;height:38px;display:grid;place-items:center;font-size:23px}.state{margin:32px auto 20px;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:#3a375e;color:#c8bfff;font-size:42px;font-weight:700}.state[data-state=success]{background:#193f36;color:#8ce5ba}.state[data-state=error]{background:#50303a;color:#ffb2bc}h1{font-size:26px;line-height:1.2;margin:0 0 14px}p{color:#bdc3d5;margin:0 0 24px;overflow-wrap:anywhere}a{display:block;text-decoration:none;color:white;background:#6955d8;padding:13px;border-radius:10px;font-weight:650}a:focus-visible{outline:3px solid white;outline-offset:3px}.foot{font-size:12px;margin:24px 0 0;color:#a7afc2}</style></head>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#171923">
+  <title>Email verification • Nexus</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 20% 0%,#34305b,#171923 65%);
+  color: #f2f3f7;
+  font: 16px/1.5 system-ui,sans-serif;
+}
+.card {
+  width: min(100%,440px);
+  padding: 32px;
+  background: #232735;
+  border: 1px solid #3c4255;
+  border-radius: 22px;
+  text-align: center;
+  box-shadow: 0 24px 80px #0005;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 750;
+  letter-spacing: .04em;
+}
+.logo {
+  background: #7462e7;
+  color: white;
+  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+}
+.state {
+  margin: 32px auto 20px;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #3a375e;
+  color: #c8bfff;
+  font-size: 42px;
+  font-weight: 700;
+}
+.state[data-state=success] {
+  background: #193f36;
+  color: #8ce5ba;
+}
+.state[data-state=error] {
+  background: #50303a;
+  color: #ffb2bc;
+}
+h1 {
+  font-size: 26px;
+  line-height: 1.2;
+  margin: 0 0 14px;
+}
+p {
+  color: #bdc3d5;
+  margin: 0 0 24px;
+  overflow-wrap: anywhere;
+}
+a {
+  display: block;
+  text-decoration: none;
+  color: white;
+  background: #6955d8;
+  padding: 13px;
+  border-radius: 10px;
+  font-weight: 650;
+}
+a:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.foot {
+  font-size: 12px;
+  margin: 24px 0 0;
+  color: #a7afc2;
+}
+</style>
+</head>
 <body><main class="card"><div class="brand"><span class="logo" aria-hidden="true">N</span>NEXUS</div><div id="symbol" class="state" aria-hidden="true">…</div><section aria-live="polite" aria-atomic="true"><h1 id="heading">Checking your verification</h1><p id="detail">Connecting securely to Nexus authentication.</p></section><a href="./index.html">Return to Nexus</a><p class="foot">Nexus • Account security</p><noscript><p>Enable JavaScript or return to Nexus to sign in.</p></noscript></main>
 <script>
-(async()=>{
- const show=(state,heading,detail)=>{const icon=document.getElementById('symbol');icon.dataset.state=state;icon.textContent=state==='success'?'✓':state==='error'?'!':'…';document.getElementById('heading').textContent=heading;document.getElementById('detail').textContent=detail;};
- const query=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1));
- const error=fragment.get('error_code')||query.get('error_code')||fragment.get('error')||query.get('error');
- const token=fragment.get('access_token');const type=fragment.get('type');
- // Remove credentials from address bar/history before doing anything else. No tokens are persisted.
- history.replaceState(null,'',location.pathname);
- if(error){show('error','Verification link unavailable','This link may have expired or already been used. Try signing in, or request a new verification email on the Nexus login page.');return;}
- if(!token||type!=='signup'){show('error','No signup confirmation found','Open the link in your Nexus verification email. If you have already verified your address, you can sign in normally.');return;}
- const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);
- try{
-  const response=await fetch('https://ihtitouawwcobnsmhcso.supabase.co/auth/v1/user',{headers:{apikey:"sb_publishable_hvDH3_s-ccg6xcnPFtAqfA_s2lL1nm0",Authorization:'Bearer '+token},cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
-  if(!response.ok){show('error','Could not confirm verification','Your link may have expired or already been used. Try signing in to Nexus, or request a new email.');return;}
-  const user=await response.json();
-  if(!user.id||!user.email_confirmed_at){show('error','Email not confirmed','Please request a new verification email from Nexus.');return;}
-  show('success','Email verified!','Your email address has been confirmed. You can now return to Nexus and log in with your email and password.');
- }catch{show('error','Unable to check verification','Nexus could not reach the authentication service. Your email may already be verified. Return to Nexus and try signing in.');}finally{clearTimeout(timeout);}
+(async () => {
+    const show = (state, heading, detail) => {
+        const icon = document.getElementById('symbol');
+        icon.dataset.state = state;
+        icon.textContent = state === 'success' ? '✓' : state === 'error' ? '!' : '…';
+        document.getElementById('heading').textContent = heading;
+        document.getElementById('detail').textContent = detail;
+    };
+    const query = new URLSearchParams(location.search), fragment = new URLSearchParams(location.hash.slice(1));
+    const error = fragment.get('error_code') || query.get('error_code') || fragment.get('error') || query.get('error');
+    const token = fragment.get('access_token');
+    const type = fragment.get('type');
+    // Remove credentials from address bar/history before doing anything else. No tokens are persisted.
+    history.replaceState(null, '', location.pathname);
+    if (error) {
+        show('error', 'Verification link unavailable', 'This link may have expired or already been used. Try signing in, or request a new verification email on the Nexus login page.');
+        return;
+    }
+    if (!token || type !== 'signup') {
+        show('error', 'No signup confirmation found', 'Open the link in your Nexus verification email. If you have already verified your address, you can sign in normally.');
+        return;
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+        const response = await fetch('https://ihtitouawwcobnsmhcso.supabase.co/auth/v1/user', { headers: { apikey: "sb_publishable_hvDH3_s-ccg6xcnPFtAqfA_s2lL1nm0", Authorization: 'Bearer ' + token }, cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal });
+        if (!response.ok) {
+            show('error', 'Could not confirm verification', 'Your link may have expired or already been used. Try signing in to Nexus, or request a new email.');
+            return;
+        }
+        const user = await response.json();
+        if (!user.id || !user.email_confirmed_at) {
+            show('error', 'Email not confirmed', 'Please request a new verification email from Nexus.');
+            return;
+        }
+        show('success', 'Email verified!', 'Your email address has been confirmed. You can now return to Nexus and log in with your email and password.');
+    }
+    catch {
+        show('error', 'Unable to check verification', 'Nexus could not reach the authentication service. Your email may already be verified. Return to Nexus and try signing in.');
+    }
+    finally {
+        clearTimeout(timeout);
+    }
 })();
-</script></body></html>
+</script></body>
+</html>
