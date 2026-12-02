@@ -55,7 +55,7 @@ function roleChip(r) {
     const chip = el('span', 'nx-role-chip'), dot = el('span', 'nx-role-dot');
     dot.style.backgroundColor = /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#808080';
     chip.append(dot, el('span', '', r.name));
-    chip.title = 'Server role: ' + r.name + ' (display only)';
+    chip.title = 'Server role: ' + r.name;
     return chip;
 }
 function roleChips(rows) {
@@ -290,7 +290,7 @@ function showChatActivity(dm,id,data,latest) {
     $('nxPins').hidden=false;
     const names=data?.typing||[];
     const t=$('nxTyping');
-    t.textContent=!data?'Message extras unavailable — check the V10.8 SQL update.':names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
+    t.textContent=!data?'Message extras unavailable — check the V10.9 SQL update.':names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
     t.hidden=!t.textContent;
     $('nxPins').disabled=!data;
     if (latest) { if (!chatRead || chatRead.dm!==dm || chatRead.id!==id || chatRead.message!==latest.id) chatRead={dm,id,message:latest.id,done:false}; }
@@ -490,9 +490,9 @@ async function openForwardText(row,dm,scope) {
     });
     async function load(){const n=++seq;choices.replaceChildren();send.disabled=true;details.textContent='Loading destinations…';try{
         if(dest.value==='dm'){for(const f of friends.filter(x=>x.state==='accepted'))option(choices,f.id,friendProfile(f).username);}
-        else{const sid=dest.value,role=memberships.find(m=>m.server_id===sid)?.role;const rows=await unwrap(db.from('nx_channels').select('id,name,kind,archived').eq('server_id',sid).order('position'));
+        else{const sid=dest.value,baseRole=memberships.find(m=>m.server_id===sid)?.role;const [rows,roles]=await Promise.all([unwrap(db.from('nx_channels').select('id,name,kind,archived,nx_read_only,nx_post_roles').eq('server_id',sid).order('position')),getCustomRoles(sid)]);const assigned=roles.assignments.filter(a=>a.user_id===user.id).map(a=>a.role_id);
             if(n!==seq||token!==epoch||!choices.isConnected)return;
-            for(const c of rows.filter(x=>!x.archived&&(x.kind==='text'||(x.kind==='rules'&&['owner','admin'].includes(role)))))option(choices,c.id,'# '+c.name);}
+            for(const c of rows.filter(x=>nxCanPostFor(x,baseRole,assigned)))option(choices,c.id,'# '+c.name);}
         if(n===seq){details.textContent=choices.options.length?'':'No writable conversations.';send.disabled=!choices.value;}
     }catch(e){if(n===seq)details.textContent=e.message;}}
     dest.onchange=load;await load();
@@ -747,14 +747,20 @@ async function loadServer(force) {
         return;
     await nxApplyPresence(p.map(x => x.profiles).filter(Boolean), token);
     if (token !== epoch || view !== 'server' || id !== server) return;
+    const previousCanPost = canPost(selectedChannel());
     channels = c;
     customRoleState = custom;
     people = p.map(person => ({ ...person, customRoles: customRolesFor(person.user_id) }));
     const old = channel;
     if (!channels.some(x => x.id === channel))
         channel = (channels.find(x => x.name === 'general' && !x.archived) || channels.find(x => !x.archived))?.id || null;
+    if (old && old !== channel) {
+        leaveVoice(); clearPendingUpload(); clearReply(); clearMentionDraft(); $('message').value = '';
+        if ($('dialog').open) $('dialog').close();
+        notice('The previous channel is no longer available.');
+    }
     drawSidebar();
-    if (force || old !== channel)
+    if (force || old !== channel || previousCanPost !== canPost(selectedChannel()))
         await activateChannel(channel);
     else if (selectedChannel()?.kind !== 'voice')
         await loadMessages(false);
@@ -796,6 +802,11 @@ function drawSidebar() {
                 cb.classList.add(c.kind === 'voice' ? 'voice-channel-nav' : 'rules-channel-nav');
                 cb.title = (c.kind === 'voice' ? 'Voice channel: ' : 'Rules channel: ') + c.name;
                 cb.setAttribute('aria-label', cb.title);
+            }
+            if (c.nx_private || c.nx_read_only) {
+                const badge = el('span', 'nx-channel-access-mark', c.nx_private ? '🔒' : '◈');
+                badge.title = c.nx_private ? 'Role-restricted channel' : 'Restricted posting';
+                badge.setAttribute('aria-label', badge.title); cb.append(badge);
             }
             chatCounter(cb,chatKey(false,c.id));
             row.append(cb);
@@ -1008,8 +1019,13 @@ function bindPlatformReports() {
             update();
     });
 }
+function nxCanPostFor(c, baseRole, assignedIds) {
+    const staff = ['owner', 'admin'].includes(baseRole);
+    return !!c && !c.archived && c.kind !== 'voice' && (c.kind !== 'rules' || staff) &&
+        (!c.nx_read_only || staff || (c.nx_post_roles || []).some(id => assignedIds.includes(id)));
+}
 function canPost(c) {
-    return !!c && !c.archived && c.kind !== 'voice' && (c.kind !== 'rules' || manager());
+    return nxCanPostFor(c, role(), customRolesFor(user?.id).map(r => r.id));
 }
 async function activateChannel(id) {
     if (view !== 'server')
@@ -1037,7 +1053,7 @@ async function activateChannel(id) {
     $('nxMention').disabled = !allowed;
     $('sendBtn').disabled = !allowed;
     $('attachBtn').disabled = !allowed;
-    $('message').placeholder = allowed ? 'Message #' + c.name : c?.kind === 'rules' ? 'Only staff can post rules' : 'Channel unavailable';
+    $('message').placeholder = allowed ? 'Message #' + c.name : c?.kind === 'rules' ? 'Only staff can post rules' : c?.nx_read_only ? 'Posting restricted to selected roles' : 'Channel unavailable';
     if (!c) {
         $('history').append(el('p', 'muted', 'No available channels.'));
         return;
@@ -1081,6 +1097,8 @@ async function loadMessages(force) {
     h.replaceChildren();
     if (selectedChannel()?.kind === 'rules')
         h.append(el('div', 'rules-banner', 'Rules channel · Only server owners and administrators can post.'));
+    if (selectedChannel()?.nx_private) h.append(el('div', 'rules-banner', 'Private channel · Access restricted by server roles. Server owners and administrators can view it.'));
+    if (selectedChannel()?.nx_read_only) h.append(el('div', 'rules-banner', 'Restricted posting · Only staff and selected posting roles can send messages.'));
     if (!rows.length)
         h.append(el('p', 'muted', 'This is the beginning of #' + (selectedChannel()?.name || 'chat') + '. Say hello!'));
     let previousDay = null;
@@ -1237,12 +1255,55 @@ function openChannel(c, initialKind = 'text') {
             arch.disabled = true;
         d.append(el('p', 'settings-note', 'Every server has a permanent general text channel.'));
     }
+    let restricted, readOnly, allowedChecks = [], postChecks = [];
+    const owner = role() === 'owner';
+    if (owner) {
+        const access = el('section', 'nx-channel-access');
+        access.append(el('h3', '', 'Channel permissions'), el('p', 'muted', 'Server owners and built-in administrators can always access these channels. Other members need an assigned role. Existing history becomes visible to anyone granted access.'));
+        restricted = check(access, 'Private channel — selected roles only', !!c?.nx_private);
+        const accessRoles = el('div', 'nx-channel-role-list');
+        const postRoles = el('div', 'nx-channel-role-list');
+        access.append(accessRoles);
+        readOnly = check(access, 'Restrict posting — staff and selected roles only', !!c?.nx_read_only);
+        access.append(postRoles);
+        for (const r of customRoleState.roles) {
+            allowedChecks.push([r.id, check(accessRoles, r.name, (c?.nx_allowed_roles || []).includes(r.id))]);
+            postChecks.push([r.id, check(postRoles, r.name, (c?.nx_post_roles || []).includes(r.id))]);
+        }
+        if (!customRoleState.roles.length) {
+            accessRoles.append(el('p','muted','No custom roles. Only staff will have access.'));
+            postRoles.append(el('p','muted','No custom roles. Only staff can post.'));
+        }
+        function updateAccess() {
+            const general = name.value.trim().toLowerCase() === 'general';
+            restricted.disabled = general;
+            readOnly.disabled = general || kind.value !== 'text';
+            if (restricted.disabled) restricted.checked = false;
+            if (readOnly.disabled) readOnly.checked = false;
+            accessRoles.hidden = !restricted.checked;
+            postRoles.hidden = !readOnly.checked;
+        }
+        const oldKindChange = kind.onchange;
+        kind.onchange = () => { oldKindChange(); updateAccess(); };
+        name.addEventListener('input', updateAccess);
+        restricted.onchange = readOnly.onchange = updateAccess;
+        updateAccess(); d.append(access);
+    } else if (c?.nx_private || c?.nx_read_only) {
+        d.append(el('p','settings-note','Only the server owner can change access or posting permissions.'));
+    }
     action(d, 'Save channel', async () => {
+        if (server !== id || !manager()) throw Error('Server or permissions changed. Reopen settings.');
         const patch = { name: name.value.trim(), category: cat.value.trim(), position: Number(pos.value) || 0 };
-        if (c)
+        if (owner) {
+            if (!ownsCurrentServer(id) || customRoleState.error) throw Error('Role settings unavailable. Reopen the server and check the 10.9 database migration.');
+            const privateFlag = restricted.checked, postFlag = readOnly.checked;
+            if (c && (!!c.nx_private !== privateFlag || !!c.nx_read_only !== postFlag || privateFlag || postFlag) && !confirm('Change channel access? Newly allowed members can see existing history.')) return;
+            await rpc('nx_channel_save_access', {p_server:id,p_channel:c?.id||null,p_name:patch.name,p_category:patch.category,p_position:patch.position,p_kind:kind.value,p_archived:!!arch?.checked,p_private:privateFlag,p_read_only:postFlag,p_allowed:privateFlag?allowedChecks.filter(x=>x[1].checked).map(x=>x[0]):[],p_post:postFlag?postChecks.filter(x=>x[1].checked).map(x=>x[0]):[]});
+        } else if (c) {
             await unwrap(db.from('nx_channels').update({ ...patch, archived: arch.checked }).eq('id', c.id));
-        else
+        } else {
             await unwrap(db.from('nx_channels').insert({ ...patch, server_id: id, kind: kind.value }));
+        }
         $('dialog').close();
         await refresh(true);
     });
@@ -1330,7 +1391,7 @@ function ownsCurrentServer(id) {
 async function openCustomRoles(id) {
     if (!ownsCurrentServer(id)) return;
     const d = modal('Server roles'), panel = el('div', 'nx-role-panel');
-    d.append(el('p', 'muted', 'Create colored roles for this server. Only its owner can create, edit, delete or assign them. Custom roles are labels; the built-in admin role controls moderation permissions.'), panel);
+    d.append(el('p', 'muted', 'Create colored roles for this server. Only its owner can create, edit, delete or assign them. Use custom roles in channel access and posting settings. The built-in admin role still controls moderation permissions.'), panel);
     action(d, 'Back to members', openMembers);
     panel.append(el('p', 'muted', 'Loading roles…'));
     const data = await getCustomRoles(id);
@@ -1369,7 +1430,7 @@ function openCustomRoleEditor(id, existing) {
 async function openCustomRoleAssignment(id, member) {
     if (!ownsCurrentServer(id)) return;
     const d = modal('Custom roles · ' + (member.profiles?.username || 'Member'));
-    const panel = el('div', 'nx-role-panel'); d.append(el('p', 'muted', 'Select all roles that apply to this member. This does not change their moderation permissions.'), panel);
+    const panel = el('div', 'nx-role-panel'); d.append(el('p', 'muted', 'Select all roles that apply to this member. Channel access and posting rights follow the selected roles. Moderation still uses the built-in admin role.'), panel);
     action(d, 'Back to members', openMembers);
     panel.append(el('p', 'muted', 'Loading roles…'));
     const data = await getCustomRoles(id);
@@ -2196,7 +2257,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.8 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.9 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await nxBeforeLogout();
@@ -2677,7 +2738,7 @@ async function voicePoll(v) {
 }
 window.addEventListener('pagehide', leaveVoice);
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100800;
+const NX_BUILD = 100900;
 let nxLastActivity = Date.now(), nxPresenceTimer = null, nxBeatBusy = false, nxLastBeat = 0;
 const nxDeviceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
 let nxPushEnabled = false, nxVersionBusy = false, nxLastMentionCount = null, nxToastTimer = null;
