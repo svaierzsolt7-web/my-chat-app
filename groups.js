@@ -56,10 +56,13 @@ function nxDrawGroup(m) {
     const history=el('div','nx-group-history');history.id='nxGroupHistory';history.setAttribute('aria-live','polite');
     const reply=el('div','nx-group-reply');reply.id='nxGroupReply';reply.hidden=true;
     const composer=el('form','nx-group-composer');const input=el('textarea');input.id='nxGroupInput';input.maxLength=2000;input.placeholder='Message '+g.name;input.setAttribute('aria-label','Group message');input.rows=2;
-    const send=el('button','primary','Send');send.type='submit';send.id='nxGroupSend';nxIconButton(send,'send','Send group message',true);composer.append(input,send);
+    const send=el('button','primary','Send');send.type='submit';send.id='nxGroupSend';nxIconButton(send,'send','Send group message',true);composer.append(nxMButton('Group messaging tools','plus',nxMTools,true),input,send);
     composer.onsubmit=e=>{e.preventDefault();guarded(nxSendGroup);};
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();guarded(nxSendGroup);}};
-    shell.append(top,nav,history,reply,composer,el('small','muted','Private group · Text and replies · Shared history'));
+    const typing=el('div','nx-typing');typing.id='nxGroupTyping';typing.setAttribute('role','status');
+    input.addEventListener('input',()=>{if(Date.now()-nxMGLastTyping>=2000||!input.value.trim()){nxMGLastTyping=Date.now();nxMGTyping(g.id,!!input.value.trim());}});input.addEventListener('blur',()=>nxMGTyping(g.id,false));
+    shell.addEventListener('dragover',e=>{if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();});shell.addEventListener('drop',e=>{if(!e.dataTransfer?.files.length)return;e.preventDefault();if(e.dataTransfer.files.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},e.dataTransfer.files[0]);});input.addEventListener('paste',e=>{const f=e.clipboardData?.files;if(!f?.length)return;e.preventDefault();if(f.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},f[0]);});
+    shell.append(top,nav,history,typing,reply,composer,el('small','muted','Private group · Shared history'));
     m.append(shell); return nxLoadGroup(true);
 }
 async function nxLoadGroup(force=false) {
@@ -76,19 +79,18 @@ async function nxLoadGroup(force=false) {
         const oldTop=history.scrollTop;history.replaceChildren();
         if(!nxGroupRows.length)history.append(el('p','muted','No messages yet. Say hello!'));
         for(const r of nxGroupRows){
-            const row=el('article','nx-group-message');
+            const row=el('article','nx-group-message');row.id='nx-message-'+r.id;
             const head=el('div','nx-group-message-head');head.append(el('strong','',r.username),el('small','muted',new Date(r.created_at).toLocaleString()+(r.edited_at?' · edited':'')),nxIconButton(btn('⋯',()=>nxGroupMenu(r),'ghost'),'more','Group message actions',true));
+            if(r.forwarded)row.append(el('small','nx-forward-label','↪ Forwarded message'));
             if(r.reply_body)row.append(el('small','nx-group-quote',(r.reply_author||'Member')+': '+r.reply_body.slice(0,180)));
-            const text=el('div','nx-group-text');
-            // Render only text and HTTP(S) links; no user-supplied HTML.
-            for(const part of r.body.split(/(https?:\/\/[^\s<>]+)/gi)){
-                if(/^https?:\/\//i.test(part)){const a=el('a','',part);a.href=part;a.target='_blank';a.rel='noopener noreferrer';text.append(a);}else text.append(document.createTextNode(part));
-            }
-            row.append(head,text);history.append(row);
+            const text=nxMFormat(r.body==='[attachment]'?'':r.body,false,'nx-group-text');
+            row.append(head,text);nxMGroupAttachment(row,r,{kind:'group',scope:id});history.append(row);
         }
         nxGroupStamp=stamp;history.scrollTop=before?0:force||nearBottom?history.scrollHeight:oldTop;
     }
     $('nxGroupOlder').disabled=nxGroupRows.length<100;$('nxGroupLatest').disabled=!before;
+    await nxMEnhanceRows(nxGroupRows,'group',id);
+    if(view!=='group'||id!==nxGroupId||token!==epoch||seq!==nxGroupRequest)return;nxMGTyping(id);
     if(!before&&nxGroupRows.length&&!document.hidden)await rpc('nx_group_read',{p_group:id,p_message:nxGroupRows.at(-1).id});
 }
 function nxGroupSetReply(r){
@@ -100,7 +102,7 @@ async function nxSendGroup(){
     const token=epoch;nxGroupBusy=true;const send=$('nxGroupSend');send.disabled=true;
     try{await rpc('nx_group_message',{p_group:id,p_action:'send',p_body:body,p_reply:nxGroupReply?.id||null});
         if(token!==epoch||view!=='group'||id!==nxGroupId||input!==$('nxGroupInput'))return;
-        if(input.value.trim()===body)input.value='';nxGroupSetReply(null);nxGroupBefore=null;await nxLoadGroup(true);
+        if(input.value.trim()===body)input.value='';nxMGTyping(id,false);nxGroupSetReply(null);nxGroupBefore=null;await nxLoadGroup(true);
     }finally{nxGroupBusy=false;send.disabled=false;}
 }
 function nxGroupMenu(r){
@@ -114,6 +116,7 @@ function nxGroupMenu(r){
         action(d,'Report message',()=>{const report=modal('Report group message'),reason=field(report,'Reason','',480);report.append(el('p','muted','Only this selected message and your reason will be sent to platform moderation.'));action(report,'Submit report',async()=>{await rpc('nx_group_report',{p_group:id,p_message:r.id,p_reason:reason.value});$('dialog').close();notice('Report submitted.');});});
         action(d,'Block sender',()=>nxConfirmBlock(r.sender_id,r.username));
     }
+    nxMMenu(d,{kind:'group',scope:id},r);
 }
 async function nxManageGroup(id){
     const g=nxGroups.find(x=>x.id===id&&x.state==='joined');if(!g)throw Error('Group unavailable');

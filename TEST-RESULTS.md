@@ -59,3 +59,20 @@ No live test results are claimed. Keep a database backup and do not use restrict
 - Chromium with actual application scripts and simulated authentication/database: 1440×900, 390×844, 360×740 all passed.
 - Checked compact message menus, quick reaction RPC toggle, reply/cancel, copy, right-click, synthetic touch-hold, media and attachment menu access, DM/group menu and edit-dialog transition, icon mute/deafen using synthetic audio track, no horizontal overflow.
 - Live deployment, physical touchscreen behavior, actual microphone and multi-account calls/database operations not tested. No database migration needed. Not every legacy control or screen has been exhaustively tested.
+
+## 10.9.5 validation (combined messaging)
+- JavaScript syntax: `node --check` for app.js, groups.js, workspace.js, messaging.js — PASS.
+- Browser regression: real application source in Chromium at 1440x900, 390x844 and 360x740, simulated Supabase responses. Quick reactions, reply/copy controls, right-click/long-press, media/attachment dialogs, DM/group menus and voice-control UI: PASS.
+- Focused browser checks at the same three sizes: safe formatting including bold/italic/underline/strike/code, spoiler reveal, URL card, poll creation/vote/unvote, save/list/remove bookmark, thread creation/reply, scheduled message create/cancel, custom emoji insertion/rendering, group file selection and base64 byte reconstruction, group quick reaction, group search, typing display and group forwarding: PASS. No JavaScript page errors or horizontal document overflow in these checks.
+- SQL text inspection, matching `$$` delimiters, transaction boundary and file-size checks: PASS. This is not SQL execution. PostgreSQL server/connected Supabase database unavailable in this test environment.
+- Not live-verified: SQL compile/execute, actual RLS/RPC authorization, multi-account synchronization, scheduling worker execution, attachment report retention, real recording/playback/downloads in groups, group clipboard/drag-drop, old-message bookmark navigation, custom asset upload/delete, full browser/OS compatibility, actual deployment auto-update and closed-app push. The scheduler can be unavailable if pg_cron isn't permitted; the UI explicitly reports this. Full production regression and independent security review are still outstanding.
+
+### Live test checklist
+1. Run both SQL migrations in order. Check the final result row from each. Stop and capture any error; don't upload website files until both succeed.
+2. Confirm normal messages, DMs and groups still send with two accounts. Test a poll from a member and verify another member's votes and author closure. Try to vote on a private channel from a nonmember; it must fail.
+3. Save/open/delete a bookmark; check that it is not visible to another account. Remove a user's role or group membership and verify that bookmarks, thread replies, polls, group search and attachments stop returning restricted content.
+4. Create a thread, send, edit/delete and report a reply. Ensure only authorized conversation participants can read replies; test member vs staff deletion.
+5. Send a group file, GIF and recorded voice message; verify playback/download on another device, quota rejection, membership removal and report evidence access by CEO only. Test group reactions, pins, search, typing and forwarding. Check that blocked users cannot forward to a blocked DM.
+6. As server owner upload a small custom emoji and sticker, try the same as an ordinary member (must fail), send and inspect in a second account. Test deletion.
+7. Open Scheduled messages. If the scheduler is enabled, queue a short text for two minutes in the future, close Nexus, and check delivery from another account. Cancel a second message. Remove posting rights before another queued message is due and check that the message is not delivered. If cron is disabled, do not claim scheduled delivery works; use the dashboard Cron extension setup.
+8. Test existing persistent login, current conversation restoration, voice, server roles and notifications as before.

@@ -46,6 +46,7 @@ function navDecor(b, k, label, full = label) {
 }
 // Shared line icons and compact controls. Keep accessible names on icon-only buttons.
 const NX_UI_PATHS = {
+    chat:'<path d="M3 4h18v13H9l-6 4zM7 9h10m-10 4h6"/>', bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
     reply:'<path d="m9 10-5 5 5 5v-4h4c4 0 6 1 8 4-1-7-4-10-12-10z" transform="translate(0 -3)"/>',
     forward:'<path d="m15 5 6 6-6 6v-4h-4c-4 0-6 2-8 5 0-7 4-11 12-11z"/>',
     react:'<circle cx="11" cy="13" r="8"/><path d="M7.5 14a4 4 0 0 0 7 0M8 10h.01M14 10h.01M19 2v6m-3-3h6"/>',
@@ -91,6 +92,7 @@ function nxIconButton(b,name,label,only=false) {
 }
 function nxActionIcon(label) {
     const s=label.toLowerCase();
+    if(s.includes('bookmark')||s==='saved messages')return 'bookmark';if(s.includes('thread'))return 'chat';if(s.includes('scheduled')||s.includes('schedule'))return 'clock';
     if(s==='reply')return 'reply';if(s.startsWith('forward'))return 'forward';if(s.includes('reaction'))return 'react';
     if(s.startsWith('copy'))return 'copy';if(s.startsWith('edit')||s.startsWith('rename'))return 'edit';
     if(/^(delete|remove|kick)/.test(s))return 'trash';if(/^(pin|unpin)/.test(s))return 'pin';
@@ -135,6 +137,7 @@ let replyDraft = null;
 // Attachments are sent atomically with the message; only metadata is loaded in history.
 const NX_FILE_MAX = 4 * 1024 * 1024;
 const NX_FILE_TYPES = Object.freeze({
+    'image/jpeg':['jpg','jpeg'],'image/png':['png'],'image/webp':['webp'],'image/gif':['gif'],
     'audio/webm': ['webm'], 'audio/ogg': ['ogg','oga','opus'], 'audio/mp4': ['m4a','mp4'],
     'audio/mpeg': ['mp3'], 'audio/wav': ['wav'], 'audio/aac': ['aac'],
     'video/mp4': ['mp4','m4v'], 'video/webm': ['webm'], 'video/quicktime': ['mov'], 'video/ogg': ['ogv','ogg'],
@@ -219,7 +222,8 @@ function nxFileBlob(data) {
 function nxDisplayFile(d,meta,blob) {
     const name=nxFileName(meta.name,meta.mime);
     d.replaceChildren(el('h3','nx-file-name',name),el('p','muted',nxFileLabel(blob.size)+' · '+(meta.voice?'Voice message':meta.mime)));
-    if(meta.mime.startsWith('audio/')||meta.mime.startsWith('video/')) {
+    if(meta.mime.startsWith('image/')){nxPreviewUrl=URL.createObjectURL(blob);const img=el('img','full-photo');img.src=nxPreviewUrl;img.alt=name;d.append(img);}
+    else if(meta.mime.startsWith('audio/')||meta.mime.startsWith('video/')) {
         nxPreviewUrl=URL.createObjectURL(blob);
         const player=el(meta.mime.startsWith('audio/')?'audio':'video','nx-file-player');
         player.controls=true;player.preload='metadata';player.playsInline=true;player.src=nxPreviewUrl;
@@ -740,7 +744,7 @@ function mentionLabel(token,dm) {
 function readableMessage(text,dm) {
     return String(text||'').replace(mentionToken,(_all,token)=>mentionLabel(token.toLowerCase(),dm));
 }
-function richMessage(text,dm,cls='') {
+function nxMPlain(text,dm,cls='') {
     const node=el('div',cls+' nx-rich-text');
     const pattern=/<@(everyone|&?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>|https?:\/\/[^\s<>"']+/gi;
     let pos=0;
@@ -759,6 +763,7 @@ function richMessage(text,dm,cls='') {
     }
     node.append(document.createTextNode(text.slice(pos)));return node;
 }
+function richMessage(text,dm,cls=''){return nxMFormat(text,dm,cls);}
 function paintMentionCount(n) {
     mentionUnread=Math.max(0,Number(n)||0);const badge=$('nxMentionCount');badge.textContent=unreadLabel(mentionUnread);badge.hidden=!mentionUnread;
     $('nxInbox').setAttribute('aria-label',mentionUnread?`Mentions inbox, ${mentionUnread} unread`:'Mentions inbox');
@@ -1468,6 +1473,7 @@ async function loadMessages(force) {
     }
     if (force || near) h.scrollTop = h.scrollHeight;
     showChatActivity(false,id,activity,latest);
+    await nxMEnhanceRows(rows,'server',id);
 }
 $('composer').onsubmit = e => {
     e.preventDefault();
@@ -1949,7 +1955,7 @@ function openMessageMenu(r, dm) {
                 await (dm ? loadDM(true) : loadMessages(true));
             });
         });
-    if(r.body && r.body!=='[image]' && r.body!=='[attachment]')action(d,'Forward text',()=>openForwardText(r,dm,scope));
+    if(r.body && r.body!=='[image]' && r.body!=='[attachment]')action(d,'Forward text',()=>nxMForward({kind:dm?'dm':'server',scope},r));
     if (mine || (!dm && manager()))
         action(d, mine ? 'Delete my message' : 'Delete as moderator', async () => {
             if (!confirm('Permanently delete this message from the conversation? Reports already submitted are retained.'))
@@ -1962,6 +1968,7 @@ function openMessageMenu(r, dm) {
         });
     if (!mine)
         action(d, 'Report message', () => dm ? openUserReport({ id: r.sender_id, username: friendProfile(friends.find(f => f.id === dmId)).username }, r) : openReport(r));
+    nxMMenu(d,{kind:dm?'dm':'server',scope},r);
 }
 function openUserReport(p, r = null) {
     const d = modal(r ? 'Report direct message' : 'Report user');
@@ -2403,6 +2410,7 @@ async function loadDM(force) {
     }
     if (force || near) h.scrollTop = h.scrollHeight;
     showChatActivity(true,id,activity,latest);
+    await nxMEnhanceRows(rows,'dm',id);
 }
 async function sendDM() {
     if (dmSending || nxFileSending || nxRecording || view !== 'dm' || !dmId)
@@ -3098,7 +3106,7 @@ async function voicePoll(v) {
 }
 window.addEventListener('pagehide', leaveVoice);
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100904;
+const NX_BUILD = 100905;
 let nxLastActivity = Date.now(), nxPresenceTimer = null, nxBeatBusy = false, nxLastBeat = 0;
 const nxDeviceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
 let nxPushEnabled = false, nxVersionBusy = false, nxLastMentionCount = null, nxToastTimer = null;
@@ -3170,6 +3178,7 @@ window.addEventListener('load',nxCheckUpdate);
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e=>{if(e.data?.type==='nx-open-inbox'&&user&&!$('dialog').open)guarded(openMentionInbox);});
 installWorkspace();
 nxInstallPolish();
+nxMInstall();
 (async () => {
     try {
         new window.URL(SUPABASE_URL);

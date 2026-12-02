@@ -1,4 +1,4 @@
-# Nexus development tracker — 10.9.4
+# Nexus development tracker — 10.9.5
 
 Implemented means code is present, not that production integration has been verified. Mock browser tests use fixture data. Install the matching database migrations before deploying the frontend.
 
@@ -59,3 +59,14 @@ Implemented means code is present, not that production integration has been veri
 - Message context menus via desktop right-click and touch-hold, retaining the ellipsis.
 - Icon-only send, composer media, microphone, deafen, camera and call controls. Important form actions retain accessible text.
 - Existing database, permissions and group feature boundaries unchanged. Polls, threads and bookmarks remain planned.
+
+## 10.9.5 — Combined messaging release
+- Polls in server channels, direct chats and groups: 2–10 options, single-choice votes, change/remove votes, totals and author closing. Database-backed.
+- Text threads linked to parent messages: paginated replies, own edits/deletes, server staff delete, reports, polling while open. Access follows the parent conversation; independent private threads, mentions/push, thread attachments and richer thread management are not included.
+- Private bookmarks with access-checked listing, removal and navigation to older history. Saved content disappears when the source is deleted or access is revoked.
+- Group attachments and voice-note recording with preview, downloads, existing shared quota, reported-file evidence; group reactions, owner pins, group search, typing, clipboard/drag-drop uploads and text forwarding between all three conversation types. Group-specific mentions, push delivery, and calls remain outstanding.
+- Server-owner-managed custom emoji/sticker library. 40 assets per server, 96 KiB encoded per asset, 32 MiB global catalogue. Emoji rendering is server-specific. Stickers use the existing image attachment flow. Deleting an emoji removes its image from older token-rendered messages; existing sent stickers are preserved.
+- Scheduled text messages with queue/cancel/status, timezone conversion and permission recheck at delivery. Supabase pg_cron job is attempted at install; if it fails, scheduling is disabled in UI until configured. Every-minute delivery, not exact-to-second. No scheduled attachments, separate reminder notifications or scheduling replies yet.
+- Safe basic markdown-style formatting, inline/fenced code, spoilers, multiline compose, URL cards showing host/path. No arbitrary remote URL fetch, Open Graph images/descriptions or full Markdown/syntax highlighting. All user content is rendered as text/DOM, not arbitrary HTML.
+- Core prior features remain. New group/reaction/thread updates synchronize using existing refresh polling and not a new WebSocket service. Prior in-app and optional background push mechanisms are retained.
+- Live SQL integration, concurrent accounts, cron execution, group real-device recording/downloads, notification delivery and full security testing remain unverified. No additional paid service required by design; existing Supabase limits still apply.
