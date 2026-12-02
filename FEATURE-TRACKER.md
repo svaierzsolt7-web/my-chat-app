@@ -1,4 +1,4 @@
-# Nexus development tracker — 10.9.1
+# Nexus development tracker — 10.9.2
 
 Implemented means code is present, not that production integration has been verified. Mock browser tests use fixture data. Install the matching database migrations before deploying the frontend.
 
@@ -7,7 +7,7 @@ Implemented means code is present, not that production integration has been veri
 | Accounts | Registration, persistent device login/logout, email confirmation page, resend | Recovery, MFA, passkeys, sessions, account deletion |
 | Profiles | Avatars, bios, automatic idle/offline presence, graphical milestone and CEO-awarded badges | Banners, effects, decorations, connected accounts |
 | Friends | Requests, accept/decline/remove, one-to-one DMs | Blocking, group DMs, message requests |
-| Messaging | Text, images, edits/deletes, replies, search, emoji picker, reactions, pins, typing, unread counters, built-in GIFs and stickers, small GIF uploads, cursor-based history pages | Custom sticker libraries, group DMs, voice notes, file storage, threads, polls, bookmarks, scheduled messages |
+| Messaging | Text, images, edits/deletes, replies, search, emoji picker, reactions, pins, typing, unread counters, built-in GIFs and stickers, small GIF uploads, cursor-based history pages, audio/video/document attachments, recorded voice notes, drag/drop and clipboard file input | Custom sticker libraries, group DMs, larger object storage, threads, polls, bookmarks, scheduled messages |
 | 10.7.1 additions | Member/role/everyone mention picker, personal mention inbox, text forwarding, clickable HTTP(S) links | Background push setup and live delivery verification, full notification preferences, rich previews, attachment forwarding |
 | Communities | Public/private servers, discovery, invitation codes, categories, public/private text/rules/voice channels | Server banners, events, onboarding, forums, ownership transfer |
 | Roles | Owner/admin/member permissions, owner-managed custom roles, role-restricted channel access and posting | Role hierarchy, delegated moderation and category overrides |
@@ -21,7 +21,7 @@ Implemented means code is present, not that production integration has been veri
 
 1. Verify the 10.7 and 10.7.1 migrations and test notifications and authorization using two real accounts.
 2. Verify TURN configuration and real calls across separate networks before adding screen sharing.
-3. Implement blocking, richer attachments, group DMs and notification preferences.
+3. Implement blocking, group DMs and notification preferences.
 4. Extend custom-role permissions, hierarchy and advanced server management.
 5. Add an application API and bot hosting, followed by production security review.
 
@@ -37,4 +37,11 @@ Implemented means code is present, not that production integration has been veri
 - Six original animated GIFs and six static stickers, plus user GIF uploads up to 175 KB and 1280 × 1280 dimensions. The media picker uses the existing image attachment flow; no external GIF search or custom sticker catalogue.
 - Older/newer/latest history navigation in both text channels and direct messages, 100 messages per page with stable timestamp/ID cursors. Older pages do not mark newer messages read.
 - Requires the 10.9.1 GIF constraint migration; no new RLS grants. Live SQL, cross-account media delivery and DM pagination still need verification.
-- Next: secure file and voice-note storage, group DMs, blocking, polls, threads and bookmarks.
+- Next: group DMs, blocking, polls, threads and bookmarks.
+
+## 10.9.2 — Files and voice messages
+- Attachments in server channels and one-to-one DMs: supported audio/video formats, PDF, text/CSV, ZIP and Office documents. File-only messages and captions, existing replies, draft preview/removal, lazy fetch, browser audio/video player and download action. The original image/GIF/sticker flow is retained.
+- Record a voice note with microphone permission, elapsed timer, stop, cancel, preview and explicit send. UI limits recording to 60 seconds; the database enforces the byte limit, not recording duration. Browser codec support varies.
+- File payloads use a private PostgreSQL table and an atomic send RPC; history contains metadata only. Existing posting/read rules and account bans apply. No public file URLs. Explicit reports retain the selected attachment; only the CEO can fetch report evidence, with an audit record.
+- Limits: 4 MiB per new file, 16 MiB and 40 files per account per rolling day, 100 MiB total new attachment payloads including retained report evidence. Images retain their previous limits. No antivirus scanning, transcoding or upload resume; documents are download-only.
+- New browser tests passed using simulated Supabase responses and synthetic MediaStream audio. Actual PostgreSQL, production downloads, cross-account delivery, report retention and phone microphone access still need live checks.
