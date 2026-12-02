@@ -42,6 +42,203 @@ function navDecor(b, k, label, full = label) {
 }
 let db, user, me, servers = [], memberships = [], channels = [], people = [], view = 'home', server = null, channel = null, realtime = null, reportSub = null, poll = null, epoch = 0, loadSeq = 0, mode = 'login', busy = false, refreshJob = null, pendingImageData = '', pendingImageName = '', uploadVersion = 0, uploadProcessing = false, reportRequest = 0;
 let replyDraft = null;
+// Attachments are sent atomically with the message; only metadata is loaded in history.
+const NX_FILE_MAX = 4 * 1024 * 1024;
+const NX_FILE_TYPES = Object.freeze({
+    'audio/webm': ['webm'], 'audio/ogg': ['ogg','oga','opus'], 'audio/mp4': ['m4a','mp4'],
+    'audio/mpeg': ['mp3'], 'audio/wav': ['wav'], 'audio/aac': ['aac'],
+    'video/mp4': ['mp4','m4v'], 'video/webm': ['webm'], 'video/quicktime': ['mov'], 'video/ogg': ['ogv','ogg'],
+    'application/pdf': ['pdf'], 'text/plain': ['txt','log'], 'text/csv': ['csv'],
+    'application/zip': ['zip'], 'application/msword': ['doc'],
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['xlsx'],
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['pptx'],
+    'application/vnd.ms-excel': ['xls'], 'application/vnd.ms-powerpoint': ['ppt']
+});
+let nxFileDraft = null, nxFileSending = false, nxRecording = null;
+let nxPreviewSeq = 0, nxPreviewUrl = null;
+function nxFileLabel(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MiB' : Math.max(1, Math.ceil(bytes / 1024)) + ' KiB'; }
+function nxFileName(name, mime) {
+    const exts = NX_FILE_TYPES[mime];
+    if (!exts) throw Error('Unsupported attachment type.');
+    let clean = String(name || 'attachment').replace(/[\x00-\x1f\x7f/\\\u202a-\u202e\u2066-\u2069]/g, '_').trim().slice(0, 110) || 'attachment';
+    if (!exts.includes(clean.split('.').pop().toLowerCase())) clean += '.' + exts[0];
+    return clean;
+}
+function nxFileMime(file) {
+    let mime = String(file.type || '').split(';')[0].toLowerCase();
+    const aliases = {'audio/x-wav':'audio/wav','audio/x-m4a':'audio/mp4','application/x-zip-compressed':'application/zip','text/x-csv':'text/csv','audio/mp3':'audio/mpeg'};
+    mime = aliases[mime] || mime;
+    if (Object.hasOwn(NX_FILE_TYPES,mime)) return mime;
+    if (!mime || mime === 'application/octet-stream') {
+        const ext = String(file.name || '').split('.').pop().toLowerCase();
+        const preferred = {webm:'video/webm',mp4:'video/mp4',ogg:'audio/ogg'};
+        return preferred[ext] || Object.keys(NX_FILE_TYPES).find(t=>NX_FILE_TYPES[t].includes(ext)) || '';
+    }
+    return '';
+}
+function nxWritableChat() {
+    const c = currentChat();
+    return user && c && (c.dm || canPost(selectedChannel())) && !$('message').disabled ? c : null;
+}
+function nxStageFile(file, voiceNote=false) {
+    if (!nxWritableChat() || nxFileSending) throw Error('Open a writable conversation first.');
+    if (!file || !file.size || file.size > NX_FILE_MAX) throw Error('Choose a non-empty file up to 4 MiB.');
+    const mime = nxFileMime(file);
+    if (!mime) throw Error('Unsupported file type. Choose audio, video, PDF, Office document, text, CSV or ZIP.');
+    if (voiceNote && !['audio/webm','audio/ogg','audio/mp4'].includes(mime)) throw Error('Unsupported recording format.');
+    const name = nxFileName(file.name, mime);
+    clearPendingUpload();
+    nxFileDraft = {file, name, mime, size:file.size, voice:voiceNote};
+    renderUploadPreview();
+}
+function nxReadBase64(file) {
+    return new Promise((resolve,reject)=>{
+        const r=new FileReader();
+        r.onload=()=>resolve(String(r.result).split(',')[1]);
+        r.onerror=()=>reject(Error('Could not read the file. Choose it again.'));
+        r.onabort=()=>reject(Error('File read cancelled.'));
+        r.readAsDataURL(file);
+    });
+}
+async function nxSendAttachment(draft,dm,scope,body,reply) {
+    if (nxFileSending || !chatMatches(dm,scope) || nxFileDraft!==draft) throw Error('Attachment draft changed.');
+    nxFileSending=true; $('clearUploadBtn').disabled=true;
+    try {
+        const b64=await nxReadBase64(draft.file);
+        if(!chatMatches(dm,scope)||nxFileDraft!==draft)throw Error('Conversation changed before upload.');
+        return await rpc('nx_send_file',{p_dm:dm,p_scope:scope,p_body:body,p_reply:reply,p_name:draft.name,p_mime:draft.mime,p_base64:b64,p_voice:draft.voice});
+    } finally { nxFileSending=false; $('clearUploadBtn').disabled=false; }
+}
+function nxReleasePreview() {
+    nxPreviewSeq++;
+    if (nxPreviewUrl) URL.revokeObjectURL(nxPreviewUrl);
+    nxPreviewUrl=null;
+}
+function nxDownloadBlob(blob,name) {
+    const href=URL.createObjectURL(blob), a=el('a');
+    a.href=href;a.download=name;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(href),60000);
+}
+function nxFileBlob(data) {
+    if(!data || !Object.hasOwn(NX_FILE_TYPES,data.mime) || !Number.isInteger(data.size) || data.size<1 || data.size>NX_FILE_MAX || typeof data.base64!=='string' || data.base64.length>5592408)throw Error('Invalid attachment response.');
+    const raw=atob(data.base64);
+    if(raw.length!==data.size)throw Error('Incomplete attachment. Try again.');
+    return new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:data.mime});
+}
+function nxDisplayFile(d,meta,blob) {
+    const name=nxFileName(meta.name,meta.mime);
+    d.replaceChildren(el('h3','nx-file-name',name),el('p','muted',nxFileLabel(blob.size)+' · '+(meta.voice?'Voice message':meta.mime)));
+    if(meta.mime.startsWith('audio/')||meta.mime.startsWith('video/')) {
+        nxPreviewUrl=URL.createObjectURL(blob);
+        const player=el(meta.mime.startsWith('audio/')?'audio':'video','nx-file-player');
+        player.controls=true;player.preload='metadata';player.playsInline=true;player.src=nxPreviewUrl;
+        player.onerror=()=>{if(player.isConnected)d.append(el('p','muted','This browser cannot play this format. Download the file to open it in a compatible player.'));};
+        d.append(player);
+    } else d.append(el('p','muted','Documents and archives are download-only. Open files only if you trust the sender.'));
+    action(d,'Download file',()=>nxDownloadBlob(blob,name));
+}
+async function nxOpenFile(row,dm,scope) {
+    if(!chatMatches(dm,scope))return;
+    const d=modal(row.attachment?.voice?'Voice message':'Attachment'), token=++nxPreviewSeq, account=epoch;
+    d.append(el('p','muted','Loading attachment…'));
+    try {
+        const data=await rpc('nx_get_file',{p_dm:dm,p_message:row.id});
+        if(token!==nxPreviewSeq||account!==epoch||!chatMatches(dm,scope)||!$('dialog').open)return;
+        nxDisplayFile(d,data,nxFileBlob(data));
+    } catch(e){if(token===nxPreviewSeq&&$('dialog').open){d.replaceChildren(el('p','error',e.message||'Could not open attachment.'));action(d,'Retry',()=>nxOpenFile(row,dm,scope));}}
+}
+async function nxOpenReportFile(row) {
+    if(!isPlatform())return;
+    const d=modal('Reported attachment'), token=++nxPreviewSeq, account=epoch;
+    d.append(el('p','muted','Loading selected report evidence…'));
+    try {
+        const data=await rpc('nx_get_report_file',{p_dm:row.type==='user',p_report:row.id});
+        if(token!==nxPreviewSeq||account!==epoch||!isPlatform()||!$('dialog').open)return;
+        nxDisplayFile(d,data,nxFileBlob(data));
+    }catch(e){if(token===nxPreviewSeq&&$('dialog').open)d.replaceChildren(el('p','error',e.message||'Evidence unavailable.'));}
+}
+function nxPreviewDraft(){
+    const draft=nxFileDraft;if(!draft)return;
+    const d=modal(draft.voice?'Preview voice message':'Preview attachment');
+    nxDisplayFile(d,draft,new Blob([draft.file],{type:draft.mime}));
+}
+function nxAppendFile(parent,row,dm,scope) {
+    const m=row.attachment;if(!m||!Object.hasOwn(NX_FILE_TYPES,m.mime)||!Number.isInteger(m.size)||m.size<1||m.size>NX_FILE_MAX)return;
+    const card=el('div','nx-file-card'), info=el('div','nx-file-info');
+    const kind=m.voice?'Voice message':m.mime.startsWith('audio/')?'Audio':m.mime.startsWith('video/')?'Video':'File';
+    info.append(el('strong','nx-file-name',String(m.name||kind)),el('small','muted',kind+' · '+nxFileLabel(m.size)));
+    const open=btn(m.mime.startsWith('audio/')||m.mime.startsWith('video/')?'Play / download':'Open / download',()=>guarded(()=>nxOpenFile(row,dm,scope)),'ghost nx-file-open');
+    card.append(el('span','nx-file-icon',m.voice?'🎙':m.mime.startsWith('video/')?'▣':m.mime.startsWith('audio/')?'♫':'▤'),info,open);parent.append(card);
+}
+function nxCancelRecording(){
+    const r=nxRecording;if(!r)return;nxRecording=null;r.cancelled=true;
+    clearInterval(r.timer);clearTimeout(r.limit);
+    if(r.recorder&&r.recorder.state!=='inactive'){try{r.recorder.stop();}catch(_){}}
+    r.stream?.getTracks().forEach(t=>t.stop());
+}
+async function nxRecordVoice(){
+    const c=nxWritableChat();if(!c||nxFileSending)throw Error('Open a writable conversation first.');
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Voice recording is not supported in this browser. Try Chrome, Edge or Safari on HTTPS.');
+    const candidates=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'];
+    const format=candidates.find(t=>MediaRecorder.isTypeSupported(t));
+    if(!format)throw Error('No supported audio recording format on this device.');
+    const d=modal('Record voice message'), status=el('p','nx-record-status','Requesting microphone…');
+    const r={scope:c.id,dm:c.dm,epoch,stream:null,recorder:null,chunks:[],bytes:0,timer:null,limit:null,cancelled:false};nxRecording=r;
+    d.append(status,el('p','muted','Maximum 60 seconds. Your recording is not sent until you press Send in the conversation.'));
+    const stop=action(d,'Stop and preview',()=>{if(r.recorder?.state==='recording'){stop.disabled=true;r.recorder.stop();}});stop.disabled=true;
+    action(d,'Cancel recording',()=>{nxCancelRecording();$('dialog').close();});
+    try{
+        const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+        if(nxRecording!==r||r.epoch!==epoch||!chatMatches(r.dm,r.scope)||!$('dialog').open){stream.getTracks().forEach(t=>t.stop());return;}
+        r.stream=stream;
+        r.recorder=new MediaRecorder(stream,{mimeType:format,audioBitsPerSecond:32000});
+        r.recorder.ondataavailable=e=>{if(e.data?.size&&!r.cancelled){r.bytes+=e.data.size;r.chunks.push(e.data);if(r.bytes>NX_FILE_MAX&&r.recorder.state==='recording')r.recorder.stop();}};
+        r.recorder.onerror=()=>{if(nxRecording===r){nxCancelRecording();status.textContent='Recording failed. Check microphone permissions and try again.';}};
+        r.recorder.onstop=()=>{
+            clearInterval(r.timer);clearTimeout(r.limit);stream.getTracks().forEach(t=>t.stop());
+            if(nxRecording!==r||r.cancelled||r.epoch!==epoch||!chatMatches(r.dm,r.scope)||!$('dialog').open)return;
+            nxRecording=null;
+            try{
+                const mime=r.recorder.mimeType.split(';')[0], ext=NX_FILE_TYPES[mime]?.[0];
+                if(!ext)throw Error('Unsupported recording format.');
+                const file=new File(r.chunks,'voice-message-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext,{type:mime});
+                nxStageFile(file,true);$('dialog').close();notice('Voice message ready. Preview it or press Send.');
+            }catch(e){status.textContent=e.message;}
+        };
+        r.recorder.start(500);stop.disabled=false;
+        const started=Date.now();status.textContent='● Recording 0:00 / 1:00';
+        r.timer=setInterval(()=>{const sec=Math.min(60,Math.floor((Date.now()-started)/1000));status.textContent='● Recording '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+' / 1:00';},250);
+        r.limit=setTimeout(()=>{if(r.recorder.state==='recording')r.recorder.stop();},60000);
+    }catch(e){if(nxRecording===r){nxCancelRecording();status.textContent='Microphone unavailable: '+(e.message||'permission denied');}}
+}
+function nxAttachmentMenu(){
+    if(!nxWritableChat()||nxFileSending)return;
+    const d=modal('Add attachment');
+    d.append(el('p','muted','Images and GIFs use the existing media system. Audio, video and documents: up to 4 MiB per file.'));
+    action(d,'Choose image or file',()=>{$('dialog').close();$('uploadInput').click();});
+    action(d,'Record voice message',nxRecordVoice);
+}
+async function nxChooseUpload(file){
+    if(!file||!nxWritableChat()||nxFileSending)return;
+    if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){nxStageFile(file);return;}
+    clearPendingUpload();const seq=++uploadVersion;uploadProcessing=true;
+    try{const data=await imageFile(file);if(seq!==uploadVersion)return;pendingImageData=data;pendingImageName=file.name||'Uploaded image';renderUploadPreview();}
+    catch(e){if(seq===uploadVersion){clearPendingUpload();notice(e);}}
+    finally{if(seq===uploadVersion)uploadProcessing=false;}
+}
+function nxInstallFileInput(){
+    $('attachBtn').onclick=nxAttachmentMenu;
+    $('uploadInput').onchange=()=>{const file=$('uploadInput').files[0];$('uploadInput').value='';if(file)guarded(()=>nxChooseUpload(file));};
+    $('nxPreviewFile').onclick=nxPreviewDraft;
+    $('dialog').addEventListener('close',()=>{if(!$('dialog').open){nxCancelRecording();nxReleasePreview();}});
+    window.addEventListener('pagehide',()=>{nxCancelRecording();nxReleasePreview();});
+    const chat=$('chat');
+    chat.addEventListener('dragover',e=>{if(nxWritableChat()&&Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();});
+    chat.addEventListener('drop',e=>{if(!nxWritableChat()||!e.dataTransfer?.files.length)return;e.preventDefault();if(e.dataTransfer.files.length>1){notice('Choose one attachment per message.');return;}guarded(()=>nxChooseUpload(e.dataTransfer.files[0]));});
+    $('message').addEventListener('paste',e=>{const files=e.clipboardData?.files;if(!nxWritableChat()||!files?.length)return;e.preventDefault();if(files.length>1){notice('Choose one attachment per message.');return;}guarded(()=>nxChooseUpload(files[0]));});
+}
+
 let customRoleState = { server: null, roles: [], assignments: [], error: '' };
 function resetCustomRoles() {
     customRoleState = { server: null, roles: [], assignments: [], error: '' };
@@ -531,6 +728,7 @@ $('nxMention').onclick=openMentionPicker;
 $('nxInbox').onclick=()=>guarded(openMentionInbox);
 
 function stop() {
+    nxCancelRecording();nxReleasePreview();if($('dialog').open)$('dialog').close();
     nxStopPresence(); resetChatActivity(); chatUnread.clear(); paintMentionCount(0);
     voiceRelayCache = null;
     clearReply();
@@ -1014,6 +1212,7 @@ async function renderPlatformReports(list) {
             img.alt = 'Reported attachment';
             d.append(img);
         }
+        if(r.attachment)d.append(btn('View reported attachment',()=>guarded(()=>nxOpenReportFile(r)),'ghost'));
         d.append(state);
         if ((r.target_id || r.author_id) !== user.id) d.append(btn('Manage reported account', () => openPlatformUsers(r.target_id || r.author_id), 'ghost'));
         if (r.status === 'open')
@@ -1083,6 +1282,7 @@ async function activateChannel(id) {
     $('nxMention').disabled = !allowed;
     $('sendBtn').disabled = !allowed;
     $('attachBtn').disabled = !allowed;
+    if(!allowed && (nxFileDraft||nxRecording))clearPendingUpload();
     $('message').placeholder = allowed ? 'Message #' + c.name : c?.kind === 'rules' ? 'Only staff can post rules' : c?.nx_read_only ? 'Posting restricted to selected roles' : 'Channel unavailable';
     if (!c) {
         $('history').append(el('p', 'muted', 'No available channels.'));
@@ -1117,7 +1317,7 @@ async function loadMessages(force) {
     const id = channel, token = epoch, seq = ++loadSeq;
     if (!id || view !== 'server' || selectedChannel()?.kind === 'voice')
         return;
-    const rows = await unwrap(nxHistoryQuery(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at,reply_to,forwarded').eq('channel_id', id)));
+    const rows = await unwrap(nxHistoryQuery(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at,reply_to,forwarded,attachment').eq('channel_id', id)));
     if (token !== epoch || seq !== loadSeq || id !== channel || view !== 'server')
         return;
     const [quotes,activity] = await Promise.all([replyQuotes(rows,false,id),readChatActivity(false,id,rows)]);
@@ -1143,7 +1343,7 @@ async function loadMessages(force) {
         body.append(head);
         if(r.forwarded)body.append(el('div','nx-forward-label','↪ Forwarded message'));
         appendReplyQuote(body, r, quotes, false);
-        if (r.body && r.body !== '[image]')
+        if (r.body && r.body !== '[image]' && !(r.attachment && r.body === '[attachment]'))
             body.append(richMessage(r.body, false, r.image_data ? 'message-caption' : ''));
         if (r.image_data) {
             const img = el('img', 'message-image');
@@ -1162,6 +1362,7 @@ async function loadMessages(force) {
         const av = avatarNode(profile || { username: n });
         if (profile)
             av.onclick = () => openProfile(profile, person.role);
+        nxAppendFile(body,r,false,id);
         appendChatExtras(body,r,false,id,activity);
         d.append(av, body, messageMenu(r, false));
         h.append(d);
@@ -1171,8 +1372,8 @@ async function loadMessages(force) {
 }
 $('composer').onsubmit = e => {
     e.preventDefault();
-    if (uploadProcessing) {
-        notice('Image is still processing.');
+    if (uploadProcessing || nxFileSending || nxRecording) {
+        notice('Attachment or recording is still processing.');
         return;
     }
     if (view === 'dm') {
@@ -1181,14 +1382,15 @@ $('composer').onsubmit = e => {
     }
     if (!channel || !canPost(selectedChannel()) || $('sendBtn').disabled)
         return;
-    const id = channel, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, body = raw || (!image_data ? '' : '[image]');
-    if (!body && !image_data)
+    const id = channel, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, draft = nxFileDraft, body = raw || (draft ? '[attachment]' : image_data ? '[image]' : '');
+    if (!body && !image_data && !draft)
         return;
     if(body.length>2000){notice('Message is too long after adding mentions (maximum 2,000 characters).');return;}
     $('sendBtn').disabled = true;
     guarded(async () => {
         try {
-            await unwrap(db.from('nx_messages').insert({ channel_id: id, body, image_data, reply_to: selectedReply(false, id) }));
+            if(draft) await nxSendAttachment(draft,false,id,raw,selectedReply(false,id));
+            else await unwrap(db.from('nx_messages').insert({ channel_id: id, body, image_data, reply_to: selectedReply(false, id) }));
             if (channel === id) {
                 $('message').value = '';
                 clearMentionDraft();
@@ -1205,6 +1407,7 @@ $('composer').onsubmit = e => {
     });
 };
 function modal(title) {
+    nxCancelRecording(); nxReleasePreview();
     $('dialogTitle').textContent = title;
     $('dialogBody').replaceChildren();
     dialogError('');
@@ -1559,7 +1762,7 @@ function replyAuthor(row, dm) {
 }
 function replySnippet(row) {
     if (!row) return 'Original message unavailable';
-    return row.body === '[image]' ? 'Image attachment' : readableMessage(row.body,view==='dm').slice(0,160);
+    return row.body === '[image]' ? 'Image attachment' : row.body === '[attachment]' ? (row.attachment?.voice?'Voice message':'File attachment') : readableMessage(row.body,view==='dm').slice(0,160);
 }
 function beginReply(row, dm) {
     const scope = dm ? dmId : channel;
@@ -1585,7 +1788,7 @@ async function replyQuotes(rows, dm, scope) {
     if (missing.length) {
         try {
             const found = await unwrap(db.from(dm ? 'nx_dm_messages' : 'nx_messages')
-                .select('id,body,' + (dm ? 'sender_id' : 'user_id'))
+                .select('id,body,attachment,' + (dm ? 'sender_id' : 'user_id'))
                 .eq(dm ? 'friendship_id' : 'channel_id', scope).in('id', missing));
             for (const row of found) items.set(row.id, row);
         } catch (_) { /* A deleted or inaccessible original stays unavailable. */ }
@@ -1617,23 +1820,23 @@ function messageMenu(r, dm) {
 }
 function openMessageMenu(r, dm) {
     const mine = (dm ? r.sender_id : r.user_id) === user.id, d = modal('Message actions'), table = dm ? 'nx_dm_messages' : 'nx_messages';
-    d.append(richMessage(r.body === '[image]' ? 'Image attachment' : r.body,dm,'muted'));
+    d.append(richMessage(r.body === '[image]' ? 'Image attachment' : r.body === '[attachment]' ? (r.attachment?.name||'File attachment') : r.body,dm,'muted'));
     if (dm || canPost(selectedChannel())) action(d, 'Reply', () => { $('dialog').close(); beginReply(r, dm); });
     const scope=dm?dmId:channel;
-    if(r.body && r.body!=='[image]')action(d,'Forward text',()=>openForwardText(r,dm,scope));
+    if(r.body && r.body!=='[image]' && r.body!=='[attachment]')action(d,'Forward text',()=>openForwardText(r,dm,scope));
     if(chatActivity?.data && chatMatches(dm,scope)){
         action(d,'Add reaction',()=>openReactionPicker(r,dm,scope));
         if(canManagePins(dm)){const pinned=chatActivity.data.pins?.includes(r.id);action(d,pinned?'Unpin message':'Pin message',async()=>{await setChatPin(dm,scope,r,!pinned);$('dialog').close();});}
     }
-    if (r.body !== '[image]') action(d, 'Copy text', async () => { await navigator.clipboard.writeText(readableMessage(r.body,dm)); dialogError('Copied'); });
+    if (r.body !== '[image]' && r.body !== '[attachment]') action(d, 'Copy text', async () => { await navigator.clipboard.writeText(readableMessage(r.body,dm)); dialogError('Copied'); });
     if (mine)
         action(d, 'Edit message', () => {
             const e = modal('Edit message'), input = el('textarea');
             input.maxLength = 2000;
-            input.value = r.body === '[image]' ? '' : r.body;
+            input.value = ['[image]','[attachment]'].includes(r.body) ? '' : r.body;
             e.append(input);
             action(e, 'Save edit', async () => {
-                const body = input.value.trim() || (r.image_data ? '[image]' : '');
+                const body = input.value.trim() || (r.attachment ? '[attachment]' : r.image_data ? '[image]' : '');
                 if (!body)
                     throw Error('Enter a message.');
                 const rows = await unwrap(db.from(table).update({ body }).eq('id', r.id).select('id'));
@@ -2045,7 +2248,7 @@ async function loadDM(force) {
     const f = friends.find(x => x.id === id);
     if (!f || f.state !== 'accepted')
         return;
-    const rows = await unwrap(nxHistoryQuery(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at,reply_to,forwarded').eq('friendship_id', id)));
+    const rows = await unwrap(nxHistoryQuery(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at,reply_to,forwarded,attachment').eq('friendship_id', id)));
     if (token !== epoch || seq !== loadSeq || view !== 'dm' || id !== dmId)
         return;
     const [quotes,activity] = await Promise.all([replyQuotes(rows,true,id),readChatActivity(true,id,rows)]);
@@ -2067,7 +2270,7 @@ async function loadDM(force) {
         body.append(head);
         if(r.forwarded)body.append(el('div','nx-forward-label','↪ Forwarded message'));
         appendReplyQuote(body, r, quotes, true);
-        if (r.body && r.body !== '[image]')
+        if (r.body && r.body !== '[image]' && !(r.attachment && r.body === '[attachment]'))
             body.append(richMessage(r.body, true, r.image_data ? 'message-caption' : ''));
         if (r.image_data) {
             const img = el('img', 'message-image');
@@ -2085,6 +2288,7 @@ async function loadDM(force) {
         }
         const av = avatarNode(profile);
         av.onclick = () => openProfile(profile);
+        nxAppendFile(body,r,true,id);
         appendChatExtras(body,r,true,id,activity);
         d.append(av, body, messageMenu(r, true));
         h.append(d);
@@ -2093,16 +2297,17 @@ async function loadDM(force) {
     showChatActivity(true,id,activity,latest);
 }
 async function sendDM() {
-    if (dmSending || view !== 'dm' || !dmId)
+    if (dmSending || nxFileSending || nxRecording || view !== 'dm' || !dmId)
         return;
-    const id = dmId, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, body = raw || (!image_data ? '' : '[image]');
-    if (!body && !image_data)
+    const id = dmId, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, draft = nxFileDraft, body = raw || (draft ? '[attachment]' : image_data ? '[image]' : '');
+    if (!body && !image_data && !draft)
         return;
     if(body.length>2000){notice('Message is too long after adding mentions (maximum 2,000 characters).');return;}
     dmSending = true;
     $('sendBtn').disabled = true;
     try {
-        await unwrap(db.from('nx_dm_messages').insert({ friendship_id: id, body, image_data, reply_to: selectedReply(true, id) }));
+        if(draft) await nxSendAttachment(draft,true,id,raw,selectedReply(true,id));
+        else await unwrap(db.from('nx_dm_messages').insert({ friendship_id: id, body, image_data, reply_to: selectedReply(true, id) }));
         if (view === 'dm' && dmId === id) {
             $('message').value = '';
             clearMentionDraft();
@@ -2222,6 +2427,8 @@ function nxOpenMedia(kind='gif') {
 }
 
 function clearPendingUpload() {
+    nxCancelRecording();
+    nxFileDraft = null;
     uploadVersion++;
     uploadProcessing = false;
     pendingImageData = '';
@@ -2230,6 +2437,15 @@ function clearPendingUpload() {
     $('uploadPreview').hidden = true;
 }
 function renderUploadPreview() {
+    $('nxPreviewFile').hidden = !nxFileDraft;
+    $('uploadPreviewImg').hidden = !!nxFileDraft;
+    if(nxFileDraft){
+        $('uploadPreview').hidden=false;
+        $('uploadPreviewImg').removeAttribute('src');
+        $('uploadPreviewName').textContent=nxFileDraft.name;
+        $('uploadPreviewMeta').textContent=(nxFileDraft.voice?'Voice message · ':'')+nxFileLabel(nxFileDraft.size)+' · Ready to send';
+        return;
+    }
     if (!pendingImageData) {
         $('uploadPreview').hidden = true;
         return;
@@ -2322,7 +2538,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.9.1 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.9.2 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await nxBeforeLogout();
@@ -2350,39 +2566,8 @@ function openPresence() {
     }
     d.append(grid, el('div', 'presence-tip', 'Available automatically becomes Idle after 5 minutes of inactivity or when the app is hidden. Closed devices expire after 2 minutes. Invisible appears Offline to others.'));
 }
-$('attachBtn').onclick = () => {
-    if (view === 'server' && !canPost(selectedChannel()))
-        return;
-    notice('');
-    $('uploadInput').click();
-};
 $('clearUploadBtn').onclick = clearPendingUpload;
-$('uploadInput').onchange = async () => {
-    const file = $('uploadInput').files[0];
-    if (!file)
-        return;
-    const seq = ++uploadVersion;
-    uploadProcessing = true;
-    try {
-        const data = await imageFile(file);
-        if (seq !== uploadVersion)
-            return;
-        pendingImageData = data;
-        pendingImageName = file.name || 'Uploaded image';
-        renderUploadPreview();
-        dialogError('');
-    }
-    catch (e) {
-        if (seq === uploadVersion) {
-            clearPendingUpload();
-            notice(e);
-        }
-    }
-    finally {
-        if (seq === uploadVersion)
-            uploadProcessing = false;
-    }
-};
+nxInstallFileInput();
 $('myProfileBtn').onclick = () => openProfile(me, view === 'server' ? role() : null);
 $('presenceBtn').onclick = openPresence;
 $('homeBtn').onclick = () => guarded(() => setView('home'));
@@ -2803,7 +2988,7 @@ async function voicePoll(v) {
 }
 window.addEventListener('pagehide', leaveVoice);
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100901;
+const NX_BUILD = 100902;
 let nxLastActivity = Date.now(), nxPresenceTimer = null, nxBeatBusy = false, nxLastBeat = 0;
 const nxDeviceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
 let nxPushEnabled = false, nxVersionBusy = false, nxLastMentionCount = null, nxToastTimer = null;
@@ -2856,7 +3041,7 @@ async function nxNotificationSettings(){
     action(d,'Disable notifications on this device',async()=>{await nxDisablePush();await update();});
     action(d,'Open mentions inbox',openMentionInbox);await update();
 }
-function nxCanUpdate(){return !document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!replyDraft&&!$('dialog').open&&!$('message').value.trim()&&(!!user||(!$('password').value&&!$('email').value.trim()))&&!refreshJob;}
+function nxCanUpdate(){return !document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('message').value.trim()&&(!!user||(!$('password').value&&!$('email').value.trim()))&&!refreshJob;}
 async function nxCheckUpdate(){
     if(nxVersionBusy||document.hidden)return;nxVersionBusy=true;
     try {const u=new URL('./version.json',location.href);u.searchParams.set('_',Date.now());const res=await fetch(u,{cache:'no-store'});if(!res.ok)return;const v=await res.json();if(!Number.isSafeInteger(v.build)||v.build<=NX_BUILD)return;

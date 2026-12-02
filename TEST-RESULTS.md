@@ -25,3 +25,17 @@ No live test results are claimed. Keep a database backup and do not use restrict
 - Chromium simulated database regression suite: passed at 1440 × 900, 390 × 844 and 360 × 740.
 - New checks: GIF picker selection and simulated channel sending, sticker selection, exact GIF byte round-trip, invalid GIF rejection, 105 older-message fixtures with keyset pagination and return to latest, no read marker on older page. Existing private-channel and mention/forward tests also passed.
 - Not tested: live Supabase migration, real delivery to other users, DM-specific media/history integration, service worker reload in production, voice/video connections, push delivery. No production database access.
+
+## 10.9.2 validation
+- `node --check app.js`, `workspace.js`, `sw.js`: PASS.
+- Chromium at 1440 × 900, 390 × 844 and 360 × 740: focused tests passed using the inlined deployment source and simulated Supabase. Normal browser navigation was blocked by the execution environment.
+- Tested: file input, text file attachment to server channel, exact bytes after decoding a simulated RPC response, lazy fetching, simulated download anchor click and filename, HTML and oversized file rejection, failed-upload draft preservation, real MediaRecorder encoding from a synthetic Web Audio MediaStream, audio player metadata loading, voice note in a DM, cancellation stops the stream track, WebM video upload/player metadata loading and ordinary text send using the original insert path. No page errors or document-wide horizontal overflow at the tested viewports.
+- Not tested: physical microphone permission, actual filesystem download (browser blocked automated download), real cross-account synchronization, SQL execution, database authorization, report evidence retention and production deployment. Drag/drop and clipboard file listeners were implemented but not exercised in the browser checks. No full regression suite for all older features was rerun.
+
+### Live acceptance checks (use a disposable server and harmless files)
+1. Run the 10.9.2 SQL migration first. The final result must say `Nexus 10.9.2 file migration installed`. If an error occurs, do not upload the new frontend; the migration is transactional.
+2. With two signed-in accounts, send a TXT/PDF, MP3 or M4A, short MP4/WebM and a short voice note in a channel, and repeat in a DM. Check captions, replies, player controls, download bytes, removing a draft and editing captions. Confirm a third account cannot fetch DM attachments.
+3. Create a private channel, give one account access, send a harmless attachment, then remove the role. Verify a fresh fetch fails for that account and the channel disappears. Restrict posting, check that the unprivileged member cannot upload. Confirm banned accounts cannot fetch or send files.
+4. Report a harmless attached file from the other account, then delete the message. Check the CEO dashboard can still open the explicitly reported attachment, while ordinary members cannot fetch it. Resolved reports retain the evidence; deleting the report in the database releases orphaned evidence.
+5. Verify an oversized file and an HTML upload are rejected; confirm image/GIF/sticker sending, history, reactions, mentions, pins, persistent login and update behavior still work. Test drag/drop and clipboard upload on supported desktop browsers.
+6. Check voice recording on your actual Android and your friend's Mac. Check permission refusal, cancellation, elapsed timer and playback. Audio/video formats supported by browsers differ; download if playback is unsupported.
