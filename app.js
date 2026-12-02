@@ -290,7 +290,7 @@ function showChatActivity(dm,id,data,latest) {
     $('nxPins').hidden=false;
     const names=data?.typing||[];
     const t=$('nxTyping');
-    t.textContent=!data?'Message extras unavailable — check the V10.7.1 SQL update.':names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
+    t.textContent=!data?'Message extras unavailable — check the V10.8 SQL update.':names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
     t.hidden=!t.textContent;
     $('nxPins').disabled=!data;
     if (latest) { if (!chatRead || chatRead.dm!==dm || chatRead.id!==id || chatRead.message!==latest.id) chatRead={dm,id,message:latest.id,done:false}; }
@@ -447,7 +447,7 @@ function paintMentionCount(n) {
     $('nxInbox').setAttribute('aria-label',mentionUnread?`Mentions inbox, ${mentionUnread} unread`:'Mentions inbox');
 }
 async function refreshMentionCount(token=epoch) {
-    try {const data=await rpc('nx_mentions_inbox',{p_limit:0});if(token===epoch&&user)paintMentionCount(data?.unread);}
+    try {const data=await rpc('nx_mentions_inbox',{p_limit:0});if(token===epoch&&user){const count=Math.max(0,Number(data?.unread)||0);if(nxLastMentionCount!==null&&count>nxLastMentionCount&&!document.hidden)nxMentionToast(count-nxLastMentionCount);nxLastMentionCount=count;paintMentionCount(count);}}
     catch(_) {if(token===epoch)paintMentionCount(0);}
 }
 async function openMentionInbox() {
@@ -501,7 +501,7 @@ $('nxMention').onclick=openMentionPicker;
 $('nxInbox').onclick=()=>guarded(openMentionInbox);
 
 function stop() {
-    resetChatActivity(); chatUnread.clear(); paintMentionCount(0);
+    nxStopPresence(); resetChatActivity(); chatUnread.clear(); paintMentionCount(0);
     voiceRelayCache = null;
     clearReply();
     leaveVoice();
@@ -544,6 +544,7 @@ function clear() {
     closeSidebar();
 }
 async function showAccountBan(reason) {
+    await nxBeforeLogout();
     clear();
     $('app').hidden = true;
     $('auth').hidden = false;
@@ -570,12 +571,15 @@ async function start(session) {
         $('auth').hidden = true;
         $('app').hidden = false;
         $('meName').textContent = me.username;
+        await nxHeartbeat(true);
+        if (token !== epoch) return;
         updateIdentity();
         $('platformBtn').hidden = !isPlatform();
         await refresh(true);
         if (token !== epoch)
             return;
-        poll = setInterval(() => guarded(() => refresh(false)), 5000);
+        poll = setInterval(() => { if (!document.hidden) guarded(() => refresh(false)); }, 5000);
+        nxStartPresence();
     }
     catch (e) {
         if (token === epoch) {
@@ -741,6 +745,8 @@ async function loadServer(force) {
     const [c, p, custom] = await Promise.all([unwrap(db.from('nx_channels').select('*').eq('server_id', id).order('position').order('name')), unwrap(db.from('nx_members').select('user_id,role,profiles(' + PROFILE_FIELDS + ')').eq('server_id', id)), getCustomRoles(id)]);
     if (token !== epoch || view !== 'server' || id !== server)
         return;
+    await nxApplyPresence(p.map(x => x.profiles).filter(Boolean), token);
+    if (token !== epoch || view !== 'server' || id !== server) return;
     channels = c;
     customRoleState = custom;
     people = p.map(person => ({ ...person, customRoles: customRolesFor(person.user_id) }));
@@ -763,7 +769,7 @@ function drawSidebar() {
     const b = $('sideBody');
     b.replaceChildren();
     $('sideSettings').hidden = view !== 'server' || role() !== 'owner';
-    $('meRole').textContent = presenceLabel(me?.presence) + (view === 'server' ? ' · ' + (role() || 'Member') : '');
+    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view === 'server' ? ' · ' + (role() || 'Member') : '');
     if (view !== 'server') {
         drawFriendsSidebar(b);
         return;
@@ -1583,10 +1589,11 @@ const avatarStyles = { initial: 'Aa', planet: '🪐', bolt: '⚡', moon: '🌙',
 
 // Profiles and presence
 function presenceLabel(v) {
-    return ({ available: 'Available', away: 'Away', busy: 'Do not disturb', invisible: 'Invisible' })[v] || 'Available';
+    return ({ available: 'Available', away: 'Idle', busy: 'Do not disturb', invisible: 'Invisible', offline: 'Offline' })[v] || 'Offline';
 }
 function displayPresence(p) {
-    return p?.presence === 'invisible' && p?.id !== user?.id ? 'invisible' : p?.presence || 'available';
+    if (p?.id === user?.id) { if (p.presence === 'invisible' || p.presence === 'busy' || p.presence === 'away') return p.presence; return nxIsActive() ? 'available' : 'away'; }
+    return p?.effective_presence || 'offline';
 }
 function paintAvatar(node, p = {}, withStatus = false) {
     node.replaceChildren();
@@ -1601,7 +1608,7 @@ function paintAvatar(node, p = {}, withStatus = false) {
         node.append(document.createTextNode(p.avatar_style && p.avatar_style !== 'initial' ? avatarStyles[p.avatar_style] || 'N' : (p.username || 'N').slice(0, 1).toUpperCase()));
     if (withStatus) {
         const dot = el('span', 'dot');
-        dot.style.background = ({ available: '#55cfa0', away: '#f1bb5b', busy: '#ef7584', invisible: '#818b9e' })[displayPresence(p)];
+        dot.style.background = ({ available: '#55cfa0', away: '#f1bb5b', busy: '#ef7584', invisible: '#818b9e', offline: '#818b9e' })[displayPresence(p)];
         node.append(dot);
     }
     return node;
@@ -1614,7 +1621,7 @@ function updateIdentity() {
         return;
     paintAvatar($('avatar'), me, true);
     $('meName').textContent = me.username;
-    $('meRole').textContent = presenceLabel(me.presence) + (view === 'server' ? ' · ' + (role() || 'Member') : '');
+    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view === 'server' ? ' · ' + (role() || 'Member') : '');
 }
 // Platform badges: the server verifies every award; icons never grant privileges.
 const badgeDesigns = {
@@ -1735,7 +1742,7 @@ async function openBadgeAwards(row) {
 function profileCard(p, serverRole) {
     const card = el('div', 'profile-hero'), banner = el('div', 'profile-banner'), body = el('div', 'profile-content');
     banner.style.background = 'linear-gradient(125deg,' + (p.accent || '#7469ed') + ',#222638)';
-    body.append(avatarNode(p, true), el('h2', '', p.username || 'Member'), badgeStrip(p, serverRole), el('p', 'muted', p.id === user?.id ? presenceLabel(p.presence) : p.presence === 'invisible' ? 'Status hidden' : presenceLabel(p.presence)));
+    body.append(avatarNode(p, true), el('h2', '', p.username || 'Member'), badgeStrip(p, serverRole), el('p', 'muted', presenceLabel(displayPresence(p))));
     const custom = serverRole ? customRolesFor(p.id) : [];
     if (custom.length) body.append(el('p', 'muted', 'SERVER ROLES'), roleChips(custom));
     if (p.status_text && (p.id === user?.id || p.presence !== 'invisible'))
@@ -1762,6 +1769,8 @@ async function refreshFriends(token = epoch) {
     const profiles = ids.length ? await unwrap(db.from('profiles').select(PROFILE_FIELDS).in('id', ids)) : [];
     if (token !== epoch)
         return false;
+    await nxApplyPresence(profiles, token);
+    if (token !== epoch) return false;
     const next = JSON.stringify([list, profiles]);
     const changed = next !== friendStamp;
     friendStamp = next;
@@ -1839,7 +1848,7 @@ function drawFriendsHome(m) {
         const filtered = friends.filter(f => friendTab === 'all' ? f.state === 'accepted' : f.state === 'pending' && (friendTab === 'pending' ? f.recipient === user.id : f.requester === user.id)).filter(f => friendProfile(f).username.toLowerCase().includes(search.value.toLowerCase()));
         for (const f of filtered) {
             const p = friendProfile(f), r = el('div', 'friend-row'), name = btn('', () => openProfile(p), 'friend-name');
-            name.append(el('strong', '', p.username), el('small', '', f.state === 'accepted' ? (p.presence === 'invisible' ? 'Status hidden' : p.status_text || presenceLabel(p.presence)) : friendTab === 'pending' ? 'Incoming request' : 'Request sent'));
+            name.append(el('strong', '', p.username), el('small', '', f.state === 'accepted' ? presenceLabel(displayPresence(p)) + (p.status_text && p.presence !== 'invisible' ? ' · ' + p.status_text : '') : friendTab === 'pending' ? 'Incoming request' : 'Request sent'));
             r.append(avatarNode(p, true), name);
             if (f.state === 'accepted')
                 r.append(btn('Message', () => guarded(() => openDM(f.id)), 'primary'));
@@ -2187,10 +2196,11 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.7.1 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.8 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
-        await unwrap(db.auth.signOut());
+        await nxBeforeLogout();
+        await unwrap(db.auth.signOut({ scope: 'local' }));
         await start(null);
     });
 }
@@ -2202,6 +2212,7 @@ function openPresence() {
         const item = btn('', async () => {
             await unwrap(db.from('profiles').update({ presence: key }).eq('id', user.id));
             me.presence = key;
+            await nxHeartbeat(true);
             updateIdentity();
             $('dialog').close();
         }, 'presence-option' + (me.presence === key ? ' primary' : ''));
@@ -2211,7 +2222,7 @@ function openPresence() {
         item.append(sw, el('strong', '', meta[key][0]), el('small', '', meta[key][1]));
         grid.append(item);
     }
-    d.append(grid, el('div', 'presence-tip', 'Status is a manual label for now, not a real-time online tracker. Invisible only hides the shown dot and label; it does not hide your account, messages or server activity.'));
+    d.append(grid, el('div', 'presence-tip', 'Available automatically becomes Idle after 5 minutes of inactivity or when the app is hidden. Closed devices expire after 2 minutes. Invisible appears Offline to others.'));
 }
 $('attachBtn').onclick = () => {
     if (view === 'server' && !canPost(selectedChannel()))
@@ -2665,30 +2676,101 @@ async function voicePoll(v) {
     }
 }
 window.addEventListener('pagehide', leaveVoice);
+// Device presence, push settings and safe application updates.
+const NX_BUILD = 100800;
+let nxLastActivity = Date.now(), nxPresenceTimer = null, nxBeatBusy = false, nxLastBeat = 0;
+const nxDeviceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
+let nxPushEnabled = false, nxVersionBusy = false, nxLastMentionCount = null, nxToastTimer = null;
+function nxMentionToast(n){const toast=$('nxMentionToast');toast.textContent=n===1?'New mention · Open inbox':n+' new mentions · Open inbox';toast.hidden=false;clearTimeout(nxToastTimer);nxToastTimer=setTimeout(()=>toast.hidden=true,6500);}
+$('nxMentionToast').onclick=()=>{if(user&&!$('dialog').open){$('nxMentionToast').hidden=true;guarded(openMentionInbox);}};
+function nxIsActive() { return !document.hidden && (Date.now()-nxLastActivity < 300000 || !!voice); }
+async function nxHeartbeat(force=false) {
+    if (!user || !db || nxBeatBusy || (!force && Date.now()-nxLastBeat<20000)) return;
+    const token=epoch; nxBeatBusy=true; nxLastBeat=Date.now();
+    try { await rpc('nx_presence_beat',{p_device:nxDeviceId,p_active:nxIsActive()}); }
+    catch (_) {} finally {nxBeatBusy=false; if(token===epoch&&me)updateIdentity();}
+}
+function nxStartPresence() { clearInterval(nxPresenceTimer); nxPresenceTimer=setInterval(()=>{if(!document.hidden)nxHeartbeat();},25000); }
+function nxStopPresence() { clearInterval(nxPresenceTimer); nxPresenceTimer=null; nxLastBeat=0; nxPushEnabled=false; nxLastMentionCount=null; clearTimeout(nxToastTimer); $('nxMentionToast').hidden=true; }
+async function nxApplyPresence(profiles,token) {
+    const ids=[...new Set(profiles.map(p=>p.id).filter(Boolean))];
+    const statuses=new Map();
+    try {for(let i=0;i<ids.length;i+=200){const rows=await rpc('nx_presence_get',{p_users:ids.slice(i,i+200)});for(const r of rows||[])statuses.set(r.user_id,r.status);}}
+    catch (_) {return;}
+    if(token!==epoch)return;
+    for(const p of profiles)p.effective_presence=statuses.get(p.id)||'offline';
+}
+for(const type of ['pointerdown','keydown','touchstart','scroll']) document.addEventListener(type,()=>{const was=nxIsActive();nxLastActivity=Date.now();if(!was&&user)nxHeartbeat(true);},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){nxLastActivity=Date.now();if(user)guarded(()=>refresh(false));}nxHeartbeat(true);nxCheckUpdate();});
+window.addEventListener('focus',()=>{nxLastActivity=Date.now();nxHeartbeat(true);nxCheckUpdate();});
+window.addEventListener('online',()=>{nxHeartbeat(true);nxCheckUpdate();});
+function nxPublicKey(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'='));return Uint8Array.from(b,c=>c.charCodeAt(0));}
+async function nxPushRegistration(){if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw Error('Push notifications are not supported here. On iPhone, install Nexus to the Home Screen first.');const r=await navigator.serviceWorker.getRegistration('./');if(!r?.active)throw Error('The app service worker is not ready. Reopen Nexus and try again.');return r;}
+async function nxEnablePush(){
+    if(!('Notification'in window))throw Error('Notifications are not supported in this browser.');
+    const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('Notification permission was not granted.');
+    const token=epoch,r=await nxPushRegistration(),cfg=await rpc('nx_push_config',{});
+    if(!cfg?.public_key)throw Error('The push service is not configured yet.');
+    let sub=await r.pushManager.getSubscription();
+    if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:nxPublicKey(cfg.public_key)});
+    if(token!==epoch||!user){await sub.unsubscribe();return;}
+    const j=sub.toJSON();await rpc('nx_push_subscribe',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+    nxPushEnabled=true;
+}
+async function nxDisablePush(){
+    const r=await nxPushRegistration(),sub=await r.pushManager.getSubscription();
+    if(sub){const endpoint=sub.endpoint;await sub.unsubscribe();if(user)await rpc('nx_push_unsubscribe',{p_endpoint:endpoint});}
+    nxPushEnabled=false;
+}
+async function nxBeforeLogout(){try{await nxDisablePush();}catch(_){} try{if(user)await rpc('nx_presence_leave',{p_device:nxDeviceId});}catch(_){} }
+async function nxNotificationSettings(){
+    const d=modal('Notifications'),status=el('p','muted','Checking this device…');d.append(status,el('p','','Receive a system notification when someone mentions you, even when Nexus is closed, once the owner has activated the push service. Notifications use a generic preview.'));
+    const update=async()=>{try{const r=await nxPushRegistration();const sub=await r.pushManager.getSubscription();status.textContent=sub?'This device has a push subscription. Delivery depends on the server setup.':'Notifications are not enabled on this device.';}catch(e){status.textContent=e.message;}};
+    action(d,'Enable mention notifications',async()=>{await nxEnablePush();await update();notice('Mention notification subscription saved.');});
+    action(d,'Disable notifications on this device',async()=>{await nxDisablePush();await update();});
+    action(d,'Open mentions inbox',openMentionInbox);await update();
+}
+function nxCanUpdate(){return !document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!replyDraft&&!$('dialog').open&&!$('message').value.trim()&&(!!user||(!$('password').value&&!$('email').value.trim()))&&!refreshJob;}
+async function nxCheckUpdate(){
+    if(nxVersionBusy||document.hidden)return;nxVersionBusy=true;
+    try {const u=new URL('./version.json',location.href);u.searchParams.set('_',Date.now());const res=await fetch(u,{cache:'no-store'});if(!res.ok)return;const v=await res.json();if(!Number.isSafeInteger(v.build)||v.build<=NX_BUILD)return;
+        const info=$('nxUpdateNotice');info.hidden=false;info.textContent='Nexus '+String(v.version||'update')+' is ready. '+(nxCanUpdate()?'Updating…':'Will update when your call, draft or dialog is finished.');
+        if(!nxCanUpdate())return;
+        const last=Number(sessionStorage.getItem('nx-update-at')||0);if(Date.now()-last<90000)return;
+        if(user)sessionStorage.setItem('nx-update-location',JSON.stringify({uid:user.id,view,server,channel,dmId}));sessionStorage.setItem('nx-update-at',String(Date.now()));
+        const next=new URL('./index.html',location.href);next.searchParams.set('v',String(v.build));location.replace(next.href);
+    }catch(_){}finally{nxVersionBusy=false;}
+}
+async function nxRestoreLocation(){
+    try{const raw=sessionStorage.getItem('nx-update-location');sessionStorage.removeItem('nx-update-location');if(!raw||!user)return;const r=JSON.parse(raw);if(r.uid!==user.id)return;if(r.view==='server'&&r.server){await openServer(r.server);if(server===r.server&&channels.some(c=>c.id===r.channel))await activateChannel(r.channel);}else if(r.view==='dm'&&r.dmId)await openDM(r.dmId);else if(['discover','platform'].includes(r.view))await setView(r.view);}catch(_){}
+}
+setInterval(nxCheckUpdate,30000);
+window.addEventListener('load',nxCheckUpdate);
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e=>{if(e.data?.type==='nx-open-inbox'&&user&&!$('dialog').open)guarded(openMentionInbox);});
 installWorkspace();
 (async () => {
     try {
         new window.URL(SUPABASE_URL);
-        const storage = window.sessionStorage;
-        let id = storage.getItem('nx-v5-tab');
-        if (!id) {
-            id = crypto.randomUUID();
-            storage.setItem('nx-v5-tab', id);
-        }
-        let queue = Promise.resolve();
-        const lock = (_n, _t, fn) => {
-            const job = queue.then(fn);
-            queue = job.catch(() => {
-            });
-            return job;
-        };
-        db = window.supabase.createClient(SUPABASE_URL, KEY, { auth: { storage, storageKey: 'nx-v5-' + id, lock, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, global: { fetch: timedFetch } });
+        // Retain an existing tab session when upgrading; use persistent storage thereafter.
+        const storage = window.localStorage;
+        const storageKey = 'nexus-auth-v1';
+        try {
+            const oldId = sessionStorage.getItem('nx-v5-tab');
+            const oldSession = oldId && sessionStorage.getItem('nx-v5-' + oldId);
+            if (!storage.getItem(storageKey) && oldSession) storage.setItem(storageKey, oldSession);
+            if(oldId)sessionStorage.removeItem('nx-v5-' + oldId);
+            sessionStorage.removeItem('nx-v5-tab');
+        } catch (_) {}
+        db = window.supabase.createClient(SUPABASE_URL, KEY, { auth: { storage, storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, global: { fetch: timedFetch } });
         const data = await unwrap(db.auth.getSession());
-        if (data.session)
+        if (data.session) {
             await start(data.session);
+            await nxRestoreLocation();
+            if(user&&new URLSearchParams(location.search).get('inbox')==='1') guarded(openMentionInbox);
+        }
         db.auth.onAuthStateChange((event) => {
             if (event === 'SIGNED_OUT')
-                setTimeout(() => start(null), 0);
+                setTimeout(() => {nxDisablePush().catch(()=>{});start(null);}, 0);
         });
     }
     catch (e) {

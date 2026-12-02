@@ -73,7 +73,7 @@ function installWorkspace() {
             openProfile(p, r);
         }, 'nx-member');
         const body = el('span', 'nx-member-label');
-        body.append(el('strong', '', p.username || 'Member'), el('small', 'muted', p.presence === 'invisible' ? 'Status hidden' : p.status_text || presenceLabel(p.presence)));
+        body.append(el('strong', '', p.username || 'Member'), el('small', 'muted', presenceLabel(displayPresence(p)) + (p.status_text && p.presence !== 'invisible' ? ' · ' + p.status_text : '')));
         const custom = r ? customRolesFor(p.id) : [];
         if (custom.length) body.append(roleChips(custom));
         b.append(avatarNode(p, true), body);
@@ -209,7 +209,7 @@ function installWorkspace() {
         const d = modal('Nexus settings');
         d.append(el('p', 'muted', 'Manage your account, appearance and connected devices.'));
         const g = el('div', 'nx-setting-grid');
-        const items = [['My profile', 'Avatar, bio, status and profile colour', profileSettings], ['Appearance', 'Themes, accent, density and accessibility', appearance], ['Voice & video', 'Browser media permissions and device test', mediaSettings], ['Privacy & safety', 'What Nexus stores and how moderation works', privacySettings], ['Install Nexus', 'Install on your phone or desktop', () => guarded(installNexus, dialogError)], ['About & diagnostics', 'Build version, capabilities and connection', aboutSettings]];
+        const items = [['My profile', 'Avatar, bio, status and profile colour', profileSettings], ['Appearance', 'Themes, accent, density and accessibility', appearance], ['Voice & video', 'Browser media permissions and device test', mediaSettings], ['Notifications', 'Mention alerts on this device', () => guarded(nxNotificationSettings, dialogError)], ['Privacy & safety', 'What Nexus stores and how moderation works', privacySettings], ['Install Nexus', 'Install on your phone or desktop', () => guarded(installNexus, dialogError)], ['About & diagnostics', 'Build version, capabilities and connection', aboutSettings]];
         for (const [name, desc, fn] of items) {
             const b = btn('', fn, 'nx-setting-tile');
             b.append(el('strong', '', name), el('small', 'muted', desc));
@@ -217,18 +217,19 @@ function installWorkspace() {
         }
         d.append(g);
         action(d, 'Log out', async () => {
-            await unwrap(db.auth.signOut());
+            await nxBeforeLogout();
+            await unwrap(db.auth.signOut({scope:'local'}));
             await start(null);
         });
     }
     function privacySettings() {
         const d = modal('Privacy & safety');
-        d.append(el('p', '', 'Messages and images are stored in the Nexus database. DMs are protected by membership rules, but are not end-to-end encrypted.'), el('p', '', 'Platform moderation can review reports and server directory records. Moderators join private servers visibly when required. Reported content is retained for review even if the original message is deleted.'), el('p', 'muted', 'Availability is manually chosen. Email ownership is not currently verified for the private test installation. Do not share sensitive information.'));
+        d.append(el('p', '', 'Messages and images are stored in the Nexus database. DMs are protected by membership rules, but are not end-to-end encrypted.'), el('p', '', 'Platform moderation can review reports and server directory records. Moderators join private servers visibly when required. Reported content is retained for review even if the original message is deleted.'), el('p', 'muted', 'Availability is estimated from recent device activity; Invisible is shown as Offline. Email verification is supported. Do not share sensitive information.'));
         action(d, 'Back to settings', settings);
     }
     function aboutSettings() {
         const d = modal('About Nexus');
-        d.append(el('h3', '', 'Nexus V10.7.1'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
+        d.append(el('h3', '', 'Nexus V10.8'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
         action(d, 'Back to settings', settings);
     }
     function mediaSettings() {

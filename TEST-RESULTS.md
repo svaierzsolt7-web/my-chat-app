@@ -1,16 +1,9 @@
-# Nexus 10.7.1 validation
+# Nexus 10.8 checks
 
-- JavaScript syntax checks: passed for app.js and workspace.js.
-- Mock Chromium browser tests: passed at 1440x900, 390x844 and 360x740.
-- Tests exercised mention rendering and selection, safe text rendering (HTML is not executed), HTTP(S) links, inbox and read action, forwarding request, DM mention options, and basic authentication/navigation using simulated data. No page errors or horizontal document overflow in those scenarios.
-- Earlier functionality is retained from the byte-matched 10.7 source. Full regression testing of all earlier features was not performed in this release.
-- The SQL migration was reviewed against existing schema/function definitions. No PostgreSQL server or authenticated live Supabase session was available for executing it. Database authorization, real delivery, cross-device notifications and calls are not verified.
+- node --check app.js, workspace.js, sw.js: passed.
+- Chromium mock fixture tests (1440x900, 390x844, 360x740): passed. Existing navigation, messages, mentions, links, forwarding and inbox; persistent storage configuration; effective away/offline display; idle threshold; notification toast; safe update guards for a draft and active call.
+- SQL migration reviewed for access checks, bounded push queue and matching RPC calls; not executed against live PostgreSQL/Supabase.
+- The test harness inlines source and mocks Supabase; it does not exercise real login persistence, push delivery, service worker registration, deployed asset loading, version reload or multi-device presence.
+- Push worker source supplied; deployment and live Deno/web-push compatibility not verified.
 
-## Live checks after installing
-
-1. Run the 10.7.1 migration in Supabase and confirm the final success row.
-2. With two test accounts, send a mention using the @ button. Confirm the recipient sees an inbox count within the normal refresh cycle, opens the message, and marks it read.
-3. Confirm members cannot send role/everyone tokens through the API; owners/admins can mention roles and everyone in their own server. DM participants may mention only the other participant.
-4. Confirm removed/banned users cannot fetch restricted notifications or forward from/to inaccessible conversations. Test both permitted and denied calls directly as ordinary authenticated accounts.
-5. Forward text to a permitted DM/channel; confirm it is labelled forwarded and does not send new mention notifications. Confirm images are not copied.
-6. Verify old text, reactions, pins, replies, roles, badges and voice settings still work.
+Manual gate: after install sign in, close and reopen app; confirm login remains. Test two users and idle after five minutes, background and disconnect; verify Invisible appears Offline. Enable push on both supported devices after setting up worker, close recipient app and send mention, verify notification and inbox. Change build/version together in a future release, check an open client reloads and restores conversation, and a draft/call defers reload.
