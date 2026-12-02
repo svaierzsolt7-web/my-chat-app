@@ -744,6 +744,7 @@ function stop() {
     clearPendingUpload();
 }
 function clear() {
+    nxResetGroups();
     stop();
     epoch++;
     user = null;
@@ -841,6 +842,7 @@ async function refresh(force = false) {
         servers = s;
         memberships = m;
         const friendsChanged = await refreshFriends(token);
+        await nxRefreshGroups(token);
         await Promise.all([refreshChatCounts(token),refreshMentionCount(token)]);
         if (token !== epoch)
             return;
@@ -853,7 +855,11 @@ async function refresh(force = false) {
             await loadServer(force);
         else {
             drawSidebar();
-            if (view === 'dm') {
+            if (view === 'group') {
+                if (!nxCurrentGroup()) { if ($('dialog').open) $('dialog').close(); await setView('home'); notice('Group access ended.'); }
+                else { $('title').textContent=nxCurrentGroup().name; await nxLoadGroup(false); }
+            }
+            else if (view === 'dm') {
                 if (!friends.some(f => f.id === dmId && f.state === 'accepted'))
                     await setView('home');
                 else
@@ -917,7 +923,7 @@ function drawRail() {
     const featured = servers.find(s => s.id === OFFICIAL_COMMUNITY && !s.suspended && (s.is_public || joined(s.id)));
     if (featured) official.append(serverButton(featured, true));
     $('nxRailAdmin').hidden = !isPlatform();
-    for (const [id, active] of [['homeBtn', view === 'home' || view === 'dm'], ['discoverBtn', view === 'discover'], ['platformBtn', view === 'platform']]) {
+    for (const [id, active] of [['homeBtn', view === 'home' || view === 'dm' || view === 'group'], ['discoverBtn', view === 'discover'], ['platformBtn', view === 'platform']]) {
         const b = $(id);
         if(id==='homeBtn'){b.querySelector(':scope > .nx-unread-count')?.remove();chatCounter(b,'home');}
         b.classList.toggle('active', active);
@@ -925,6 +931,7 @@ function drawRail() {
     }
 }
 async function setView(v) {
+    if (v !== 'group') { nxGroupId=null; nxGroupReply=null; nxGroupRequest++; }
     resetChatActivity();
     clearReply();
     leaveVoice();
@@ -949,6 +956,7 @@ async function setView(v) {
     await drawMain();
 }
 async function openServer(id) {
+    nxGroupReply=null; nxGroupRequest++;
     if (!memberships.some(m => m.server_id === id) || !servers.some(s => s.id === id && !s.suspended))
         return;
     resetChatActivity();
@@ -1079,6 +1087,7 @@ async function drawMain() {
     m.hidden = false;
     m.replaceChildren();
     $('title').textContent = view === 'discover' ? 'Discover communities' : view === 'platform' ? 'Platform moderation' : 'Home';
+    if (view === 'group') { await nxDrawGroup(m); return; }
     if (view === 'home') {
         drawFriendsHome(m);
         return;
@@ -2098,6 +2107,7 @@ function openProfile(p, serverRole) {
     else
         d.append(el('p', 'muted', 'Friend request pending.'));
     action(d, 'Report user', () => openUserReport(p));
+    action(d, 'Block account', () => nxConfirmBlock(p.id,p.username));
     if (isPlatform()) {
         action(d, 'Manage platform account', () => openPlatformUsers(p.id));
         action(d, 'Manage badges', () => openBadgeAwards({id:p.id,username:p.username}));
@@ -2117,6 +2127,7 @@ function drawFriendsSidebar(b) {
     }
     if (!friends.some(x => x.state === 'accepted'))
         b.append(el('p', 'muted', 'Add friends to start a conversation.'));
+    nxGroupSidebar(b);
     b.append(el('div', 'category nx-side-community', 'COMMUNITY'), btn('⌕  Discover communities', () => guarded(() => setView('discover')), 'nav ' + (view === 'discover' ? 'active' : '')), btn('↗  Join with invite', openJoin, 'nav'), btn('+  Create server', openCreate, 'nav'));
     if (isPlatform()) b.append(el('div', 'category nx-side-community', 'PLATFORM'), btn('♢  Platform moderation', () => guarded(() => setView('platform')), 'nav'));
 
@@ -2197,6 +2208,7 @@ async function friendAction(f, a) {
 function openFriendOptions(f) {
     const d = modal(friendProfile(f).username);
     action(d, 'View profile', () => openProfile(friendProfile(f)));
+    action(d, 'Block account', () => nxConfirmBlock(otherId(f),friendProfile(f).username));
     action(d, 'Remove friend', async () => {
         if (!confirm('Remove this friend? This permanently deletes your shared DM history for both accounts.'))
             return;
@@ -2205,6 +2217,7 @@ function openFriendOptions(f) {
     });
 }
 async function openDM(id) {
+    nxGroupReply=null; nxGroupRequest++;
     const f = friends.find(x => x.id === id && x.state === 'accepted');
     if (!f)
         return;
@@ -2538,7 +2551,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.9.2 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.9.3 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await nxBeforeLogout();
@@ -2988,7 +3001,7 @@ async function voicePoll(v) {
 }
 window.addEventListener('pagehide', leaveVoice);
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100902;
+const NX_BUILD = 100903;
 let nxLastActivity = Date.now(), nxPresenceTimer = null, nxBeatBusy = false, nxLastBeat = 0;
 const nxDeviceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
 let nxPushEnabled = false, nxVersionBusy = false, nxLastMentionCount = null, nxToastTimer = null;
@@ -3041,19 +3054,19 @@ async function nxNotificationSettings(){
     action(d,'Disable notifications on this device',async()=>{await nxDisablePush();await update();});
     action(d,'Open mentions inbox',openMentionInbox);await update();
 }
-function nxCanUpdate(){return !document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('message').value.trim()&&(!!user||(!$('password').value&&!$('email').value.trim()))&&!refreshJob;}
+function nxCanUpdate(){return !nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('message').value.trim()&&(!!user||(!$('password').value&&!$('email').value.trim()))&&!refreshJob;}
 async function nxCheckUpdate(){
     if(nxVersionBusy||document.hidden)return;nxVersionBusy=true;
     try {const u=new URL('./version.json',location.href);u.searchParams.set('_',Date.now());const res=await fetch(u,{cache:'no-store'});if(!res.ok)return;const v=await res.json();if(!Number.isSafeInteger(v.build)||v.build<=NX_BUILD)return;
         const info=$('nxUpdateNotice');info.hidden=false;info.textContent='Nexus '+String(v.version||'update')+' is ready. '+(nxCanUpdate()?'Updating…':'Will update when your call, draft or dialog is finished.');
         if(!nxCanUpdate())return;
         const last=Number(sessionStorage.getItem('nx-update-at')||0);if(Date.now()-last<90000)return;
-        if(user)sessionStorage.setItem('nx-update-location',JSON.stringify({uid:user.id,view,server,channel,dmId}));sessionStorage.setItem('nx-update-at',String(Date.now()));
+        if(user)sessionStorage.setItem('nx-update-location',JSON.stringify({uid:user.id,view,server,channel,dmId,groupId:nxGroupId}));sessionStorage.setItem('nx-update-at',String(Date.now()));
         const next=new URL('./index.html',location.href);next.searchParams.set('v',String(v.build));location.replace(next.href);
     }catch(_){}finally{nxVersionBusy=false;}
 }
 async function nxRestoreLocation(){
-    try{const raw=sessionStorage.getItem('nx-update-location');sessionStorage.removeItem('nx-update-location');if(!raw||!user)return;const r=JSON.parse(raw);if(r.uid!==user.id)return;if(r.view==='server'&&r.server){await openServer(r.server);if(server===r.server&&channels.some(c=>c.id===r.channel))await activateChannel(r.channel);}else if(r.view==='dm'&&r.dmId)await openDM(r.dmId);else if(['discover','platform'].includes(r.view))await setView(r.view);}catch(_){}
+    try{const raw=sessionStorage.getItem('nx-update-location');sessionStorage.removeItem('nx-update-location');if(!raw||!user)return;const r=JSON.parse(raw);if(r.uid!==user.id)return;if(r.view==='server'&&r.server){await openServer(r.server);if(server===r.server&&channels.some(c=>c.id===r.channel))await activateChannel(r.channel);}else if(r.view==='dm'&&r.dmId)await openDM(r.dmId);else if(r.view==='group'&&r.groupId)await nxOpenGroup(r.groupId);else if(['discover','platform'].includes(r.view))await setView(r.view);}catch(_){}
 }
 setInterval(nxCheckUpdate,30000);
 window.addEventListener('load',nxCheckUpdate);

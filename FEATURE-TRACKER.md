@@ -1,4 +1,4 @@
-# Nexus development tracker — 10.9.2
+# Nexus development tracker — 10.9.3
 
 Implemented means code is present, not that production integration has been verified. Mock browser tests use fixture data. Install the matching database migrations before deploying the frontend.
 
@@ -6,8 +6,8 @@ Implemented means code is present, not that production integration has been veri
 |---|---|---|
 | Accounts | Registration, persistent device login/logout, email confirmation page, resend | Recovery, MFA, passkeys, sessions, account deletion |
 | Profiles | Avatars, bios, automatic idle/offline presence, graphical milestone and CEO-awarded badges | Banners, effects, decorations, connected accounts |
-| Friends | Requests, accept/decline/remove, one-to-one DMs | Blocking, group DMs, message requests |
-| Messaging | Text, images, edits/deletes, replies, search, emoji picker, reactions, pins, typing, unread counters, built-in GIFs and stickers, small GIF uploads, cursor-based history pages, audio/video/document attachments, recorded voice notes, drag/drop and clipboard file input | Custom sticker libraries, group DMs, larger object storage, threads, polls, bookmarks, scheduled messages |
+| Friends | Requests, accept/decline/remove, one-to-one DMs, contact blocks, group text DMs, contact privacy | Message requests, full group feature parity |
+| Messaging | Text, images, edits/deletes, replies, search, emoji picker, reactions, pins, typing, unread counters, built-in GIFs and stickers, small GIF uploads, cursor-based history pages, audio/video/document attachments, recorded voice notes, drag/drop and clipboard file input | Custom sticker libraries, full group feature parity, larger object storage, threads, polls, bookmarks, scheduled messages |
 | 10.7.1 additions | Member/role/everyone mention picker, personal mention inbox, text forwarding, clickable HTTP(S) links | Background push setup and live delivery verification, full notification preferences, rich previews, attachment forwarding |
 | Communities | Public/private servers, discovery, invitation codes, categories, public/private text/rules/voice channels | Server banners, events, onboarding, forums, ownership transfer |
 | Roles | Owner/admin/member permissions, owner-managed custom roles, role-restricted channel access and posting | Role hierarchy, delegated moderation and category overrides |
@@ -45,3 +45,10 @@ Implemented means code is present, not that production integration has been veri
 - File payloads use a private PostgreSQL table and an atomic send RPC; history contains metadata only. Existing posting/read rules and account bans apply. No public file URLs. Explicit reports retain the selected attachment; only the CEO can fetch report evidence, with an audit record.
 - Limits: 4 MiB per new file, 16 MiB and 40 files per account per rolling day, 100 MiB total new attachment payloads including retained report evidence. Images retain their previous limits. No antivirus scanning, transcoding or upload resume; documents are download-only.
 - New browser tests passed using simulated Supabase responses and synthetic MediaStream audio. Actual PostgreSQL, production downloads, cross-account delivery, report retention and phone microphone access still need live checks.
+
+## 10.9.3 — Group conversations and contact privacy
+- Private, invitation-only groups with a separate group list. Invite accepted friends; explicit acceptance or decline; owner rename, remove, cancel invitation, transfer ownership; leave with owner succession or deletion when no active successor exists. Up to 10 members including pending invites, 30 owned groups per account.
+- Group text messages, safe links, replies, edit/delete own messages, copy, explicit message reports, history pages and unread counts. Synchronization uses the existing five-second foreground refresh. Accepted members can read earlier history; pending invitees and removed members cannot fetch it. Group reports copy only the selected text into the existing moderation queue.
+- Contact blocks stop direct-message access and new friend requests/acceptance in both directions, suppress mention notifications and revoke pending invitations between the pair. Existing one-to-one history is retained; unblocking can restore access. Shared servers and joined group messages remain visible. Settings allow rejecting new friend requests and group invitations; existing profiles and presence are not hidden by blocking.
+- Private tables with no direct browser grants; active-account and membership checks in authenticated RPCs. Existing DM and push authorization tightened. No end-to-end encryption.
+- Group attachments/voice notes, reactions, pins, typing, search, group calls, group mention push and full group feature parity remain outstanding. Existing one-to-one and server features are unchanged by design. Focused module UI fixture tests passed; actual PostgreSQL, deployed integration and multi-user privacy must still be verified.

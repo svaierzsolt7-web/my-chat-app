@@ -39,3 +39,16 @@ No live test results are claimed. Keep a database backup and do not use restrict
 4. Report a harmless attached file from the other account, then delete the message. Check the CEO dashboard can still open the explicitly reported attachment, while ordinary members cannot fetch it. Resolved reports retain the evidence; deleting the report in the database releases orphaned evidence.
 5. Verify an oversized file and an HTML upload are rejected; confirm image/GIF/sticker sending, history, reactions, mentions, pins, persistent login and update behavior still work. Test drag/drop and clipboard upload on supported desktop browsers.
 6. Check voice recording on your actual Android and your friend's Mac. Check permission refusal, cancellation, elapsed timer and playback. Audio/video formats supported by browsers differ; download if playback is unsupported.
+
+## 10.9.3 validation
+- `node --check app.js`, `groups.js`, `workspace.js`: PASS.
+- Focused Chromium group-module UI harness with simulated RPCs and existing CSS at 1440×900, 390×844 and 360×740: PASS for creation, sending, safe link/text rendering, reply, edit, deletion, rename, block/unblock, disabling friend requests and invitation acceptance. The fixture did not execute SQL, initialize the full Supabase application, or verify deployed layout/permissions.
+- Source comparison: baseline app.js SHA matches the V10.9.2 GitHub blob. Existing message and media functions retained; app integration adds group navigation/refresh, privacy controls, version restore and update draft guard. Not a full regression run.
+- Migration: reviewed against earlier schema and functions; no local PostgreSQL engine available. SQL execution, RLS, concurrency, service-role push queue changes, actual multi-account synchronization, group membership operations beyond the fixture and authorization are UNVERIFIED.
+
+### Live acceptance checklist (before trusting private information)
+1. Run matching migration after V10.9.2; require final success result. Upload all website files in one commit.
+2. Use three test accounts A, B and C. A creates a group, invites B; B should not receive history before accepting. C must be unable to fetch group history or members by ID. B accepts; messages and replies should appear on both accounts within the next refresh.
+3. Try edit/delete as the wrong sender and rename/invite/remove/transfer as a non-owner. Server must reject them. Owner removes B; B must lose access and see the group disappear. Reinvite and transfer ownership; verify only new owner controls invitations. Test leaving and ownership succession using a disposable group.
+4. A blocks B; ensure old one-to-one messages disappear on both accounts and cannot be fetched or sent via RPC, including attachments. Check that friend requests and invitations fail, pending invitations are removed and new mention notifications from the blocked pair are suppressed. Unblock; verify old DM history is restored. Test privacy toggles and group-report evidence using test accounts.
+5. Test existing channel privacy, ordinary DMs, file sending, badges, notifications, sessions and updates. Do not use sensitive messages until these tests pass.

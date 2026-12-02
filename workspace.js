@@ -225,11 +225,12 @@ function installWorkspace() {
     function privacySettings() {
         const d = modal('Privacy & safety');
         d.append(el('p', '', 'Messages and images are stored in the Nexus database. DMs are protected by membership rules, but are not end-to-end encrypted.'), el('p', '', 'Platform moderation can review reports and server directory records. Moderators join private servers visibly when required. Reported content is retained for review even if the original message is deleted.'), el('p', 'muted', 'Availability is estimated from recent device activity; Invisible is shown as Offline. Email verification is supported. Do not share sensitive information.'));
+        action(d, 'Contact privacy & blocked accounts', ()=>guarded(nxContactSettings,dialogError));
         action(d, 'Back to settings', settings);
     }
     function aboutSettings() {
         const d = modal('About Nexus');
-        d.append(el('h3', '', 'Nexus V10.9.2'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
+        d.append(el('h3', '', 'Nexus V10.9.3'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
         action(d, 'Back to settings', settings);
     }
     function mediaSettings() {
