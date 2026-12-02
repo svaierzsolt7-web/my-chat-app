@@ -1,4 +1,4 @@
-# Nexus development tracker — 10.9
+# Nexus development tracker — 10.9.1
 
 Implemented means code is present, not that production integration has been verified. Mock browser tests use fixture data. Install the matching database migrations before deploying the frontend.
 
@@ -7,7 +7,7 @@ Implemented means code is present, not that production integration has been veri
 | Accounts | Registration, persistent device login/logout, email confirmation page, resend | Recovery, MFA, passkeys, sessions, account deletion |
 | Profiles | Avatars, bios, automatic idle/offline presence, graphical milestone and CEO-awarded badges | Banners, effects, decorations, connected accounts |
 | Friends | Requests, accept/decline/remove, one-to-one DMs | Blocking, group DMs, message requests |
-| Messaging | Text, images, edits/deletes, replies, search, emoji picker, reactions, pins, typing, unread counters | GIFs, stickers, voice notes, file storage, history pagination, threads, polls |
+| Messaging | Text, images, edits/deletes, replies, search, emoji picker, reactions, pins, typing, unread counters, built-in GIFs and stickers, small GIF uploads, cursor-based history pages | Custom sticker libraries, group DMs, voice notes, file storage, threads, polls, bookmarks, scheduled messages |
 | 10.7.1 additions | Member/role/everyone mention picker, personal mention inbox, text forwarding, clickable HTTP(S) links | Background push setup and live delivery verification, full notification preferences, rich previews, attachment forwarding |
 | Communities | Public/private servers, discovery, invitation codes, categories, public/private text/rules/voice channels | Server banners, events, onboarding, forums, ownership transfer |
 | Roles | Owner/admin/member permissions, owner-managed custom roles, role-restricted channel access and posting | Role hierarchy, delegated moderation and category overrides |
@@ -32,3 +32,9 @@ Implemented means code is present, not that production integration has been veri
 ## 10.9
 - Owners configure role-restricted channels and selected posting roles. Staff always retain channel access. General stays open. Existing channels retain their access by default.
 - Database read, send, voice, mention and push checks share the new access rules. Live multi-account and database policy tests remain required.
+
+## 10.9.1
+- Six original animated GIFs and six static stickers, plus user GIF uploads up to 175 KB and 1280 × 1280 dimensions. The media picker uses the existing image attachment flow; no external GIF search or custom sticker catalogue.
+- Older/newer/latest history navigation in both text channels and direct messages, 100 messages per page with stable timestamp/ID cursors. Older pages do not mark newer messages read.
+- Requires the 10.9.1 GIF constraint migration; no new RLS grants. Live SQL, cross-account media delivery and DM pagination still need verification.
+- Next: secure file and voice-note storage, group DMs, blocking, polls, threads and bookmarks.

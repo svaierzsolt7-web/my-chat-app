@@ -19,3 +19,9 @@ Use a disposable server and two distinct accounts, with harmless test data.
 8. Check existing public channels, general, DMs, badges, role management, login persistence and version update.
 
 No live test results are claimed. Keep a database backup and do not use restricted channels for sensitive information until these checks pass.
+
+## 10.9.1 validation
+- node --check app.js and workspace.js: passed.
+- Chromium simulated database regression suite: passed at 1440 × 900, 390 × 844 and 360 × 740.
+- New checks: GIF picker selection and simulated channel sending, sticker selection, exact GIF byte round-trip, invalid GIF rejection, 105 older-message fixtures with keyset pagination and return to latest, no read marker on older page. Existing private-channel and mention/forward tests also passed.
+- Not tested: live Supabase migration, real delivery to other users, DM-specific media/history integration, service worker reload in production, voice/video connections, push delivery. No production database access.

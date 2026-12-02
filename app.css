@@ -2488,3 +2488,11 @@ html[data-theme=light] .profile-badge.nx-tenure { background:#e7e2fb; color:#453
 
 /* Channel permissions */
 .nx-channel-access{border:1px solid var(--line,#414657);border-radius:12px;padding:14px;margin-top:16px;display:grid;gap:10px}.nx-channel-access h3{margin:0;font-size:16px}.nx-channel-access label{display:flex;align-items:center;gap:8px;line-height:1.4}.nx-channel-access input[type=checkbox]{flex:0 0 auto;width:17px;height:17px;accent-color:var(--accent,#7462e7)}.nx-channel-role-list{display:grid;gap:8px;padding:10px 12px;border-inline-start:2px solid var(--accent,#7462e7);max-height:190px;overflow:auto}.nx-channel-role-list[hidden]{display:none}.nx-channel-access-mark{margin-inline-start:auto;font-size:11px;flex-shrink:0;opacity:.85}
+
+/* Media picker and history navigation */
+.nx-media-tabs,.nx-history-nav{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.nx-history-nav{padding:10px 4px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.nx-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin:12px 0}
+.nx-media-item{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px;color:var(--text)}
+.nx-media-item img{display:block;width:100%;aspect-ratio:220/144;object-fit:contain;border-radius:6px}
+.nx-media-item:focus-visible,.nx-media-item:hover{border-color:var(--accent)}
