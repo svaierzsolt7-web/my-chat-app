@@ -274,6 +274,7 @@ async function refreshChatCounts(token) {
     } catch (_) { /* Older schema: leave the rest of chat available. */ }
 }
 function resetChatActivity() {
+    clearMentionDraft();
     clearTimeout(chatTypingTimer);chatTypingTimer=null;chatTypingKey='';chatTypingAt=0;
     chatActivity=null;chatRead=null;
     $('nxTyping').textContent=''; $('nxTyping').hidden=true;
@@ -289,7 +290,7 @@ function showChatActivity(dm,id,data,latest) {
     $('nxPins').hidden=false;
     const names=data?.typing||[];
     const t=$('nxTyping');
-    t.textContent=!data?'Message extras unavailable — check the V10.7 SQL update.':names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
+    t.textContent=!data?'Message extras unavailable — check the V10.7.1 SQL update.':names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
     t.hidden=!t.textContent;
     $('nxPins').disabled=!data;
     if (latest) { if (!chatRead || chatRead.dm!==dm || chatRead.id!==id || chatRead.message!==latest.id) chatRead={dm,id,message:latest.id,done:false}; }
@@ -359,7 +360,7 @@ async function openChatPins() {
         list.replaceChildren();
         if(!rows?.length)list.append(el('p','muted','No pinned messages yet.'));
         for(const r of rows||[]) {
-            const card=el('div','nx-pin-card');card.append(el('strong','',r.author),messageTimestamp(r),el('p','',r.body==='[image]'?'Image attachment':r.body));
+            const card=el('div','nx-pin-card');card.append(el('strong','',r.author),messageTimestamp(r),richMessage(r.body==='[image]'?'Image attachment':r.body,c.dm));
             const jump=btn('Jump to message',()=>{const target=$('nx-message-'+r.id);if(!target){dialogError('This message is older than the loaded history. Its pinned text is shown here.');return;}$('dialog').close();target.scrollIntoView({block:'center'});target.classList.add('nx-reply-highlight');setTimeout(()=>target.classList.remove('nx-reply-highlight'),2000);},'ghost');card.append(jump);
             if(canManagePins(c.dm))card.append(btn('Unpin',()=>guarded(async()=>{await setChatPin(c.dm,c.id,r,false);await openChatPins();},dialogError),'ghost'));
             list.append(card);
@@ -372,8 +373,135 @@ $('history').addEventListener('scroll',markChatRead,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')markChatRead();});
 $('dialog').addEventListener('close',markChatRead);
 
+// Mentions and notification inbox. The database validates and delivers notifications.
+const mentionToken = /<@(everyone|&?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/gi;
+let mentionDraft = new Map(), mentionUnread = 0;
+function mentionOptions() {
+    const c=currentChat(); if(!c) return [];
+    const profiles=c.dm ? [friendProfile(friends.find(f=>f.id===c.id)||{})] : people.map(p=>p.profiles).filter(Boolean);
+    const options=profiles.filter(p=>p.id&&p.id!==user?.id).map(p=>({label:'@'+p.username,token:'<@'+p.id+'>'}));
+    if(!c.dm&&manager()) {
+        options.unshift({label:'@everyone',token:'<@everyone>'});
+        for(const r of customRoleState.roles) options.push({label:'@'+r.name+' (role)',token:'<@&'+r.id+'>'});
+    }
+    return options;
+}
+function encodeMentionDraft(value) {
+    // Replace only aliases explicitly selected in this conversation. Longest first.
+    const aliases=[...mentionDraft.keys()].sort((a,b)=>b.length-a.length);
+    if(!aliases.length) return value;
+    const pattern=aliases.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
+    return value.replace(new RegExp(pattern,'g'),s=>mentionDraft.get(s));
+}
+function clearMentionDraft() { mentionDraft.clear(); }
+function openMentionPicker() {
+    const c=currentChat(); if(!c||$('message').disabled)return;
+    const d=modal('Mention someone'), search=field(d,'Find a member or role','',80), list=el('div','nx-mention-list');
+    d.append(el('p','muted','Choose a mention to insert. Role and everyone mentions notify members only when sent.'),list);
+    function render(){
+        list.replaceChildren(); const q=search.value.toLowerCase();
+        const options=mentionOptions().filter(x=>x.label.toLowerCase().includes(q)).slice(0,80);
+        if(!options.length)list.append(el('p','muted','No matching members or roles.'));
+        for(const option of options)list.append(btn(option.label,()=>{
+            if(!chatMatches(c.dm,c.id)||$('message').disabled)return;
+            let alias='@['+option.label.slice(1)+']', n=2;
+            while(mentionDraft.has(alias)&&mentionDraft.get(alias)!==option.token)alias='@['+option.label.slice(1)+' '+n+++']';
+            const input=$('message'), start=input.selectionStart??input.value.length, end=input.selectionEnd??start;
+            const added=alias+' '; const text=input.value.slice(0,start)+added+input.value.slice(end);
+            if(text.length>2000){dialogError('Message is too long.');return;}
+            mentionDraft.set(alias,option.token);input.value=text;$('dialog').close();input.focus();input.setSelectionRange(start+added.length,start+added.length);sendChatTyping();
+        },'ghost nx-mention-choice'));
+    }
+    search.addEventListener('input',render);render();
+}
+function mentionLabel(token,dm) {
+    if(token==='everyone')return '@everyone';
+    if(token.startsWith('&'))return '@'+(!dm?customRoleState.roles.find(r=>r.id===token.slice(1))?.name||'role':'role');
+    const p=token===user?.id?me:dm?friendProfiles.get(token):people.find(x=>x.user_id===token)?.profiles;
+    return '@'+(p?.username||'member');
+}
+function readableMessage(text,dm) {
+    return String(text||'').replace(mentionToken,(_all,token)=>mentionLabel(token.toLowerCase(),dm));
+}
+function richMessage(text,dm,cls='') {
+    const node=el('div',cls+' nx-rich-text');
+    const pattern=/<@(everyone|&?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>|https?:\/\/[^\s<>"']+/gi;
+    let pos=0;
+    for(const match of text.matchAll(pattern)) {
+        node.append(document.createTextNode(text.slice(pos,match.index)));
+        if(match[1]) {
+            const token=match[1].toLowerCase(), label=mentionLabel(token,dm);
+            const chip=el('span','nx-mention-chip',label);node.append(chip);
+        } else {
+            const raw=match[0], cleaned=raw.replace(/[.,!?;:)\]}]+$/,'');
+            try { const url=new URL(cleaned); if(!['http:','https:'].includes(url.protocol))throw Error('Invalid URL');
+                const link=el('a','nx-message-link',cleaned);link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';node.append(link,document.createTextNode(raw.slice(cleaned.length)));
+            } catch(_) {node.append(document.createTextNode(raw));}
+        }
+        pos=match.index+match[0].length;
+    }
+    node.append(document.createTextNode(text.slice(pos)));return node;
+}
+function paintMentionCount(n) {
+    mentionUnread=Math.max(0,Number(n)||0);const badge=$('nxMentionCount');badge.textContent=unreadLabel(mentionUnread);badge.hidden=!mentionUnread;
+    $('nxInbox').setAttribute('aria-label',mentionUnread?`Mentions inbox, ${mentionUnread} unread`:'Mentions inbox');
+}
+async function refreshMentionCount(token=epoch) {
+    try {const data=await rpc('nx_mentions_inbox',{p_limit:0});if(token===epoch&&user)paintMentionCount(data?.unread);}
+    catch(_) {if(token===epoch)paintMentionCount(0);}
+}
+async function openMentionInbox() {
+    const token=epoch,d=modal('Mentions inbox'),list=el('div','nx-inbox-list');
+    d.append(el('p','muted','Mentions from your accessible conversations. Latest 50 notifications.'),list);list.append(el('p','muted','Loading…'));
+    try {
+        const data=await rpc('nx_mentions_inbox',{p_limit:50});
+        if(token!==epoch||!list.isConnected)return;
+        paintMentionCount(data.unread);list.replaceChildren();
+        if(data.unread)list.append(btn('Mark all as read',()=>guarded(async()=>{await rpc('nx_mentions_read',{p_id:null});await openMentionInbox();},dialogError),'ghost'));
+        if(!data.items?.length)list.append(el('p','muted','No mentions yet.'));
+        for(const item of data.items||[]) {
+            const card=el('div','nx-inbox-item'+(item.read_at?'':' unread'));
+            card.append(el('strong','',item.author+' mentioned you'),el('small','muted',item.location+' · '+new Date(item.created_at).toLocaleString()));
+            const actions=el('div','nx-inbox-actions');
+            actions.append(btn('Open message',()=>guarded(async()=>{
+                if(token!==epoch)return;
+                $('dialog').close();
+                if(item.dm)await openDM(item.scope);else {if(server!==item.server_id||view!=='server')await openServer(item.server_id);if(view==='server'&&server===item.server_id&&channels.some(c=>c.id===item.scope))await activateChannel(item.scope);}
+                if(!chatMatches(item.dm,item.scope)){notice('Conversation no longer available.');return;}
+                await rpc('nx_mentions_read',{p_id:item.id});await refreshMentionCount(token);
+                const target=$('nx-message-'+item.message_id);if(target){target.scrollIntoView({block:'center'});target.classList.add('nx-reply-highlight');setTimeout(()=>target.classList.remove('nx-reply-highlight'),1800);}else notice('This mention is older than the loaded message history.');
+            }),'ghost'));
+            if(!item.read_at)actions.append(btn('Mark read',()=>guarded(async()=>{await rpc('nx_mentions_read',{p_id:item.id});await openMentionInbox();},dialogError),'ghost'));
+            card.append(actions);list.append(card);
+        }
+    } catch(e){if(list.isConnected)dialogError(e);}
+}
+async function openForwardText(row,dm,scope) {
+    const token=epoch,d=modal('Forward message'),dest=el('select'),choices=el('select'),details=el('p','muted','');
+    d.append(el('p','settings-note','Forward a copy of the text only. Images, original author, conversation links and notification mentions are not carried over. Only share private messages with permission.'),richMessage(row.body,dm,'nx-forward-preview'),el('label','','Destination'),dest,el('label','','Conversation'),choices,details);
+    function option(parent,value,label){const o=el('option','',label);o.value=value;parent.append(o);}
+    option(dest,'dm','Direct messages');for(const s of servers.filter(x=>!x.suspended&&memberships.some(m=>m.server_id===x.id)))option(dest,s.id,s.name);
+    let seq=0;
+    const send=action(d,'Forward text',async()=>{
+        if(token!==epoch||!chatMatches(dm,scope)||!choices.value)throw Error('Choose an accessible destination.');
+        if(!confirm('Send this text to '+choices.selectedOptions[0].textContent+'?'))return;
+        await rpc('nx_forward_text',{p_source_dm:dm,p_source_scope:scope,p_message:row.id,p_dest_dm:dest.value==='dm',p_dest_scope:choices.value});
+        if(token!==epoch)return;$('dialog').close();notice('Message forwarded.');await refresh(true);
+    });
+    async function load(){const n=++seq;choices.replaceChildren();send.disabled=true;details.textContent='Loading destinations…';try{
+        if(dest.value==='dm'){for(const f of friends.filter(x=>x.state==='accepted'))option(choices,f.id,friendProfile(f).username);}
+        else{const sid=dest.value,role=memberships.find(m=>m.server_id===sid)?.role;const rows=await unwrap(db.from('nx_channels').select('id,name,kind,archived').eq('server_id',sid).order('position'));
+            if(n!==seq||token!==epoch||!choices.isConnected)return;
+            for(const c of rows.filter(x=>!x.archived&&(x.kind==='text'||(x.kind==='rules'&&['owner','admin'].includes(role)))))option(choices,c.id,'# '+c.name);}
+        if(n===seq){details.textContent=choices.options.length?'':'No writable conversations.';send.disabled=!choices.value;}
+    }catch(e){if(n===seq)details.textContent=e.message;}}
+    dest.onchange=load;await load();
+}
+$('nxMention').onclick=openMentionPicker;
+$('nxInbox').onclick=()=>guarded(openMentionInbox);
+
 function stop() {
-    resetChatActivity(); chatUnread.clear();
+    resetChatActivity(); chatUnread.clear(); paintMentionCount(0);
     voiceRelayCache = null;
     clearReply();
     leaveVoice();
@@ -481,7 +609,7 @@ async function refresh(force = false) {
         servers = s;
         memberships = m;
         const friendsChanged = await refreshFriends(token);
-        await refreshChatCounts(token);
+        await Promise.all([refreshChatCounts(token),refreshMentionCount(token)]);
         if (token !== epoch)
             return;
         if (server && (!memberships.some(x => x.server_id === server) || !servers.some(x => x.id === server && !x.suspended))) {
@@ -900,6 +1028,7 @@ async function activateChannel(id) {
     $('title').textContent = c ? (c.kind === 'voice' ? 'Voice · ' : c.kind === 'rules' ? 'Rules · ' : '# ') + c.name : 'No channel selected';
     $('composer').hidden = !!c && c.kind === 'voice';
     $('message').disabled = !allowed;
+    $('nxMention').disabled = !allowed;
     $('sendBtn').disabled = !allowed;
     $('attachBtn').disabled = !allowed;
     $('message').placeholder = allowed ? 'Message #' + c.name : c?.kind === 'rules' ? 'Only staff can post rules' : 'Channel unavailable';
@@ -936,7 +1065,7 @@ async function loadMessages(force) {
     const id = channel, token = epoch, seq = ++loadSeq;
     if (!id || view !== 'server' || selectedChannel()?.kind === 'voice')
         return;
-    const rows = await unwrap(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at,reply_to').eq('channel_id', id).order('created_at', { ascending: false }).order('id',{ascending:false}).limit(100));
+    const rows = await unwrap(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at,reply_to,forwarded').eq('channel_id', id).order('created_at', { ascending: false }).order('id',{ascending:false}).limit(100));
     if (token !== epoch || seq !== loadSeq || id !== channel || view !== 'server')
         return;
     const [quotes,activity] = await Promise.all([replyQuotes(rows,false,id),readChatActivity(false,id,rows)]);
@@ -957,9 +1086,10 @@ async function loadMessages(force) {
         head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'), messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         body.append(head);
+        if(r.forwarded)body.append(el('div','nx-forward-label','↪ Forwarded message'));
         appendReplyQuote(body, r, quotes, false);
         if (r.body && r.body !== '[image]')
-            body.append(el('div', r.image_data ? 'message-caption' : '', r.body));
+            body.append(richMessage(r.body, false, r.image_data ? 'message-caption' : ''));
         if (r.image_data) {
             const img = el('img', 'message-image');
             img.src = r.image_data;
@@ -996,15 +1126,17 @@ $('composer').onsubmit = e => {
     }
     if (!channel || !canPost(selectedChannel()) || $('sendBtn').disabled)
         return;
-    const id = channel, raw = $('message').value.trim(), image_data = pendingImageData, body = raw || (!image_data ? '' : '[image]');
+    const id = channel, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, body = raw || (!image_data ? '' : '[image]');
     if (!body && !image_data)
         return;
+    if(body.length>2000){notice('Message is too long after adding mentions (maximum 2,000 characters).');return;}
     $('sendBtn').disabled = true;
     guarded(async () => {
         try {
             await unwrap(db.from('nx_messages').insert({ channel_id: id, body, image_data, reply_to: selectedReply(false, id) }));
             if (channel === id) {
                 $('message').value = '';
+                clearMentionDraft();
                 sendChatTyping();
                 clearReply();
                 clearPendingUpload();
@@ -1328,7 +1460,7 @@ function replyAuthor(row, dm) {
 }
 function replySnippet(row) {
     if (!row) return 'Original message unavailable';
-    return row.body === '[image]' ? 'Image attachment' : String(row.body || '').slice(0, 160);
+    return row.body === '[image]' ? 'Image attachment' : readableMessage(row.body,view==='dm').slice(0,160);
 }
 function beginReply(row, dm) {
     const scope = dm ? dmId : channel;
@@ -1386,14 +1518,15 @@ function messageMenu(r, dm) {
 }
 function openMessageMenu(r, dm) {
     const mine = (dm ? r.sender_id : r.user_id) === user.id, d = modal('Message actions'), table = dm ? 'nx_dm_messages' : 'nx_messages';
-    d.append(el('p', 'muted', r.body === '[image]' ? 'Image attachment' : r.body));
+    d.append(richMessage(r.body === '[image]' ? 'Image attachment' : r.body,dm,'muted'));
     if (dm || canPost(selectedChannel())) action(d, 'Reply', () => { $('dialog').close(); beginReply(r, dm); });
     const scope=dm?dmId:channel;
+    if(r.body && r.body!=='[image]')action(d,'Forward text',()=>openForwardText(r,dm,scope));
     if(chatActivity?.data && chatMatches(dm,scope)){
         action(d,'Add reaction',()=>openReactionPicker(r,dm,scope));
         if(canManagePins(dm)){const pinned=chatActivity.data.pins?.includes(r.id);action(d,pinned?'Unpin message':'Pin message',async()=>{await setChatPin(dm,scope,r,!pinned);$('dialog').close();});}
     }
-    if (r.body !== '[image]') action(d, 'Copy text', async () => { await navigator.clipboard.writeText(r.body); dialogError('Copied'); });
+    if (r.body !== '[image]') action(d, 'Copy text', async () => { await navigator.clipboard.writeText(readableMessage(r.body,dm)); dialogError('Copied'); });
     if (mine)
         action(d, 'Edit message', () => {
             const e = modal('Edit message'), input = el('textarea');
@@ -1798,6 +1931,7 @@ async function openDM(id) {
     $('message').placeholder = 'Message ' + friendProfile(f).username;
     $('message').value = '';
     $('message').disabled = false;
+    $('nxMention').disabled = false;
     $('sendBtn').disabled = false;
     await loadDM(true);
     if(view==='dm'&&dmId===id) realtime=db.channel('nx-dm-'+id+'-'+crypto.randomUUID()).on('postgres_changes',{event:'INSERT',schema:'public',table:'nx_dm_messages',filter:'friendship_id=eq.'+id},()=>guarded(()=>loadDM(false))).subscribe();
@@ -1809,7 +1943,7 @@ async function loadDM(force) {
     const f = friends.find(x => x.id === id);
     if (!f || f.state !== 'accepted')
         return;
-    const rows = await unwrap(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at,reply_to').eq('friendship_id', id).order('created_at', { ascending: false }).order('id',{ascending:false}).limit(100));
+    const rows = await unwrap(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at,reply_to,forwarded').eq('friendship_id', id).order('created_at', { ascending: false }).order('id',{ascending:false}).limit(100));
     if (token !== epoch || seq !== loadSeq || view !== 'dm' || id !== dmId)
         return;
     const [quotes,activity] = await Promise.all([replyQuotes(rows,true,id),readChatActivity(true,id,rows)]);
@@ -1827,9 +1961,10 @@ async function loadDM(force) {
         head.append(btn(profile.username, () => openProfile(profile), 'profile-link'), messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         body.append(head);
+        if(r.forwarded)body.append(el('div','nx-forward-label','↪ Forwarded message'));
         appendReplyQuote(body, r, quotes, true);
         if (r.body && r.body !== '[image]')
-            body.append(el('div', r.image_data ? 'message-caption' : '', r.body));
+            body.append(richMessage(r.body, true, r.image_data ? 'message-caption' : ''));
         if (r.image_data) {
             const img = el('img', 'message-image');
             img.src = r.image_data;
@@ -1856,15 +1991,17 @@ async function loadDM(force) {
 async function sendDM() {
     if (dmSending || view !== 'dm' || !dmId)
         return;
-    const id = dmId, raw = $('message').value.trim(), image_data = pendingImageData, body = raw || (!image_data ? '' : '[image]');
+    const id = dmId, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, body = raw || (!image_data ? '' : '[image]');
     if (!body && !image_data)
         return;
+    if(body.length>2000){notice('Message is too long after adding mentions (maximum 2,000 characters).');return;}
     dmSending = true;
     $('sendBtn').disabled = true;
     try {
         await unwrap(db.from('nx_dm_messages').insert({ friendship_id: id, body, image_data, reply_to: selectedReply(true, id) }));
         if (view === 'dm' && dmId === id) {
             $('message').value = '';
+            clearMentionDraft();
             sendChatTyping();
             clearReply();
             clearPendingUpload();
@@ -2050,7 +2187,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.7 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.7.1 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await unwrap(db.auth.signOut());

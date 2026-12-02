@@ -2463,3 +2463,20 @@ html[data-theme=light] .profile-badge.nx-tenure { background:#e7e2fb; color:#453
 .server-nav > .nx-unread-count,.rail #homeBtn > .nx-unread-count {position:absolute;right:1px;top:1px;z-index:1;box-shadow:0 0 0 2px var(--panel);}
 .channel > button:first-child > .nx-unread-count,.dm-nav > .nx-unread-count {margin-left:auto;}
 @media(max-width:600px){#nxPins .nav-label {display:none;}#nxPins {min-width:35px;padding:5px;} .nx-reaction {min-height:34px;} }
+
+/* Mentions, forwarded text and inbox */
+.nx-rich-text{overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
+.nx-mention-chip{display:inline;padding:1px 4px;border-radius:4px;background:color-mix(in srgb,var(--primary,#7462e7) 24%,transparent);color:var(--text);font-weight:600}
+.nx-message-link{color:#69b7ff;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.nx-forward-label{font-size:11px;color:var(--muted);margin:4px 0 6px}
+#nxInbox{position:relative;flex:none}
+#nxMentionCount{position:absolute;right:0;top:0;min-width:16px;height:16px;line-height:16px;font-size:10px;font-weight:700;background:#c83852;color:white;border-radius:10px;text-align:center;padding:0 3px}
+#nxMention{flex:none;color:var(--muted);background:transparent;font-size:17px;font-weight:700;min-width:28px;padding:4px}
+.nx-mention-list,.nx-inbox-list{display:grid;gap:7px;max-height:55vh;overflow:auto}
+.nx-mention-choice{text-align:left;overflow-wrap:anywhere}
+.nx-inbox-item{display:grid;gap:5px;border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}
+.nx-inbox-item.unread{border-inline-start:3px solid #7462e7;background:var(--card)}
+.nx-inbox-item small{overflow-wrap:anywhere}
+.nx-inbox-actions{display:flex;flex-wrap:wrap;gap:6px}
+.nx-forward-preview{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:120px;overflow:auto}
+@media(max-width:600px){#nxMention{min-width:24px;padding:3px}.top #nxInbox{padding:4px;min-width:30px}.top #nxInbox .nav-icon{width:17px;height:17px}}

@@ -228,7 +228,7 @@ function installWorkspace() {
     }
     function aboutSettings() {
         const d = modal('About Nexus');
-        d.append(el('h3', '', 'Nexus V10.7'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
+        d.append(el('h3', '', 'Nexus V10.7.1'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
         action(d, 'Back to settings', settings);
     }
     function mediaSettings() {
@@ -325,9 +325,9 @@ function installWorkspace() {
                 for (const r of rows.slice(0, 20)) {
                     const p = dm ? (r.sender_id === user.id ? me : friendProfile(friends.find(f => f.id === scope))) : people.find(x => x.user_id === r.user_id)?.profiles;
                     const card = el('article', 'nx-search-row');
-                    card.append(el('strong', '', p?.username || 'Former member'), el('small', 'muted', ' · ' + new Date(r.created_at).toLocaleString()), el('p', '', r.body === '[image]' ? 'Image attachment' : r.body));
+                    card.append(el('strong', '', p?.username || 'Former member'), el('small', 'muted', ' · ' + new Date(r.created_at).toLocaleString()), richMessage(r.body === '[image]' ? 'Image attachment' : r.body,dm));
                     card.append(btn('Copy text', () => guarded(async () => {
-                        await navigator.clipboard.writeText(r.body);
+                        await navigator.clipboard.writeText(readableMessage(r.body,dm));
                         dialogError('Copied.');
                     }, dialogError), 'ghost'));
                     result.append(card);
