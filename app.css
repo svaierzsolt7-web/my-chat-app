@@ -2533,3 +2533,80 @@ html[data-theme=light] .profile-badge.nx-tenure { background:#e7e2fb; color:#453
 .nx-group-member { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:9px 0; border-bottom:1px solid var(--line); }
 .nx-group-member strong { flex:1 1 100px; overflow-wrap:anywhere; }
 @media(max-width:600px) { .nx-group-top h2 { font-size:16px; } .nx-group-message { padding:10px 3px; } .nx-group-message-head { gap:5px; } .nx-group-composer textarea { font-size:16px; } }
+
+/* Nexus 10.9.4 — compact controls and violet interface */
+html[data-theme=dark] {
+  --bg:#12121e; --rail:#10101b; --panel:#1b1a2b; --card:#27263a;
+  --line:#39354e; --text:#f4f2fb; --muted:#b5b0c8; --input:#211f32;
+  --top:#171624; --account:#171624; --subtle:#a99afa0c;
+}
+html[data-theme=dark] .middle {background:radial-gradient(ellipse at 90% 15%,#7760da0b,transparent 55%),var(--bg)}
+.nx-ui-icon { width:20px;height:20px;flex:none;display:inline-block;vertical-align:middle; }
+.nx-icon-control {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;}
+.nx-icon-only {width:38px;height:38px;min-width:38px;min-height:38px;flex:none;padding:8px!important;}
+.nx-icon-only .nx-ui-icon {width:21px;height:21px;}
+.nx-icon-control .nx-ui-label {min-width:0;overflow-wrap:anywhere;text-align:left;}
+.nx-brand-mark {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px 0 9px;color:var(--text);font-size:11px;font-weight:750;letter-spacing:.015em;}
+.nx-brand-mark svg {width:31px;height:31px;}
+.rail .server-nav.active .server-mark {background:linear-gradient(145deg,color-mix(in srgb,var(--accent),white 16%),color-mix(in srgb,var(--accent),#1b1435 45%));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent),white 25%),0 3px 13px #0003;color:#fff;}
+.rail .server-nav.active {background:color-mix(in srgb,var(--accent) 12%,var(--rail));}
+.rail #homeBtn {border:1px solid var(--line);}
+.rail #homeBtn.active {background:color-mix(in srgb,var(--accent) 24%,var(--card));color:var(--text);border-color:var(--accent);}
+.top {border-bottom:1px solid var(--line);}
+.top .nav-icon,.account .nav-icon {stroke-width:1.7;}
+.top #nxSearch .nav-label {display:none!important;}
+.top button,.top .nx-tool {min-width:34px;}
+#title {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;}
+.message .message-menu {border-radius:7px;min-width:34px;}
+.message .profile-link {font-weight:700;letter-spacing:-.01em;}
+.message .nx-rich-text {line-height:1.5;}
+.nx-mention-chip {color:color-mix(in srgb,var(--accent),var(--text) 65%);background:color-mix(in srgb,var(--accent) 23%,var(--panel));}
+.composerbox {border-radius:12px;border-color:color-mix(in srgb,var(--accent) 28%,var(--line));}
+.composerrow #sendBtn,.nx-group-composer #nxGroupSend {border-radius:9px;padding:8px!important;min-width:39px;color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--accent),#6152d9 20%),color-mix(in srgb,var(--accent),#171025 45%));}
+.composerrow #nxMediaQuick,.composerrow #nxMention {background:transparent;color:var(--muted);}
+.composerrow #nxMediaQuick:hover,.composerrow #nxMention:hover {background:var(--card);color:var(--text);}
+.composerrow #message {min-width:0;}
+#dialog {border-radius:17px;border:1px solid color-mix(in srgb,var(--line),var(--accent) 15%);}
+#dialog .dialoghead {align-items:center;margin-bottom:12px;}
+#dialog .dialoghead h2 {font-size:1.15rem;}
+#dialog #closeDialog {background:var(--card);border-radius:50%;width:35px;height:35px;min-height:35px;min-width:35px;padding:7px!important;}
+#dialogBody {min-width:0;}
+#dialogBody .nx-dialog-action {margin:8px 6px 0 0;padding:9px 12px;min-height:40px;max-width:100%;font-size:.91em;border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-radius:8px;}
+#dialogBody .nx-dialog-action:not(.nx-destructive) {background:color-mix(in srgb,var(--accent) 19%,var(--panel));color:var(--text);}
+#dialogBody .nx-dialog-action:not(.nx-destructive):hover {background:color-mix(in srgb,var(--accent) 35%,var(--panel));}
+#dialogBody .nx-dialog-action.nx-destructive {background:color-mix(in srgb,#c43f57 13%,var(--panel));color:#ff9eac;border-color:#c43f5750;}
+html[data-theme=light] #dialogBody .nx-dialog-action.nx-destructive {color:#a52c41;}
+#dialog.nx-action-dialog {width:min(420px,calc(100vw - 24px));padding:16px;border-radius:18px;box-shadow:0 24px 90px #0007;}
+html[data-theme=dark] #dialog.nx-action-dialog {background:radial-gradient(ellipse at 72% 0%,#8d5aff24,transparent 45%),linear-gradient(155deg,#232139,#171623 55%);border-color:#625287;}
+#dialog.nx-action-dialog #dialogBody {display:flex;flex-direction:column;gap:3px;}
+#dialog.nx-action-dialog #dialogBody .nx-dialog-action {display:flex;width:100%;justify-content:flex-start;gap:12px;margin:0;padding:10px 12px;min-height:42px;border:0;border-radius:8px;font-size:.94em;font-weight:550;background:transparent;color:var(--text);}
+#dialog.nx-action-dialog #dialogBody .nx-dialog-action .nx-ui-icon {color:var(--muted);}
+#dialog.nx-action-dialog #dialogBody .nx-dialog-action:hover,#dialog.nx-action-dialog #dialogBody .nx-dialog-action:focus-visible {background:color-mix(in srgb,var(--accent) 21%,var(--panel));}
+#dialog.nx-action-dialog #dialogBody .nx-dialog-action.nx-destructive {color:#ff8297;border-top:1px solid var(--line);margin-top:5px;border-radius:0 0 8px 8px;}
+#dialog.nx-action-dialog #dialogBody .nx-dialog-action.nx-destructive .nx-ui-icon {color:inherit;}
+html[data-theme=light] #dialog.nx-action-dialog #dialogBody .nx-dialog-action.nx-destructive {color:#ad2942;}
+.nx-action-summary {font-size:.84em;max-height:62px;overflow:auto;padding:8px 10px;margin:0 0 5px;background:var(--subtle);border-radius:7px;color:var(--muted);}
+.nx-quick-reactions {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:4px 0 12px;margin-bottom:5px;border-bottom:1px solid var(--line);}
+.nx-quick-reaction {display:grid;place-items:center;background:var(--card);border:1px solid var(--line);border-radius:11px;min-height:40px;font-size:20px;padding:3px;min-width:0;width:100%;}
+.nx-quick-reaction.nx-icon-only {width:100%;min-width:0;height:auto;padding:3px!important;}
+.nx-quick-reaction.mine,.nx-quick-reaction:hover {border-color:var(--accent);background:color-mix(in srgb,var(--accent) 23%,var(--card));}
+.voice-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:9px;}
+.voice-actions button.nx-icon-only {flex:0 0 46px;width:46px;min-width:46px;height:46px;border-radius:50%;}
+.voice-actions button.danger.nx-icon-only {background:#b9435d;color:white;}
+.nx-file-card .nx-file-open {padding:7px 10px;}
+@media(max-width:600px) {
+  .nx-brand-mark {padding:0 0 5px;font-size:9px;}
+  .nx-brand-mark svg {width:26px;height:26px;}
+  .composerrow .nx-icon-only {width:30px;min-width:30px;height:38px;padding:4px!important;}
+  .composerrow .nx-icon-only .nx-ui-icon {width:19px;height:19px;}
+  .composerrow #sendBtn {min-width:35px;width:35px;}
+  .composerrow #attachBtn,.composerrow #nxEmoji {min-width:28px;padding:4px;}
+  .composerrow #attachBtn svg,.composerrow #nxEmoji svg {width:18px;height:18px;}
+  #dialog.nx-action-dialog {padding:14px;max-height:88dvh;}
+  #dialog.nx-action-dialog #dialogBody .nx-dialog-action {min-height:44px;}
+}
+@media(max-width:370px){.composerrow .nx-icon-only {min-width:27px;width:27px;}.composerrow #message {font-size:16px;}}
+@media(prefers-reduced-motion:reduce){.nx-icon-control,.nx-quick-reaction,.rail .server-mark {transition:none!important;}}
+
+.nx-group-pagination .nx-icon-control,.nx-history-nav .nx-icon-control {font-size:.83em;padding:6px 9px;gap:5px;}
+.nx-group-pagination .nx-ui-icon,.nx-history-nav .nx-ui-icon {width:16px;height:16px;}

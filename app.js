@@ -25,6 +25,10 @@ const btn = (txt, fn, cls = '') => {
         navDecor(b, 'people', txt.slice(3));
     else if (txt.startsWith('# '))
         navDecor(b, 'hash', txt.slice(2), 'Open channel ' + txt.slice(2));
+    else {
+        const compact = {'New group':'plus','Members & settings':'gear','Create voice channel':'headphones','Edit':'edit','Copy text':'copy','Copy server ID':'copy','Older messages':'clock','Newer messages':'clock','Latest':'clock','GIFs & stickers':'image','Download':'download','Preview':'eye','Open file':'eye','Unblock':'check','Remove':'trash','Cancel invite':'close','Transfer ownership':'forward'};
+        if (Object.hasOwn(compact,txt)) nxIconButton(b,compact[txt],txt,txt==='Edit');
+    }
     return b;
 };
 const NX_ICONS = { "chat": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z\"/><path d=\"M9 11h.01M12 11h.01M15 11h.01\" stroke-width=\"3\"/></svg>", "plus": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>", "compass": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m16 8-2.5 5.5L8 16l2.5-5.5Z\"/></svg>", "invite": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-6-5.7l-1.5 1.5M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 6 5.7l1.5-1.5\"/></svg>", "shield": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6Z\"/><path d=\"m9 12 2 2 4-4\"/></svg>", "gear": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m10 3-.7 2.4-2 .9-2.3-1-2 3.5 1.7 1.8v2.8L3 15.2l2 3.5 2.3-1 2 .9.7 2.4h4l.7-2.4 2-.9 2.3 1 2-3.5-1.7-1.8v-2.8L21 8.8l-2-3.5-2.3 1-2-.9L14 3Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>", "refresh": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 1 0-2 6M20 4v7h-7\"/></svg>", "panel": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M15 4v16M18 8h.01M18 12h.01M18 16h.01\"/></svg>", "close": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 6 12 12M18 6 6 18\"/></svg>", "presence": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3\" fill=\"currentColor\"/></svg>", "people": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2\"/></svg>", "hash": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m10 3-4 18m12-18-4 18M4 9h16M3 15h16\"/></svg>", "more": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/></svg>", "leave": "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 4H4v16h6M10 12h11m-4-4 4 4-4 4\"/></svg>" };
@@ -40,6 +44,92 @@ function navDecor(b, k, label, full = label) {
     b.setAttribute("aria-label", full);
     return b;
 }
+// Shared line icons and compact controls. Keep accessible names on icon-only buttons.
+const NX_UI_PATHS = {
+    reply:'<path d="m9 10-5 5 5 5v-4h4c4 0 6 1 8 4-1-7-4-10-12-10z" transform="translate(0 -3)"/>',
+    forward:'<path d="m15 5 6 6-6 6v-4h-4c-4 0-6 2-8 5 0-7 4-11 12-11z"/>',
+    react:'<circle cx="11" cy="13" r="8"/><path d="M7.5 14a4 4 0 0 0 7 0M8 10h.01M14 10h.01M19 2v6m-3-3h6"/>',
+    copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+    edit:'<path d="m14 5 5 5M4 20l5-1L21 7l-5-5L4 14z"/>',
+    trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+    pin:'<path d="m15 3 6 6-4 1-4 4v4l-2 1-6-6 1-2h4l4-4zM9 15l-6 6"/>',
+    report:'<path d="M5 21V3m0 1c5-4 9 4 15 0v11c-6 4-10-4-15 0"/>',
+    block:'<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',
+    send:'<path d="m3 3 18 9-18 9 3-9zM6 12h15"/>',
+    image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',
+    mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',
+    micoff:'<path d="m3 3 18 18M9 9v3a3 3 0 0 0 5 2M9 5V4a3 3 0 0 1 6 0v6M5 10v2a7 7 0 0 0 12 5M12 19v3m-4 0h8"/>',
+    headphones:'<path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/>',
+    audiooff:'<path d="M3 3l18 18M3 15v-3a9 9 0 0 1 2-6m5-3a9 9 0 0 1 11 9v3M3 14h4v7H5a2 2 0 0 1-2-2zm14 4v3h2"/>',
+    camera:'<rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/>',
+    cameraoff:'<path d="M3 3l18 18M2 8v8a3 3 0 0 0 3 3h10M7 5h6a3 3 0 0 1 3 3v3l6-5v12"/>',
+    phone:'<path d="M3 15c5-6 13-6 18 0l-2 5-5-2v-3h-4v3l-5 2z"/>',
+    close:'<path d="m6 6 12 12M18 6 6 18"/>',
+    check:'<path d="m4 12 5 5L20 6"/>',
+    upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6"/>',
+    download:'<path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/>',
+    refresh:'<path d="M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 13-4l2 3M19 15a8 8 0 0 1-13 4l-2-3"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    gear:'<circle cx="12" cy="12" r="3"/><path d="m10 2 4 0 1 3 3 1 3 0 1 4-2 2 0 3 2 2-2 3-3-1-3 1-1 2h-4l-1-3-3-1-3 1-2-4 2-2v-3l-2-2 2-3 3 1 3-1z"/>',
+    more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v6c0 5 6 2 6-2A10 10 0 1 0 18 20"/>',
+    eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+    people:'<circle cx="9" cy="7" r="3"/><path d="M2 20v-3a7 7 0 0 1 14 0v3M17 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
+    arrow:'<path d="m9 18 6-6-6-6"/>'
+};
+function nxUiIcon(name) {
+    const t=document.createElement('template');
+    t.innerHTML='<svg class="nx-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(NX_UI_PATHS[name]||NX_UI_PATHS.arrow)+'</svg>';
+    return t.content.firstElementChild;
+}
+function nxIconButton(b,name,label,only=false) {
+    b.replaceChildren(nxUiIcon(name));
+    if(!only)b.append(el('span','nx-ui-label',label));
+    b.classList.add('nx-icon-control');b.classList.toggle('nx-icon-only',only);
+    b.title=label;b.setAttribute('aria-label',label);return b;
+}
+function nxActionIcon(label) {
+    const s=label.toLowerCase();
+    if(s==='reply')return 'reply';if(s.startsWith('forward'))return 'forward';if(s.includes('reaction'))return 'react';
+    if(s.startsWith('copy'))return 'copy';if(s.startsWith('edit')||s.startsWith('rename'))return 'edit';
+    if(/^(delete|remove|kick)/.test(s))return 'trash';if(/^(pin|unpin)/.test(s))return 'pin';
+    if(s.startsWith('report')||s.startsWith('submit report'))return 'report';if(/^(block|ban|suspend)/.test(s))return 'block';
+    if(/^(save|accept|restore|unban|unblock|verify)/.test(s))return 'check';if(/^(create|add|invite|send invitation)/.test(s))return 'plus';
+    if(s.includes('download'))return 'download';if(s.includes('record voice'))return 'mic';if(s.includes('choose image')||s.includes('upload'))return 'upload';
+    if(s.includes('settings')||s.includes('manage'))return 'gear';if(s.includes('preview')||s.startsWith('view'))return 'eye';
+    if(s.startsWith('leave')||s.startsWith('cancel')||s.startsWith('decline'))return 'close';return 'arrow';
+}
+function nxQuickReactions(d,r,dm,scope){
+    const strip=el('div','nx-quick-reactions');strip.setAttribute('aria-label','Quick reactions');
+    const reactions=reactionRows(chatActivity?.data,r);
+    for(const emoji of ['💯','🔥','👍','😂','❤️']){
+        const mine=reactions.some(x=>x.emoji===emoji&&x.mine);
+        const b=btn(emoji,async()=>{b.disabled=true;await guarded(async()=>{await setChatReaction(dm,scope,r,emoji,!mine);$('dialog').close();},dialogError);b.disabled=false;},'nx-quick-reaction'+(mine?' mine':''));
+        b.setAttribute('aria-label',(mine?'Remove reaction ':'React ')+emoji);b.setAttribute('aria-pressed',String(mine));strip.append(b);
+    }
+    strip.append(nxIconButton(btn('+',()=>openReactionPicker(r,dm,scope),'nx-quick-reaction'),'plus','More reactions',true));d.append(strip);
+}
+function nxInstallPolish(){
+    nxIconButton($('sendBtn'),'send','Send message',true);
+    nxIconButton($('closeDialog'),'close','Close dialog',true);
+    nxIconButton($('clearUploadBtn'),'close','Remove attachment',true);
+    nxIconButton($('nxPreviewFile'),'eye','Preview attachment',true);
+    nxIconButton($('nxMention'),'at','Mention a member or role',true);
+    const media=nxIconButton(btn('GIFs and stickers',()=>nxOpenMedia('gif'),'nx-tool'),'image','GIFs and stickers',true);
+    media.id='nxMediaQuick';$('nxEmoji').before(media);
+    // Context-menu and touch-hold open the same authorized action menu as the ellipsis.
+    let hold=null;
+    const stop=()=>{if(hold)clearTimeout(hold.timer);hold=null;};
+    const target=e=>e.target.closest?.('.message,.nx-group-message');
+    const actionFor=row=>row?.querySelector('.message-menu,.nx-group-message-head button');
+    const skip=e=>e.target.closest?.('button,a,input,textarea,video,audio,img,select');
+    document.addEventListener('contextmenu',e=>{const b=actionFor(target(e));if(!b||skip(e)||window.getSelection()?.toString())return;e.preventDefault();stop();if(!$('dialog').open)b.click();});
+    document.addEventListener('pointerdown',e=>{stop();if(e.pointerType!=='touch'||skip(e))return;const b=actionFor(target(e));if(!b)return;hold={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{hold=null;if(b.isConnected&&!$('dialog').open&&!window.getSelection()?.toString())b.click();},600)};},{passive:true});
+    document.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)stop();},{passive:true});
+    for(const event of ['pointerup','pointercancel','scroll'])document.addEventListener(event,stop,true);
+}
+
 let db, user, me, servers = [], memberships = [], channels = [], people = [], view = 'home', server = null, channel = null, realtime = null, reportSub = null, poll = null, epoch = 0, loadSeq = 0, mode = 'login', busy = false, refreshJob = null, pendingImageData = '', pendingImageName = '', uploadVersion = 0, uploadProcessing = false, reportRequest = 0;
 let replyDraft = null;
 // Attachments are sent atomically with the message; only metadata is loaded in history.
@@ -1417,6 +1507,7 @@ $('composer').onsubmit = e => {
 };
 function modal(title) {
     nxCancelRecording(); nxReleasePreview();
+    $('dialog').classList.toggle('nx-action-dialog', ['Message actions','Group message','Add attachment'].includes(title));
     $('dialogTitle').textContent = title;
     $('dialogBody').replaceChildren();
     dialogError('');
@@ -1449,7 +1540,9 @@ function action(parent, label, fn) {
         await guarded(fn, dialogError);
         b.disabled = false;
     }, 'primary');
-    b.style.marginTop = '14px';
+    nxIconButton(b,nxActionIcon(label),label);
+    b.classList.add('nx-dialog-action');
+    if (/^(delete|remove|kick|ban|block|suspend|report|leave)/i.test(label)) b.classList.add('nx-destructive');
     parent.append(b);
     return b;
 }
@@ -1829,10 +1922,11 @@ function messageMenu(r, dm) {
 }
 function openMessageMenu(r, dm) {
     const mine = (dm ? r.sender_id : r.user_id) === user.id, d = modal('Message actions'), table = dm ? 'nx_dm_messages' : 'nx_messages';
-    d.append(richMessage(r.body === '[image]' ? 'Image attachment' : r.body === '[attachment]' ? (r.attachment?.name||'File attachment') : r.body,dm,'muted'));
-    if (dm || canPost(selectedChannel())) action(d, 'Reply', () => { $('dialog').close(); beginReply(r, dm); });
     const scope=dm?dmId:channel;
-    if(r.body && r.body!=='[image]' && r.body!=='[attachment]')action(d,'Forward text',()=>openForwardText(r,dm,scope));
+    const summary=richMessage(r.body === '[image]' ? 'Image attachment' : r.body === '[attachment]' ? (r.attachment?.name||'File attachment') : r.body,dm,'muted');
+    summary.classList.add('nx-action-summary');d.append(summary);
+    if(chatActivity?.data && chatMatches(dm,scope))nxQuickReactions(d,r,dm,scope);
+    if (dm || canPost(selectedChannel())) action(d, 'Reply', () => { $('dialog').close(); beginReply(r, dm); });
     if(chatActivity?.data && chatMatches(dm,scope)){
         action(d,'Add reaction',()=>openReactionPicker(r,dm,scope));
         if(canManagePins(dm)){const pinned=chatActivity.data.pins?.includes(r.id);action(d,pinned?'Unpin message':'Pin message',async()=>{await setChatPin(dm,scope,r,!pinned);$('dialog').close();});}
@@ -1855,6 +1949,7 @@ function openMessageMenu(r, dm) {
                 await (dm ? loadDM(true) : loadMessages(true));
             });
         });
+    if(r.body && r.body!=='[image]' && r.body!=='[attachment]')action(d,'Forward text',()=>openForwardText(r,dm,scope));
     if (mine || (!dm && manager()))
         action(d, mine ? 'Delete my message' : 'Delete as moderator', async () => {
             if (!confirm('Permanently delete this message from the conversation? Reports already submitted are retained.'))
@@ -2551,7 +2646,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.9.3 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.9.4 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await nxBeforeLogout();
@@ -2732,6 +2827,7 @@ function drawVoice() {
             room.append(videos);
         const cam = btn(v.cameraBusy ? 'Camera…' : v.camera ? 'Turn camera off' : 'Turn camera on', () => guarded(() => toggleCamera(v)), 'primary');
         cam.disabled = v.cameraBusy;
+        nxIconButton(cam,v.camera?'cameraoff':'camera',cam.textContent,true);
         controls.prepend(cam);
         if (v.relayWarning) room.append(el('p', 'muted', v.relayWarning));
         if (v.warning) room.append(el('p', 'error', v.warning));
@@ -2749,6 +2845,7 @@ function drawVoice() {
             controls.append(btn('Retry connection', () => guarded(async () => { leaveVoice(); await joinVoice(); })));
         }
     }
+    for (const b of controls.querySelectorAll('button:not(.nx-icon-control)')) {const s=b.textContent.trim();const k=({'Mute microphone':'mic','Unmute microphone':'micoff','Leave voice':'phone','Enable audio':'headphones','Retry connection':'refresh','Join voice':'headphones'})[s];if(k)nxIconButton(b,k,s,s!=='Join voice');}
     room.append(controls, el('small', 'muted', 'Voice & video beta · Up to 6 people (video works best in small groups). Camera starts off. Media is encrypted by WebRTC and may use a relay; Nexus does not record calls. Peers may see network addresses on direct connections; backgrounding your phone may disconnect the call.'));
     h.append(room);
 }
@@ -3001,7 +3098,7 @@ async function voicePoll(v) {
 }
 window.addEventListener('pagehide', leaveVoice);
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100903;
+const NX_BUILD = 100904;
 let nxLastActivity = Date.now(), nxPresenceTimer = null, nxBeatBusy = false, nxLastBeat = 0;
 const nxDeviceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
 let nxPushEnabled = false, nxVersionBusy = false, nxLastMentionCount = null, nxToastTimer = null;
@@ -3072,6 +3169,7 @@ setInterval(nxCheckUpdate,30000);
 window.addEventListener('load',nxCheckUpdate);
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e=>{if(e.data?.type==='nx-open-inbox'&&user&&!$('dialog').open)guarded(openMentionInbox);});
 installWorkspace();
+nxInstallPolish();
 (async () => {
     try {
         new window.URL(SUPABASE_URL);

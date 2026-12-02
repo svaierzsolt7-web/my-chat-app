@@ -56,7 +56,7 @@ function nxDrawGroup(m) {
     const history=el('div','nx-group-history');history.id='nxGroupHistory';history.setAttribute('aria-live','polite');
     const reply=el('div','nx-group-reply');reply.id='nxGroupReply';reply.hidden=true;
     const composer=el('form','nx-group-composer');const input=el('textarea');input.id='nxGroupInput';input.maxLength=2000;input.placeholder='Message '+g.name;input.setAttribute('aria-label','Group message');input.rows=2;
-    const send=el('button','primary','Send');send.type='submit';send.id='nxGroupSend';composer.append(input,send);
+    const send=el('button','primary','Send');send.type='submit';send.id='nxGroupSend';nxIconButton(send,'send','Send group message',true);composer.append(input,send);
     composer.onsubmit=e=>{e.preventDefault();guarded(nxSendGroup);};
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();guarded(nxSendGroup);}};
     shell.append(top,nav,history,reply,composer,el('small','muted','Private group · Text and replies · Shared history'));
@@ -77,7 +77,7 @@ async function nxLoadGroup(force=false) {
         if(!nxGroupRows.length)history.append(el('p','muted','No messages yet. Say hello!'));
         for(const r of nxGroupRows){
             const row=el('article','nx-group-message');
-            const head=el('div','nx-group-message-head');head.append(el('strong','',r.username),el('small','muted',new Date(r.created_at).toLocaleString()+(r.edited_at?' · edited':'')),btn('⋯',()=>nxGroupMenu(r),'ghost'));
+            const head=el('div','nx-group-message-head');head.append(el('strong','',r.username),el('small','muted',new Date(r.created_at).toLocaleString()+(r.edited_at?' · edited':'')),nxIconButton(btn('⋯',()=>nxGroupMenu(r),'ghost'),'more','Group message actions',true));
             if(r.reply_body)row.append(el('small','nx-group-quote',(r.reply_author||'Member')+': '+r.reply_body.slice(0,180)));
             const text=el('div','nx-group-text');
             // Render only text and HTTP(S) links; no user-supplied HTML.
@@ -104,7 +104,7 @@ async function nxSendGroup(){
     }finally{nxGroupBusy=false;send.disabled=false;}
 }
 function nxGroupMenu(r){
-    const id=nxGroupId,d=modal('Group message');d.append(el('p','',r.body));
+    const id=nxGroupId,d=modal('Group message');d.append(el('p','nx-action-summary',r.body));
     action(d,'Reply',()=>{$('dialog').close();if(view==='group'&&nxGroupId===id)nxGroupSetReply(r);});
     action(d,'Copy text',()=>navigator.clipboard.writeText(r.body));
     if(r.sender_id===user.id){

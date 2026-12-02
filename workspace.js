@@ -87,6 +87,7 @@ function installWorkspace() {
         $('nxContextToggle').setAttribute('aria-label', $('nxContextToggle').title);
         $('nxSearch').hidden = !(view === 'dm' && dmId || inServer && selectedChannel() && selectedChannel().kind !== 'voice');
         $('nxEmoji').disabled = $('message').disabled;
+        if($('nxMediaQuick'))$('nxMediaQuick').disabled=$('message').disabled;
         const context = inServer ? people : friends.filter(f => f.state === 'accepted').map(f => ({ profiles: friendProfile(f), role: 'friend' }));
         const stamp = JSON.stringify([view, server, context]);
         if (stamp === ctxStamp)
@@ -230,7 +231,7 @@ function installWorkspace() {
     }
     function aboutSettings() {
         const d = modal('About Nexus');
-        d.append(el('h3', '', 'Nexus V10.9.3'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
+        d.append(el('h3', '', 'Nexus V10.9.4'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
         action(d, 'Back to settings', settings);
     }
     function mediaSettings() {
@@ -356,11 +357,11 @@ function installWorkspace() {
         if (!v)
             return;
         const muted = v.muted || v.deafened;
-        $('nxMic').textContent = muted ? 'Mic off' : 'Mic';
+        nxIconButton($('nxMic'),muted?'micoff':'mic',muted?'Unmute microphone':'Mute microphone',true);
         $('nxMic').setAttribute('aria-pressed', String(!!muted));
         $('nxMic').title = muted ? 'Unmute microphone' : 'Mute microphone';
         $('nxMic').disabled = !!v.deafened;
-        $('nxDeafen').textContent = v.deafened ? 'Deafened' : 'Audio';
+        nxIconButton($('nxDeafen'),v.deafened?'audiooff':'headphones',v.deafened?'Undeafen audio':'Deafen audio',true);
         $('nxDeafen').setAttribute('aria-pressed', String(!!v.deafened));
         $('nxDeafen').title = v.deafened ? 'Undeafen audio' : 'Deafen audio';
         for (const p of v.peers.values())
@@ -391,13 +392,13 @@ function installWorkspace() {
         const actions = $('history').querySelector('.voice-actions');
         if (!actions)
             return;
-        const mute = [...actions.querySelectorAll('button')].find(b => /^(Mute|Unmute) microphone$/.test(b.textContent));
+        const mute = [...actions.querySelectorAll('button')].find(b => /^(Mute|Unmute) microphone$/.test(b.getAttribute('aria-label') || b.textContent));
         if (mute) {
             mute.disabled = !!v.deafened;
             if (v.deafened)
-                mute.textContent = 'Microphone off';
+                nxIconButton(mute,'micoff','Microphone off while deafened',true);
         }
-        const df = btn(v.deafened ? 'Undeafen' : 'Deafen', () => $('nxDeafen').click());
+        const df = nxIconButton(btn(v.deafened ? 'Undeafen' : 'Deafen', () => $('nxDeafen').click()),v.deafened?'audiooff':'headphones',v.deafened?'Undeafen':'Deafen',true);
         actions.append(df);
     };
     const oldLeave = leaveVoice;

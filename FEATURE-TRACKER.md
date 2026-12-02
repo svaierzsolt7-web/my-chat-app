@@ -1,4 +1,4 @@
-# Nexus development tracker — 10.9.3
+# Nexus development tracker — 10.9.4
 
 Implemented means code is present, not that production integration has been verified. Mock browser tests use fixture data. Install the matching database migrations before deploying the frontend.
 
@@ -52,3 +52,10 @@ Implemented means code is present, not that production integration has been veri
 - Contact blocks stop direct-message access and new friend requests/acceptance in both directions, suppress mention notifications and revoke pending invitations between the pair. Existing one-to-one history is retained; unblocking can restore access. Shared servers and joined group messages remain visible. Settings allow rejecting new friend requests and group invitations; existing profiles and presence are not hidden by blocking.
 - Private tables with no direct browser grants; active-account and membership checks in authenticated RPCs. Existing DM and push authorization tightened. No end-to-end encryption.
 - Group attachments/voice notes, reactions, pins, typing, search, group calls, group mention push and full group feature parity remain outstanding. Existing one-to-one and server features are unchanged by design. Focused module UI fixture tests passed; actual PostgreSQL, deployed integration and multi-user privacy must still be verified.
+
+## 10.9.4 — UI polish
+
+- Original Nexus monogram, violet dark palette, icon-led controls, compact action menus and quick reactions.
+- Message context menus via desktop right-click and touch-hold, retaining the ellipsis.
+- Icon-only send, composer media, microphone, deafen, camera and call controls. Important form actions retain accessible text.
+- Existing database, permissions and group feature boundaries unchanged. Polls, threads and bookmarks remain planned.

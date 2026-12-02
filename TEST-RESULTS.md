@@ -52,3 +52,10 @@ No live test results are claimed. Keep a database backup and do not use restrict
 3. Try edit/delete as the wrong sender and rename/invite/remove/transfer as a non-owner. Server must reject them. Owner removes B; B must lose access and see the group disappear. Reinvite and transfer ownership; verify only new owner controls invitations. Test leaving and ownership succession using a disposable group.
 4. A blocks B; ensure old one-to-one messages disappear on both accounts and cannot be fetched or sent via RPC, including attachments. Check that friend requests and invitations fail, pending invitations are removed and new mention notifications from the blocked pair are suppressed. Unblock; verify old DM history is restored. Test privacy toggles and group-report evidence using test accounts.
 5. Test existing channel privacy, ordinary DMs, file sending, badges, notifications, sessions and updates. Do not use sensitive messages until these tests pass.
+
+## 10.9.4 — UI polish validation
+
+- Node syntax validation: app.js, groups.js, workspace.js.
+- Chromium with actual application scripts and simulated authentication/database: 1440×900, 390×844, 360×740 all passed.
+- Checked compact message menus, quick reaction RPC toggle, reply/cancel, copy, right-click, synthetic touch-hold, media and attachment menu access, DM/group menu and edit-dialog transition, icon mute/deafen using synthetic audio track, no horizontal overflow.
+- Live deployment, physical touchscreen behavior, actual microphone and multi-account calls/database operations not tested. No database migration needed. Not every legacy control or screen has been exhaustively tested.
