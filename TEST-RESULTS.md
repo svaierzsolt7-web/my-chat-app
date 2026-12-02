@@ -80,3 +80,18 @@ No live test results are claimed. Keep a database backup and do not use restrict
 ## V10.9.6 — performance repair
 
 Local Chromium with fixture database responses: existing V10.9.5 UI and messaging suites passed at 1440x900, 390x844 and 360x740. Focused 390px DM test with 100 messages, an artificial 80ms history request and 350ms extras requests: first visible message approximately 601ms before, 188ms after in one paired run. This is a controlled test, not live network timing. Unchanged row identity, duplicate background-load coalescing, reaction and bookmark updates, typing, rapid switching, removal of deleted messages checked. Live Supabase, physical devices and actual network speed remain untested.
+
+## 10.9.7 — Communication validation
+- Source base: V10.9.6 GitHub blob IDs verified against the local release.
+- `node --check app.js` / `workspace.js`: passed. Existing messaging and UI fixture regression tests at 1440×900, 390×844, 360×740 passed before the final voice-only refinements. No live database used.
+- Two Chromium pages used real RTCPeerConnection instances and a fixture signalling queue. SDP offer/answer and three media transceivers negotiated in server, DM and group scopes. The sandbox generated zero ICE candidates; local ICE/RTP connection could not complete. **No remote audio/video delivery or audible speech was verified.**
+- Synthetic 1280×720 camera and 1920×1080 screen tracks were captured simultaneously and attached to distinct negotiated RTP senders. Actual screen permission prompts, encoded/decoded resolution and 60fps delivery not verified.
+- Synthetic track deafen/mute, keyboard PTT, participant volume state, soundboard audio mixing (sender track replacement and mute gating), call persistence across navigation and teardown passed. No live media delivery verified.
+- SQL: reviewed; no PostgreSQL instance available. Self-hosted coturn endpoint/config: reviewed, not deployed or network-tested. Real multi-account privacy, role revocation and network tests are essential.
+
+### Live installation test
+1. Back up the database, run the 10.9.7 SQL, then upload all website ZIP files together. Existing icons, verification page and service worker stay unchanged.
+2. In Chrome on two devices, sign in with different accounts. Join the same server voice channel. Grant mic permission. Verify each person hears the other. Check the actual Connected status. If direct fails, enable/configure the optional relay or use the existing TURN function if accepted; do not enter secrets in frontend code.
+3. Check camera and screen on a supported desktop browser. Select 720p/30 then 1080p/30 or 60. Verify receiver dimensions/quality; actual throughput adapts to the network. Camera and screen can coexist, but limit streams on a weak connection.
+4. Check mute, deafen, speaking indicator, volume, PTT, navigation, disconnect, soundboard. Confirm capture stops when leaving or signing out.
+5. Repeat on a DM and group, including block, group removal, server removal and banned account tests. Verify an unauthorized account cannot join, list or signal a restricted room. Test a connection from another Wi-Fi network. Record any errors before relying on calls.

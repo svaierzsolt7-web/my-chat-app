@@ -210,7 +210,7 @@ function installWorkspace() {
         const d = modal('Nexus settings');
         d.append(el('p', 'muted', 'Manage your account, appearance and connected devices.'));
         const g = el('div', 'nx-setting-grid');
-        const items = [['My profile', 'Avatar, bio, status and profile colour', profileSettings], ['Appearance', 'Themes, accent, density and accessibility', appearance], ['Voice & video', 'Browser media permissions and device test', mediaSettings], ['Notifications', 'Mention alerts on this device', () => guarded(nxNotificationSettings, dialogError)], ['Privacy & safety', 'What Nexus stores and how moderation works', privacySettings], ['Install Nexus', 'Install on your phone or desktop', () => guarded(installNexus, dialogError)], ['About & diagnostics', 'Build version, capabilities and connection', aboutSettings]];
+        const items = [['My profile', 'Avatar, bio, status and profile colour', profileSettings], ['Appearance', 'Themes, accent, density and accessibility', appearance], ['Voice & video', 'Devices, streaming quality and push-to-talk', mediaSettings], ['Notifications', 'Mention alerts on this device', () => guarded(nxNotificationSettings, dialogError)], ['Privacy & safety', 'What Nexus stores and how moderation works', privacySettings], ['Install Nexus', 'Install on your phone or desktop', () => guarded(installNexus, dialogError)], ['About & diagnostics', 'Build version, capabilities and connection', aboutSettings]];
         for (const [name, desc, fn] of items) {
             const b = btn('', fn, 'nx-setting-tile');
             b.append(el('strong', '', name), el('small', 'muted', desc));
@@ -231,12 +231,13 @@ function installWorkspace() {
     }
     function aboutSettings() {
         const d = modal('About Nexus');
-        d.append(el('h3', '', 'Nexus V10.9.4'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
+        d.append(el('h3', '', 'Nexus V10.9.7'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
         action(d, 'Back to settings', settings);
     }
     function mediaSettings() {
         const d = modal('Voice & video');
         d.append(el('p', 'nx-voice-device-note', 'Nexus uses your browser’s default microphone, camera and audio output. Test permissions without joining a call. The test stops the tracks immediately.'));
+        action(d,'Call and streaming settings',()=>guarded(nxVoiceSettings,dialogError));
         const report = el('div', 'muted');
         d.append(report);
         action(d, 'Test microphone access', async () => {
@@ -368,57 +369,11 @@ function installWorkspace() {
             if (p.audio)
                 p.audio.muted = !!v.deafened;
     }
-    $('nxMic').onclick = () => {
-        if (!voice || voice.deafened)
-            return;
-        voice.muted = !voice.muted;
-        voice.stream.getAudioTracks().forEach(t => t.enabled = !voice.muted);
-        drawVoice();
-    };
-    $('nxDeafen').onclick = () => {
-        if (!voice)
-            return;
-        voice.deafened = !voice.deafened;
-        voice.stream.getAudioTracks().forEach(t => t.enabled = !voice.deafened && !voice.muted);
-        drawVoice();
-    };
+    $('nxMic').onclick = nxToggleMute;
+    $('nxDeafen').onclick = nxToggleDeafen;
     const oldVoice = drawVoice;
-    drawVoice = function () {
-        oldVoice();
-        syncVoice();
-        const v = voice;
-        if (!v || view !== 'server' || selectedChannel()?.kind !== 'voice')
-            return;
-        const actions = $('history').querySelector('.voice-actions');
-        if (!actions)
-            return;
-        const mute = [...actions.querySelectorAll('button')].find(b => /^(Mute|Unmute) microphone$/.test(b.getAttribute('aria-label') || b.textContent));
-        if (mute) {
-            mute.disabled = !!v.deafened;
-            if (v.deafened)
-                nxIconButton(mute,'micoff','Microphone off while deafened',true);
-        }
-        const df = nxIconButton(btn(v.deafened ? 'Undeafen' : 'Deafen', () => $('nxDeafen').click()),v.deafened?'audiooff':'headphones',v.deafened?'Undeafen':'Deafen',true);
-        actions.append(df);
-    };
+    drawVoice = function () { oldVoice(); syncVoice(); };
     const oldLeave = leaveVoice;
-    leaveVoice = function () {
-        oldLeave();
-        syncVoice();
-    };
-    // Mute incoming audio before playback when deafened.
-    const oldPeer = voicePeer;
-    voicePeer = function (v, remote) {
-        const existing = v.peers.has(remote.id), p = oldPeer(v, remote);
-        if (!existing) {
-            const ontrack = p.pc.ontrack;
-            p.pc.ontrack = function (e) {
-                ontrack.call(this, e);
-                if (p.audio)
-                    p.audio.muted = !!v.deafened;
-            };
-        }
-        return p;
-    };
+    leaveVoice = function () { oldLeave(); syncVoice(); };
     apply();
 }

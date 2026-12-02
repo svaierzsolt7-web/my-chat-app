@@ -77,3 +77,9 @@ Implemented means code is present, not that production integration has been veri
 - Unchanged message rows and navigation are retained during polling.
 - Independent metadata requests run in parallel; overlapping background history loads coalesce.
 - No new database migration, no new features removed. Full production latency and server authorization remain unmeasured.
+
+## 10.9.7 — Communications
+- Direct-first WebRTC (direct-only by default), optional authorized TURN relay. Existing Cloudflare credential endpoint is compatible; optional Nexus-owned coturn endpoint/config provided separately. No relay was deployed in this release.
+- Server, DM and group drop-in calls, one active session per account, up to six peers per room including the caller. Persistent call dock, microphone/deafen, explicit autoplay recovery, call settings, selected-route and RTT diagnostics, bounded ICE retry, individual volume, peer speaking indicators, hold-V/touch PTT, camera and screen slots, 360/720/1080p and 15/30/60fps targets, fullscreen per video, four generated soundboard effects.
+- Camera/microphone/speaker choices are browser dependent; device changes apply on rejoin. Screen capture requires browser support; no screen/system audio yet. Incoming calls do not ring in the background; active count appears when viewing a DM/group. Browser/OS restrictions affect PWA background calls. No native app, SFU, custom soundboard uploads, global hotkeys or certified end-to-end identity verification.
+- SQL changes add scoped sessions and recheck active users, server channel access, DM friendship/block state and group membership for every poll/signal. This migration has not been executed on live PostgreSQL. Existing messages and data retained by design.
