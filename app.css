@@ -2445,3 +2445,21 @@ html[data-theme=light] .profile-badge.nx-tenure { background:#e7e2fb; color:#453
 .nx-award-row div { display:grid; gap:3px; }
 .nx-award-row input[type=checkbox] { width:18px; height:18px; min-height:0; margin:0; accent-color:var(--accent); }
 @media(max-width:480px){ .nx-emblem-strip .nx-emblem { width:40px;height:40px; } }
+
+/* Conversation activity */
+.nx-reactions {display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;align-items:center;}
+.nx-reaction {display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:30px;min-height:29px;padding:3px 8px;border:1px solid var(--border, #414656);background:var(--panel);border-radius:8px;font-size:.85em;line-height:1.3;color:var(--text);}
+.nx-reaction.mine {border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--panel));}
+.nx-reaction-picker {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:16px 0;}
+.nx-reaction-picker .nx-reaction {font-size:1.55rem;min-height:44px;}
+.nx-pinned-label {font-size:.75em;color:var(--muted);margin-bottom:3px;}
+.nx-pin-card {border:1px solid var(--border,#414656);border-radius:9px;padding:12px;margin:8px 0;overflow-wrap:anywhere;}
+.nx-pin-card p {white-space:pre-wrap;margin:8px 0;}
+.nx-pin-card button {width:auto;margin:3px;}
+.nx-typing {padding:3px 12px;color:var(--muted);font-size:.76em;min-height:20px;flex-shrink:0;}
+.nx-typing[hidden], #nxPins[hidden] {display:none!important;}
+.nx-unread-count {display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:10px;background:#c83852;color:white!important;font-size:10px;font-weight:750;line-height:1;flex:none;}
+.server-nav,.rail #homeBtn {position:relative;}
+.server-nav > .nx-unread-count,.rail #homeBtn > .nx-unread-count {position:absolute;right:1px;top:1px;z-index:1;box-shadow:0 0 0 2px var(--panel);}
+.channel > button:first-child > .nx-unread-count,.dm-nav > .nx-unread-count {margin-left:auto;}
+@media(max-width:600px){#nxPins .nav-label {display:none;}#nxPins {min-width:35px;padding:5px;} .nx-reaction {min-height:34px;} }

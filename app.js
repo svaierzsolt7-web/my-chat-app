@@ -234,7 +234,146 @@ function openSidebar() {
 $('sidebarBtn').onclick = openSidebar;
 $('overlay').onclick = closeSidebar;
 $('closeSide').onclick = closeSidebar;
+// Conversation activity: the server owns reactions, pins and read markers.
+const chatEmojis = ['👍','❤️','😂','🔥','🎉','😮','😢','👀','✅','💯'];
+let chatUnread = new Map(), chatActivity = null, chatRead = null, chatMarkBusy = false;
+let chatTypingKey = '', chatTypingAt = 0, chatTypingTimer = null;
+const chatKey = (dm,id) => (dm ? 'dm:' : 'ch:') + id;
+function currentChat() {
+    if (view === 'dm' && dmId) return {dm:true,id:dmId};
+    if (view === 'server' && channel && selectedChannel()?.kind !== 'voice') return {dm:false,id:channel};
+    return null;
+}
+function chatMatches(dm,id) { const c=currentChat(); return !!user && !!c && c.dm===dm && c.id===id; }
+function chatArgs(dm,id) { return {p_dm:dm,p_scope:id}; }
+function unreadLabel(n) { return n>99?'99+':String(n); }
+function chatCounter(node,key) {
+    node.dataset.nxUnread=key;
+    const n=chatUnread.get(key)||0;
+    if (n) { const tag=el('span','nx-unread-count',unreadLabel(n));tag.title=n+' unread messages';node.append(tag); }
+}
+function paintChatCounts() {
+    for (const node of document.querySelectorAll('[data-nx-unread]')) {
+        node.querySelector(':scope > .nx-unread-count')?.remove();
+        chatCounter(node,node.dataset.nxUnread);
+    }
+}
+async function refreshChatCounts(token) {
+    try {
+        const rows=await rpc('nx_chat_unread',{});
+        if (token!==epoch || !Array.isArray(rows)) return;
+        const next=new Map();
+        for (const r of rows) {
+            const n=Number(r.count)||0;
+            next.set(chatKey(r.dm,r.scope),n);
+            const key=r.dm?'home':'server:'+r.server_id;
+            next.set(key,(next.get(key)||0)+n);
+        }
+        chatUnread=next;
+        paintChatCounts();
+    } catch (_) { /* Older schema: leave the rest of chat available. */ }
+}
+function resetChatActivity() {
+    clearTimeout(chatTypingTimer);chatTypingTimer=null;chatTypingKey='';chatTypingAt=0;
+    chatActivity=null;chatRead=null;
+    $('nxTyping').textContent=''; $('nxTyping').hidden=true;
+    $('nxPins').hidden=true;
+}
+async function readChatActivity(dm,id,rows) {
+    try { return await rpc('nx_chat_state',{...chatArgs(dm,id),p_ids:rows.map(r=>r.id)}); }
+    catch (_) { return null; }
+}
+function showChatActivity(dm,id,data,latest) {
+    if (!chatMatches(dm,id)) return;
+    chatActivity={dm,id,data};
+    $('nxPins').hidden=false;
+    const names=data?.typing||[];
+    const t=$('nxTyping');
+    t.textContent=!data?'Message extras unavailable — check the V10.7 SQL update.':names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
+    t.hidden=!t.textContent;
+    $('nxPins').disabled=!data;
+    if (latest) { if (!chatRead || chatRead.dm!==dm || chatRead.id!==id || chatRead.message!==latest.id) chatRead={dm,id,message:latest.id,done:false}; }
+    else chatRead=null;
+    markChatRead();
+}
+async function markChatRead() {
+    const r=chatRead,h=$('history');
+    if (!r || r.done || chatMarkBusy || !chatMatches(r.dm,r.id) || !chatActivity?.data || document.visibilityState!=='visible' || $('dialog').open || h.scrollHeight-h.scrollTop-h.clientHeight>100) return;
+    const token=epoch; chatMarkBusy=true;
+    try {
+        await rpc('nx_chat_read',{...chatArgs(r.dm,r.id),p_message:r.message});
+        if (token===epoch && chatRead===r) { r.done=true; await refreshChatCounts(token); }
+    } catch (_) {} finally {chatMarkBusy=false;}
+}
+function sendChatTyping() {
+    const c=currentChat(); if (!c || $('message').disabled || !user || !chatActivity?.data) return;
+    const key=chatKey(c.dm,c.id), now=Date.now(), token=epoch;
+    clearTimeout(chatTypingTimer);
+    if (!$('message').value.trim()) { if (chatTypingKey===key) rpc('nx_chat_typing',{...chatArgs(c.dm,c.id),p_active:false}).catch(()=>{});chatTypingKey='';chatTypingAt=0;return; }
+    if (chatTypingKey!==key || now-chatTypingAt>=3000) {
+        chatTypingKey=key;chatTypingAt=now;
+        rpc('nx_chat_typing',{...chatArgs(c.dm,c.id),p_active:true}).catch(()=>{});
+    }
+    chatTypingTimer=setTimeout(()=>{if(token===epoch && chatMatches(c.dm,c.id) && chatTypingKey===key){rpc('nx_chat_typing',{...chatArgs(c.dm,c.id),p_active:false}).catch(()=>{});chatTypingKey='';chatTypingAt=0;}},5000);
+}
+function reactionRows(data,r) { return (data?.reactions||[]).filter(x=>x.message_id===r.id); }
+async function setChatReaction(dm,id,r,emoji,add) {
+    if (!chatMatches(dm,id)) throw Error('Open the conversation again.');
+    await rpc('nx_react',{...chatArgs(dm,id),p_message:r.id,p_emoji:emoji,p_add:add});
+    if (chatMatches(dm,id)) await (dm?loadDM(false):loadMessages(false));
+}
+function appendChatExtras(body,r,dm,id,data) {
+    if (!data) return;
+    if (data.pins?.includes(r.id)) body.prepend(el('div','nx-pinned-label','◆ Pinned message'));
+    const reactions=reactionRows(data,r);
+    if (!reactions.length) return;
+    const bar=el('div','nx-reactions');
+    for (const x of reactions) {
+        const b=btn(x.emoji+' '+x.count,()=>guarded(async()=>{b.disabled=true;try{await setChatReaction(dm,id,r,x.emoji,!x.mine);}finally{b.disabled=false;}}),'nx-reaction'+(x.mine?' mine':''));
+        b.setAttribute('aria-label',`${x.mine?'Remove':'Add'} reaction ${x.emoji}, ${x.count} reactions`);b.setAttribute('aria-pressed',String(x.mine));bar.append(b);
+    }
+    const more=btn('+',()=>openReactionPicker(r,dm,id),'nx-reaction');more.setAttribute('aria-label','Add reaction');bar.append(more);body.append(bar);
+}
+function openReactionPicker(r,dm,id) {
+    const d=modal('React to message'),grid=el('div','nx-reaction-picker');
+    d.append(el('p','muted','Choose a reaction. Tap it again to remove yours.'),grid);
+    const reactions=reactionRows(chatActivity?.data,r);
+    for(const emoji of chatEmojis) {
+        const mine=reactions.some(x=>x.emoji===emoji&&x.mine);
+        const b=btn(emoji,async()=>{b.disabled=true;await guarded(async()=>{await setChatReaction(dm,id,r,emoji,!mine);$('dialog').close();},dialogError);b.disabled=false;},'nx-reaction'+(mine?' mine':''));
+        b.setAttribute('aria-label',(mine?'Remove reaction ':'React ')+emoji);grid.append(b);
+    }
+}
+function canManagePins(dm) { return dm || (manager()&&!selectedChannel()?.archived); }
+async function setChatPin(dm,id,r,add) {
+    if (!chatMatches(dm,id)) throw Error('Open the conversation again.');
+    await rpc('nx_pin',{...chatArgs(dm,id),p_message:r.id,p_add:add});
+    if (chatMatches(dm,id)) await (dm?loadDM(false):loadMessages(false));
+}
+async function openChatPins() {
+    const c=currentChat(); if(!c)return;
+    const token=epoch,d=modal('Pinned messages'),list=el('div','nx-pins-list');d.append(list);list.append(el('p','muted','Loading…'));
+    try {
+        const rows=await rpc('nx_chat_pins',chatArgs(c.dm,c.id));
+        if(token!==epoch||!list.isConnected||!chatMatches(c.dm,c.id))return;
+        list.replaceChildren();
+        if(!rows?.length)list.append(el('p','muted','No pinned messages yet.'));
+        for(const r of rows||[]) {
+            const card=el('div','nx-pin-card');card.append(el('strong','',r.author),messageTimestamp(r),el('p','',r.body==='[image]'?'Image attachment':r.body));
+            const jump=btn('Jump to message',()=>{const target=$('nx-message-'+r.id);if(!target){dialogError('This message is older than the loaded history. Its pinned text is shown here.');return;}$('dialog').close();target.scrollIntoView({block:'center'});target.classList.add('nx-reply-highlight');setTimeout(()=>target.classList.remove('nx-reply-highlight'),2000);},'ghost');card.append(jump);
+            if(canManagePins(c.dm))card.append(btn('Unpin',()=>guarded(async()=>{await setChatPin(c.dm,c.id,r,false);await openChatPins();},dialogError),'ghost'));
+            list.append(card);
+        }
+    }catch(e){if(list.isConnected)dialogError(e);}
+}
+$('nxPins').onclick=()=>guarded(openChatPins);
+$('message').addEventListener('input',sendChatTyping);
+$('history').addEventListener('scroll',markChatRead,{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')markChatRead();});
+$('dialog').addEventListener('close',markChatRead);
+
 function stop() {
+    resetChatActivity(); chatUnread.clear();
     voiceRelayCache = null;
     clearReply();
     leaveVoice();
@@ -342,6 +481,7 @@ async function refresh(force = false) {
         servers = s;
         memberships = m;
         const friendsChanged = await refreshFriends(token);
+        await refreshChatCounts(token);
         if (token !== epoch)
             return;
         if (server && (!memberships.some(x => x.server_id === server) || !servers.some(x => x.id === server && !x.suspended))) {
@@ -408,6 +548,7 @@ function drawRail() {
         b.append(el('span', 'server-mark', initials), el('span', 'nav-label server-label', featured ? 'Official' : s.name));
         b.classList.add('server-nav');
         if (featured) b.classList.add('nx-official-nav');
+        chatCounter(b,'server:'+s.id);
         return b;
     }
     for (const s of servers.filter(x => !x.suspended && x.id !== OFFICIAL_COMMUNITY && joined(x.id))) {
@@ -418,11 +559,13 @@ function drawRail() {
     $('nxRailAdmin').hidden = !isPlatform();
     for (const [id, active] of [['homeBtn', view === 'home' || view === 'dm'], ['discoverBtn', view === 'discover'], ['platformBtn', view === 'platform']]) {
         const b = $(id);
+        if(id==='homeBtn'){b.querySelector(':scope > .nx-unread-count')?.remove();chatCounter(b,'home');}
         b.classList.toggle('active', active);
         if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
 }
 async function setView(v) {
+    resetChatActivity();
     clearReply();
     leaveVoice();
     loadSeq++;
@@ -448,6 +591,7 @@ async function setView(v) {
 async function openServer(id) {
     if (!memberships.some(m => m.server_id === id) || !servers.some(s => s.id === id && !s.suspended))
         return;
+    resetChatActivity();
     leaveVoice();
     stopReportFeed();
     clearReply();
@@ -519,6 +663,7 @@ function drawSidebar() {
                 cb.title = (c.kind === 'voice' ? 'Voice channel: ' : 'Rules channel: ') + c.name;
                 cb.setAttribute('aria-label', cb.title);
             }
+            chatCounter(cb,chatKey(false,c.id));
             row.append(cb);
             if (manager())
                 row.append(btn('⚙', () => openChannel(c)));
@@ -735,6 +880,7 @@ function canPost(c) {
 async function activateChannel(id) {
     if (view !== 'server')
         return;
+    resetChatActivity();
     if (channel !== id || selectedChannel()?.kind !== 'voice' || selectedChannel()?.archived)
         leaveVoice();
     if (channel !== id)
@@ -790,10 +936,11 @@ async function loadMessages(force) {
     const id = channel, token = epoch, seq = ++loadSeq;
     if (!id || view !== 'server' || selectedChannel()?.kind === 'voice')
         return;
-    const rows = await unwrap(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at,reply_to').eq('channel_id', id).order('created_at', { ascending: false }).limit(100));
+    const rows = await unwrap(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at,reply_to').eq('channel_id', id).order('created_at', { ascending: false }).order('id',{ascending:false}).limit(100));
     if (token !== epoch || seq !== loadSeq || id !== channel || view !== 'server')
         return;
-    const quotes = await replyQuotes(rows, false, id);
+    const [quotes,activity] = await Promise.all([replyQuotes(rows,false,id),readChatActivity(false,id,rows)]);
+    const latest=rows[0];
     if (token !== epoch || seq !== loadSeq || id !== channel || view !== 'server') return;
     const h = $('history'), near = h.scrollHeight - h.scrollTop - h.clientHeight < 100;
     h.replaceChildren();
@@ -830,11 +977,12 @@ async function loadMessages(force) {
         const av = avatarNode(profile || { username: n });
         if (profile)
             av.onclick = () => openProfile(profile, person.role);
+        appendChatExtras(body,r,false,id,activity);
         d.append(av, body, messageMenu(r, false));
         h.append(d);
     }
-    if (force || near)
-        h.scrollTop = h.scrollHeight;
+    if (force || near) h.scrollTop = h.scrollHeight;
+    showChatActivity(false,id,activity,latest);
 }
 $('composer').onsubmit = e => {
     e.preventDefault();
@@ -857,6 +1005,7 @@ $('composer').onsubmit = e => {
             await unwrap(db.from('nx_messages').insert({ channel_id: id, body, image_data, reply_to: selectedReply(false, id) }));
             if (channel === id) {
                 $('message').value = '';
+                sendChatTyping();
                 clearReply();
                 clearPendingUpload();
                 await loadMessages(true);
@@ -1239,6 +1388,11 @@ function openMessageMenu(r, dm) {
     const mine = (dm ? r.sender_id : r.user_id) === user.id, d = modal('Message actions'), table = dm ? 'nx_dm_messages' : 'nx_messages';
     d.append(el('p', 'muted', r.body === '[image]' ? 'Image attachment' : r.body));
     if (dm || canPost(selectedChannel())) action(d, 'Reply', () => { $('dialog').close(); beginReply(r, dm); });
+    const scope=dm?dmId:channel;
+    if(chatActivity?.data && chatMatches(dm,scope)){
+        action(d,'Add reaction',()=>openReactionPicker(r,dm,scope));
+        if(canManagePins(dm)){const pinned=chatActivity.data.pins?.includes(r.id);action(d,pinned?'Unpin message':'Pin message',async()=>{await setChatPin(dm,scope,r,!pinned);$('dialog').close();});}
+    }
     if (r.body !== '[image]') action(d, 'Copy text', async () => { await navigator.clipboard.writeText(r.body); dialogError('Copied'); });
     if (mine)
         action(d, 'Edit message', () => {
@@ -1520,6 +1674,7 @@ function drawFriendsSidebar(b) {
     for (const f of friends.filter(x => x.state === 'accepted')) {
         const p = friendProfile(f), button = btn('', () => guarded(() => openDM(f.id)), 'nav dm-nav ' + (view === 'dm' && dmId === f.id ? 'active' : ''));
         button.append(avatarNode(p, true), el('span', '', p.username));
+        chatCounter(button,chatKey(true,f.id));
         b.append(button);
     }
     if (!friends.some(x => x.state === 'accepted'))
@@ -1615,6 +1770,7 @@ async function openDM(id) {
     const f = friends.find(x => x.id === id && x.state === 'accepted');
     if (!f)
         return;
+    resetChatActivity();
     leaveVoice();
     $('composer').hidden = false;
     $('attachBtn').disabled = false;
@@ -1644,6 +1800,7 @@ async function openDM(id) {
     $('message').disabled = false;
     $('sendBtn').disabled = false;
     await loadDM(true);
+    if(view==='dm'&&dmId===id) realtime=db.channel('nx-dm-'+id+'-'+crypto.randomUUID()).on('postgres_changes',{event:'INSERT',schema:'public',table:'nx_dm_messages',filter:'friendship_id=eq.'+id},()=>guarded(()=>loadDM(false))).subscribe();
 }
 async function loadDM(force) {
     const id = dmId, token = epoch, seq = ++loadSeq;
@@ -1652,10 +1809,11 @@ async function loadDM(force) {
     const f = friends.find(x => x.id === id);
     if (!f || f.state !== 'accepted')
         return;
-    const rows = await unwrap(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at,reply_to').eq('friendship_id', id).order('created_at', { ascending: false }).limit(100));
+    const rows = await unwrap(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at,reply_to').eq('friendship_id', id).order('created_at', { ascending: false }).order('id',{ascending:false}).limit(100));
     if (token !== epoch || seq !== loadSeq || view !== 'dm' || id !== dmId)
         return;
-    const quotes = await replyQuotes(rows, true, id);
+    const [quotes,activity] = await Promise.all([replyQuotes(rows,true,id),readChatActivity(true,id,rows)]);
+    const latest=rows[0];
     if (token !== epoch || seq !== loadSeq || id !== dmId || view !== 'dm') return;
     const h = $('history'), near = h.scrollHeight - h.scrollTop - h.clientHeight < 100, p = friendProfile(f);
     h.replaceChildren();
@@ -1688,11 +1846,12 @@ async function loadDM(force) {
         }
         const av = avatarNode(profile);
         av.onclick = () => openProfile(profile);
+        appendChatExtras(body,r,true,id,activity);
         d.append(av, body, messageMenu(r, true));
         h.append(d);
     }
-    if (force || near)
-        h.scrollTop = h.scrollHeight;
+    if (force || near) h.scrollTop = h.scrollHeight;
+    showChatActivity(true,id,activity,latest);
 }
 async function sendDM() {
     if (dmSending || view !== 'dm' || !dmId)
@@ -1706,6 +1865,7 @@ async function sendDM() {
         await unwrap(db.from('nx_dm_messages').insert({ friendship_id: id, body, image_data, reply_to: selectedReply(true, id) }));
         if (view === 'dm' && dmId === id) {
             $('message').value = '';
+            sendChatTyping();
             clearReply();
             clearPendingUpload();
             await loadDM(true);
@@ -1890,7 +2050,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.6 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V10.7 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is a manually chosen label. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await unwrap(db.auth.signOut());
