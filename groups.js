@@ -1,14 +1,15 @@
 // Private group conversations and account contact preferences.
 let nxGroups = [], nxGroupId = null, nxGroupRows = [], nxGroupReply = null;
+let nxGroupReadKey='', nxGroupLoading=null;
 let nxGroupBefore = null, nxGroupBusy = false, nxGroupRequest = 0, nxGroupStamp = '';
 const nxCurrentGroup = () => nxGroups.find(g => g.id === nxGroupId && g.state === 'joined');
 function nxResetGroups() {
-    nxGroups = []; nxGroupId = null; nxGroupRows = []; nxGroupReply = null;
+    nxGroupReadKey='';nxGroups = []; nxGroupId = null; nxGroupRows = []; nxGroupReply = null;
     nxGroupBefore = null; nxGroupStamp = ''; nxGroupRequest++;
 }
 async function nxRefreshGroups(token = epoch) {
     const rows = await rpc('nx_group_list', {});
-    if (token === epoch) nxGroups = Array.isArray(rows) ? rows : [];
+    if(token!==epoch)return false;const next=Array.isArray(rows)?rows:[],changed=JSON.stringify(next)!==JSON.stringify(nxGroups);nxGroups=next;return changed;
 }
 function nxGroupSidebar(b) {
     const heading = el('div', 'category', 'GROUP MESSAGES');
@@ -53,7 +54,7 @@ function nxDrawGroup(m) {
     const nav=el('div','nx-group-top nx-group-pagination');
     const older=btn('Older messages',()=>guarded(async()=>{if(!nxGroupRows.length)return;const r=nxGroupRows[0];nxGroupBefore={at:r.created_at,id:r.id};await nxLoadGroup(true);}), 'ghost');older.id='nxGroupOlder';
     const latest=btn('Latest',()=>guarded(async()=>{nxGroupBefore=null;await nxLoadGroup(true);}), 'ghost');latest.id='nxGroupLatest';nav.append(older,latest);
-    const history=el('div','nx-group-history');history.id='nxGroupHistory';history.setAttribute('aria-live','polite');
+    const history=el('div','nx-group-history');history.append(el('p','muted nx-loading-chat','Loading messages…'));history.id='nxGroupHistory';history.setAttribute('aria-live','polite');
     const reply=el('div','nx-group-reply');reply.id='nxGroupReply';reply.hidden=true;
     const composer=el('form','nx-group-composer');const input=el('textarea');input.id='nxGroupInput';input.maxLength=2000;input.placeholder='Message '+g.name;input.setAttribute('aria-label','Group message');input.rows=2;
     const send=el('button','primary','Send');send.type='submit';send.id='nxGroupSend';nxIconButton(send,'send','Send group message',true);composer.append(nxMButton('Group messaging tools','plus',nxMTools,true),input,send);
@@ -66,9 +67,11 @@ function nxDrawGroup(m) {
     m.append(shell); return nxLoadGroup(true);
 }
 async function nxLoadGroup(force=false) {
-    const id=nxGroupId, token=epoch, seq=++nxGroupRequest, history=$('nxGroupHistory');
+    const id=nxGroupId, token=epoch, history=$('nxGroupHistory');
     if(view!=='group'||!id||!history)return;
-    const before=nxGroupBefore;
+    const before=nxGroupBefore,key=epoch+':'+id+':'+JSON.stringify(before);
+    if(!force&&nxGroupLoading?.key===key)return nxGroupLoading.promise;
+    const seq=++nxGroupRequest,job={key,promise:null};const run=async()=>{
     const rows=await rpc('nx_group_history',{p_group:id,p_before:before?.at||null,p_id:before?.id||null});
     if(token!==epoch||view!=='group'||id!==nxGroupId||seq!==nxGroupRequest||history!==$('nxGroupHistory'))return;
     if(before&&!rows.length){nxGroupBefore=null;notice('No older messages. Returning to latest.');return nxLoadGroup(true);}
@@ -89,9 +92,11 @@ async function nxLoadGroup(force=false) {
         nxGroupStamp=stamp;history.scrollTop=before?0:force||nearBottom?history.scrollHeight:oldTop;
     }
     $('nxGroupOlder').disabled=nxGroupRows.length<100;$('nxGroupLatest').disabled=!before;
-    await nxMEnhanceRows(nxGroupRows,'group',id);
-    if(view!=='group'||id!==nxGroupId||token!==epoch||seq!==nxGroupRequest)return;nxMGTyping(id);
-    if(!before&&nxGroupRows.length&&!document.hidden)await rpc('nx_group_read',{p_group:id,p_message:nxGroupRows.at(-1).id});
+    const current=()=>view==='group'&&id===nxGroupId&&token===epoch&&seq===nxGroupRequest;
+    const extras=nxMEnhanceRows(nxGroupRows,'group',id,current);nxMGTyping(id);
+    const readKey=epoch+':'+id+':'+nxGroupRows.at(-1)?.id;
+    if(current()&&!before&&nxGroupRows.length&&!document.hidden&&nxGroupReadKey!==readKey){await rpc('nx_group_read',{p_group:id,p_message:nxGroupRows.at(-1).id});if(current())nxGroupReadKey=readKey;}
+    await extras;};nxGroupLoading=job;job.promise=run();try{await job.promise;}finally{if(nxGroupLoading===job)nxGroupLoading=null;}
 }
 function nxGroupSetReply(r){
     nxGroupReply=r;const bar=$('nxGroupReply');if(!bar)return;bar.replaceChildren();bar.hidden=!r;

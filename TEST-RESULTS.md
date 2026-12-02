@@ -76,3 +76,7 @@ No live test results are claimed. Keep a database backup and do not use restrict
 6. As server owner upload a small custom emoji and sticker, try the same as an ordinary member (must fail), send and inspect in a second account. Test deletion.
 7. Open Scheduled messages. If the scheduler is enabled, queue a short text for two minutes in the future, close Nexus, and check delivery from another account. Cancel a second message. Remove posting rights before another queued message is due and check that the message is not delivered. If cron is disabled, do not claim scheduled delivery works; use the dashboard Cron extension setup.
 8. Test existing persistent login, current conversation restoration, voice, server roles and notifications as before.
+
+## V10.9.6 — performance repair
+
+Local Chromium with fixture database responses: existing V10.9.5 UI and messaging suites passed at 1440x900, 390x844 and 360x740. Focused 390px DM test with 100 messages, an artificial 80ms history request and 350ms extras requests: first visible message approximately 601ms before, 188ms after in one paired run. This is a controlled test, not live network timing. Unchanged row identity, duplicate background-load coalescing, reaction and bookmark updates, typing, rapid switching, removal of deleted messages checked. Live Supabase, physical devices and actual network speed remain untested.

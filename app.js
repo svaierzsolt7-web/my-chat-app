@@ -545,8 +545,9 @@ function chatCounter(node,key) {
 }
 function paintChatCounts() {
     for (const node of document.querySelectorAll('[data-nx-unread]')) {
-        node.querySelector(':scope > .nx-unread-count')?.remove();
-        chatCounter(node,node.dataset.nxUnread);
+        const old=node.querySelector(':scope > .nx-unread-count'), n=chatUnread.get(node.dataset.nxUnread)||0;
+        if ((!n&&!old)||(n&&old?.title===n+' unread messages')) continue;
+        old?.remove();chatCounter(node,node.dataset.nxUnread);
     }
 }
 async function refreshChatCounts(token) {
@@ -593,7 +594,9 @@ function nxHistoryNavigation(h, rows, dm, id) {
     h.append(bar);
 }
 
+let nxChatRender=null,nxChatLoading=null;
 function resetChatActivity() {
+    nxChatRender=null;
     nxHistoryPages=[null];
     clearMentionDraft();
     clearTimeout(chatTypingTimer);chatTypingTimer=null;chatTypingKey='';chatTypingAt=0;
@@ -930,26 +933,25 @@ async function refresh(force = false) {
         const status = await rpc("nx_account_status", {});
         if (token !== epoch) return;
         if (status?.banned) { await showAccountBan(status.reason); return; }
-        const [s, m] = await Promise.all([unwrap(db.from('nx_servers').select('*').order('created_at').order('id')), unwrap(db.from('nx_members').select('server_id,role').eq('user_id', user.id).order('server_id'))]);
+        const [s, m, friendsChanged, groupsChanged] = await Promise.all([unwrap(db.from('nx_servers').select('*').order('created_at').order('id')), unwrap(db.from('nx_members').select('server_id,role').eq('user_id', user.id).order('server_id')), refreshFriends(token), nxRefreshGroups(token)]);
+        // Counters need not delay navigation or conversation rendering.
+        if(token===epoch) Promise.all([refreshChatCounts(token),refreshMentionCount(token)]).catch(()=>{});
         if (token !== epoch)
             return;
         const changed = JSON.stringify(s) !== JSON.stringify(servers) || JSON.stringify(m) !== JSON.stringify(memberships);
         servers = s;
         memberships = m;
-        const friendsChanged = await refreshFriends(token);
-        await nxRefreshGroups(token);
-        await Promise.all([refreshChatCounts(token),refreshMentionCount(token)]);
         if (token !== epoch)
             return;
         if (server && (!memberships.some(x => x.server_id === server) || !servers.some(x => x.id === server && !x.suspended))) {
             await setView('home');
             return;
         }
-        drawRail();
+        if (changed || force) drawRail();
         if (view === 'server')
             await loadServer(force);
         else {
-            drawSidebar();
+            if (friendsChanged || groupsChanged || force) drawSidebar();
             if (view === 'group') {
                 if (!nxCurrentGroup()) { if ($('dialog').open) $('dialog').close(); await setView('home'); notice('Group access ended.'); }
                 else { $('title').textContent=nxCurrentGroup().name; await nxLoadGroup(false); }
@@ -1068,9 +1070,11 @@ async function openServer(id) {
     people = [];
     resetCustomRoles();
     closeSidebar();
-    drawRail();
+    drawRail();drawSidebar();
+    $('main').hidden=true;$('chat').hidden=false;$('composer').hidden=true;$('history').replaceChildren(el('p','muted nx-loading-chat','Loading channels…'));$('title').textContent=selectedServer()?.name||'Server';
     await loadServer(true);
 }
+let nxServerSideStamp='';
 async function loadServer(force) {
     const id = server, token = epoch;
     const [c, p, custom] = await Promise.all([unwrap(db.from('nx_channels').select('*').eq('server_id', id).order('position').order('name')), unwrap(db.from('nx_members').select('user_id,role,profiles(' + PROFILE_FIELDS + ')').eq('server_id', id)), getCustomRoles(id)]);
@@ -1090,7 +1094,8 @@ async function loadServer(force) {
         if ($('dialog').open) $('dialog').close();
         notice('The previous channel is no longer available.');
     }
-    drawSidebar();
+    const sideStamp=JSON.stringify([epoch,id,channel,role(),selectedServer(),channels,people,customRoleState]);
+    if(force||nxServerSideStamp!==sideStamp){nxServerSideStamp=sideStamp;drawSidebar();}
     if (force || old !== channel || previousCanPost !== canPost(selectedChannel()))
         await activateChannel(channel);
     else if (selectedChannel()?.kind !== 'voice')
@@ -1396,6 +1401,7 @@ async function activateChannel(id) {
         drawVoice();
         return;
     }
+    $('history').append(el('p','muted nx-loading-chat','Loading messages…'));
     await loadMessages(true);
     if (channel !== id || view !== 'server')
         return;
@@ -1417,16 +1423,48 @@ function appendMessageDay(history, dateValue, previousDay) {
     }
     return day;
 }
+// Render text as soon as the history request resolves; decorate independently.
+function nxChatPaintPlan(rows,dm,id,force) {
+    const profiles=dm?[me,friendProfile(friends.find(f=>f.id===id))]:people.map(p=>[p.user_id,p.role,p.profiles]);
+    const stamp=JSON.stringify([epoch,dm,id,nxHistoryPages,rows,profiles,dm?null:selectedChannel()]);
+    const same=!force&&nxChatRender?.stamp===stamp;
+    if(!same)nxChatRender={stamp,activity:null,quotes:null};
+    return !same;
+}
+function nxLocalQuotes(rows){const items=new Map(rows.map(r=>[r.id,r]));return {items,loaded:new Set(items.keys())};}
+function nxPatchChatDecorations(rows,dm,id,quotes,activity,latest){
+    const state=nxChatRender;if(!state)return;
+    const h=$('history'),near=nxHistoryPages.length===1&&h.scrollHeight-h.scrollTop-h.clientHeight<100;
+    const quoteStamp=JSON.stringify([...quotes.items].filter(([key])=>!quotes.loaded.has(key)));
+    const activityStamp=JSON.stringify([activity?.pins||[],activity?.reactions||[]]);
+    const patchQuotes=state.quotes!==quoteStamp,patchActivity=state.activity!==activityStamp;
+    if(patchQuotes||patchActivity)for(const r of rows){
+        const body=$('nx-message-'+r.id)?.querySelector('.body');if(!body)continue;
+        if(patchQuotes&&r.reply_to&&!quotes.loaded.has(r.reply_to)){
+            const old=body.querySelector(':scope > .nx-reply-quote');
+            if(old){const temp=el('div');appendReplyQuote(temp,r,quotes,dm);if(temp.firstChild)old.replaceWith(temp.firstChild);}
+        }
+        if(patchActivity){for(const n of body.querySelectorAll(':scope > .nx-pinned-label, :scope > .nx-reactions'))n.remove();appendChatExtras(body,r,dm,id,activity);}
+    }
+    if(near&&(patchQuotes||patchActivity))h.scrollTop=h.scrollHeight;
+    state.quotes=quoteStamp;state.activity=activityStamp;showChatActivity(dm,id,activity,latest);
+}
 async function loadMessages(force) {
-    const id = channel, token = epoch, seq = ++loadSeq;
+    const id = channel, token = epoch;
     if (!id || view !== 'server' || selectedChannel()?.kind === 'voice')
         return;
+    const key=epoch+':server:'+id+':'+JSON.stringify(nxHistoryPages);
+    if(!force&&nxChatLoading?.key===key)return nxChatLoading.promise;
+    const seq=++loadSeq, job={key,promise:null};
+    const run=async()=>{
     const rows = await unwrap(nxHistoryQuery(db.from('nx_messages').select('id,user_id,body,image_data,created_at,edited_at,reply_to,forwarded,attachment').eq('channel_id', id)));
     if (token !== epoch || seq !== loadSeq || id !== channel || view !== 'server')
         return;
-    const [quotes,activity] = await Promise.all([replyQuotes(rows,false,id),readChatActivity(false,id,rows)]);
+    const decorations=Promise.all([replyQuotes(rows,false,id),readChatActivity(false,id,rows)]);
+    const quotes=nxLocalQuotes(rows),activity=null;
     const latest=nxHistoryPages.length===1?rows[0]:null;
     if (token !== epoch || seq !== loadSeq || id !== channel || view !== 'server') return;
+    if(nxChatPaintPlan(rows,false,id,force)){
     const h = $('history'), near = h.scrollHeight - h.scrollTop - h.clientHeight < 100;
     h.replaceChildren();
     if (selectedChannel()?.kind === 'rules')
@@ -1437,7 +1475,7 @@ async function loadMessages(force) {
         h.append(el('p', 'muted', 'This is the beginning of #' + (selectedChannel()?.name || 'chat') + '. Say hello!'));
     nxHistoryNavigation(h,rows,false,id);
     let previousDay = null;
-    for (const r of rows.reverse()) {
+    for (const r of rows.slice().reverse()) {
         previousDay = appendMessageDay(h, r.created_at, previousDay);
         const person = people.find(p => p.user_id === r.user_id), profile = person?.profiles;
         const n = profile?.username || 'Former member';
@@ -1472,8 +1510,15 @@ async function loadMessages(force) {
         h.append(d);
     }
     if (force || near) h.scrollTop = h.scrollHeight;
-    showChatActivity(false,id,activity,latest);
-    await nxMEnhanceRows(rows,'server',id);
+    }
+    const stillCurrent=()=>token===epoch&&seq===loadSeq&&chatMatches(false,id);
+    const extras=nxMEnhanceRows(rows,'server',id,stillCurrent);
+    const [resolvedQuotes,resolvedActivity]=await decorations;
+    if(stillCurrent())nxPatchChatDecorations(rows,false,id,resolvedQuotes,resolvedActivity,latest);
+    await extras;
+    };
+    nxChatLoading=job;job.promise=run();
+    try{await job.promise;}finally{if(nxChatLoading===job)nxChatLoading=null;}
 }
 $('composer').onsubmit = e => {
     e.preventDefault();
@@ -2346,7 +2391,7 @@ async function openDM(id) {
     drawSidebar();
     $('main').hidden = true;
     $('chat').hidden = false;
-    $('history').replaceChildren();
+    $('history').replaceChildren(el('p','muted nx-loading-chat','Loading messages…'));
     $('title').textContent = '@ ' + friendProfile(f).username;
     $('message').placeholder = 'Message ' + friendProfile(f).username;
     $('message').value = '';
@@ -2357,18 +2402,24 @@ async function openDM(id) {
     if(view==='dm'&&dmId===id) realtime=db.channel('nx-dm-'+id+'-'+crypto.randomUUID()).on('postgres_changes',{event:'INSERT',schema:'public',table:'nx_dm_messages',filter:'friendship_id=eq.'+id},()=>guarded(()=>loadDM(false))).subscribe();
 }
 async function loadDM(force) {
-    const id = dmId, token = epoch, seq = ++loadSeq;
+    const id = dmId, token = epoch;
     if (!id || view !== 'dm')
         return;
     const f = friends.find(x => x.id === id);
     if (!f || f.state !== 'accepted')
         return;
+    const key=epoch+':dm:'+id+':'+JSON.stringify(nxHistoryPages);
+    if(!force&&nxChatLoading?.key===key)return nxChatLoading.promise;
+    const seq=++loadSeq, job={key,promise:null};
+    const run=async()=>{
     const rows = await unwrap(nxHistoryQuery(db.from('nx_dm_messages').select('id,sender_id,body,image_data,created_at,edited_at,reply_to,forwarded,attachment').eq('friendship_id', id)));
     if (token !== epoch || seq !== loadSeq || view !== 'dm' || id !== dmId)
         return;
-    const [quotes,activity] = await Promise.all([replyQuotes(rows,true,id),readChatActivity(true,id,rows)]);
+    const decorations=Promise.all([replyQuotes(rows,true,id),readChatActivity(true,id,rows)]);
+    const quotes=nxLocalQuotes(rows),activity=null;
     const latest=nxHistoryPages.length===1?rows[0]:null;
     if (token !== epoch || seq !== loadSeq || id !== dmId || view !== 'dm') return;
+    if(nxChatPaintPlan(rows,true,id,force)){
     const h = $('history'), near = h.scrollHeight - h.scrollTop - h.clientHeight < 100, p = friendProfile(f);
     h.replaceChildren();
     const intro = el('div', 'dm-header');
@@ -2377,7 +2428,7 @@ async function loadDM(force) {
     nxHistoryNavigation(h,rows,true,id);
     if(!rows.length && nxHistoryPages.length>1)h.append(el('p','muted','No older messages remain. Choose Newer messages to go back.'));
     let previousDay = null;
-    for (const r of rows.reverse()) {
+    for (const r of rows.slice().reverse()) {
         previousDay = appendMessageDay(h, r.created_at, previousDay);
         const profile = r.sender_id === user.id ? me : p, d = el('article', 'message'), body = el('div', 'body'), head = el('div');
         head.append(btn(profile.username, () => openProfile(profile), 'profile-link'), messageTimestamp(r));
@@ -2409,8 +2460,15 @@ async function loadDM(force) {
         h.append(d);
     }
     if (force || near) h.scrollTop = h.scrollHeight;
-    showChatActivity(true,id,activity,latest);
-    await nxMEnhanceRows(rows,'dm',id);
+    }
+    const stillCurrent=()=>token===epoch&&seq===loadSeq&&chatMatches(true,id);
+    const extras=nxMEnhanceRows(rows,'dm',id,stillCurrent);
+    const [resolvedQuotes,resolvedActivity]=await decorations;
+    if(stillCurrent())nxPatchChatDecorations(rows,true,id,resolvedQuotes,resolvedActivity,latest);
+    await extras;
+    };
+    nxChatLoading=job;job.promise=run();
+    try{await job.promise;}finally{if(nxChatLoading===job)nxChatLoading=null;}
 }
 async function sendDM() {
     if (dmSending || nxFileSending || nxRecording || view !== 'dm' || !dmId)
@@ -3106,7 +3164,7 @@ async function voicePoll(v) {
 }
 window.addEventListener('pagehide', leaveVoice);
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100905;
+const NX_BUILD = 100906;
 let nxLastActivity = Date.now(), nxPresenceTimer = null, nxBeatBusy = false, nxLastBeat = 0;
 const nxDeviceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
 let nxPushEnabled = false, nxVersionBusy = false, nxLastMentionCount = null, nxToastTimer = null;

@@ -22,11 +22,11 @@ function nxMPollCard(c,r,p){
     }
     const foot=el('div','nx-m-row');foot.append(el('small','muted',total+' vote'+(total===1?'':'s')));if(p.owner&&!p.closed)foot.append(nxMButton('Close poll','check',()=>{if(confirm('Close voting permanently?'))nxMRun(c,r,'close_poll');}));box.append(foot);return box;
 }
-async function nxMEnhanceRows(rows,kind,scope){
+async function nxMEnhanceRows(rows,kind,scope,valid=()=>true){
     const c={kind,scope},key=nxMKey(c),token=epoch;if(!nxMMatches(c)||!rows?.length)return;
     let data;try{data=await rpc('nx_mextras',{...nxMArgs(c),p_ids:rows.map(r=>r.id)});}catch(e){if(nxMMatches(c))console.warn('Messaging extras:',e.message);return;}
-    if(token!==epoch||!nxMMatches(c))return;nxMCache={key,data:data||{}};
-    for(const r of rows){const row=$('nx-message-'+r.id),body=row?.querySelector('.body')||row;if(!body)continue;body.querySelector(':scope > .nx-m-extras')?.remove();const x=data?.[r.id];if(!x)continue;
+    if(token!==epoch||!nxMMatches(c)||!valid())return;nxMCache={key,data:data||{}};
+    for(const r of rows){const row=$('nx-message-'+r.id),body=row?.querySelector('.body')||row;if(!body)continue;const x=data?.[r.id],stamp=JSON.stringify(x||null);if(body.dataset.nxExtrasStamp===stamp)continue;body.dataset.nxExtrasStamp=stamp;body.querySelector(':scope > .nx-m-extras')?.remove();if(!x)continue;
         const box=el('div','nx-m-extras');if(x.poll)box.append(nxMPollCard(c,r,x.poll));if(x.thread)box.append(nxMButton(x.thread.title+' · '+x.thread.count+' replies','chat',()=>guarded(()=>nxMThread(c,r))));
         if(x.saved)box.append(el('small','nx-m-saved','◆ Saved'));
         if(kind==='group'){
@@ -35,7 +35,7 @@ async function nxMEnhanceRows(rows,kind,scope){
         if(box.children.length)body.append(box);
     }
     // Emoji artwork is fetched only for the active server and only when needed.
-    if(kind==='server'&&rows.some(r=>/:[a-zA-Z0-9_]{2,24}:/.test(r.body||''))){try{await nxMLoadAssets(server);if(token===epoch&&nxMMatches(c))nxMRenderAssets($('history'));}catch(e){console.warn('Server assets:',e.message);}}
+    if(kind==='server'&&rows.some(r=>/:[a-zA-Z0-9_]{2,24}:/.test(r.body||''))){try{await nxMLoadAssets(server);if(token===epoch&&nxMMatches(c)&&valid())nxMRenderAssets($('history'));}catch(e){console.warn('Server assets:',e.message);}}
 }
 function nxMNewPoll(c){const d=modal('Create poll'),q=field(d,'Question','',200),opts=el('textarea');opts.rows=4;opts.maxLength=1010;opts.placeholder='One option per line';d.append(el('label','','Options (2–10)'),opts,el('p','muted','Each member has one vote. You can close voting whenever you want.'));
     action(d,'Create poll',async()=>{if(!nxMWritable(c))throw Error('Conversation changed');await rpc('nx_mpoll_create',{...nxMArgs(c),p_question:q.value,p_options:opts.value.split('\n').map(x=>x.trim()).filter(Boolean)});$('dialog').close();await nxMRefresh(c);});}
@@ -93,7 +93,7 @@ function nxMFormat(text,dm,cls=''){
     const link=node.querySelector('a.nx-message-link');if(link&&cls!=='muted'){try{const u=new URL(link.href);if(['https:','http:'].includes(u.protocol)&&!u.username&&!u.password){const card=el('a','nx-m-link-card');card.href=u.href;card.target='_blank';card.rel='noopener noreferrer';card.append(nxUiIcon('forward'),el('strong','',u.hostname),el('small','muted',u.pathname.slice(0,100)||'/'));node.append(card);}}catch(_){} }
     if(view==='server')nxMRenderAssets(node);return node;
 }
-function nxMRenderAssets(root){if(!root||nxMAssetCache.key!==epoch+':'+server)return;for(const t of root.querySelectorAll('.nx-m-emoji-token')){const a=nxMAssetCache.rows.find(x=>x.kind==='emoji'&&x.name===t.dataset.emoji);if(a&&nxMAssetSafe(a.data)){const img=el('img','nx-m-inline-emoji');img.src=a.data;img.alt=':'+a.name+':';img.title=img.alt;t.replaceChildren(img);}}}
+function nxMRenderAssets(root){if(!root||nxMAssetCache.key!==epoch+':'+server)return;for(const t of root.querySelectorAll('.nx-m-emoji-token')){const a=nxMAssetCache.rows.find(x=>x.kind==='emoji'&&x.name===t.dataset.emoji);if(a&&nxMAssetSafe(a.data)){if(t.firstElementChild?.getAttribute('src')===a.data)continue;const img=el('img','nx-m-inline-emoji');img.src=a.data;img.alt=':'+a.name+':';img.title=img.alt;t.replaceChildren(img);}else if(t.firstElementChild){t.textContent=':'+t.dataset.emoji+':';}}}
 const nxMAssetSafe=data=>typeof data==='string'&&data.length<=98304&&/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(data);
 async function nxMLoadAssets(s,force=false){const key=epoch+':'+s;if(!force&&nxMAssetCache.key===key&&Date.now()-nxMAssetCache.at<60000)return nxMAssetCache.rows;const rows=await rpc('nx_massets',{p_server:s});if(key!==epoch+':'+server)return [];nxMAssetCache={key,at:Date.now(),rows:Array.isArray(rows)?rows:[]};return nxMAssetCache.rows;}
 async function nxMAssets(c){if(!nxMMatches(c)||c.kind!=='server')return;const sid=server,d=modal('Server emojis & stickers');const rows=await nxMLoadAssets(sid,true);if(!nxMMatches(c)||$('dialogTitle').textContent!=='Server emojis & stickers')return;

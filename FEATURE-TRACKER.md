@@ -70,3 +70,10 @@ Implemented means code is present, not that production integration has been veri
 - Safe basic markdown-style formatting, inline/fenced code, spoilers, multiline compose, URL cards showing host/path. No arbitrary remote URL fetch, Open Graph images/descriptions or full Markdown/syntax highlighting. All user content is rendered as text/DOM, not arbitrary HTML.
 - Core prior features remain. New group/reaction/thread updates synchronize using existing refresh polling and not a new WebSocket service. Prior in-app and optional background push mechanisms are retained.
 - Live SQL integration, concurrent accounts, cron execution, group real-device recording/downloads, notification delivery and full security testing remain unverified. No additional paid service required by design; existing Supabase limits still apply.
+
+## V10.9.6 — performance repair
+
+- Text history renders before supplemental reactions and messaging extras resolve.
+- Unchanged message rows and navigation are retained during polling.
+- Independent metadata requests run in parallel; overlapping background history loads coalesce.
+- No new database migration, no new features removed. Full production latency and server authorization remain unmeasured.
