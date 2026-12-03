@@ -83,3 +83,11 @@ Implemented means code is present, not that production integration has been veri
 - Server, DM and group drop-in calls, one active session per account, up to six peers per room including the caller. Persistent call dock, microphone/deafen, explicit autoplay recovery, call settings, selected-route and RTT diagnostics, bounded ICE retry, individual volume, peer speaking indicators, hold-V/touch PTT, camera and screen slots, 360/720/1080p and 15/30/60fps targets, fullscreen per video, four generated soundboard effects.
 - Camera/microphone/speaker choices are browser dependent; device changes apply on rejoin. Screen capture requires browser support; no screen/system audio yet. Incoming calls do not ring in the background; active count appears when viewing a DM/group. Browser/OS restrictions affect PWA background calls. No native app, SFU, custom soundboard uploads, global hotkeys or certified end-to-end identity verification.
 - SQL changes add scoped sessions and recheck active users, server channel access, DM friendship/block state and group membership for every poll/signal. This migration has not been executed on live PostgreSQL. Existing messages and data retained by design.
+
+## V10.9.7.1 — communications and verification repair
+
+- Explicit sender camera/screen states accompany authorized voice polling. Inactive slots no longer render video tiles; active streams show a waiting message before frames arrive.
+- Server voice roster displays authorized channel participants without joining. Batched requests update during the existing five-second server refresh and on opening the channel list. Stale disconnected sessions expire after 45 seconds.
+- Branded direct confirmation-link template and verification page support explicit email confirmation, while retaining support for the previous token-fragment flow. Supabase authentication dashboard configuration remains required; no private keys are added.
+- Auto-updater compares dotted release versions, allowing the next release to follow the patch version.
+- Focused browser tests passed with fixtures; real call delivery, live roster policy and email confirmation require testing after installation.
