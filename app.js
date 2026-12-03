@@ -843,6 +843,7 @@ function stop() {
     clearPendingUpload();
 }
 function clear() {
+    nxResetServerExtras();
     nxResetGroups();
     nxRosterReset();
     stop();
@@ -1010,7 +1011,7 @@ function drawRail() {
         b.title = s.name;
         b.setAttribute('aria-label', s.name);
         if (active) b.setAttribute('aria-current', 'page');
-        b.append(el('span', 'server-mark', initials), el('span', 'nav-label server-label', featured ? 'Official' : s.name));
+        const mark=el('span','server-mark',initials); b.append(mark,el('span', 'nav-label server-label', featured ? 'Official' : s.name)); nxPaintServerArt(s,mark);
         b.classList.add('server-nav');
         if (featured) b.classList.add('nx-official-nav');
         chatCounter(b,'server:'+s.id);
@@ -1078,14 +1079,128 @@ async function openServer(id) {
     await loadServer(true);
 }
 let nxServerSideStamp='';
+let nxTimeoutData = null;
+const nxArtCache = new Map();
+function nxCurrentTimeout() { return nxTimeoutData?.server===server ? nxTimeoutData.status : null; }
+function nxResetServerExtras() { nxTimeoutData=null; nxArtCache.clear(); }
+function nxArtValid(value) {return typeof value==='string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value) && value.length<=240000;}
+function nxArtImage(value,cls) {
+    const image=el('img',cls); image.alt=''; image.decoding='async'; image.draggable=false; image.src=value; return image;
+}
+function nxGetServerArt(s) {
+    const old=nxArtCache.get(s.id); if(old&&old.revision===s.nx_brand_rev) return old.promise;
+    const revision=s.nx_brand_rev, token=epoch;
+    const entry={revision,promise:null};
+    entry.promise=rpc('nx_server_art_get',{p_server:s.id}).then(data=>{
+        if(token!==epoch || nxArtCache.get(s.id)!==entry) return null;
+        if(data?.revision!==revision) { nxArtCache.delete(s.id); return null; }
+        return data;
+    }).catch(()=>{if(nxArtCache.get(s.id)===entry)nxArtCache.delete(s.id);return null;});
+    if(nxArtCache.size>=32)nxArtCache.delete(nxArtCache.keys().next().value);
+    nxArtCache.set(s.id,entry);return entry.promise;
+}
+function nxPaintServerArt(s,mark,cover=null) {
+    if(!s.nx_brand_rev)return;
+    const token=epoch;
+    nxGetServerArt(s).then(data=>{
+        if(!data||token!==epoch||!mark.isConnected||servers.find(x=>x.id===s.id)?.nx_brand_rev!==s.nx_brand_rev)return;
+        if(nxArtValid(data.icon))mark.replaceChildren(nxArtImage(data.icon,'nx-server-icon-image'));
+        if(cover&&cover.isConnected&&nxArtValid(data.banner))cover.prepend(nxArtImage(data.banner,'nx-server-banner-image'));
+    });
+}
+async function nxServerArtFile(file,banner) {
+    if(!file || !['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error('Choose a JPEG, PNG or WebP image under 10 MB.');
+    const img=await createImageBitmap(file);
+    try {
+        if(!img.width||!img.height)throw Error('Invalid image');
+        const w=banner?960:192,h=banner?320:192,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+        const ctx=canvas.getContext('2d'),scale=Math.max(w/img.width,h/img.height);
+        ctx.fillStyle='#20222c';ctx.fillRect(0,0,w,h);
+        ctx.drawImage(img,(w-img.width*scale)/2,(h-img.height*scale)/2,img.width*scale,img.height*scale);
+        const cap=banner?240000:80000;
+        for(const q of [.84,.72,.58,.42,.28]){const data=canvas.toDataURL('image/jpeg',q);if(nxArtValid(data)&&data.length<=cap)return data;}
+        throw Error('Image is too detailed. Choose a smaller image.');
+    } finally {img.close();}
+}
+async function nxOpenServerArt(id) {
+    if(!ownsCurrentServer(id))return;
+    const d=modal('Server appearance'),panel=el('div','nx-server-art-panel');d.append(panel);
+    panel.append(el('p','muted','Loading artwork…'));
+    const initial=await rpc('nx_server_art_get',{p_server:id});
+    if(!panel.isConnected||!ownsCurrentServer(id))return;
+    panel.replaceChildren();
+    const draft={icon:initial.icon||null,banner:initial.banner||null};
+    let busy=0;
+    const preview=el('div','nx-art-preview'), cover=el('div','nx-art-cover'), mark=el('div','nx-art-mark');
+    const redraw=()=>{cover.replaceChildren();if(nxArtValid(draft.banner))cover.append(nxArtImage(draft.banner,'nx-server-banner-image'));mark.replaceChildren();if(nxArtValid(draft.icon))mark.append(nxArtImage(draft.icon,'nx-server-icon-image'));else mark.textContent=selectedServer()?.name?.slice(0,2).toUpperCase()||'N';cover.append(mark);};
+    preview.append(cover,el('strong','',selectedServer()?.name||'Server'));panel.append(preview);redraw();
+    const save=action(panel,'Save artwork',async()=>{
+        if(busy||!ownsCurrentServer(id))throw Error('Finish loading the image first.');
+        await rpc('nx_server_art_set',{p_server:id,p_icon:draft.icon,p_banner:draft.banner});
+        nxArtCache.delete(id);$('dialog').close();await refresh(true);notice('Server artwork saved.');
+    });
+    for(const key of ['icon','banner']) {
+        const row=el('div','nx-art-row'), input=el('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.hidden=true;
+        const name=key==='icon'?'server icon':'server banner';
+        const pick=nxIconButton(btn('Choose '+name,()=>input.click(),'ghost'),'upload','Choose '+name);
+        const remove=nxIconButton(btn('Remove '+name,()=>{draft[key]=null;redraw();},'ghost'),'trash','Remove '+name,true);
+        input.onchange=async()=>{const file=input.files?.[0];if(!file)return;busy++;save.disabled=true;pick.disabled=true;remove.disabled=true;
+            try{const value=await nxServerArtFile(file,key==='banner');if(panel.isConnected){draft[key]=value;redraw();}}
+            catch(e){if(panel.isConnected)dialogError(e);}finally{busy--;save.disabled=busy>0;pick.disabled=false;remove.disabled=false;input.value='';}
+        };
+        row.append(pick,remove,input);panel.insertBefore(row,save);
+    }
+    panel.insertBefore(el('small','muted','Images are cropped to fit. Icon 192 × 192; banner 960 × 320.'),save);
+}
+function nxOpenTimeout(id,member) {
+    if(server!==id||!manager())return;
+    const d=modal('Timeout · '+(member.profiles?.username||member.username||'Member'));
+    d.append(el('p','muted','Restricts sending and editing server messages and joining server voice. Direct messages and reading remain available.'));
+    const select=el('select');select.setAttribute('aria-label','Timeout duration');
+    for(const [value,label] of [[1,'1 minute'],[5,'5 minutes'],[10,'10 minutes'],[60,'1 hour'],[1440,'1 day'],[10080,'1 week'],[40320,'4 weeks'],[0,'Remove timeout']]){const opt=el('option','',label);opt.value=String(value);select.append(opt);}select.value='10';d.append(el('label','','Duration'),select);
+    const reason=field(d,'Moderation reason','',300);
+    action(d,'Apply timeout',async()=>{
+        if(server!==id||!manager())throw Error('Server access changed.');
+        if(reason.value.trim().length<3)throw Error('Enter a reason (at least 3 characters).');
+        await rpc('nx_timeout_set',{p_server:id,p_user:member.user_id,p_minutes:Number(select.value),p_reason:reason.value.trim()});
+        if(server===id&&manager()){await nxOpenTimeoutList(id);}else $('dialog').close();
+    });
+}
+async function nxOpenTimeoutList(id) {
+    if(server!==id||!manager())return;
+    const d=modal('Active timeouts'), panel=el('div','nx-staff-list');d.append(panel);panel.append(el('p','muted','Loading…'));
+    const rows=await rpc('nx_timeout_list',{p_server:id});
+    if(!panel.isConnected||server!==id||!manager())return;
+    panel.replaceChildren();if(!rows.length)panel.append(el('p','muted','No active timeouts.'));
+    for(const r of rows){const card=el('article','nx-staff-entry');card.append(el('strong','',r.username),el('small','muted','Until '+new Date(r.until_at).toLocaleString()),el('p','',r.reason));
+        card.append(nxIconButton(btn('Manage timeout',()=>nxOpenTimeout(id,r),'ghost'),'clock','Manage timeout'));panel.append(card);}
+}
+async function nxOpenServerAudit(id) {
+    if(server!==id||!manager())return;
+    const d=modal('Server audit log'),panel=el('div','nx-staff-list');d.append(el('p','muted','Recent moderation, role, channel access and server settings events.'),panel);
+    let before=null,beforeId=null;const next=action(d,'Load older events',async()=>load());
+    async function load(){
+        const rows=await rpc('nx_server_audit',{p_server:id,p_before:before,p_before_id:beforeId});
+        if(!panel.isConnected||server!==id||!manager())return;
+        if(!rows.length&&!panel.children.length)panel.append(el('p','muted','No logged events.'));
+        for(const r of rows){const card=el('article','nx-staff-entry');const description=String(r.action).replace('server '+id+' ','').replace(': '+id,'');
+            card.append(el('strong','',description),el('small','muted',r.actor_name+' · '+new Date(r.created_at).toLocaleString()),el('small','muted','Target: '+r.target));panel.append(card);}
+        if(rows.length){before=rows.at(-1).created_at;beforeId=rows.at(-1).id;}next.hidden=rows.length<50;
+    }
+    await load();
+}
+
 async function loadServer(force) {
     const id = server, token = epoch;
-    const [c, p, custom] = await Promise.all([unwrap(db.from('nx_channels').select('*').eq('server_id', id).order('position').order('name')), unwrap(db.from('nx_members').select('user_id,role,profiles(' + PROFILE_FIELDS + ')').eq('server_id', id)), getCustomRoles(id)]);
+    const [c, p, custom, timeoutStatus] = await Promise.all([unwrap(db.from('nx_channels').select('*').eq('server_id', id).order('position').order('name')), unwrap(db.from('nx_members').select('user_id,role,profiles(' + PROFILE_FIELDS + ')').eq('server_id', id)), getCustomRoles(id), rpc('nx_timeout_status',{p_server:id}).catch(()=>null)]);
     if (token !== epoch || view !== 'server' || id !== server)
         return;
     await nxApplyPresence(p.map(x => x.profiles).filter(Boolean), token);
     if (token !== epoch || view !== 'server' || id !== server) return;
-    const previousCanPost = canPost(selectedChannel());
+    const previousCanPost = canPost(selectedChannel()), oldTimeout=nxCurrentTimeout();
+    if(timeoutStatus!==null)nxTimeoutData={server:id,status:timeoutStatus?.until_at?timeoutStatus:null};
+    const timeoutChanged=JSON.stringify(oldTimeout)!==JSON.stringify(nxCurrentTimeout());
+    if(nxCurrentTimeout()&&voice?.kind==='server'&&voice.server===id)leaveVoice();
     channels = c;
     customRoleState = custom;
     people = p.map(person => ({ ...person, customRoles: customRolesFor(person.user_id) }));
@@ -1098,9 +1213,9 @@ async function loadServer(force) {
         if ($('dialog').open) $('dialog').close();
         notice('The previous channel is no longer available.');
     }
-    const sideStamp=JSON.stringify([epoch,id,channel,role(),selectedServer(),channels,people,customRoleState]);
+    const sideStamp=JSON.stringify([epoch,id,channel,role(),selectedServer(),channels,people,customRoleState,nxCurrentTimeout()]);
     if(force||nxServerSideStamp!==sideStamp){nxServerSideStamp=sideStamp;drawSidebar();}
-    if (force || old !== channel || previousCanPost !== canPost(selectedChannel()))
+    if (force || old !== channel || timeoutChanged || previousCanPost !== canPost(selectedChannel()))
         await activateChannel(channel);
     else if (selectedChannel()?.kind !== 'voice')
         await loadMessages(false);
@@ -1147,10 +1262,17 @@ function drawSidebar() {
         return;
     }
     $('sideTitle').textContent = selectedServer()?.name || 'Server';
+    const artServer=selectedServer();
+    if(artServer?.nx_brand_rev){const cover=el('div','nx-side-art nx-art-cover'),mark=el('div','nx-art-mark',artServer.name.slice(0,2).toUpperCase());cover.append(mark);b.append(cover);nxPaintServerArt(artServer,mark,cover);}
     if (manager())
         b.append(btn('+  Create channel', () => openChannel(), 'nav'), btn('Create voice channel', () => openChannel(null, 'voice'), 'nav'), btn('↗  Invite members', openInvite, 'nav'));
     b.append(btn('◎  Members · ' + people.length, openMembers, 'nav'));
     if (role() === 'owner') b.append(btn('Manage roles', () => openCustomRoles(server), 'nav'));
+    if(manager()) {
+        const id=server;
+        b.append(nxIconButton(btn('Audit log',()=>guarded(()=>nxOpenServerAudit(id)),'nav'),'report','Audit log'),nxIconButton(btn('Active timeouts',()=>guarded(()=>nxOpenTimeoutList(id)),'nav'),'clock','Active timeouts'));
+    }
+    if(nxCurrentTimeout()) b.append(el('p','nx-timeout-note','Timed out until '+new Date(nxCurrentTimeout().until_at).toLocaleString()));
     const groups = new Map();
     for (const c of channels) {
         const g = c.archived ? 'Archived' : c.category;
@@ -1197,7 +1319,7 @@ function tile(s, join = false) {
     const cover = el('div', 'nx-community-cover');
     const hue = [...s.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360;
     cover.style.setProperty('--cover-hue', hue);
-    cover.append(ic);
+    cover.append(ic); nxPaintServerArt(s,ic,cover);
     const body = el('div', 'nx-community-body');
     body.append(el('span', 'nx-community-meta', s.id === OFFICIAL_COMMUNITY ? 'Official Nexus community' : s.is_public ? 'Public server' : 'Private server'), el('h3', '', s.name), el('p', 'muted', s.description || 'A Nexus community'));
     d.append(cover, body);
@@ -1395,7 +1517,7 @@ function nxCanPostFor(c, baseRole, assignedIds) {
         (!c.nx_read_only || staff || (c.nx_post_roles || []).some(id => assignedIds.includes(id)));
 }
 function canPost(c) {
-    return nxCanPostFor(c, role(), customRolesFor(user?.id).map(r => r.id));
+    return !nxCurrentTimeout() && nxCanPostFor(c, role(), customRolesFor(user?.id).map(r => r.id));
 }
 async function activateChannel(id) {
     if (view !== 'server')
@@ -1423,7 +1545,7 @@ async function activateChannel(id) {
     $('sendBtn').disabled = !allowed;
     $('attachBtn').disabled = !allowed;
     if(!allowed && (nxFileDraft||nxRecording))clearPendingUpload();
-    $('message').placeholder = allowed ? 'Message #' + c.name : c?.kind === 'rules' ? 'Only staff can post rules' : c?.nx_read_only ? 'Posting restricted to selected roles' : 'Channel unavailable';
+    $('message').placeholder = allowed ? 'Message #' + c.name : nxCurrentTimeout() ? 'You are timed out in this server' : c?.kind === 'rules' ? 'Only staff can post rules' : c?.nx_read_only ? 'Posting restricted to selected roles' : 'Channel unavailable';
     if (!c) {
         $('history').append(el('p', 'muted', 'No available channels.'));
         return;
@@ -1733,6 +1855,9 @@ function openServerSettings() {
     const s = selectedServer(), d = modal('Server settings'), name = field(d, 'Server name', s.name), desc = field(d, 'Description', s.description, 300), pub = check(d, 'Public server — anyone can find and join', s.is_public);
     d.append(el('p', 'settings-note', 'Enable this to show the server in Discover. Disable it for invite-only access. Existing members keep their membership.'));
     action(d, 'Manage custom roles', () => openCustomRoles(s.id));
+    action(d, 'Server appearance', () => nxOpenServerArt(s.id));
+    action(d, 'Audit log', () => nxOpenServerAudit(s.id));
+    action(d, 'Active timeouts', () => nxOpenTimeoutList(s.id));
     action(d, 'Save settings', async () => {
         const saved = await unwrap(db.from('nx_servers').update({ name: name.value.trim(), description: desc.value.trim(), is_public: pub.checked }).eq('id', s.id).select('id,is_public').single());
         $('dialog').close();
@@ -1792,6 +1917,7 @@ function openServerMember(id, member) {
         });
         action(d, 'Assign custom roles', () => openCustomRoleAssignment(id, member));
     }
+    action(d, 'Timeout member', () => nxOpenTimeout(id,member));
     const reason = field(d, 'Moderation reason', '', 300);
     for (const [key, label, warning] of [['kick', 'Kick from server', 'They can rejoin later.'], ['ban', 'Ban from server', 'They cannot rejoin until the owner unbans them.']]) {
         const b = action(d, label, async () => {
@@ -2832,7 +2958,7 @@ async function nxCallCount(){const s=nxVoiceScope(),entry=$('nxCallEntry');if(!u
 setInterval(nxCallCount,10000);
 function nxVoiceDock(){const dock=$('nxVoiceDock'),entry=$('nxCallEntry');if(!dock||!entry)return;const s=nxVoiceScope(),v=voice;entry.hidden=!s||s.kind==='server';entry.disabled=voiceStarting;if(s&&s.kind!=='server'&&!nxVoiceMatches(v,s))nxCallCount();else entry.classList.remove('nx-call-ringing');entry.title=nxVoiceMatches(v,s)?'Open current call':'Join voice call';entry.setAttribute('aria-label',entry.title);entry.onclick=()=>guarded(async()=>{if(nxVoiceMatches(voice,s))nxOpenCall();else await joinVoice(s)});dock.hidden=!v;if(!v){dock.replaceChildren();return;}const stamp=JSON.stringify([v.id,v.muted,v.deafened,!!v.camera,!!v.screen,nxVP.ptt,[...v.peers.values()].map(p=>[p.pc.connectionState,!!p.audio?.paused])]);if(dock.dataset.stamp===stamp&&dock.children.length)return;dock.dataset.stamp=stamp;dock.replaceChildren();const info=btn(v.name||'Voice call',nxOpenCall,'nx-call-info');info.append(el('small','muted',nxCallStatus(v)));dock.append(info,nxVoiceButton('Open call','expand',nxOpenCall),nxVoiceButton(v.muted?'Unmute microphone':'Mute microphone',v.muted||v.deafened?'micoff':'mic',nxToggleMute),nxVoiceButton(v.deafened?'Undeafen':'Deafen',v.deafened?'audiooff':'headphones',nxToggleDeafen),nxVoiceButton('Leave voice','phone',()=>{leaveVoice();drawVoice()}));if([...v.peers.values()].some(p=>p.audio?.paused))dock.append(nxVoiceButton('Enable audio','volume',async()=>{await Promise.allSettled([...v.peers.values()].map(p=>p.audio?.play()));nxRefreshCall(v)}));}
 function nxOpenCall(){if(!voice)return;const d=modal('Voice · '+(voice.name||'Call'));d.classList.add('nx-call-dialog');nxCallPanel(voice,d);}
-function drawVoice(){nxVoiceDock();if(view!=='server'||selectedChannel()?.kind!=='voice')return;const h=$('history'),c=selectedChannel(),v=nxVoiceMatches(voice)?voice:null;h.replaceChildren();const room=el('div','voice-room'),hero=el('div','voice-hero');hero.append(nxUiIcon('headphones'),el('h2','',c.name),el('p','muted',v?'Voice room joined':'Join to talk and stream'));room.append(hero);if(c.archived){room.append(el('p','muted','This voice channel is archived.'));}else if(v){nxCallPanel(v,room);}else{const roster=el('div','nx-roster-list nx-roster-preview');roster.dataset.nxVoiceRoster=c.id;room.append(roster);const b=btn(voiceStarting?'Connecting…':voice?'Switch voice room':'Join voice',()=>guarded(()=>joinVoice()),'primary');b.disabled=voiceStarting;room.append(b);}room.append(el('small','muted','Free peer-to-peer calls · 6 participants maximum · quality adapts to your connection.'));h.append(room);nxRosterPaint();nxRosterRefresh();}
+function drawVoice(){nxVoiceDock();if(view!=='server'||selectedChannel()?.kind!=='voice')return;const h=$('history'),c=selectedChannel(),v=nxVoiceMatches(voice)?voice:null;h.replaceChildren();const room=el('div','voice-room'),hero=el('div','voice-hero');hero.append(nxUiIcon('headphones'),el('h2','',c.name),el('p','muted',v?'Voice room joined':'Join to talk and stream'));room.append(hero);if(c.archived){room.append(el('p','muted','This voice channel is archived.'));}else if(v){nxCallPanel(v,room);}else{const roster=el('div','nx-roster-list nx-roster-preview');roster.dataset.nxVoiceRoster=c.id;room.append(roster);const b=btn(voiceStarting?'Connecting…':voice?'Switch voice room':'Join voice',()=>guarded(()=>joinVoice()),'primary');b.disabled=voiceStarting||!!nxCurrentTimeout();room.append(b);if(nxCurrentTimeout())room.append(el('p','nx-timeout-note','Voice restricted until '+new Date(nxCurrentTimeout().until_at).toLocaleString()));}room.append(el('small','muted','Free peer-to-peer calls · 6 participants maximum · quality adapts to your connection.'));h.append(room);nxRosterPaint();nxRosterRefresh();}
 function closeVoicePeer(p){try{p.pc.close()}catch{}for(const a of [p.audio,p.video,p.screenVideo])if(a){a.srcObject=null;a.remove()}try{p.meter?.source.disconnect()}catch{}}
 function leaveVoice(){voiceGeneration++;voiceStarting=false;const v=voice;voice=null;if(v){clearInterval(v.timer);clearInterval(v.statsTimer);for(const p of v.peers.values())closeVoicePeer(p);for(const t of v.stream.getTracks?.()||v.stream.getAudioTracks())t.stop?.();v.camera?.stop();v.screen?.stop();v.mixTrack?.stop();try{v.mixSource?.disconnect()}catch{}v.audioCtx?.close().catch(()=>{});if(db&&v.id)rpc('nx_voice_leave',{p_session:v.id}).then(()=>nxRosterRefresh(true)).catch(()=>{});}nxVoiceDock();if($('dialog').open&&$('dialogBody').classList.contains('nx-call-dialog'))$('dialog').close();}
 async function voiceIceConfig(sessionId){const direct=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];if(!nxVP.relay)return {iceServers:direct,relayEnabled:false,relayWarning:'Direct-only mode. No paid relay used.'};if(voiceRelayCache?.uid===user?.id&&voiceRelayCache.expires>Date.now())return {iceServers:[...direct,...voiceRelayCache.servers],relayEnabled:true,relayWarning:''};try{const response=await Promise.race([db.functions.invoke('nexus-turn',{body:{session:sessionId}}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Relay timeout')),4500))]);if(response.error)throw response.error;const data=response.data;const servers=(data?.iceServers||[]).filter(s=>s.username&&s.credential&&(Array.isArray(s.urls)?s.urls:[s.urls]).some(u=>typeof u==='string'&&/^turns?:/.test(u)));if(!servers.length)throw Error('No relay');voiceRelayCache={uid:user.id,servers,expires:Date.now()+Math.max(0,Number(data.ttl||0)-900)*1000};return {iceServers:[...direct,...servers],relayEnabled:true,relayWarning:''};}catch{return {iceServers:direct,relayEnabled:false,relayWarning:'Direct calls only. Configure an optional TURN relay if networks block WebRTC.'};}}
@@ -2840,7 +2966,7 @@ async function voiceIceConfig(sessionId){const direct=[{urls:'stun:stun.l.google
 async function nxPlaySound(v,effect){if(voice!==v||v.muted||v.deafened||(nxVP.ptt&&!v.pttHeld))throw Error('Unmute and, if enabled, hold push-to-talk first.');if(Date.now()-(v.lastSound||0)<2000)throw Error('Wait before playing another sound.');if(!v.audioCtx)throw Error('Audio mixing is unavailable in this browser.');const ctx=v.audioCtx;await ctx.resume();if(voice!==v)return;if(!v.mixTrack){const dest=ctx.createMediaStreamDestination(),source=ctx.createMediaStreamSource(v.stream);source.connect(dest);const track=dest.stream.getAudioTracks()[0];const senders=[...v.peers.values()].map(p=>p.pc.getSenders().find(t=>t.track?.kind==='audio')).filter(Boolean);try{await Promise.all(senders.map(t=>t.replaceTrack(track)));}catch(e){await Promise.allSettled(senders.map(t=>t.replaceTrack(v.stream.getAudioTracks()[0])));source.disconnect();track.stop();throw Error('Unable to mix audio on this browser.');}if(voice!==v){source.disconnect();track.stop();return;}v.mixDestination=dest;v.mixSource=source;v.mixTrack=track;nxMicState(v);}v.lastSound=Date.now();const notes={Ping:[660,880],Success:[440,554,660],Alert:[440,330,440],Boop:[300,200]}[effect];if(!notes)throw Error('Unknown effect');const start=ctx.currentTime+.02;notes.forEach((hz,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain(),t=start+i*.12;osc.type='sine';osc.frequency.value=hz;gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.09,t+.02);gain.gain.exponentialRampToValueAtTime(.001,t+.15);osc.connect(gain);gain.connect(v.mixDestination);osc.start(t);osc.stop(t+.16);osc.onended=()=>{osc.disconnect();gain.disconnect()};});}
 function nxSoundboard(){if(!voice)return;const v=voice,d=modal('Soundboard');d.append(el('p','muted','Original Nexus sound effects. Sounds go into the call, not your message history. Mute and push-to-talk still apply.'));for(const name of ['Ping','Success','Alert','Boop'])action(d,name,async()=>{await nxPlaySound(v,name);dialogError('');});action(d,'Return to call',nxOpenCall);}
 function nxAudioConstraints(){return {echoCancellation:!!nxVP.echo,noiseSuppression:!!nxVP.noise,autoGainControl:true,...(nxVP.mic?{deviceId:{exact:nxVP.mic}}:{})};}
-async function joinVoice(s=nxVoiceScope()){if(voiceStarting)return;if(!s)throw Error('Voice room unavailable');if(nxVoiceMatches(voice,s)){nxOpenCall();return;}if(voice&&!confirm('Leave your current call and join this one?'))return;if(voice)leaveVoice();if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Voice is not supported in this browser.');const token=++voiceGeneration;voiceStarting=true;drawVoice();let stream,id,ctx;try{try{ctx=new AudioContext();ctx.resume().catch(()=>{});}catch{}stream=await navigator.mediaDevices.getUserMedia({audio:nxAudioConstraints(),video:false});if(token!==voiceGeneration)throw Error('Call cancelled');id=await rpc('nx_voice_join_scope',{p_kind:s.kind,p_scope:s.scope});if(token!==voiceGeneration)throw Error('Call cancelled');const ice=await voiceIceConfig(id);if(token!==voiceGeneration)throw Error('Call cancelled');const v={...s,id,channel:s.kind==='server'?s.scope:null,stream,peers:new Map(),muted:false,deafened:false,warning:'',polling:false,camera:null,screen:null,audioCtx:ctx,...ice};voice=v;stream=null;id=null;ctx=null;nxRosterRefresh(true);nxMicState(v);v.timer=setInterval(()=>voicePoll(v),1800);v.statsTimer=setInterval(()=>nxVoiceStats(v),1000);await voicePoll(v);drawVoice();if(voice===v&&s.kind!=='server'&&!$('dialog').open)nxOpenCall();}finally{stream?.getTracks().forEach(t=>t.stop());if(id)rpc('nx_voice_leave',{p_session:id}).catch(()=>{});ctx?.close().catch(()=>{});if(token===voiceGeneration){voiceStarting=false;drawVoice();}}}
+async function joinVoice(s=nxVoiceScope()){if(voiceStarting)return;if(!s)throw Error('Voice room unavailable');if(s.kind==='server'&&s.server===server&&nxCurrentTimeout())throw Error('You are timed out in this server');if(nxVoiceMatches(voice,s)){nxOpenCall();return;}if(voice&&!confirm('Leave your current call and join this one?'))return;if(voice)leaveVoice();if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Voice is not supported in this browser.');const token=++voiceGeneration;voiceStarting=true;drawVoice();let stream,id,ctx;try{try{ctx=new AudioContext();ctx.resume().catch(()=>{});}catch{}stream=await navigator.mediaDevices.getUserMedia({audio:nxAudioConstraints(),video:false});if(token!==voiceGeneration)throw Error('Call cancelled');id=await rpc('nx_voice_join_scope',{p_kind:s.kind,p_scope:s.scope});if(token!==voiceGeneration)throw Error('Call cancelled');const ice=await voiceIceConfig(id);if(token!==voiceGeneration)throw Error('Call cancelled');const v={...s,id,channel:s.kind==='server'?s.scope:null,stream,peers:new Map(),muted:false,deafened:false,warning:'',polling:false,camera:null,screen:null,audioCtx:ctx,...ice};voice=v;stream=null;id=null;ctx=null;nxRosterRefresh(true);nxMicState(v);v.timer=setInterval(()=>voicePoll(v),1800);v.statsTimer=setInterval(()=>nxVoiceStats(v),1000);await voicePoll(v);drawVoice();if(voice===v&&s.kind!=='server'&&!$('dialog').open)nxOpenCall();}finally{stream?.getTracks().forEach(t=>t.stop());if(id)rpc('nx_voice_leave',{p_session:id}).catch(()=>{});ctx?.close().catch(()=>{});if(token===voiceGeneration){voiceStarting=false;drawVoice();}}}
 function nxVideoConstraints(){const q=NX_QUALITY[nxVP.quality]||NX_QUALITY[720];return {width:{ideal:q.w,max:q.w},height:{ideal:q.h,max:q.h},frameRate:{ideal:nxVP.fps,max:nxVP.fps}};}
 function nxVideoSlots(p){return p.pc.getTransceivers().filter(t=>t.receiver.track.kind==='video');}
 async function nxTuneSender(tx){if(!tx?.sender?.track)return;const q=NX_QUALITY[nxVP.quality]||NX_QUALITY[720];try{const params=tx.sender.getParameters();if(!params.encodings?.length)return;for(const e of params.encodings){e.maxBitrate=q.b;e.maxFramerate=nxVP.fps;}await tx.sender.setParameters(params);}catch{}}
@@ -2858,8 +2984,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100908;
-const NX_VERSION = "10.9.7.1";
+const NX_BUILD = 100909;
+const NX_VERSION = "10.9.8";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

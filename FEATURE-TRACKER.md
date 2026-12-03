@@ -91,3 +91,10 @@ Implemented means code is present, not that production integration has been veri
 - Branded direct confirmation-link template and verification page support explicit email confirmation, while retaining support for the previous token-fragment flow. Supabase authentication dashboard configuration remains required; no private keys are added.
 - Auto-updater compares dotted release versions, allowing the next release to follow the patch version.
 - Focused browser tests passed with fixtures; real call delivery, live roster policy and email confirmation require testing after installation.
+
+## V10.9.8 — Server appearance and moderation
+
+- Owner-only server icons (192×192) and banners (960×320), resized to JPEG in the browser. Cached separately by artwork revision; shown in server navigation, selected server sidebar and discovery. Global encoded artwork quota: 25 MiB.
+- Temporary server timeouts, 1 minute to 4 weeks. Server owners may moderate members and admins; admins may moderate ordinary members. Timeouts preserve server membership and reading, but restrict server message sends/edits and voice sessions. They do not disable all interactions such as reactions, voting or DMs.
+- Staff audit log displays existing server-scoped audit entries and new settings/artwork/timeout entries; 50-event cursor pagination. It is not a comprehensive log of every historical action.
+- Remaining: granular administrative permissions, ownership transfer, invite expiration/custom codes, automod, onboarding, events, forums. Live multi-account testing remains required.
