@@ -2374,7 +2374,7 @@ async function openBadgeAwards(row) {
         action(panel,'Back to accounts',()=>openPlatformUsers(row.id));
     }catch(e){if(panel.isConnected){panel.replaceChildren(el('p','muted','Unable to load platform badges. Check that the V10.6 database update is installed.'));dialogError(e);action(panel,'Retry',()=>openBadgeAwards(row));}}
 }
-function profileCard(p, serverRole) {
+function profileCard(p, serverRole, loadCosmetics = true) {
     const card = el('div', 'profile-hero'), banner = el('div', 'profile-banner'), body = el('div', 'profile-content');
     banner.style.background = 'linear-gradient(125deg,' + (p.accent || '#7469ed') + ',#222638)';
     body.append(avatarNode(p, true), el('h2', '', p.username || 'Member'), badgeStrip(p, serverRole), el('p', 'muted', presenceLabel(displayPresence(p))));
@@ -2386,6 +2386,7 @@ function profileCard(p, serverRole) {
     if (p.created_at)
         body.append(el('small', '', 'Nexus member since ' + new Date(p.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })));
     card.append(banner, body);
+    if (loadCosmetics) nxApplyProfileCosmetics(card,p);
     return card;
 }
 
@@ -2418,6 +2419,7 @@ function openProfile(p, serverRole) {
     d.append(profileCard(p, serverRole));
     if (p.id === user.id) {
         action(d, 'Edit profile', openAccount);
+        action(d, 'Profile appearance', nxOpenCosmetics);
         if (isPlatform()) action(d, 'Manage badges', () => openBadgeAwards({id:p.id,username:p.username}));
         return;
     }
@@ -2817,7 +2819,7 @@ function openAccount() {
     d.classList.add('profile-editor');
     let draft = { ...me };
     const preview = el('div','nx-profile-preview');
-    const show = () => preview.replaceChildren(profileCard(draft, view === 'server' ? role() : null));
+    const show = () => preview.replaceChildren(profileCard(draft, view === 'server' ? role() : null, false));
     d.append(preview);
     show();
     const name = field(d, 'Display name', me.username, 32);
@@ -2901,6 +2903,7 @@ function openAccount() {
     editLayout.append(fields,preview);d.append(editLayout);
     d.append(el('p', 'settings-note', 'Nexus V' + NX_VERSION + ' · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     const accountTools=el('div','nx-profile-account-tools');d.append(accountTools);
+    action(accountTools, 'Profile appearance', nxOpenCosmetics);
     action(accountTools, 'Install Nexus', installNexus);
     action(accountTools, 'Log out', async () => {
         await nxBeforeLogout();
@@ -3020,8 +3023,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 110000;
-const NX_VERSION = "11.0";
+const NX_BUILD = 110100;
+const NX_VERSION = "11.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

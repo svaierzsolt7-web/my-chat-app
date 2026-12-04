@@ -128,3 +128,9 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - Imports compatible text/voice channels, populated categories, server name/description and cosmetic custom role names/colors. Staff-only channel access is enforced in the commit RPC using the existing owner-checked channel editor. No imported permissions or role assignments. Fresh default rooms remain open to server members.
 - Not imported: members/messages, unsupported channel types, age restrictions, empty categories, topics, role hierarchy/bitmasks, other server settings, bots, webhooks. No migration bot in this release.
 - Requires SQL migration and deployment of nexus-discord-import. Free-tier target, subject to usage limits. Live permissions, Discord lookup and database transaction still need testing; current source tests use mock backend responses.
+
+## V11.1 — profile appearance
+- Implemented: account-backed custom banner (JPEG after resizing), animated GIF avatar on opened profile cards, four gradient presets plus default, three avatar frames, three nameplates and three profile effects, free preset catalogue with live preview, reset and save.
+- Assets fetched only on opening a profile or the appearance editor. Compact chat avatars remain static. Existing profile fields, badges, importer, messaging and calls remain unchanged.
+- Storage: 120,000 encoded bytes per banner and 100,000 per animated avatar, shared 25 MiB encoded image budget. Existing account access checks, blocked-contact restrictions and private storage. No third-party asset fetches or subscriptions.
+- Outstanding: live SQL execution and multi-account visibility tests; full regression and accessibility audit; Discord import live test; additional cosmetics, custom theme builder, captions, background calling, security/account tools and public beta preparations.

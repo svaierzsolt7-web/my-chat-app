@@ -137,3 +137,9 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - Chromium tests at 1440x900, 768x1024, 390x844 and 360x740 using mock Supabase: create-server entry, permission confirmation, lookup error, preview, channel/role deselection, editable name, final confirmation, failed commit recovery, exact submitted payload and opening imported server. All passed.
 - Previous UI regression suite passed on all four widths: server folders/order/unreads, discovery, notifications, spotlight/grid, settings, profile previews, channel settings, server and group menus, and CEO interface.
 - SQL reviewed against V5, V8.5, V10.3, V10.5, V10.9 and V10.9.8 contracts. No live PostgreSQL runtime available. Atomicity, RLS, cross-account isolation, actual Discord lookup, gateway auth and production deployment require real tests.
+
+## V11.1 — focused appearance tests
+- Verified V11.0 uploaded release file hashes against repository source; reconstructed unchanged browser dependencies from release ZIPs matching Git blob hashes.
+- PASS: Node syntax checks. Actual HTML/CSS/JS loaded into Chromium with simulated Supabase RPCs at 1440×900, 768×1024, 390×844 and 360×740. Profile appearance navigation, choice selection, PNG-to-JPEG banner upload, two-frame GIF upload, invalid GIF handling, failed save retains draft, successful save/reopen, reduced motion fallback, reset/save and no horizontal overflow in the editor. No page errors in focused tests.
+- NOT TESTED: live PostgreSQL execution, real account permissions/blocked contacts, database persistence, media delivery, actual Discord import, GitHub deployment or complete application regression.
+- Install V11.1 SQL first; upload the eight website files at the existing repository root. No Edge Function changes. If the UI fails, revert the website commit; the additive database table can remain. Test with two separate authorized accounts and a blocked account before public beta.

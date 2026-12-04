@@ -170,9 +170,9 @@ function nxUiInstall() {
         if(nxUiReturn && nxUiSettingsState){
             dialog.classList.add('nx-full-settings','nx-settings-detail');
             detailNav.hidden=false;nxUiDetailNavigation();
-        } else if(title==='Edit profile'||title==='Your profile'||title==='Member profile'){
+        } else if(title==='Edit profile'||title==='Profile appearance'||title==='Your profile'||title==='Member profile'){
             dialog.classList.add('nx-profile-dialog');
-            if(title==='Edit profile')dialog.classList.add('nx-full-settings');
+            if(title==='Edit profile'||title==='Profile appearance')dialog.classList.add('nx-full-settings');
         } else if(title==='CEO · Platform accounts') dialog.classList.add('nx-full-settings','nx-admin-dialog');
         back.hidden = !nxUiReturn;
         d.scrollTop=0;dialog.scrollTop=0;
