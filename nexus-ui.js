@@ -3,6 +3,7 @@
 let nxUiReturn = null;
 let nxUiSettingsState = null;
 function nxUiOpenSetting(title, sections, index, item) {
+    if(item.overlay)return guarded(item.run, dialogError);
     nxUiSettingsState = {title, sections, index, item};
     nxUiReturn = () => nxUiSettingsHub(title, sections, index);
     return guarded(item.run, dialogError);

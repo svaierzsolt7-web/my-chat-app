@@ -151,3 +151,9 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - Update notice now permits manual updating with an entered email and no password; automatic updating waits while editing credentials. The email alone is restored once from session storage. Passwords are never saved by the updater.
 - Existing SMTP settings, database schema, importer, messaging and calling modules unchanged.
 - Live password reset completion, global session revocation, secure-password-change policy configuration, updater deployment, full regression and public-beta security testing remain outstanding.
+
+## V12.0.5 — Release history
+- Public bundled changelog with 46 version entries from V3 to V12.0.5. Early archived builds without detailed records are explicitly labelled incomplete. No claim that all historical builds were deployed.
+- Automatic release-notes dialog after initial authentication/restore, once per installed version per browser storage. Deferred while unsafe to update, during a call or draft, credential editing, an existing dialog, or a newer update pending. Manual history accessible from Settings → Application or login screen.
+- Search by version or text, installed-version label, accessible native dialog, responsive scrolling. No database or SMTP change. Future releases must prepend accurate notes in changelog.js and bump the version in app.js, index.html and version.json together. Missing future notes get an explicit fallback, not invented notes.
+- Focused Chromium fixture checks at 360, 390, 768 and 1440 px passed; live deployment and full application regression remain unverified.

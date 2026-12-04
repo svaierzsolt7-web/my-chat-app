@@ -3024,8 +3024,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 120004;
-const NX_VERSION = "12.0.4";
+const NX_BUILD = 120005;
+const NX_VERSION = "12.0.5";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3082,7 +3082,7 @@ async function nxNotificationSettings(){
     action(d,'Disable notifications on this device',async()=>{await nxDisablePush();await update();});
     action(d,'Open mentions inbox',openMentionInbox);await update();
 }
-function nxCanUpdate(manual=false){return !nxRecoveryInFlight&&!verificationBusy&&!nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('message').value.trim()&&(!!user||(!$('password').value&&mode==='login'&&$('verifyWaiting').hidden&&(manual||!['email','password'].includes(document.activeElement?.id))))&&!refreshJob;}
+function nxCanUpdate(manual=false){return !nxRecoveryInFlight&&!verificationBusy&&!nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('nxReleaseDialog')?.open&&!$('message').value.trim()&&(!!user||(!$('password').value&&mode==='login'&&$('verifyWaiting').hidden&&(manual||!['email','password'].includes(document.activeElement?.id))))&&!refreshJob;}
 let nxPendingVersion=null,nxUpdateReadyAt=0,nxUpdateNavigating=false;
 function nxApplyUpdate(manual=false){
  if(!nxPendingVersion||nxUpdateNavigating||!nxCanUpdate(manual))return;
@@ -3131,6 +3131,7 @@ nxMInstall();
 nxUiInstall();
 try{const e=sessionStorage.getItem('nx-update-login-email');sessionStorage.removeItem('nx-update-login-email');if(e&&!$('email').value)$('email').value=e;}catch(_){}
 nxInstallAccountRecovery();
+nxInstallReleaseNotes();
 (async () => {
     try {
         new window.URL(SUPABASE_URL);
@@ -3158,6 +3159,9 @@ nxInstallAccountRecovery();
     }
     catch (e) {
         authError(e);
+    } finally {
+        nxReleaseNotesReady=true;
+        nxMaybeShowReleaseNotes();
     }
 })();
 

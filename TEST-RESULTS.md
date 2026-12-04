@@ -159,3 +159,8 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - Isolated Chromium test page (390 and 1440 px): 14 scenario passes, covering token-hash and implicit recovery, password visibility, expired link, network failure, rejected password, optional global logout, and partial logout failure. Actual HTML and script used; location/history and Auth fetch were mocked because sandbox blocked normal navigation.
 - Node VM tests passed for update gating (autofilled email, focused field, manual update, unsent password, registration, verification screen, active call, pending reset), transient email restoration state, account nonce request and cooldown, password payload, clearing sensitive fields, other-session revocation, stale account guard.
 - No live requests sent to Supabase or email service. No full-app browser regression, production deployment or backend authorization test performed for this patch.
+
+## V12.0.5 — Release history
+- JavaScript syntax checks passed for all changed scripts.
+- Isolated Chromium DOM tests using actual release-notes module, styles and updater safety guard passed at 360×740, 390×844, 768×1024 and 1440×900. Checked 46 entries, installed-version ordering, search and no-results state, scroll/viewport bounds, automatic opening and persistence, deferral during call/draft/credential editing, update protection while open, manual reopening, Escape, nested settings dialog preservation and missing-future-release fallback. Storage and application state simulated; no live Supabase or deployment testing.
+- Existing recovery modules not modified. No new migration.

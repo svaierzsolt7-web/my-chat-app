@@ -221,6 +221,7 @@ function installWorkspace() {
                 {name:'Call & streaming settings',icon:'gear',description:'Select devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
             {name:'Application',icon:'eye',description:'Installation and system information.',items:[
                 {name:'Install Nexus',icon:'download',description:'Install from a supported browser.',run:installNexus},
+                {name:'Update history',icon:'clock',description:'What’s new and notes from previous versions.',overlay:true,run:()=>nxOpenReleaseNotes()},
                 {name:'About & diagnostics',icon:'eye',description:'Version, browser support and connection.',run:aboutSettings}]}
         ]);
     }

@@ -488,3 +488,25 @@ html[data-reduce-motion=true] .nx-cosmetic-profile::after{animation:none!importa
 .nx-reset-status{font-size:12px;line-height:1.45;margin:5px 0 8px;text-align:center}.nx-reset-status:empty{display:none}.nx-recovery-link:disabled{opacity:.75;cursor:not-allowed;font-variant-numeric:tabular-nums}
 #nxUpdateNotice:not([hidden]){display:flex;align-items:center;gap:12px;top:max(10px,env(safe-area-inset-top));width:min(440px,calc(100vw - 24px));max-width:none;padding:12px;pointer-events:auto;background:var(--panel,#232331);color:var(--text,#f0eff6);border:1px solid var(--accent,#7462e7);box-sizing:border-box;text-align:left;z-index:100}
 .nx-update-copy{min-width:0;flex:1;display:grid;gap:4px}.nx-update-copy strong{font-size:14px}.nx-update-copy small{font-size:12px;color:var(--muted,#b6b6c5);line-height:1.35}#nxUpdateApply{flex:none;width:auto;min-height:36px;padding:8px 12px;border-radius:8px;background:var(--accent,#7462e7);color:var(--on-accent,#fff);font-size:12px}#nxUpdateApply:disabled{opacity:.55;cursor:not-allowed}@media(max-width:380px){#nxUpdateNotice:not([hidden]){gap:7px;padding:9px}#nxUpdateApply{padding:7px 9px}}
+/* Release notes use a separate dialog so opening them cannot replace settings or chat state. */
+#nxReleaseDialog {width:min(640px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:min(84dvh,760px);padding:20px;border-radius:18px;overflow:hidden;box-sizing:border-box;}
+#nxReleaseDialog[open] {display:flex;flex-direction:column;gap:12px;}
+#nxReleaseDialog::backdrop {background:rgba(0,0,0,.65);}
+#nxReleaseDialog .nx-release-top {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+#nxReleaseDialog h2 {margin:0;font-size:clamp(19px,5vw,25px);line-height:1.25;}
+#nxReleaseDialog #nxReleaseIntro {margin:0;font-size:13px;line-height:1.45;}
+#nxReleaseSearch {flex:none;width:100%;min-height:42px;border-radius:9px;}
+#nxReleaseList {overflow:auto;min-height:0;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:1px 3px 2px 1px;}
+.nx-release-entry {flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;overflow-wrap:anywhere;}
+.nx-release-entry.nx-release-current {border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--card));}
+.nx-release-entry-head {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.nx-release-version {font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;}
+.nx-release-current-tag {font-size:11px;font-weight:700;color:var(--text);border:1px solid var(--accent);padding:3px 8px;border-radius:12px;}
+.nx-release-entry h3 {font-size:16px;margin:7px 0 6px;line-height:1.35;}
+.nx-release-entry ul {margin:0;padding-left:18px;line-height:1.5;font-size:13px;color:var(--text);}
+.nx-release-entry li+li {margin-top:5px;}
+.nx-release-footer {flex:none;display:flex;justify-content:flex-end;}
+#nxReleaseDone {min-height:42px;min-width:100px;}
+#nxReleaseLogin {display:flex;margin:12px auto 0;font-size:13px;}
+.nx-release-empty {padding:15px;}
+@media(max-width:600px){#nxReleaseDialog {width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:86dvh;padding:15px;}#nxReleaseDone {width:100%;}.nx-release-entry{padding:12px;}}
