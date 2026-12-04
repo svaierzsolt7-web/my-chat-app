@@ -483,3 +483,8 @@ html[data-reduce-motion=true] .nx-cosmetic-profile::after{animation:none!importa
 .nx-lfg-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .nx-lfg-game{font-weight:650;color:var(--text,#ddd);font-size:.9rem}
 .nx-recovery-link{margin-top:8px;width:100%;text-align:center}
+
+/* V12.0.1: visible reset countdown and release notice. */
+.nx-reset-status{font-size:12px;line-height:1.45;margin:5px 0 8px;text-align:center}.nx-reset-status:empty{display:none}.nx-recovery-link:disabled{opacity:.75;cursor:not-allowed;font-variant-numeric:tabular-nums}
+#nxUpdateNotice:not([hidden]){display:flex;align-items:center;gap:12px;top:max(10px,env(safe-area-inset-top));width:min(440px,calc(100vw - 24px));max-width:none;padding:12px;pointer-events:auto;background:var(--panel,#232331);color:var(--text,#f0eff6);border:1px solid var(--accent,#7462e7);box-sizing:border-box;text-align:left;z-index:100}
+.nx-update-copy{min-width:0;flex:1;display:grid;gap:4px}.nx-update-copy strong{font-size:14px}.nx-update-copy small{font-size:12px;color:var(--muted,#b6b6c5);line-height:1.35}#nxUpdateApply{flex:none;width:auto;min-height:36px;padding:8px 12px;border-radius:8px;background:var(--accent,#7462e7);color:var(--on-accent,#fff);font-size:12px}#nxUpdateApply:disabled{opacity:.55;cursor:not-allowed}@media(max-width:380px){#nxUpdateNotice:not([hidden]){gap:7px;padding:9px}#nxUpdateApply{padding:7px 9px}}
