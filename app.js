@@ -912,7 +912,7 @@ async function start(session) {
             return;
         $('auth').hidden = true;
         $('app').hidden = false;
-        $('meName').textContent = me.username;
+        nxPaintIdentityName();
         await nxHeartbeat(true);
         if (token !== epoch) return;
         updateIdentity();
@@ -1270,7 +1270,7 @@ function drawSidebar() {
     const b = $('sideBody');
     b.replaceChildren();
     $('sideSettings').hidden = view !== 'server' || role() !== 'owner';
-    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view === 'server' ? ' · ' + (role() || 'Member') : '');
+    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view === 'server' && role() && !isPlatform() ? ' · ' + role() : '');
     if (view !== 'server') {
         drawFriendsSidebar(b);
         return;
@@ -1391,7 +1391,8 @@ async function drawMain() {
     }
     if (view === 'platform' && isPlatform()) {
         const title = el('div','nx-admin-heading');
-        title.append(el('div','nx-admin-kicker','NEXUS / TRUST & SAFETY'),el('h1','','Platform administration'),el('p','muted','Manage accounts, communities and reported content. Moderation joins are visible to server members.'));
+        title.append(el('div','nx-admin-kicker','NEXUS / TRUST & SAFETY'),el('h1','','CEO dashboard'),el('p','muted','Manage accounts, communities and reported content. Moderation joins are visible to server members.'));
+        const ceo=el('div','nx-ceo-console');ceo.append(avatarNode(me,true),el('strong','',me.username || 'Member'),el('span','nx-ceo-badge','CEO'),btn('Exclusive styles',nxOpenCosmetics,'ghost'),btn('Account security',nxAccountSecurity,'ghost'));title.append(ceo);
         const head = el('div', 'platform-head');
         const chip = el('span', 'live-chip', 'Connecting report feed'); chip.id = 'reportConnection';
         head.append(chip);
@@ -1663,7 +1664,9 @@ async function loadMessages(force) {
         const person = people.find(p => p.user_id === r.user_id), profile = person?.profiles;
         const n = profile?.username || 'Former member';
         const d = el('article', 'message'), body = el('div', 'body'), head = el('div');
-        head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'), messageTimestamp(r));
+        head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'));
+        if(r.user_id===PLATFORM_OWNER)head.append(el('span','nx-ceo-badge nx-chat-ceo','CEO'));
+        head.append(messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         body.append(head);
         if(r.forwarded)body.append(el('div','nx-forward-label','↪ Forwarded message'));
@@ -2230,6 +2233,7 @@ function displayPresence(p) {
 function paintAvatar(node, p = {}, withStatus = false) {
     node.replaceChildren();
     node.style.background = p.accent || '#7469ed';
+    node.classList.toggle('nx-ceo-avatar',p.id===PLATFORM_OWNER);
     if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(p.avatar_data || '')) {
         const img = el('img');
         img.src = p.avatar_data;
@@ -2248,12 +2252,19 @@ function paintAvatar(node, p = {}, withStatus = false) {
 function avatarNode(p, withStatus = false) {
     return paintAvatar(el('div', 'avatar'), p, withStatus);
 }
+function nxPaintIdentityName() {
+    const name=me?.username || 'Member';
+    $('meName').textContent=name;
+    $('meName').title=name;
+    $('nxCeoLabel').hidden=!isPlatform();
+    $('myProfileBtn').title=name+(isPlatform()?' · Nexus CEO':'')+' · Your profile';
+}
 function updateIdentity() {
     if (!me)
         return;
     paintAvatar($('avatar'), me, true);
-    $('meName').textContent = me.username;
-    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view === 'server' ? ' · ' + (role() || 'Member') : '');
+    nxPaintIdentityName();
+    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view === 'server' && role() && !isPlatform() ? ' · ' + role() : '');
 }
 // Platform badges: the server verifies every award; icons never grant privileges.
 const badgeDesigns = {
@@ -2375,6 +2386,7 @@ function profileCard(p, serverRole, loadCosmetics = true) {
     const card = el('div', 'profile-hero'), banner = el('div', 'profile-banner'), body = el('div', 'profile-content');
     banner.style.background = 'linear-gradient(125deg,' + (p.accent || '#7469ed') + ',#222638)';
     body.append(avatarNode(p, true), el('h2', '', p.username || 'Member'), badgeStrip(p, serverRole), el('p', 'muted', presenceLabel(displayPresence(p))));
+    if(p.id===PLATFORM_OWNER)body.querySelector('h2').append(el('span','nx-ceo-badge','CEO'));
     const custom = serverRole ? customRolesFor(p.id) : [];
     if (custom.length) body.append(el('p', 'muted', 'SERVER ROLES'), roleChips(custom));
     if (p.status_text && (p.id === user?.id || p.presence !== 'invisible'))
@@ -2415,6 +2427,7 @@ function openProfile(p, serverRole) {
     const d = modal(p.id === user.id ? 'Your profile' : 'Member profile');
     d.append(profileCard(p, serverRole));
     if (p.id === user.id) {
+        if(isPlatform()) action(d,'CEO dashboard',async()=>{$('dialog').close();await setView('platform');});
         action(d, 'Edit profile', openAccount);
         action(d, 'Profile appearance', nxOpenCosmetics);
         if (isPlatform()) action(d, 'Manage badges', () => openBadgeAwards({id:p.id,username:p.username}));
@@ -2613,7 +2626,9 @@ async function loadDM(force) {
     for (const r of rows.slice().reverse()) {
         previousDay = appendMessageDay(h, r.created_at, previousDay);
         const profile = r.sender_id === user.id ? me : p, d = el('article', 'message'), body = el('div', 'body'), head = el('div');
-        head.append(btn(profile.username, () => openProfile(profile), 'profile-link'), messageTimestamp(r));
+        head.append(btn(profile.username, () => openProfile(profile), 'profile-link'));
+        if(r.sender_id===PLATFORM_OWNER)head.append(el('span','nx-ceo-badge nx-chat-ceo','CEO'));
+        head.append(messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         body.append(head);
         if(r.forwarded)body.append(el('div','nx-forward-label','↪ Forwarded message'));
@@ -3020,8 +3035,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 120200;
-const NX_VERSION = "12.2";
+const NX_BUILD = 120300;
+const NX_VERSION = "12.3";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3161,30 +3176,8 @@ nxInstallReleaseNotes();
     }
 })();
 
-// App installation
-let nxInstallPrompt = null;
-window.addEventListener('beforeinstallprompt', e => {
-    e.preventDefault();
-    nxInstallPrompt = e;
-});
-window.addEventListener('appinstalled', () => {
-    nxInstallPrompt = null;
-});
-async function installNexus() {
-    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
-        dialogError('Nexus is already running as an installed app.');
-        return;
-    }
-    if (nxInstallPrompt) {
-        const p = nxInstallPrompt;
-        nxInstallPrompt = null;
-        await p.prompt();
-        const result = await p.userChoice;
-        dialogError(result.outcome === 'accepted' ? 'Installation accepted.' : 'Installation cancelled.');
-        return;
-    }
-    dialogError('Install from your browser: Android Chrome — menu > Add to Home screen / Install app. iPhone/iPad Safari — Share > Add to Home Screen. Windows, Linux or macOS Chrome/Edge — browser menu > Install page as app; Safari on macOS — File > Add to Dock. Open the site in your regular browser if needed.');
-}
+// App installation: the same entry point works before sign-in and in Settings.
+function installNexus() { return nxShowInstall(); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('./sw.js').catch(() => {
     });

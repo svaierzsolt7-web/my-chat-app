@@ -177,3 +177,8 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - Chromium focused UI tests (mocked RPC/auth/database, actual modal/helpers and CSS): pass at 360x740, 390x844, 768x1024 and 1440x900. Tested required ownership acknowledgement, offer creation/cancellation/acceptance, settings save, automatic welcome suppression during draft, leaderboard opt-in, refresh and opt-out, expanded snapshot JSON.
 - SQL reviewed against V5, V10.3, V10.5, V10.9, V10.9.8, V12 and V12.1 source migrations; no PostgreSQL service available in this environment. Not executed on live Supabase. RLS/authorization, concurrent acceptance, former owner privileges, private-channel exclusion, award cooldown, opt-out race and previous feature regression require real multi-account tests. Existing platform and server creation code was not rewritten; ownership-count concurrency across different creation/transfer paths is not fully guaranteed.
 - SMTP and password recovery code unchanged. No claim of beta readiness.
+
+## V12.3 focused checks
+- All JS files passed node --check.
+- Actual HTML/CSS and JS loaded in isolated Chromium with mocked Supabase auth at 360×740, 390×844, 768×1024 and 1440×900: welcome/login layout, installation fallback dialog, username/CEO label switching, exclusive cosmetic filtering, profile frame rendering passed with no page errors.
+- Normal browser navigation was blocked by the test environment; PWA installation, live SQL execution, database authorization, full login/recovery and chat regression are not tested.

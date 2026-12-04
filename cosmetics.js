@@ -6,27 +6,29 @@ const NX_COSMETIC_CHOICES = {
  nameplate:[['none','None'],['violet','Violet'],['ocean','Ocean'],['ember','Ember']],
  effect:[['none','None'],['starlight','Starlight'],['aurora','Aurora glow'],['pulse','Pulse']]
 };
+const NX_CEO_STYLES={gradient:[['ceo_nebula','CEO · Nebula'],['ceo_gold','CEO · Royal gold']],frame:[['ceo_orbit','CEO · Celestial orbit'],['ceo_flare','CEO · Solar flare'],['ceo_royal','CEO · Royal pulse']],nameplate:[['ceo_gold','CEO · Royal gold'],['ceo_nebula','CEO · Nebula']],effect:[['ceo_constellation','CEO · Constellation'],['ceo_radiance','CEO · Radiance']]};
+function nxCosmeticChoices(key,id){return [...NX_COSMETIC_CHOICES[key],...(id===PLATFORM_OWNER?NX_CEO_STYLES[key]:[])];}
 const nxCosmeticRequests = new Map();
 function nxCosmeticImage(v,kind) {
  return typeof v==='string' && v.length<=(kind==='banner'?120000:100000) && (kind==='banner'? /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/ : /^data:image\/gif;base64,[A-Za-z0-9+/]+={0,2}$/).test(v);
 }
-function nxCosmeticClean(data) {
+function nxCosmeticClean(data,id) {
  const out={...NX_COSMETIC_DEFAULTS};
- for(const [k,choices] of Object.entries(NX_COSMETIC_CHOICES))if(choices.some(x=>x[0]===data?.[k]))out[k]=data[k];
+ for(const k of Object.keys(NX_COSMETIC_CHOICES))if(nxCosmeticChoices(k,id).some(x=>x[0]===data?.[k]))out[k]=data[k];
  for(const k of ['banner','animated_avatar'])if(nxCosmeticImage(data?.[k],k))out[k]=data[k];
  return out;
 }
 function nxCosmeticsGet(id) {
  const key=epoch+':'+user?.id+':'+id;
  if(nxCosmeticRequests.has(key))return nxCosmeticRequests.get(key);
- const request=rpc('nx_cosmetics_get',{p_user:id}).then(nxCosmeticClean);
+ const request=rpc('nx_cosmetics_get',{p_user:id}).then(data=>nxCosmeticClean(data,id));
  nxCosmeticRequests.set(key,request);
  request.finally(()=>{if(nxCosmeticRequests.get(key)===request)nxCosmeticRequests.delete(key);}).catch(()=>{});
  return request;
 }
 function nxCosmeticReduced() {return document.documentElement.dataset.reduceMotion==='true'||matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function nxPaintCosmetics(card,p,data) {
- const c=nxCosmeticClean(data),banner=card.querySelector('.profile-banner'),avatar=card.querySelector('.profile-content .avatar'),name=card.querySelector('.profile-content h2');
+ const c=nxCosmeticClean(data,p.id),banner=card.querySelector('.profile-banner'),avatar=card.querySelector('.profile-content .avatar'),name=card.querySelector('.profile-content h2');
  if(!banner||!avatar||!name)return;
  card.classList.add('nx-cosmetic-profile');card.dataset.nxEffect=c.effect;banner.dataset.nxGradient=c.gradient;avatar.dataset.nxFrame=c.frame;name.dataset.nxNameplate=c.nameplate;
  banner.querySelector('.nx-profile-cover')?.remove();
@@ -78,6 +80,7 @@ async function nxOpenCosmetics() {
  const fields=el('div','nx-cosmetics-fields'), preview=el('div','nx-cosmetics-preview');
  const card=profileCard(me,null,false);preview.append(el('small','muted','LIVE PREVIEW'),card);panel.append(fields,preview);
  const paint=()=>nxPaintCosmetics(card,me,draft);paint();
+ if(viewer===PLATFORM_OWNER)fields.append(el('p','nx-ceo-banner','CEO collection · Exclusive animated frames, effects, banner colors and nameplates.'));
  fields.append(el('p','muted','All styles are free. Choose a banner, animated avatar, frame, nameplate or profile effect. Your normal avatar remains visible in compact chat lists.'));
  let busy=false;
  const save=action(fields,'Save appearance',async()=>{
@@ -99,7 +102,7 @@ async function nxOpenCosmetics() {
  for(const [key,label] of [['gradient','Banner colors'],['frame','Avatar decorations'],['nameplate','Nameplates'],['effect','Profile effects']]){
   const section=el('section','nx-cosmetic-section'),grid=el('div','nx-cosmetic-options');
   section.append(el('h3','',label),grid);
-  for(const [value,title] of NX_COSMETIC_CHOICES[key]){
+  for(const [value,title] of nxCosmeticChoices(key,viewer)){
    const b=btn('',()=>{draft[key]=value;for(const item of grid.children)item.setAttribute('aria-pressed',String(item.dataset.value===value));paint();},'nx-cosmetic-choice');
    b.dataset.value=value;b.setAttribute('aria-pressed',String(draft[key]===value));b.setAttribute('aria-label',label+': '+title);
    const swatch=el('span','nx-cosmetic-swatch');swatch.dataset.kind=key;swatch.dataset.value=value;

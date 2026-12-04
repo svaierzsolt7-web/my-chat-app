@@ -210,6 +210,8 @@ function installWorkspace() {
         nxUiSettingsHub('Nexus settings', [
             {name:'Account',icon:'people',description:'Manage your profile and account.',items:[
                 {name:'My profile',icon:'edit',description:'Avatar, bio, status and profile color.',run:profileSettings},
+                {name:'Profile appearance',icon:'gear',description:'Banners, animated avatars, frames and effects.',run:nxOpenCosmetics},
+                ...(isPlatform()?[{name:'CEO dashboard',icon:'people',description:'Platform account, server and report controls.',run:async()=>{$('dialog').close();await setView('platform');}}]:[]),
                 {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
                 {name:'Account security',icon:'report',description:'Change password and revoke other sessions.',run:nxAccountSecurity},
                 {name:'Account data download',icon:'download',description:'Export a limited snapshot of your account, recent messages and community activity.',run:nxAccountSnapshot},

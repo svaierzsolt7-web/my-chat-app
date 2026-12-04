@@ -170,3 +170,11 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - Added owner-enabled, member-opt-in XP (10 per eligible message of at least 10 characters, 60-second cooldown), levels and top 50 leaderboard. Opt-out removes score; membership removal deletes XP. No private/restricted channels, DMs, edits, historical messages or background scheduled messages (without sender auth). Not robust anti-cheat.
 - Expanded limited account snapshot with own ticket messages, event RSVPs and XP; still not a full account export.
 - MFA enforcement, passkeys, irreversible account deletion, automated bot messages, advanced anti-abuse, native apps and production audit remain pending. No third-party bot or SMTP changes.
+
+## V12.3 — Welcome and CEO collection
+- Branded responsive public welcome page, feature cards, watermark and consistent app icons.
+- Pre-login and settings PWA installation controls with browser-specific fallback instructions.
+- Username and CEO label separated in identity, profile, server chat and DM authors; CEO dashboard and profile appearance shortcuts.
+- Nine exclusive CEO cosmetic presets (two banner gradients, three frames, two nameplates and two effects); migration restricts their storage to the existing platform-owner UUID.
+- Existing account/report/server moderation controls retained, not expanded to unrestricted private data access.
+- Release history entry added. MFA, passkeys, account deletion, native apps and full permission audit remain pending.

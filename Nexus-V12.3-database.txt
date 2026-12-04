@@ -1,0 +1,18 @@
+-- NEXUS V12.3: CEO-only cosmetics. Run after V11.1 and V12.2.
+-- Existing save RPC, visibility rules and account privileges remain unchanged.
+begin;
+do $$ begin
+ if to_regclass('nexus_private.nx_cosmetics') is null then raise exception 'Install Nexus V11.1 profile appearance database first'; end if;
+end $$;
+alter table nexus_private.nx_cosmetics
+ drop constraint if exists nx_cosmetics_gradient_check,
+ drop constraint if exists nx_cosmetics_frame_check,
+ drop constraint if exists nx_cosmetics_nameplate_check,
+ drop constraint if exists nx_cosmetics_effect_check;
+alter table nexus_private.nx_cosmetics
+ add constraint nx_cosmetics_gradient_check check (gradient in ('default','aurora','ember','ocean','midnight') or (user_id='37181b5b-9893-4fa1-b358-781e10359bda'::uuid and gradient in ('ceo_nebula','ceo_gold'))),
+ add constraint nx_cosmetics_frame_check check (frame in ('none','orbit','prism','halo') or (user_id='37181b5b-9893-4fa1-b358-781e10359bda'::uuid and frame in ('ceo_orbit','ceo_flare','ceo_royal'))),
+ add constraint nx_cosmetics_nameplate_check check (nameplate in ('none','violet','ocean','ember') or (user_id='37181b5b-9893-4fa1-b358-781e10359bda'::uuid and nameplate in ('ceo_gold','ceo_nebula'))),
+ add constraint nx_cosmetics_effect_check check (effect in ('none','starlight','aurora','pulse') or (user_id='37181b5b-9893-4fa1-b358-781e10359bda'::uuid and effect in ('ceo_constellation','ceo_radiance')));
+commit;
+select 'Nexus V12.3 CEO collection installed' as result;
