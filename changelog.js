@@ -2,6 +2,7 @@
 // Summaries describe shipped source, not a claim of live testing or public-beta readiness.
 'use strict';
 const NX_CHANGELOG = [
+ ['12.1','Community tools and account snapshot',['Expiring invitation links with use limits, staff revocation and compatibility with existing invite codes.','Server events with RSVPs, private support tickets with replies and closure, and a limited account data download.','Requires the V12.1 migration. Live permissions and deployment need verification; MFA and native apps remain pending.']],
  ['12.0.5','Release history',['New What’s new popup opens once per installed version on each browser or installed app.','Browse and search previous release notes from Settings → Application → Update history, or from the login screen.','The existing safe automatic updater, account recovery and SMTP configuration are unchanged.']],
  ['12.0.4','Account and update reliability',['Improved recovery errors, password visibility and optional session revocation after reset.','Current-password and verification-code controls when required by Supabase.','Manual update works with a typed email; automatic reload waits while editing credentials.']],
  ['12.0.3','Timer reset',['Cleared old local password-reset cooldowns on upgrade.','Retained individual email countdowns and server-side rate limits.']],

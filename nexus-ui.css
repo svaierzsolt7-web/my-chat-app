@@ -510,3 +510,6 @@ html[data-reduce-motion=true] .nx-cosmetic-profile::after{animation:none!importa
 #nxReleaseLogin {display:flex;margin:12px auto 0;font-size:13px;}
 .nx-release-empty {padding:15px;}
 @media(max-width:600px){#nxReleaseDialog {width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:86dvh;padding:15px;}#nxReleaseDone {width:100%;}.nx-release-entry{padding:12px;}}
+
+/* Shared community settings surfaces */
+.nx-community-tools{display:grid;gap:12px;min-width:0}.nx-community-tools label{display:grid;gap:6px}.nx-community-tools input,.nx-community-tools select,.nx-community-tools textarea{max-width:100%;min-width:0;width:100%;box-sizing:border-box}.nx-community-list{display:grid;gap:10px;min-width:0}.nx-community-card{padding:13px;background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:0;overflow-wrap:anywhere}.nx-community-card h3,.nx-community-card p{margin:0 0 8px}.nx-community-card button{margin:3px 4px 3px 0}.nx-community-body{white-space:pre-wrap;overflow-wrap:anywhere}.nx-community-tools button{max-width:100%;white-space:normal}

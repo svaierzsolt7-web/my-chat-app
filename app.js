@@ -922,6 +922,7 @@ async function start(session) {
             return;
         poll = setInterval(() => { if (!document.hidden) guarded(() => refresh(false)); }, 5000);
         nxStartPresence();
+        nxOfferInviteLink();
     }
     catch (e) {
         if (token === epoch) {
@@ -1285,7 +1286,7 @@ function drawSidebar() {
         const id=server;
         b.append(nxIconButton(btn('Audit log',()=>guarded(()=>nxOpenServerAudit(id)),'nav'),'report','Audit log'),nxIconButton(btn('Active timeouts',()=>guarded(()=>nxOpenTimeoutList(id)),'nav'),'clock','Active timeouts'));
     }
-    if (role()) { const id=server; b.append(nxIconButton(btn('Find teammates',()=>guarded(()=>nxOpenLfg(id)),'nav'),'people','Find teammates')); }
+    if (role()) { const id=server; b.append(nxIconButton(btn('Find teammates',()=>guarded(()=>nxOpenLfg(id)),'nav'),'people','Find teammates'),nxIconButton(btn('Community events',()=>guarded(()=>nxOpenEvents(id)),'nav'),'clock','Community events'),nxIconButton(btn('Support tickets',()=>guarded(()=>nxOpenTickets(id)),'nav'),'chat','Support tickets')); }
     if(nxCurrentTimeout()) b.append(el('p','nx-timeout-note','Timed out until '+new Date(nxCurrentTimeout().until_at).toLocaleString()));
     const groups = new Map();
     for (const c of channels) {
@@ -1792,15 +1793,7 @@ function openCreate() {
     const importButton=btn('Import a Discord server',nxOpenDiscordImport,'nx-dialog-action');
     nxIconButton(importButton,'folder','Import a Discord server');d.append(importButton);
 }
-function openJoin() {
-    const d = modal('Join a server'), code = field(d, 'Invitation code', '', 36);
-    action(d, 'Join server', async () => {
-        const id = await rpc('nx_join_server', { p_code: code.value.trim() });
-        $('dialog').close();
-        await refresh(true);
-        await openServer(id);
-    });
-}
+function openJoin() { nxOpenJoinInput(); }
 function openChannel(c, initialKind = 'text') {
     if (!manager())
         return;
@@ -1896,6 +1889,7 @@ function openInvite() {
     if (!manager())
         return;
     const id = server, d = modal('Invite members');
+    nxCommunityButton(d,'Expiring invitations','invite',()=>nxOpenLimitedInvites(id));
     d.append(el('p', 'muted', 'Share this code only with people you want in the server. Rotating it invalidates old invitations.'));
     const x = field(d, 'Invitation code');
     x.readOnly = true;
@@ -3024,8 +3018,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 120005;
-const NX_VERSION = "12.0.5";
+const NX_BUILD = 120100;
+const NX_VERSION = "12.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

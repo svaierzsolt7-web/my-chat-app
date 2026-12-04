@@ -82,7 +82,8 @@ function nxUiServerHub() {
         {name:'General',icon:'gear',description:'Manage your server identity and visibility.',items:[
             {name:'Overview',icon:'gear',description:'Name, description and public or private access.',run:safe(nxUiServerOverview)},
             {name:'Appearance',icon:'image',description:'Upload or change the server icon and banner.',run:safe(()=>nxOpenServerArt(id))},
-            {name:'Invitations',icon:'plus',description:'Share or rotate your existing invitation code.',run:safe(openInvite)}]},
+            {name:'Invitations',icon:'plus',description:'Share or rotate your existing invitation code.',run:safe(openInvite)},
+            {name:'Expiring invitations',icon:'invite',description:'Create and revoke links with expiration and use limits.',run:safe(()=>nxOpenLimitedInvites(id))}]},
         {name:'Access & roles',icon:'people',description:'Manage the people and permissions in this community.',items:[
             {name:'Members',icon:'people',description:'Assign roles, manage members and moderation.',run:safe(openMembers)},
             {name:'Roles',icon:'gear',description:'Create roles and edit their colors.',run:safe(()=>openCustomRoles(id))},

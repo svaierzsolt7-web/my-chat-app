@@ -164,3 +164,10 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - JavaScript syntax checks passed for all changed scripts.
 - Isolated Chromium DOM tests using actual release-notes module, styles and updater safety guard passed at 360×740, 390×844, 768×1024 and 1440×900. Checked 46 entries, installed-version ordering, search and no-results state, scroll/viewport bounds, automatic opening and persistence, deferral during call/draft/credential editing, update protection while open, manual reopening, Escape, nested settings dialog preservation and missing-future-release fallback. Storage and application state simulated; no live Supabase or deployment testing.
 - Existing recovery modules not modified. No new migration.
+
+
+## V12.1 focused checks
+- All local JavaScript files passed `node --check`. Local HTML script and stylesheet references exist. Unchanged app.css, media, messaging, recovery, SMTP-related client and service worker files matched V12.0.5 GitHub Git blob hashes.
+- Isolated Chromium test (actual new community module and app dialog/field/action helpers; mocked RPC, auth, clipboard/download context and URL) passed at 360x740, 390x844, 768x1024 and 1440x900: invitation parsing, foreign URL rejection, create/revoke/join, event create/RSVP/withdraw/cancel, member UI restriction, ticket creation/reply/closure, own-account snapshot generation.
+- Existing release-history focused tests repeated at all four sizes: 47 entries, search, safe deferral, once-per-version, settings overlay and future version fallback.
+- SQL reviewed structurally; no PostgreSQL engine or live Supabase access available. Database execution, cross-account permission and concurrency tests, actual clipboard/download and full app regression require live verification.

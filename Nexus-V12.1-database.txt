@@ -1,0 +1,143 @@
+-- Nexus 12.1 community tools. Run after V12 candidate; transactional, no reset.
+begin;
+do $$ begin
+ if to_regprocedure('nexus_private.nx_lfg_access(uuid)') is null or to_regprocedure('nexus_private.nx_timed_out(uuid,uuid)') is null then raise exception 'Install Nexus V12 candidate database first'; end if;
+ raise notice '1/4 prerequisites OK';
+end $$;
+-- Expiring invites supplement, not replace, the existing permanent invitation code.
+create table if not exists nexus_private.nx_limited_invites(
+ code uuid primary key default gen_random_uuid(),server_id uuid not null references public.nx_servers(id) on delete cascade,
+ author uuid not null,created_at timestamptz not null default now(),expires_at timestamptz not null,
+ max_uses integer not null check(max_uses between 1 and 100),uses integer not null default 0 check(uses>=0 and uses<=max_uses), revoked boolean not null default false
+);
+create index if not exists nx_limited_invite_server_idx on nexus_private.nx_limited_invites(server_id,created_at desc);
+alter table nexus_private.nx_limited_invites enable row level security;
+revoke all on nexus_private.nx_limited_invites from public,anon,authenticated;
+create or replace function public.nx_limited_invite_list(p_server uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if nexus_private.nx_lfg_access(p_server) not in ('owner','admin') then raise exception 'Staff only' using errcode='42501';end if;
+ return coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at desc) from (select code,created_at,expires_at,max_uses,uses,revoked from nexus_private.nx_limited_invites where server_id=p_server order by created_at desc limit 50)t),'[]'::jsonb);
+end $$;
+create or replace function public.nx_limited_invite_create(p_server uuid,p_hours integer,p_uses integer) returns uuid language plpgsql security definer set search_path='' as $$
+declare c uuid;begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));
+ if nexus_private.nx_lfg_access(p_server) not in ('owner','admin') or nexus_private.nx_timed_out(p_server,auth.uid()) then raise exception 'Staff only' using errcode='42501';end if;
+ if p_hours is null or p_hours not in (1,6,24,72,168) or p_uses is null or p_uses not between 1 and 100 then raise exception 'Invalid invitation limits';end if;
+ if (select count(*) from nexus_private.nx_limited_invites where server_id=p_server and created_at>now()-interval '1 day')>=50 or (select count(*) from nexus_private.nx_limited_invites where server_id=p_server)>=500 then raise exception 'Invitation storage or daily limit reached';end if;
+ insert into nexus_private.nx_limited_invites(server_id,author,expires_at,max_uses) values(p_server,auth.uid(),now()+make_interval(hours=>p_hours),p_uses) returning code into c;
+ return c;
+end $$;
+create or replace function public.nx_limited_invite_revoke(p_server uuid,p_code uuid) returns void language plpgsql security definer set search_path='' as $$
+begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));
+ if nexus_private.nx_lfg_access(p_server) not in ('owner','admin') then raise exception 'Staff only' using errcode='42501';end if;
+ update nexus_private.nx_limited_invites set revoked=true where server_id=p_server and code=p_code;
+end $$;
+create or replace function public.nx_limited_invite_join(p_code uuid) returns uuid language plpgsql security definer set search_path='' as $$
+declare i nexus_private.nx_limited_invites%rowtype; s uuid;u uuid:=auth.uid();n integer;
+begin
+ perform nexus_private.nx_require_active();
+ select server_id into s from nexus_private.nx_limited_invites where code=p_code;
+ if s is null then raise exception 'Invitation unavailable';end if;
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||s::text,0));
+ select * into i from nexus_private.nx_limited_invites where code=p_code for update;
+ if not found or i.revoked or i.expires_at<=now() or not exists(select 1 from public.nx_servers where id=s and not suspended) or exists(select 1 from nexus_private.nx_server_bans where server_id=s and user_id=u) then raise exception 'Invitation unavailable';end if;
+ if exists(select 1 from public.nx_members where server_id=s and user_id=u) then return s;end if;
+ if i.uses>=i.max_uses then raise exception 'Invitation has reached its use limit';end if;
+ insert into public.nx_members(server_id,user_id,role) values(s,u,'member') on conflict do nothing;
+ get diagnostics n=row_count;
+ if n=1 then update nexus_private.nx_limited_invites set uses=uses+1 where code=p_code;end if;
+ return s;
+end $$;
+revoke all on function public.nx_limited_invite_list(uuid),public.nx_limited_invite_create(uuid,integer,integer),public.nx_limited_invite_revoke(uuid,uuid),public.nx_limited_invite_join(uuid) from public,anon,authenticated;
+grant execute on function public.nx_limited_invite_list(uuid),public.nx_limited_invite_create(uuid,integer,integer),public.nx_limited_invite_revoke(uuid,uuid),public.nx_limited_invite_join(uuid) to authenticated;
+do $$ begin raise notice '2/4 expiring invitations installed';end $$;
+-- Staff-created server events with member RSVPs. No access for nonmembers.
+create table if not exists nexus_private.nx_events(
+ id uuid primary key default gen_random_uuid(),server_id uuid not null references public.nx_servers(id) on delete cascade,
+ author uuid not null, title text not null check(char_length(title) between 3 and 100), details text not null check(char_length(details)<=500),
+ starts_at timestamptz not null,created_at timestamptz not null default now(),cancelled boolean not null default false
+);
+create index if not exists nx_events_server_idx on nexus_private.nx_events(server_id,starts_at);
+create table if not exists nexus_private.nx_event_rsvps(event_id uuid references nexus_private.nx_events(id) on delete cascade,user_id uuid references public.profiles(id) on delete cascade,primary key(event_id,user_id));
+alter table nexus_private.nx_events enable row level security;alter table nexus_private.nx_event_rsvps enable row level security;
+revoke all on nexus_private.nx_events,nexus_private.nx_event_rsvps from public,anon,authenticated;
+create or replace function public.nx_events_list(p_server uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ perform nexus_private.nx_lfg_access(p_server);
+ return coalesce((select jsonb_agg(to_jsonb(t) order by t.starts_at) from (select e.id,e.title,e.details,e.starts_at,e.cancelled,
+ (select count(*) from nexus_private.nx_event_rsvps a join public.nx_members m on m.server_id=e.server_id and m.user_id=a.user_id where a.event_id=e.id) as attending,
+ exists(select 1 from nexus_private.nx_event_rsvps a where a.event_id=e.id and a.user_id=auth.uid()) as mine
+ from nexus_private.nx_events e where e.server_id=p_server and e.starts_at>now()-interval '7 days' order by e.starts_at limit 100)t),'[]'::jsonb);
+end $$;
+create or replace function public.nx_events_create(p_server uuid,p_title text,p_details text,p_starts timestamptz) returns uuid language plpgsql security definer set search_path='' as $$
+declare i uuid;begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));
+ if nexus_private.nx_lfg_access(p_server) not in ('owner','admin') or nexus_private.nx_timed_out(p_server,auth.uid()) then raise exception 'Staff only' using errcode='42501';end if;
+ if p_title is null or char_length(trim(p_title)) not between 3 and 100 or p_details is null or char_length(p_details)>500 or p_starts is null or p_starts<=now() or p_starts>now()+interval '365 days' then raise exception 'Invalid event details or date';end if;
+ if (select count(*) from nexus_private.nx_events where server_id=p_server and starts_at>now() and not cancelled)>=50 or (select count(*) from nexus_private.nx_events where server_id=p_server and created_at>now()-interval '1 day')>=25 or (select count(*) from nexus_private.nx_events where server_id=p_server)>=500 then raise exception 'Event limit reached';end if;
+ insert into nexus_private.nx_events(server_id,author,title,details,starts_at) values(p_server,auth.uid(),trim(p_title),p_details,p_starts) returning id into i;return i;
+end $$;
+create or replace function public.nx_events_action(p_server uuid,p_event uuid,p_action text) returns void language plpgsql security definer set search_path='' as $$
+declare e nexus_private.nx_events%rowtype;r text;begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));r:=nexus_private.nx_lfg_access(p_server);
+ select * into e from nexus_private.nx_events where id=p_event and server_id=p_server for update;
+ if not found then raise exception 'Event unavailable';end if;
+ if p_action='cancel' and r in ('owner','admin') then update nexus_private.nx_events set cancelled=true where id=e.id;
+ elsif p_action='leave' then delete from nexus_private.nx_event_rsvps where event_id=e.id and user_id=auth.uid();
+ elsif p_action='join' and not e.cancelled and e.starts_at>now() and not nexus_private.nx_timed_out(p_server,auth.uid()) then insert into nexus_private.nx_event_rsvps values(e.id,auth.uid()) on conflict do nothing;
+ else raise exception 'Event action unavailable';end if;
+end $$;
+revoke all on function public.nx_events_list(uuid),public.nx_events_create(uuid,text,text,timestamptz),public.nx_events_action(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.nx_events_list(uuid),public.nx_events_create(uuid,text,text,timestamptz),public.nx_events_action(uuid,uuid,text) to authenticated;
+do $$ begin raise notice '3/4 events installed';end $$;
+-- Private support tickets: current server staff and ticket author only.
+create table if not exists nexus_private.nx_tickets(
+ id uuid primary key default gen_random_uuid(),server_id uuid not null references public.nx_servers(id) on delete cascade,
+ author uuid not null references public.profiles(id) on delete cascade,subject text not null check(char_length(subject) between 3 and 100),created_at timestamptz not null default now(),closed boolean not null default false
+);
+create index if not exists nx_tickets_server_idx on nexus_private.nx_tickets(server_id,created_at desc);
+create table if not exists nexus_private.nx_ticket_messages(
+ id uuid primary key default gen_random_uuid(),ticket_id uuid not null references nexus_private.nx_tickets(id) on delete cascade,
+ author uuid not null,body text not null check(char_length(body) between 1 and 1000),created_at timestamptz not null default now()
+);
+create index if not exists nx_ticket_messages_idx on nexus_private.nx_ticket_messages(ticket_id,created_at,id);
+create index if not exists nx_ticket_author_idx on nexus_private.nx_ticket_messages(author,created_at);
+alter table nexus_private.nx_tickets enable row level security;alter table nexus_private.nx_ticket_messages enable row level security;
+revoke all on nexus_private.nx_tickets,nexus_private.nx_ticket_messages from public,anon,authenticated;
+create or replace function public.nx_tickets_list(p_server uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare r text;begin
+ r:=nexus_private.nx_lfg_access(p_server);
+ return coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at desc) from (select x.id,x.subject,x.author,x.created_at,x.closed,pr.username from nexus_private.nx_tickets x join public.profiles pr on pr.id=x.author where x.server_id=p_server and (x.author=auth.uid() or r in ('owner','admin')) order by x.created_at desc limit 100)t),'[]'::jsonb);
+end $$;
+create or replace function public.nx_ticket_create(p_server uuid,p_subject text,p_body text) returns uuid language plpgsql security definer set search_path='' as $$
+declare i uuid;u uuid:=auth.uid();begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));perform nexus_private.nx_lfg_access(p_server);
+ if p_subject is null or char_length(trim(p_subject)) not between 3 and 100 or p_body is null or char_length(trim(p_body)) not between 1 and 1000 then raise exception 'Invalid ticket';end if;
+ if (select count(*) from nexus_private.nx_tickets where server_id=p_server and author=u and not closed)>=3 or (select count(*) from nexus_private.nx_tickets where server_id=p_server and author=u and created_at>now()-interval '1 day')>=5 or (select count(*) from nexus_private.nx_tickets where server_id=p_server and not closed)>=200 or (select count(*) from nexus_private.nx_tickets where server_id=p_server)>=500 then raise exception 'Ticket limit reached';end if;
+ insert into nexus_private.nx_tickets(server_id,author,subject) values(p_server,u,trim(p_subject)) returning id into i;
+ insert into nexus_private.nx_ticket_messages(ticket_id,author,body) values(i,u,trim(p_body));return i;
+end $$;
+create or replace function public.nx_ticket_read(p_server uuid,p_ticket uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare r text;t nexus_private.nx_tickets%rowtype;begin
+ r:=nexus_private.nx_lfg_access(p_server);select * into t from nexus_private.nx_tickets where id=p_ticket and server_id=p_server;
+ if not found or (t.author<>auth.uid() and r not in ('owner','admin')) then raise exception 'Ticket unavailable' using errcode='42501';end if;
+ return jsonb_build_object('subject',t.subject,'closed',t.closed,'messages',coalesce((select jsonb_agg(to_jsonb(m) order by m.created_at,m.id) from (select x.id,x.author,x.body,x.created_at,coalesce(p.username,'Former member') as username from nexus_private.nx_ticket_messages x left join public.profiles p on p.id=x.author where x.ticket_id=t.id order by x.created_at desc,x.id desc limit 200)m),'[]'::jsonb));
+end $$;
+create or replace function public.nx_ticket_action(p_server uuid,p_ticket uuid,p_action text,p_body text default '') returns void language plpgsql security definer set search_path='' as $$
+declare r text;t nexus_private.nx_tickets%rowtype;u uuid:=auth.uid();begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));r:=nexus_private.nx_lfg_access(p_server);
+ select * into t from nexus_private.nx_tickets where id=p_ticket and server_id=p_server for update;
+ if not found or (t.author<>u and r not in ('owner','admin')) then raise exception 'Ticket unavailable' using errcode='42501';end if;
+ if p_action='close' then update nexus_private.nx_tickets set closed=true where id=t.id;
+ elsif p_action='reply' and not t.closed then
+  if p_body is null or char_length(trim(p_body)) not between 1 and 1000 then raise exception 'Invalid reply';end if;
+  if (select count(*) from nexus_private.nx_ticket_messages where ticket_id=t.id)>=200 or (select count(*) from nexus_private.nx_ticket_messages where author=u and created_at>now()-interval '1 minute')>=10 then raise exception 'Ticket message limit reached';end if;
+  insert into nexus_private.nx_ticket_messages(ticket_id,author,body) values(t.id,u,trim(p_body));
+ else raise exception 'Ticket action unavailable';end if;
+end $$;
+revoke all on function public.nx_tickets_list(uuid),public.nx_ticket_create(uuid,text,text),public.nx_ticket_read(uuid,uuid),public.nx_ticket_action(uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.nx_tickets_list(uuid),public.nx_ticket_create(uuid,text,text),public.nx_ticket_read(uuid,uuid),public.nx_ticket_action(uuid,uuid,text,text) to authenticated;
+commit;
+select '4/4 Nexus V12.1 community tools installed' as result;
+-- END NEXUS V12.1

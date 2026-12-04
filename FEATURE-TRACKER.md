@@ -157,3 +157,9 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - Automatic release-notes dialog after initial authentication/restore, once per installed version per browser storage. Deferred while unsafe to update, during a call or draft, credential editing, an existing dialog, or a newer update pending. Manual history accessible from Settings → Application or login screen.
 - Search by version or text, installed-version label, accessible native dialog, responsive scrolling. No database or SMTP change. Future releases must prepend accurate notes in changelog.js and bump the version in app.js, index.html and version.json together. Missing future notes get an explicit fallback, not invented notes.
 - Focused Chromium fixture checks at 360, 390, 768 and 1440 px passed; live deployment and full application regression remain unverified.
+
+
+## V12.1 — Community tools
+- Implemented source: expiring limited-use invite links, staff revoke, legacy invite compatibility; server events and RSVP; member/staff support ticket conversations; limited personal account snapshot; release history entry.
+- UI workflows tested in isolated Chromium with simulated RPCs at 360, 390, 768 and 1440px. SQL and live authorization remain untested.
+- Pending: full MFA/passkeys enforcement, complete export/deletion, ownership transfer, event/ticket notifications and archival, general bots/XP, gaming APIs, captions, native applications, public beta audit.

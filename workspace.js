@@ -212,6 +212,7 @@ function installWorkspace() {
                 {name:'My profile',icon:'edit',description:'Avatar, bio, status and profile color.',run:profileSettings},
                 {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
                 {name:'Account security',icon:'report',description:'Change password and revoke other sessions.',run:nxAccountSecurity},
+                {name:'Account data download',icon:'download',description:'Export a limited snapshot of your account and recent messages.',run:nxAccountSnapshot},
                 {name:'Log out',icon:'close',description:'Sign out of Nexus on this device.',danger:true,run:async()=>{await nxBeforeLogout();await unwrap(db.auth.signOut({scope:'local'}));await start(null);}}]},
             {name:'Personalization',icon:'gear',description:'Make Nexus comfortable to use.',items:[
                 {name:'Appearance & accessibility',icon:'gear',description:'Theme, accent, density, text size and reduced motion.',run:appearance},
