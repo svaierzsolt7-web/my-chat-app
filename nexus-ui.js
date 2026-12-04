@@ -1,10 +1,50 @@
 // Shared interface components. Uses the existing app functions and permission checks.
 'use strict';
 let nxUiReturn = null;
+let nxUiSettingsState = null;
+function nxUiOpenSetting(title, sections, index, item) {
+    nxUiSettingsState = {title, sections, index, item};
+    nxUiReturn = () => nxUiSettingsHub(title, sections, index);
+    return guarded(item.run, dialogError);
+}
+function nxUiDetailNavigation() {
+    const nav = $('nxSettingsDetailNav');
+    nav.replaceChildren();
+    const state = nxUiSettingsState;
+    if (!state) return;
+    nav.append(el('div','nx-settings-nav-caption',state.title));
+    state.sections.forEach((section,i) => {
+        const h=el('h3','nx-settings-nav-caption',section.name); nav.append(h);
+        section.items.forEach(item => {
+            const b=nxIconButton(btn(item.name,()=>nxUiOpenSetting(state.title,state.sections,i,item),'nx-settings-tab'+(item===state.item?' active':'')),item.icon,item.name);
+            if(item===state.item)b.setAttribute('aria-current','page');
+            if(item.danger)b.classList.add('nx-settings-danger');
+            nav.append(b);
+        });
+    });
+}
+// Reorder existing action nodes, preserving their event handlers and authorization.
+function nxUiArrangeMessageMenu(d) {
+    if (!$('dialog').classList.contains('nx-action-dialog')) return;
+    const actions=[...d.children].filter(b=>b.matches('button.nx-dialog-action'));
+    if(!actions.length)return;
+    const groups=[{title:'Message',match:/^(reply|add reaction|forward|copy|edit)/i},{title:'Organize',match:/^(pin|unpin|save bookmark|remove bookmark|create thread|open thread)/i},{title:'Other actions',match:/./}];
+    const used=new Set();
+    for(const group of groups){
+        const list=actions.filter(b=>!used.has(b)&&!b.classList.contains('nx-destructive')&&group.match.test(b.getAttribute('aria-label')||b.textContent.trim()));
+        if(!list.length)continue;
+        const section=el('div','nx-menu-section');section.setAttribute('role','group');section.setAttribute('aria-label',group.title);
+        for(const b of list){used.add(b);section.append(b);}d.append(section);
+    }
+    const danger=actions.filter(b=>!used.has(b));
+    if(danger.length){const section=el('div','nx-menu-section nx-menu-danger');section.setAttribute('role','group');section.setAttribute('aria-label','Moderation and removal');danger.forEach(b=>section.append(b));d.append(section);}
+}
+
 function nxUiSettingsHub(title, sections, active = 0) {
     nxUiReturn = null;
+    nxUiSettingsState = null;
     const d = modal(title);
-    $('dialog').classList.add('nx-settings-dialog');
+    $('dialog').classList.add('nx-settings-dialog','nx-full-settings');
     const shell = el('div', 'nx-settings-shell'), nav = el('nav', 'nx-settings-nav'), content = el('section', 'nx-settings-content');
     nav.setAttribute('aria-label', title + ' categories');
     const buttons = [];
@@ -18,8 +58,7 @@ function nxUiSettingsHub(title, sections, active = 0) {
         content.replaceChildren(el('h3', 'nx-settings-heading', s.name), el('p', 'muted nx-settings-description', s.description));
         for (const item of s.items) {
             const b = btn('', () => {
-                nxUiReturn = () => nxUiSettingsHub(title, sections, active);
-                return guarded(item.run, dialogError);
+                return nxUiOpenSetting(title, sections, active, item);
             }, 'nx-settings-link' + (item.danger ? ' nx-settings-danger' : ''));
             const text = el('span', 'nx-settings-link-text');
             text.append(el('strong', '', item.name), el('small', 'muted', item.description));
@@ -117,23 +156,39 @@ function nxUiMobileTools() {
 function nxUiInstall() {
     const dialog = $('dialog'), header = dialog.querySelector('.dialoghead');
     dialog.setAttribute('aria-labelledby','dialogTitle');
+    const detailNav=el('nav','nx-settings-detail-nav');detailNav.id='nxSettingsDetailNav';detailNav.setAttribute('aria-label','Settings pages');detailNav.hidden=true;
+    $('dialogBody').before(detailNav);
     const back = nxIconButton(btn('Back to settings',()=>{const f=nxUiReturn;if(f)f();},'ghost'),'arrow','Back to settings',true);
     back.id='nxSettingsBack'; back.hidden=true;header.prepend(back);
     const oldModal = modal;
     modal = function(title) {
-        dialog.classList.remove('nx-settings-dialog');
+        if(!dialog.open){nxUiReturn=null;nxUiSettingsState=null;}
+        dialog.classList.remove('nx-settings-dialog','nx-full-settings','nx-settings-detail','nx-profile-dialog','nx-admin-dialog');
+        detailNav.hidden=true;detailNav.replaceChildren();
         const d = oldModal(title);
         d.classList.remove('profile-editor');
+        if(nxUiReturn && nxUiSettingsState){
+            dialog.classList.add('nx-full-settings','nx-settings-detail');
+            detailNav.hidden=false;nxUiDetailNavigation();
+        } else if(title==='Edit profile'||title==='Your profile'||title==='Member profile'){
+            dialog.classList.add('nx-profile-dialog');
+            if(title==='Edit profile')dialog.classList.add('nx-full-settings');
+        } else if(title==='CEO · Platform accounts') dialog.classList.add('nx-full-settings','nx-admin-dialog');
         back.hidden = !nxUiReturn;
+        d.scrollTop=0;dialog.scrollTop=0;
         return d;
     };
-    dialog.addEventListener('close',()=>{if(!dialog.open){nxUiReturn=null;back.hidden=true;}});
+    dialog.addEventListener('close',()=>{if(!dialog.open){nxUiReturn=null;nxUiSettingsState=null;detailNav.hidden=true;detailNav.replaceChildren();back.hidden=true;}});
     const originalAction=action;
     action=function(parent,label,fn){
         const b=originalAction(parent,label,fn);
         if(/^(save|apply|send|create|confirm|verify|submit|accept|join|upload)\b/i.test(label) && !b.classList.contains('nx-destructive'))b.classList.add('nx-ui-commit');
         return b;
     };
+    const priorMenu=openMessageMenu;
+    openMessageMenu=function(...args){const result=priorMenu(...args);nxUiArrangeMessageMenu($('dialogBody'));return result;};
+    const priorGroupMenu=nxGroupMenu;
+    nxGroupMenu=function(...args){const result=priorGroupMenu(...args);nxUiArrangeMessageMenu($('dialogBody'));return result;};
     const previousSidebar=drawSidebar;
     drawSidebar=function(){previousSidebar();nxUiOrganizeSidebar();};
     const oldOpen=openSidebar,oldClose=closeSidebar,rail=document.querySelector('.rail'),side=$('side');

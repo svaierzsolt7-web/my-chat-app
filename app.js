@@ -1347,7 +1347,7 @@ async function drawMain() {
         return;
     }
     if (view === 'discover') {
-        m.append(el('h1', '', 'Find your community'), el('p', 'muted', 'Explore public Nexus servers. Private servers require an invitation code.'));
+        const hero=el('section','nx-discovery-hero');hero.append(el('small','nx-admin-kicker','NEXUS / DISCOVER'),el('h1','','Find your community'),el('p','muted','Explore public Nexus servers. Private servers require an invitation code.'));m.append(hero);
         const search = el('input');
         search.id = 'discoverSearch';
         search.placeholder = 'Search public servers';
@@ -1369,19 +1369,25 @@ async function drawMain() {
         return;
     }
     if (view === 'platform' && isPlatform()) {
-        m.append(el('h1', '', 'Platform moderation'), el('p', 'muted', 'Manage all communities, including private servers. Joining for moderation creates a visible membership. Reports update when submitted or resolved.'));
+        const title = el('div','nx-admin-heading');
+        title.append(el('div','nx-admin-kicker','NEXUS / TRUST & SAFETY'),el('h1','','Platform administration'),el('p','muted','Manage accounts, communities and reported content. Moderation joins are visible to server members.'));
         const head = el('div', 'platform-head');
-        const chip = el('span', 'live-chip', 'Connecting report feed');
-        chip.id = 'reportConnection';
+        const chip = el('span', 'live-chip', 'Connecting report feed'); chip.id = 'reportConnection';
         head.append(chip);
-        m.append(head, btn('Manage platform accounts', () => openPlatformUsers(), 'primary'));
-        const g = el('div', 'grid');
-        g.id = 'platformDirectory';
-        m.append(btn('Join by server ID', openPlatformJoin, 'primary'), g, el('h2', '', 'Reports · messages and users'));
-        renderPlatformDirectory();
-        const list = el('div');
-        list.id = 'platformReports';
-        m.append(list);
+        const overview=el('div','nx-admin-stats');
+        for(const [label,value] of [['Communities',servers.length],['Public',servers.filter(s=>s.is_public&&!s.suspended).length],['Suspended',servers.filter(s=>s.suspended).length]]){
+            const card=el('div','nx-admin-stat'), count=el('strong','',String(value));count.dataset.adminCount=label;card.append(el('small','muted',label),count);overview.append(card);
+        }
+        const tabs=el('div','nx-admin-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Administration views');
+        const directory=el('section','nx-admin-pane'), reports=el('section','nx-admin-pane');
+        const dirHead=el('div','nx-admin-pane-head');dirHead.append(el('h2','','Server directory'),nxIconButton(btn('Join by server ID',openPlatformJoin,'ghost'),'plus','Join by server ID'));
+        const search=el('input');search.id='nxPlatformSearch';search.placeholder='Search name or server ID';search.setAttribute('aria-label','Search server directory');search.oninput=renderPlatformDirectory;
+        const g=el('div','grid');g.id='platformDirectory';directory.append(dirHead,search,g);
+        const list=el('div');list.id='platformReports';reports.append(el('h2','','Message and user reports'),list);
+        const show=(key)=>{directory.hidden=key!=='servers';reports.hidden=key!=='reports';for(const b of tabs.querySelectorAll('[data-pane]')){const on=b.dataset.pane===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}};
+        for(const [key,label,icon] of [['servers','Servers','people'],['reports','Reports','report']]){const b=nxIconButton(btn(label,()=>show(key),'nx-admin-tab'),icon,label);b.dataset.pane=key;tabs.append(b);}
+        tabs.append(nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'));
+        m.append(title,head,overview,tabs,directory,reports);show('servers');renderPlatformDirectory();
         bindPlatformReports();
         await renderPlatformReports(list);
         return;
@@ -1392,7 +1398,10 @@ function renderPlatformDirectory() {
     if (!g || !isPlatform())
         return;
     g.replaceChildren();
-    for (const s of servers) {
+    const counts={Communities:servers.length,Public:servers.filter(s=>s.is_public&&!s.suspended).length,Suspended:servers.filter(s=>s.suspended).length};
+    for(const count of document.querySelectorAll('#main [data-admin-count]'))count.textContent=String(counts[count.dataset.adminCount]??0);
+    const query=($('nxPlatformSearch')?.value||'').trim().toLowerCase();
+    for (const s of servers.filter(s=>!query||[s.name,s.description,s.id].some(v=>String(v||'').toLowerCase().includes(query)))) {
         const d = el('article', 'tile mod-server'), head = el('div', 'sectiontop');
         head.append(el('h3', '', s.name), el('span', 'mod-pill ' + (s.suspended ? 'suspended' : s.is_public ? 'public' : 'private'), s.suspended ? 'Suspended' : s.is_public ? 'Public' : 'Private'));
         d.append(head, el('p', 'muted', s.description || 'No description'));
@@ -1428,8 +1437,8 @@ function renderPlatformDirectory() {
         d.append(actions);
         g.append(d);
     }
-    if (!servers.length)
-        g.append(el('p', 'muted', 'No servers found.'));
+    if (!g.children.length)
+        g.append(el('p', 'muted', 'No matching servers.'));
 }
 function openPlatformJoin() {
     if (!isPlatform())
@@ -1721,8 +1730,8 @@ function modal(title) {
 }
 $('closeDialog').onclick = () => $('dialog').close();
 function field(parent, label, value = '', max = 60) {
-    parent.append(el('label', '', label));
-    const x = el('input');
+    const caption=el('label','',label);parent.append(caption);
+    const x = el('input');x.setAttribute('aria-label',label);
     x.value = value;
     x.maxLength = max;
     parent.append(x);
@@ -2436,7 +2445,7 @@ function drawFriendsSidebar(b) {
 function drawFriendsHome(m) {
     $('title').textContent = 'Friends';
     const heading = el('div', 'sectiontop');
-    heading.append(el('h2', '', 'Friends'), btn('+ Add friend', openAddFriend, 'primary'));
+    heading.append(el('h2', '', 'Friends'), nxIconButton(btn('Add friend',openAddFriend,'primary'),'plus','Add friend'));
     m.append(heading);
     const tabs = el('div', 'subtabs'), pending = friends.filter(f => f.state === 'pending' && f.recipient === user.id).length;
     for (const [key, label] of [['all', 'All'], ['online', 'Online'], ['pending', 'Pending' + (pending ? ' · ' + pending : '')], ['outgoing', 'Sent']])
@@ -2787,7 +2796,7 @@ function openAccount() {
     const d = modal('Edit profile');
     d.classList.add('profile-editor');
     let draft = { ...me };
-    const preview = el('div');
+    const preview = el('div','nx-profile-preview');
     const show = () => preview.replaceChildren(profileCard(draft, view === 'server' ? role() : null));
     d.append(preview);
     show();
@@ -2845,7 +2854,7 @@ function openAccount() {
         option.selected = me.presence === x;
         sel.append(option);
     }
-    d.append(el('label', '', 'Availability (manual, not live)'), sel);
+    d.append(el('label', '', 'Preferred availability'), sel);
     const read = () => {
         Object.assign(draft, { username: name.value.trim(), bio: bio.value.trim(), status_text: status.value.trim(), accent: color.value, presence: sel.value });
         show();
@@ -2866,9 +2875,14 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
+    const fields=el('div','nx-profile-fields');
+    const editLayout=el('div','nx-profile-edit-layout');
+    for(const child of [...d.children])if(child!==preview)fields.append(child);
+    editLayout.append(fields,preview);d.append(editLayout);
     d.append(el('p', 'settings-note', 'Nexus V' + NX_VERSION + ' · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
-    action(d, 'Install Nexus', installNexus);
-    action(d, 'Log out', async () => {
+    const accountTools=el('div','nx-profile-account-tools');d.append(accountTools);
+    action(accountTools, 'Install Nexus', installNexus);
+    action(accountTools, 'Log out', async () => {
         await nxBeforeLogout();
         await unwrap(db.auth.signOut({ scope: 'local' }));
         await start(null);
@@ -2981,8 +2995,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100910;
-const NX_VERSION = "10.9.9";
+const NX_BUILD = 100911;
+const NX_VERSION = "10.9.9.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

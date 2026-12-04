@@ -106,3 +106,12 @@ The UI and reliability now take priority over adding features. This release adds
 Status: the shell and category navigation have focused mock browser coverage; the broader dialog and component styling is a first pass. Individual messaging, profile, voice/video, discovery, platform moderation, accessibility and notification screens still need end-to-end visual, interaction and real-device review. The UI is not yet signed off as complete. Do not add fake controls or mark legacy screens as fully tested just because they share CSS.
 
 Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) wire and verify all controls, fix bugs and measure performance; (3) safe Discord server-template import with preview and atomic private creation after permissions can be represented accurately; (4) call quality, mobile capture and accessibility; (5) security, privacy and scalability; (6) authorized gaming integrations and automation; (7) public beta gates. Essential communication and customization should remain available without mandatory subscriptions, subject to sustainable resource limits. No ads, tracking scripts, payment screens or gaming API calls are introduced by this update.
+
+## V10.9.9.1 — UI workspace refinement
+
+- Full-screen account and server settings: category overview, persistent desktop detail navigation, mobile back navigation, original permission checks and action handlers retained.
+- Profile editor: responsive editing/preview layout, accessible field names, existing avatar and profile settings retained. Custom banners and animated avatars remain future work.
+- Message action menus: grouped existing actions, mobile bottom sheets, preserved server/DM/group handlers. No new message functionality.
+- CEO workspace: separate server/report views, account-management screen, searchable directory by name/description/ID and current directory counts. Original backend moderation checks remain unchanged.
+- Discovery: refreshed heading and introduction; Friends: compact Add friend control.
+- No schema or database migration in this release. Voice and call screen redesign, complete discovery filters, dedicated notification center, server folders, and migration importer remain outstanding. Full live regression/security review is still required.
