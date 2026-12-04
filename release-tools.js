@@ -22,7 +22,7 @@ function nxRecoveryDelay(error){
 }
 function nxRecoveryTime(seconds){return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
 function nxInstallAccountRecovery(){
- const key='nx-recovery-retry-v3',email=$('email');
+ const key='nx-recovery-retry-v4',email=$('email');
  const retries=new Map();let inFlightEmail=null,feedback=null;
  const normalize=value=>String(value||'').trim().toLowerCase();
  const address=()=>normalize(email.value);
@@ -32,8 +32,8 @@ function nxInstallAccountRecovery(){
  }catch(_){return null;}}
  function mergeStored(){const stored=read();if(stored)for(const [a,r] of stored)if(r.until>(retries.get(a)?.until||0))retries.set(a,r);}
  mergeStored();
- // The old device-wide timer has no associated address and must not lock other accounts.
- try{localStorage.removeItem('nx-recovery-retry-v2');}catch(_){}
+ // One-time release reset: discard old timers, but retain any new v4 cooldowns.
+ try{localStorage.removeItem('nx-recovery-retry-v2');localStorage.removeItem('nx-recovery-retry-v3');}catch(_){}
  const status=el('p','nx-reset-status muted');status.id='nxResetStatus';status.setAttribute('role','status');
  const recovery=btn('Forgot password?',async()=>{
   mergeStored();const requested=address();
