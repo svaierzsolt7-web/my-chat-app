@@ -87,6 +87,7 @@ function nxUiServerHub() {
         {name:'Access & roles',icon:'people',description:'Manage the people and permissions in this community.',items:[
             {name:'Members',icon:'people',description:'Assign roles, manage members and moderation.',run:safe(openMembers)},
             {name:'Ownership transfer',icon:'people',description:'Offer ownership to another current member.',run:safe(()=>nxOpenOwnership(id))},
+            {name:'Slow mode',icon:'clock',description:'Limit how frequently members send server messages.',run:safe(()=>nxOpenSlowMode(id))},
             {name:'Community automation',icon:'gear',description:'Configure welcome messages and opt-in XP.',run:safe(()=>nxOpenCommunitySettings(id))},
             {name:'Roles',icon:'gear',description:'Create roles and edit their colors.',run:safe(()=>openCustomRoles(id))},
             {name:'Channels & permissions',icon:'gear',description:'Create channels or change role-based access.',run:safe(()=>nxUiChannels(id))}]},

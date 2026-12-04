@@ -182,3 +182,8 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - All JS files passed node --check.
 - Actual HTML/CSS and JS loaded in isolated Chromium with mocked Supabase auth at 360×740, 390×844, 768×1024 and 1440×900: welcome/login layout, installation fallback dialog, username/CEO label switching, exclusive cosmetic filtering, profile frame rendering passed with no page errors.
 - Normal browser navigation was blocked by the test environment; PWA installation, live SQL execution, database authorization, full login/recovery and chat regression are not tested.
+
+## V12.4 — Focused security interface checks
+- `node --check`: all website JavaScript syntax passed.
+- Isolated Chromium with mocked Supabase Auth and RPCs, 360, 390, 768, 1440 px: welcome page rendered; authenticator enrollment, invalid-code rejection, valid-code completion, login challenge and update suppression, account deletion request/cancel, slow mode setting, CEO review RPC passed, no page errors.
+- These tests do not demonstrate live database execution, concurrency, RLS, PostgREST hook activation, real TOTP, captions, exports at scale, recovery or full regression. See SETUP/VERIFY.txt for live verification. No claims of complete public-beta readiness.

@@ -1,0 +1,104 @@
+-- Nexus 12.4. Transactional migration, no destructive data changes.
+-- Install website FIRST, then this migration. Existing MFA users must complete the login challenge.
+begin;
+do $$ begin
+ if to_regprocedure('nexus_private.nx_require_role_owner(uuid)') is null then raise exception 'Missing earlier server permissions migration'; end if;
+ if to_regprocedure('nexus_private.nx_platform_owner()') is null then raise exception 'Missing earlier platform moderation migration'; end if;
+ if to_regprocedure('public.nx_my_community_snapshot()') is null then raise exception 'Install Nexus V12.2 database first'; end if;
+ if to_regclass('nexus_private.nx_gmsg') is null then raise exception 'Missing V10.9.3 groups migration'; end if;
+ if to_regprocedure('nexus_private.nx_lfg_access(uuid)') is null then raise exception 'Missing V12 database'; end if;
+ if to_regclass('auth.mfa_factors') is null then raise exception 'Supabase Auth MFA schema unavailable'; end if;
+ -- Do not silently replace another application's API hook.
+ if exists(select 1 from pg_db_role_setting s join pg_roles r on r.oid=s.setrole cross join lateral unnest(s.setconfig) c where r.rolname='authenticator' and c like 'pgrst.db_pre_request=%' and c<>'pgrst.db_pre_request=public.nx_mfa_pre_request') then raise exception 'Existing API pre-request hook detected; merge MFA check manually'; end if;
+end $$;
+create or replace function public.nx_mfa_allowed() returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and (coalesce(auth.jwt()->>'aal','')='aal2' or not exists(select 1 from auth.mfa_factors f where f.user_id=auth.uid() and f.status='verified'))
+$$;
+revoke all on function public.nx_mfa_allowed() from public,anon,authenticated;
+grant execute on function public.nx_mfa_allowed() to authenticated;
+create or replace function public.nx_mfa_pre_request() returns void language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.role()='authenticated' and not public.nx_mfa_allowed() then raise exception 'Nexus authenticator verification required' using errcode='42501';end if;
+end $$;
+revoke all on function public.nx_mfa_pre_request() from public,anon,authenticated;
+grant execute on function public.nx_mfa_pre_request() to anon,authenticated,service_role;
+-- Applies to existing RLS-enabled Nexus tables, including Postgres Changes authorization.
+-- Does not create permissive policies or grant additional access.
+do $$ declare t record;begin
+ for t in select tablename from pg_tables where schemaname='public' and rowsecurity and (tablename='profiles' or left(tablename,3)='nx_') loop
+  execute format('drop policy if exists nx_mfa_verified_session on public.%I',t.tablename);
+  execute format('create policy nx_mfa_verified_session on public.%I as restrictive for all to authenticated using ((select public.nx_mfa_allowed())) with check ((select public.nx_mfa_allowed()))',t.tablename);
+ end loop;
+end $$;
+create or replace function public.nx_mfa_install_status() returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from pg_db_role_setting s join pg_roles r on r.oid=s.setrole cross join lateral unnest(s.setconfig) c where r.rolname='authenticator' and c='pgrst.db_pre_request=public.nx_mfa_pre_request') $$;
+revoke all on function public.nx_mfa_install_status() from public,anon,authenticated;
+grant execute on function public.nx_mfa_install_status() to authenticated;
+-- Server-wide minimum interval, off by default, one small row per member.
+create table if not exists nexus_private.nx_slow_settings(server_id uuid primary key references public.nx_servers(id) on delete cascade, seconds int not null check(seconds in (0,3,5,10,15,30,60)));
+create table if not exists nexus_private.nx_slow_last(server_id uuid not null,user_id uuid not null,last_at timestamptz not null,primary key(server_id,user_id),foreign key(server_id,user_id) references public.nx_members(server_id,user_id) on delete cascade);
+alter table nexus_private.nx_slow_settings enable row level security;
+alter table nexus_private.nx_slow_last enable row level security;
+revoke all on nexus_private.nx_slow_settings,nexus_private.nx_slow_last from public,anon,authenticated;
+create or replace function public.nx_slow_get(p_server uuid) returns integer language plpgsql stable security definer set search_path='' as $$
+begin perform nexus_private.nx_lfg_access(p_server); return coalesce((select seconds from nexus_private.nx_slow_settings where server_id=p_server),0);end $$;
+create or replace function public.nx_slow_set(p_server uuid,p_seconds integer) returns void language plpgsql security definer set search_path='' as $$
+begin
+ perform nexus_private.nx_lfg_access(p_server);perform nexus_private.nx_require_role_owner(p_server);
+ if p_seconds is null or p_seconds not in (0,3,5,10,15,30,60) then raise exception 'Invalid slow mode interval';end if;
+ insert into nexus_private.nx_slow_settings values(p_server,p_seconds) on conflict(server_id) do update set seconds=excluded.seconds;
+ insert into nexus_private.nx_audit(actor,action,target) values(auth.uid(),'slow mode updated: '||p_seconds::text,p_server);
+end $$;
+create or replace function nexus_private.nx_slow_check() returns trigger language plpgsql security definer set search_path='' as $$
+declare sid uuid; interval_seconds int; stamp timestamptz:=clock_timestamp(); accepted timestamptz;
+begin
+ select c.server_id,s.seconds into sid,interval_seconds from public.nx_channels c join nexus_private.nx_slow_settings s on s.server_id=c.server_id where c.id=new.channel_id;
+ if coalesce(interval_seconds,0)=0 then return new;end if;
+ insert into nexus_private.nx_slow_last as x(server_id,user_id,last_at) values(sid,new.user_id,stamp)
+ on conflict(server_id,user_id) do update set last_at=excluded.last_at where x.last_at<=excluded.last_at-make_interval(secs=>interval_seconds) returning last_at into accepted;
+ if accepted is null then raise exception 'Server slow mode: wait % seconds between messages',interval_seconds;end if;
+ return new;
+end $$;
+revoke all on function nexus_private.nx_slow_check(),public.nx_slow_get(uuid),public.nx_slow_set(uuid,integer) from public,anon,authenticated;
+grant execute on function public.nx_slow_get(uuid),public.nx_slow_set(uuid,integer) to authenticated;
+drop trigger if exists nx_slow_mode on public.nx_messages;
+create trigger nx_slow_mode before insert on public.nx_messages for each row execute function nexus_private.nx_slow_check();
+-- Deletion request workflow: no automatic or irreversible deletion.
+create table if not exists nexus_private.nx_deletion_requests(user_id uuid primary key,requested_at timestamptz not null default now(),status text not null default 'pending' check(status in ('pending','reviewing','cancelled','closed')),updated_at timestamptz not null default now());
+alter table nexus_private.nx_deletion_requests enable row level security;
+revoke all on nexus_private.nx_deletion_requests from public,anon,authenticated;
+create or replace function public.nx_deletion_status() returns jsonb language sql stable security definer set search_path='' as $$ select to_jsonb(r)-'user_id' from nexus_private.nx_deletion_requests r where user_id=auth.uid() $$;
+create or replace function public.nx_deletion_request(p_action text) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not public.nx_mfa_allowed() then raise exception 'Sign in required' using errcode='42501';end if;
+ if p_action='request' then
+  insert into nexus_private.nx_deletion_requests(user_id) values(auth.uid()) on conflict(user_id) do update set status='pending',requested_at=now(),updated_at=now() where nx_deletion_requests.status in ('cancelled','closed');
+ elsif p_action='cancel' then
+  update nexus_private.nx_deletion_requests set status='cancelled',updated_at=now() where user_id=auth.uid() and status in ('pending','reviewing');
+ else raise exception 'Unknown action';end if;
+end $$;
+create or replace function public.nx_deletion_queue() returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if not nexus_private.nx_platform_owner() or not public.nx_mfa_allowed() then raise exception 'CEO only' using errcode='42501';end if;
+ return coalesce((select jsonb_agg(to_jsonb(t) order by t.requested_at) from (select r.user_id,p.username,r.requested_at,r.status from nexus_private.nx_deletion_requests r left join public.profiles p on p.id=r.user_id where r.status in ('pending','reviewing') order by r.requested_at limit 100)t),'[]'::jsonb);
+end $$;
+create or replace function public.nx_deletion_review(p_user uuid,p_status text) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if not nexus_private.nx_platform_owner() or not public.nx_mfa_allowed() then raise exception 'CEO only' using errcode='42501';end if;
+ if p_status is null or p_status not in ('reviewing','closed') then raise exception 'Invalid status';end if;
+ update nexus_private.nx_deletion_requests set status=p_status,updated_at=now() where user_id=p_user and status in ('pending','reviewing');
+end $$;
+revoke all on function public.nx_deletion_status(),public.nx_deletion_request(text),public.nx_deletion_queue(),public.nx_deletion_review(uuid,text) from public,anon,authenticated;
+grant execute on function public.nx_deletion_status(),public.nx_deletion_request(text),public.nx_deletion_queue(),public.nx_deletion_review(uuid,text) to authenticated;
+-- Only export the requesting account's own group messages; no other participant's text.
+create or replace function public.nx_my_group_export(p_after uuid default null) returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not public.nx_mfa_allowed() then raise exception 'Sign in required' using errcode='42501';end if;
+ return coalesce((select jsonb_agg(to_jsonb(t) order by t.id) from (select id,group_id,body,created_at,edited_at from nexus_private.nx_gmsg where sender_id=auth.uid() and (p_after is null or id>p_after) order by id limit 200)t),'[]'::jsonb);
+end $$;
+revoke all on function public.nx_my_group_export(uuid) from public,anon,authenticated;
+grant execute on function public.nx_my_group_export(uuid) to authenticated;
+alter role authenticator set pgrst.db_pre_request='public.nx_mfa_pre_request';
+notify pgrst,'reload config';
+notify pgrst,'reload schema';
+commit;
+select 'Nexus V12.4 security and moderation installed' as result;

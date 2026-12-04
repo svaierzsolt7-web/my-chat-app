@@ -1,9 +1,9 @@
-NEXUS V12.3 — WELCOME & CEO COLLECTION
+NEXUS V12.4 — SECURITY & MODERATION
 
-1. If V12.2 SQL is not yet installed, install it first (and V12.1 if missing). V11.1 cosmetics migration is required.
-2. Open https://supabase.com/dashboard/project/ihtitouawwcobnsmhcso/sql/new and run Nexus-V12.3-database.txt in full. Expected result: Nexus V12.3 CEO collection installed.
-3. Upload all files from WEBSITE (not the SETUP folder) to https://github.com/svaierzsolt7-web/my-chat-app/upload/main and commit. Full website bundle includes prior V12.1/V12.2 front-end features.
-4. Open https://svaierzsolt7-web.github.io/my-chat-app/ and check version 12.3. Check landing page, install control and login. Sign in as the existing CEO and open Settings → Account → Profile appearance; select and save an exclusive frame. Test ordinary account cannot select/save exclusive styles.
-5. Check password recovery, server chat, DMs and existing community functions. The patch does not change SMTP credentials or authentication configuration.
+Requires V12.3 website/database and previous migrations, including V12.2 and V10.9.3 groups. The complete website folder includes the previous public landing page, PWA, CEO cosmetics, release history and community modules. SMTP stays unchanged.
 
-This is a PWA, not an APK/EXE/native app-store release. Device installation depends on browser support. CEO authorization remains the existing authenticated account UUID; no unrestricted DM or private message access is added. Live SQL and installation are unverified.
+1. Upload WEBSITE files only to https://github.com/svaierzsolt7-web/my-chat-app/upload/main and commit. Confirm the live site is V12.4 before running the migration (new login challenge must be available before enforcing MFA).
+2. Run the complete Nexus-V12.4-database.txt in https://supabase.com/dashboard/project/ihtitouawwcobnsmhcso/sql/new. Expected result: Nexus V12.4 security and moderation installed. This transaction adds a PostgREST pre-request guard and restrictive MFA policies on existing RLS-enabled Nexus tables, plus slow mode, deletion requests and group export. If an existing API hook is found, installation stops rather than overwriting it. Do not paste a partial script or bypass a prerequisite.
+3. Use VERIFY.txt to test with a secondary account. The SQL migration and real backend enforcement are not live-tested. Enable TOTP enrollment and verification in Supabase Auth MFA settings if necessary. Do not enroll the CEO until a test account has passed the real sign-in and recovery tests. Supabase MFA documentation: https://supabase.com/docs/guides/auth/auth-mfa .
+4. Optional read-only audit: run Nexus-V12.4-audit.txt and review every exposed table, policy and function. PostgREST pre-request covers Data API only. Existing Edge Functions and Realtime/GraphQL/Storage paths must be independently reviewed. Future tables require equivalent policies. This is not blanket security certification.
+5. No irreversible deletion is included; use the CEO review queue and handle actual erasure separately after review. Captions are local personal mic only, supported browsers only; not remote participant transcription. The app remains a browser-installed PWA, not a signed native installer. Game API credentials and production infrastructure are not included.

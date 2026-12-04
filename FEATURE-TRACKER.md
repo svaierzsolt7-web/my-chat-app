@@ -178,3 +178,11 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - Nine exclusive CEO cosmetic presets (two banner gradients, three frames, two nameplates and two effects); migration restricts their storage to the existing platform-owner UUID.
 - Existing account/report/server moderation controls retained, not expanded to unrestricted private data access.
 - Release history entry added. MFA, passkeys, account deletion, native apps and full permission audit remain pending.
+
+## V12.4 — Security and moderation
+- Supabase TOTP enrollment, verification, removal and password-login/restored-session challenge; modal blocks update while verifying. Authenticator secret is shown only during setup. Authenticator migration adds Data API pre-request check and restrictive policies on existing public Nexus RLS tables. It refuses to replace a different configured hook. Live authorization, Auth configuration, all external service paths and recovery for enrolled accounts remain unverified. No passkeys or recovery codes.
+- Owner-configured server-wide slow mode uses atomic per-member timestamp upsert in a message insert trigger; off by default. Applies to server channel sends including scheduled inserts, not DMs/groups or edits. Does not claim comprehensive anti-raid protection.
+- Account deletion request/cancel/status and fixed CEO review queue. No actual account deletion. Closing request record does not erase data.
+- Expanded account snapshot: paginated, up to 5,000 own messages per server/DM/group category, truncation flags, profile basics and previous capped community snapshot. No full export, attachments or other people's message bodies.
+- Personal microphone captions with explicit opt-in and local speech recognition availability checks; no cloud fallback, no shared or remote-participant captions. Stops on mute/deafen/leave/hide and push-to-talk. Browser support and real media require testing.
+- Prior welcome page, CEO cosmetics, PWA and release history retained. Native binaries, official gaming integrations, full bot platform, complete self-service deletion and production security/media audits are not delivered by this release.
