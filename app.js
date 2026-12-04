@@ -46,6 +46,7 @@ function navDecor(b, k, label, full = label) {
 }
 // Shared line icons and compact controls. Keep accessible names on icon-only buttons.
 const NX_UI_PATHS = {
+    hash:'<path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/>', back:'<path d="m15 18-6-6 6-6"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
     chat:'<path d="M3 4h18v13H9l-6 4zM7 9h10m-10 4h6"/>', bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
     reply:'<path d="m9 10-5 5 5 5v-4h4c4 0 6 1 8 4-1-7-4-10-12-10z" transform="translate(0 -3)"/>',
@@ -1786,6 +1787,9 @@ function openCreate() {
         await refresh(true);
         await openServer(id);
     });
+    d.append(el('hr','nx-import-divider'));
+    const importButton=btn('Import a Discord server',nxOpenDiscordImport,'nx-dialog-action');
+    nxIconButton(importButton,'folder','Import a Discord server');d.append(importButton);
 }
 function openJoin() {
     const d = modal('Join a server'), code = field(d, 'Invitation code', '', 36);
@@ -3016,8 +3020,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100912;
-const NX_VERSION = "10.9.9.2";
+const NX_BUILD = 110000;
+const NX_VERSION = "11.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

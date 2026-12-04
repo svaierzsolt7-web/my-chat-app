@@ -122,3 +122,9 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - Notifications: all/unread mention filters, compact notification cards and existing read/open actions. Existing push service is unchanged; this is not a new general-purpose notification backend.
 - Stream layout: grid/spotlight controls and individual stream selection retained through the existing call UI rebuilds; inactive stream filtering and fullscreen retained. No change to media negotiation or capture.
 - No SQL changes. Discord import, full UI accessibility and real-device regression remain outstanding.
+
+## V11.0 — Discord template importer
+- Implemented source: official read-only template lookup through a separate authenticated Edge Function; review, select, rename and create a new private Nexus server.
+- Imports compatible text/voice channels, populated categories, server name/description and cosmetic custom role names/colors. Staff-only channel access is enforced in the commit RPC using the existing owner-checked channel editor. No imported permissions or role assignments. Fresh default rooms remain open to server members.
+- Not imported: members/messages, unsupported channel types, age restrictions, empty categories, topics, role hierarchy/bitmasks, other server settings, bots, webhooks. No migration bot in this release.
+- Requires SQL migration and deployment of nexus-discord-import. Free-tier target, subject to usage limits. Live permissions, Discord lookup and database transaction still need testing; current source tests use mock backend responses.
