@@ -151,3 +151,11 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - PASS: Isolated Chromium recovery logic with mocked location/history/fetch: valid token, expired token, missing token, password mismatch, failed update, fragment access token, explicit confirmation and URL cleanup. Real page navigation in this environment was blocked by browser policy; real recovery email links and deployed behavior were not tested.
 - PASS: Earlier profile customization regression at all four sizes using simulated data (upload, preview, save, reset, validation and reduced motion).
 - NOT TESTED: PostgreSQL migration execution, RLS/RPC authorization, actual phrase trigger behavior, concurrent team joins, membership revocation, real password/reset email delivery, real session revocation, calls, import, broad live performance and full security regression. The migration is source-reviewed only, not PostgreSQL-validated.
+
+
+## V12.0.4 focused checks
+- Compared V12.0.3 app.js, index.html, release-tools.js and version.json Git blob hashes to live main before editing.
+- Node syntax checks passed for all website JS files.
+- Isolated Chromium test page (390 and 1440 px): 14 scenario passes, covering token-hash and implicit recovery, password visibility, expired link, network failure, rejected password, optional global logout, and partial logout failure. Actual HTML and script used; location/history and Auth fetch were mocked because sandbox blocked normal navigation.
+- Node VM tests passed for update gating (autofilled email, focused field, manual update, unsent password, registration, verification screen, active call, pending reset), transient email restoration state, account nonce request and cooldown, password payload, clearing sensitive fields, other-session revocation, stale account guard.
+- No live requests sent to Supabase or email service. No full-app browser regression, production deployment or backend authorization test performed for this patch.

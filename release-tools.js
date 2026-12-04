@@ -2,15 +2,25 @@
 function nxPasswordField(parent,label){const x=field(parent,label,'',128);x.type='password';x.autocomplete='new-password';return x;}
 function nxCheckNewPassword(a,b){if(a.length<12||a.length>128)throw Error('Choose a password of 12–128 characters.');if(a!==b)throw Error('Passwords do not match.');}
 function nxAccountSecurity(){
- if(!user)return;const uid=user.id,d=modal('Account security');
- d.append(el('p','muted','Manage your password and other signed-in sessions. Do not share reset links or authentication codes.'));
+ if(!user)return;const uid=user.id,d=modal('Account security');let working=false,lastCode=0;
+ const valid=()=>user?.id===uid&&$('dialog').open&&d.isConnected;
+ d.append(el('p','muted','Manage your password and signed-in sessions. Never share reset links or verification codes.'));
+ const current=nxPasswordField(d,'Current password (if required)');current.autocomplete='current-password';
  const a=nxPasswordField(d,'New password'),b=nxPasswordField(d,'Confirm new password');
+ const code=field(d,'Email verification code (if required)','',12);code.autocomplete='one-time-code';code.inputMode='numeric';
+ d.append(el('p','muted','If your account requires a verification code for a password change, request one below.')); 
+ action(d,'Send verification code',async()=>{
+  if(!valid()||working)return;if(Date.now()-lastCode<60000)throw Error('Wait 60 seconds before requesting another code.');
+  working=true;try{const r=await db.auth.reauthenticate();if(r.error)throw Error('Could not send a verification code. Check your email settings or try again later.');lastCode=Date.now();if(valid())dialogError('Verification code requested. Check your inbox and spam folder.');}finally{working=false;}
+ });
  action(d,'Change password',async()=>{
-  if(user?.id!==uid||!d.isConnected)throw Error('Account changed.');nxCheckNewPassword(a.value,b.value);
-  const password=a.value;await unwrap(db.auth.updateUser({password}));a.value=b.value='';notice('Password changed.');dialogError('Password updated.');
+  if(!valid()||working)return;nxCheckNewPassword(a.value,b.value);working=true;
+  try{const attrs={password:a.value};if(current.value)attrs.current_password=current.value;if(code.value.trim())attrs.nonce=code.value.trim();
+   const r=await db.auth.updateUser(attrs);if(r.error)throw Error(r.error.message||'Password change failed.');if(!valid())return;current.value=a.value=b.value=code.value='';notice('Password changed.');dialogError('Password updated.');
+  }finally{working=false;}
  });
  d.append(el('h3','','Other devices'),el('p','muted','This revokes refresh tokens for other sessions. Their current access tokens may remain valid until they expire.'));
- action(d,'Sign out other sessions',async()=>{if(user?.id!==uid)throw Error('Account changed.');if(!confirm('Sign out all other sessions and keep this device signed in?'))return;await unwrap(db.auth.signOut({scope:'others'}));dialogError('Other sessions revoked.');});
+ action(d,'Sign out other sessions',async()=>{if(!valid()||working)return;if(!confirm('Sign out all other sessions and keep this device signed in?'))return;working=true;try{await unwrap(db.auth.signOut({scope:'others'}));if(valid())dialogError('Other sessions revoked.');}finally{working=false;}});
 }
 // Device retry guidance only: Supabase remains the authority on email delivery.
 let nxRecoveryInFlight=false;
@@ -18,6 +28,7 @@ function nxRecoveryDelay(error){
  const code=String(error?.code||'');
  if(code==='over_email_send_rate_limit')return {seconds:3600,kind:'email',message:'The email service has reached a sending limit. The retry time is an estimate, not a confirmed reset time.'};
  if(Number(error?.status)===429||code==='over_request_rate_limit')return {seconds:60,kind:'request',message:'Too many requests. Try again after the countdown.'};
+ if(Number(error?.status)>=500)return {seconds:0,kind:'error',message:'The authentication service could not process the request. Try later; the Nexus administrator can check Auth logs.'};
  return {seconds:0,kind:'error',message:'Unable to request a reset email. Check your connection or try again later.'};
 }
 function nxRecoveryTime(seconds){return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
@@ -56,6 +67,7 @@ function nxInstallAccountRecovery(){
   try{localStorage.setItem(key,JSON.stringify(rows));}catch(_){}
  }
  function render(){
+  recovery.hidden=status.hidden=mode!=='login';
   const a=address(),retry=retries.get(a),remaining=Math.max(0,Math.ceil(((retry?.until||0)-Date.now())/1000));
   const ownBusy=nxRecoveryInFlight&&inFlightEmail===a;
   recovery.disabled=nxRecoveryInFlight||remaining>0;
@@ -72,6 +84,7 @@ function nxInstallAccountRecovery(){
  }
  $('authForm').after(recovery,status);render();setInterval(render,1000);
  for(const type of ['input','change'])email.addEventListener(type,render);
+ for(const id of ['loginTab','registerTab'])$(id).addEventListener('click',render);
  window.addEventListener('storage',e=>{if(e.key===key){mergeStored();render();}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){mergeStored();render();}});
 }

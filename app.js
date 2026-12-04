@@ -3024,8 +3024,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 120003;
-const NX_VERSION = "12.0.3";
+const NX_BUILD = 120004;
+const NX_VERSION = "12.0.4";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3082,13 +3082,14 @@ async function nxNotificationSettings(){
     action(d,'Disable notifications on this device',async()=>{await nxDisablePush();await update();});
     action(d,'Open mentions inbox',openMentionInbox);await update();
 }
-function nxCanUpdate(){return !nxRecoveryInFlight&&!verificationBusy&&!nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('message').value.trim()&&(!!user||(!$('password').value&&!$('email').value.trim()))&&!refreshJob;}
+function nxCanUpdate(manual=false){return !nxRecoveryInFlight&&!verificationBusy&&!nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('message').value.trim()&&(!!user||(!$('password').value&&mode==='login'&&$('verifyWaiting').hidden&&(manual||!['email','password'].includes(document.activeElement?.id))))&&!refreshJob;}
 let nxPendingVersion=null,nxUpdateReadyAt=0,nxUpdateNavigating=false;
-function nxApplyUpdate(){
- if(!nxPendingVersion||nxUpdateNavigating||!nxCanUpdate())return;
+function nxApplyUpdate(manual=false){
+ if(!nxPendingVersion||nxUpdateNavigating||!nxCanUpdate(manual))return;
  try{
   const last=Number(sessionStorage.getItem('nx-update-at')||0);
   if(Date.now()-last<90000)return;
+  if(!user){const email=$('email').value.trim();if(email)sessionStorage.setItem('nx-update-login-email',email);else sessionStorage.removeItem('nx-update-login-email');}
   if(user)sessionStorage.setItem('nx-update-location',JSON.stringify({uid:user.id,view,server,channel,dmId,groupId:nxGroupId}));
   sessionStorage.setItem('nx-update-at',String(Date.now()));
  }catch(_){}
@@ -3099,9 +3100,9 @@ function nxRenderUpdate(){
  if(!nxPendingVersion||nxUpdateNavigating)return;
  const info=$('nxUpdateNotice'),title=$('nxUpdateTitle'),detail=$('nxUpdateDetail'),apply=$('nxUpdateApply');
  info.hidden=false;const titleText='Nexus '+nxPendingVersion.version+' is available';if(title.textContent!==titleText)title.textContent=titleText;
- let safe=nxCanUpdate();try{if(Date.now()-Number(sessionStorage.getItem('nx-update-at')||0)<90000)safe=false;}catch(_){}
- apply.disabled=!safe;
- if(!safe){nxUpdateReadyAt=0;const t='Waiting until your call, draft, sign-in or dialog is finished.';if(detail.textContent!==t)detail.textContent=t;return;}
+ let safe=nxCanUpdate(),manual=nxCanUpdate(true);try{if(Date.now()-Number(sessionStorage.getItem('nx-update-at')||0)<90000)safe=manual=false;}catch(_){}
+ apply.disabled=!manual;
+ if(!safe){nxUpdateReadyAt=0;const t=manual?'Update now, or leave the email field to update automatically.':'Waiting until your call, draft, sign-in or dialog is finished.';if(detail.textContent!==t)detail.textContent=t;return;}
  if(!nxUpdateReadyAt)nxUpdateReadyAt=Date.now()+5000;
  const seconds=Math.max(0,Math.ceil((nxUpdateReadyAt-Date.now())/1000));const t=seconds?'Automatically updating in '+seconds+'s.':'Updating…';if(detail.textContent!==t)detail.textContent=t;
  if(!seconds)nxApplyUpdate();
@@ -3119,7 +3120,7 @@ async function nxCheckUpdate(){
 async function nxRestoreLocation(){
     try{const raw=sessionStorage.getItem('nx-update-location');sessionStorage.removeItem('nx-update-location');if(!raw||!user)return;const r=JSON.parse(raw);if(r.uid!==user.id)return;if(r.view==='server'&&r.server){await openServer(r.server);if(server===r.server&&channels.some(c=>c.id===r.channel))await activateChannel(r.channel);}else if(r.view==='dm'&&r.dmId)await openDM(r.dmId);else if(r.view==='group'&&r.groupId)await nxOpenGroup(r.groupId);else if(['discover','platform'].includes(r.view))await setView(r.view);}catch(_){}
 }
-$('nxUpdateApply').onclick=nxApplyUpdate;
+$('nxUpdateApply').onclick=()=>nxApplyUpdate(true);
 setInterval(nxRenderUpdate,500);
 setInterval(nxCheckUpdate,20000);
 window.addEventListener('load',nxCheckUpdate);
@@ -3128,6 +3129,7 @@ installWorkspace();
 nxInstallPolish();
 nxMInstall();
 nxUiInstall();
+try{const e=sessionStorage.getItem('nx-update-login-email');sessionStorage.removeItem('nx-update-login-email');if(e&&!$('email').value)$('email').value=e;}catch(_){}
 nxInstallAccountRecovery();
 (async () => {
     try {

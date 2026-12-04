@@ -142,3 +142,12 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - Basic built-in moderation: owner-configured literal case-insensitive phrase filter on new and edited server-channel messages; disabled by default; applies to staff too. Audit record for configuration changes. This is not a comprehensive automod system: no attachment scanning, raids/spam intelligence, group/DM/thread filters or advanced automation.
 - Existing calling, messaging, migration, profiles, permission and UI code preserved. This update does not add native mobile screen capture, system audio, live captions, SFU, E2EE, external gaming APIs or third-party bots.
 - No paid infrastructure added by design. This is a test candidate for the current V11.1 installation, not a clean install or final V12 release. Do not promote it to public beta before live database, authentication, media, migration, privacy and accessibility checks.
+
+
+## V12.0.4 — Account and update reliability
+- Existing V12.0.3 per-address reset cooldowns preserved; registration no longer shows the password reset control.
+- Password recovery supports existing implicit and token-hash links, clear failure feedback, password visibility toggle, and optional global session-refresh revocation after confirmed password change (selected by default).
+- Signed-in account security accepts current password and email reauthentication nonce when required by Supabase; code requests have a local 60-second cooldown. This is not MFA, and backend enforcement depends on Auth settings.
+- Update notice now permits manual updating with an entered email and no password; automatic updating waits while editing credentials. The email alone is restored once from session storage. Passwords are never saved by the updater.
+- Existing SMTP settings, database schema, importer, messaging and calling modules unchanged.
+- Live password reset completion, global session revocation, secure-password-change policy configuration, updater deployment, full regression and public-beta security testing remain outstanding.
