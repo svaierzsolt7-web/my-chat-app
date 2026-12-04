@@ -88,6 +88,7 @@ function nxUiServerHub() {
             {name:'Channels & permissions',icon:'gear',description:'Create channels or change role-based access.',run:safe(()=>nxUiChannels(id))}]},
         {name:'Safety',icon:'report',description:'Review and manage moderation activity.',items:[
             {name:'Audit log',icon:'report',description:'Review recorded actions by server staff.',run:safe(()=>nxOpenServerAudit(id))},
+            {name:'Automatic moderation',icon:'report',description:'Configure a server message phrase filter.',run:safe(()=>nxOpenPhraseRules(id))},
             {name:'Active timeouts',icon:'clock',description:'Review or remove temporary restrictions.',run:safe(()=>nxOpenTimeoutList(id))},
             {name:'Server bans',icon:'block',description:'Review and remove server bans.',run:safe(()=>openServerBans(id))}]}
     ]);

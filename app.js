@@ -1285,6 +1285,7 @@ function drawSidebar() {
         const id=server;
         b.append(nxIconButton(btn('Audit log',()=>guarded(()=>nxOpenServerAudit(id)),'nav'),'report','Audit log'),nxIconButton(btn('Active timeouts',()=>guarded(()=>nxOpenTimeoutList(id)),'nav'),'clock','Active timeouts'));
     }
+    if (role()) { const id=server; b.append(nxIconButton(btn('Find teammates',()=>guarded(()=>nxOpenLfg(id)),'nav'),'people','Find teammates')); }
     if(nxCurrentTimeout()) b.append(el('p','nx-timeout-note','Timed out until '+new Date(nxCurrentTimeout().until_at).toLocaleString()));
     const groups = new Map();
     for (const c of channels) {
@@ -3023,8 +3024,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 110100;
-const NX_VERSION = "11.1";
+const NX_BUILD = 120000;
+const NX_VERSION = "12.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3102,6 +3103,7 @@ installWorkspace();
 nxInstallPolish();
 nxMInstall();
 nxUiInstall();
+nxInstallAccountRecovery();
 (async () => {
     try {
         new window.URL(SUPABASE_URL);

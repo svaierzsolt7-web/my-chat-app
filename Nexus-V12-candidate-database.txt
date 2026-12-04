@@ -1,0 +1,113 @@
+-- Nexus V12 candidate: server team recruitment and owner-managed phrase moderation.
+-- Requires V11.1. All changes commit together; no historical messages are deleted.
+begin;
+do $$ begin
+ if to_regprocedure('public.nx_cosmetics_get(uuid)') is null or to_regprocedure('nexus_private.nx_timed_out(uuid,uuid)') is null or to_regprocedure('nexus_private.nx_require_active()') is null then raise exception 'Install Nexus V11.1 and earlier migrations first'; end if;
+ raise notice '1/4 prerequisites OK';
+end $$;
+create table if not exists nexus_private.nx_lfg_posts(
+ id uuid primary key default gen_random_uuid(), server_id uuid not null references public.nx_servers(id) on delete cascade,
+ author uuid not null references public.profiles(id) on delete cascade,
+ game text not null check(char_length(game) between 1 and 60), title text not null check(char_length(title) between 3 and 100),
+ details text not null check(char_length(details)<=400), capacity integer not null check(capacity between 2 and 20),
+ created_at timestamptz not null default now(), expires_at timestamptz not null, closed boolean not null default false
+);
+create index if not exists nx_lfg_server_idx on nexus_private.nx_lfg_posts(server_id,expires_at);
+create table if not exists nexus_private.nx_lfg_members(
+ post_id uuid not null references nexus_private.nx_lfg_posts(id) on delete cascade,
+ user_id uuid not null references public.profiles(id) on delete cascade, primary key(post_id,user_id)
+);
+alter table nexus_private.nx_lfg_posts enable row level security;
+alter table nexus_private.nx_lfg_members enable row level security;
+revoke all on nexus_private.nx_lfg_posts,nexus_private.nx_lfg_members from public,anon,authenticated;
+create or replace function nexus_private.nx_lfg_access(s uuid) returns text language plpgsql stable security definer set search_path='' as $$
+declare r text;
+begin
+ perform nexus_private.nx_require_active();
+ r:=nexus_private.nx_role(s);
+ if r is null or not exists(select 1 from public.nx_servers where id=s and not suspended) then raise exception 'Server unavailable' using errcode='42501';end if;
+ return r;
+end $$;
+create or replace function public.nx_lfg_list(p_server uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare r text; out_data jsonb;
+begin
+ r:=nexus_private.nx_lfg_access(p_server);
+ select coalesce(jsonb_agg(to_jsonb(t) order by t.created_at desc),'[]'::jsonb) into out_data from (
+ select p.id,p.author,pr.username,p.game,p.title,p.details,p.capacity,p.created_at,p.expires_at,p.closed,
+ (select count(*) from nexus_private.nx_lfg_members a join public.nx_members b on b.user_id=a.user_id and b.server_id=p.server_id where a.post_id=p.id) as joined,
+ exists(select 1 from nexus_private.nx_lfg_members a where a.post_id=p.id and a.user_id=auth.uid()) as mine,
+ (r in ('owner','admin') or p.author=auth.uid()) as can_close
+ from nexus_private.nx_lfg_posts p join public.profiles pr on pr.id=p.author
+ join public.nx_members m on m.server_id=p.server_id and m.user_id=p.author
+ where p.server_id=p_server and p.expires_at>now() and (not p.closed or p.author=auth.uid() or r in ('owner','admin')) order by p.created_at desc limit 100) t;
+ return out_data;
+end $$;
+create or replace function public.nx_lfg_create(p_server uuid,p_game text,p_title text,p_details text,p_capacity integer,p_hours integer) returns uuid language plpgsql security definer set search_path='' as $$
+declare i uuid; u uuid:=auth.uid();
+begin
+ perform nexus_private.nx_lfg_access(p_server);
+ if nexus_private.nx_timed_out(p_server,u) then raise exception 'You are timed out';end if;
+ if p_game is null or p_title is null or p_details is null or char_length(trim(p_game)) not between 1 and 60 or char_length(trim(p_title)) not between 3 and 100 or char_length(p_details)>400 or p_capacity is null or p_capacity not between 2 and 20 or p_hours is null or p_hours not in (1,3,6,12,24) then raise exception 'Invalid team details';end if;
+ perform pg_advisory_xact_lock(120000,12);
+ delete from nexus_private.nx_lfg_posts where expires_at<now()-interval '1 day';
+ if (select count(*) from nexus_private.nx_lfg_posts where server_id=p_server and expires_at>now() and not closed)>=100 or (select count(*) from nexus_private.nx_lfg_posts where author=u and expires_at>now() and not closed)>=5 or (select count(*) from nexus_private.nx_lfg_posts where author=u and created_at>now()-interval '1 hour')>=10 or (select count(*) from nexus_private.nx_lfg_posts)>=5000 then raise exception 'Team recruitment limit reached';end if;
+ insert into nexus_private.nx_lfg_posts(server_id,author,game,title,details,capacity,expires_at) values(p_server,u,trim(p_game),trim(p_title),trim(p_details),p_capacity,now()+make_interval(hours=>p_hours)) returning id into i;
+ insert into nexus_private.nx_lfg_members(post_id,user_id) values(i,u);
+ return i;
+end $$;
+create or replace function public.nx_lfg_action(p_server uuid,p_post uuid,p_action text) returns void language plpgsql security definer set search_path='' as $$
+declare p nexus_private.nx_lfg_posts%rowtype;r text;u uuid:=auth.uid();
+begin
+ r:=nexus_private.nx_lfg_access(p_server);
+ select * into p from nexus_private.nx_lfg_posts where id=p_post and server_id=p_server for update;
+ if not found then raise exception 'Team unavailable';end if;
+ if p_action='close' then
+  if p.author<>u and r not in ('owner','admin') then raise exception 'Not permitted' using errcode='42501';end if;
+  update nexus_private.nx_lfg_posts set closed=true where id=p.id;
+ elsif p_action='leave' then
+  if p.author=u then raise exception 'Close your own team instead';end if;
+  delete from nexus_private.nx_lfg_members where post_id=p.id and user_id=u;
+ elsif p_action='join' then
+  if p.closed or p.expires_at<=now() or nexus_private.nx_timed_out(p_server,u) or not exists(select 1 from public.nx_members where server_id=p_server and user_id=p.author) or nexus_private.nx_bp(u,p.author) then raise exception 'Team unavailable';end if;
+  if exists(select 1 from nexus_private.nx_lfg_members where post_id=p.id and user_id=u) then return;end if;
+  if (select count(*) from nexus_private.nx_lfg_members a join public.nx_members b on b.user_id=a.user_id and b.server_id=p_server where a.post_id=p.id)>=p.capacity then raise exception 'Team is full';end if;
+  insert into nexus_private.nx_lfg_members(post_id,user_id) values(p.id,u);
+ else raise exception 'Unknown action';end if;
+end $$;
+revoke all on function nexus_private.nx_lfg_access(uuid),public.nx_lfg_list(uuid),public.nx_lfg_create(uuid,text,text,text,integer,integer),public.nx_lfg_action(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.nx_lfg_list(uuid),public.nx_lfg_create(uuid,text,text,text,integer,integer),public.nx_lfg_action(uuid,uuid,text) to authenticated;
+do $$ begin raise notice '2/4 Team recruitment installed';end $$;
+create table if not exists nexus_private.nx_phrase_rules(
+ server_id uuid primary key references public.nx_servers(id) on delete cascade,
+ enabled boolean not null default false, phrases text[] not null default '{}', check(cardinality(phrases)<=30)
+);
+alter table nexus_private.nx_phrase_rules enable row level security;
+revoke all on nexus_private.nx_phrase_rules from public,anon,authenticated;
+create or replace function public.nx_phrase_rules_get(p_server uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare result jsonb;
+begin
+ perform nexus_private.nx_lfg_access(p_server);perform nexus_private.nx_require_role_owner(p_server);
+ select jsonb_build_object('enabled',enabled,'phrases',phrases) into result from nexus_private.nx_phrase_rules where server_id=p_server;
+ return coalesce(result,'{"enabled":false,"phrases":[]}'::jsonb);
+end $$;
+create or replace function public.nx_phrase_rules_set(p_server uuid,p_enabled boolean,p_phrases text[]) returns void language plpgsql security definer set search_path='' as $$
+begin
+ perform nexus_private.nx_lfg_access(p_server);perform nexus_private.nx_require_role_owner(p_server);
+ if p_enabled is null or p_phrases is null or cardinality(p_phrases)>30 or exists(select 1 from unnest(p_phrases) x where x is null or char_length(trim(x)) not between 2 and 80) then raise exception 'Use up to 30 phrases, 2–80 characters each';end if;
+ insert into nexus_private.nx_phrase_rules(server_id,enabled,phrases) values(p_server,p_enabled,array(select distinct lower(trim(x)) from unnest(p_phrases) x)) on conflict(server_id) do update set enabled=excluded.enabled,phrases=excluded.phrases;
+ insert into nexus_private.nx_audit(actor,action,target) values(auth.uid(),'phrase filter updated: '||p_server::text,p_server);
+end $$;
+create or replace function nexus_private.nx_phrase_filter() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_op='UPDATE' then if new.body is not distinct from old.body then return new;end if;end if;
+ if exists(select 1 from public.nx_channels c join nexus_private.nx_phrase_rules r on r.server_id=c.server_id cross join lateral unnest(r.phrases) as t(phrase) where c.id=new.channel_id and r.enabled and strpos(lower(coalesce(new.body,'')),t.phrase)>0) then raise exception 'Message blocked by this server’s phrase filter' using errcode='P0001';end if;
+ return new;
+end $$;
+drop trigger if exists nx_phrase_filter_trigger on public.nx_messages;
+create trigger nx_phrase_filter_trigger before insert or update of body on public.nx_messages for each row execute function nexus_private.nx_phrase_filter();
+revoke all on function public.nx_phrase_rules_get(uuid),public.nx_phrase_rules_set(uuid,boolean,text[]),nexus_private.nx_phrase_filter() from public,anon,authenticated;
+grant execute on function public.nx_phrase_rules_get(uuid),public.nx_phrase_rules_set(uuid,boolean,text[]) to authenticated;
+do $$ begin raise notice '3/4 Phrase filter installed (off by default)';end $$;
+commit;
+select '4/4 Nexus V12 candidate database installed' as result;
+-- END NEXUS V12 CANDIDATE

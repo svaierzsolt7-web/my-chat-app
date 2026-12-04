@@ -1,0 +1,28 @@
+NEXUS V12 COMBINED DEVELOPMENT CANDIDATE
+For the existing Nexus V11.1 project only. NOT a finished public beta.
+
+This bundle uses GitHub Pages and Supabase, with no new paid service.
+No database reset is intended. Back up your database using the available export/backup tools before installing. Keep the existing V11.1 files or GitHub commit for rollback. The new migration is transactional, but rolling back website files does not undo database changes.
+
+1. Extract the ZIP. Only upload the files inside WEBSITE to GitHub, not the SETUP folder or outer ZIP. Do not delete existing repository files.
+2. Before uploading, run SETUP/Nexus-V12-candidate-database.txt in the Supabase SQL Editor. This requires existing V11.1 SQL. Check the final line says -- END NEXUS V12 CANDIDATE. Confirm result 4/4. If it fails, stop; do not upload the website files.
+   https://supabase.com/dashboard/project/ihtitouawwcobnsmhcso/sql/new
+3. Upload all files INSIDE WEBSITE together to the root of main:
+   https://github.com/svaierzsolt7-web/my-chat-app/upload/main
+   Existing files replace the old versions; no folders need to be created in GitHub.
+4. Password recovery only: Authentication > URL Configuration.
+   Add redirect URL https://svaierzsolt7-web.github.io/my-chat-app/recover.html
+   Keep Site URL https://svaierzsolt7-web.github.io/my-chat-app/
+   Keep existing verify.html allowlist.
+   Authentication > Email Templates > Reset Password: set subject "Reset your Nexus password" and replace only the Reset Password body with SETUP/Nexus-password-recovery-template.txt. Leave Confirm signup unchanged.
+   No new secrets or Edge Functions are required. Existing importer and push/TURN configurations are unchanged.
+5. Open https://svaierzsolt7-web.github.io/my-chat-app/ and check version V12.0. The updater should reload when safe. This is a candidate, not the public-beta release.
+6. New tools: Settings > Account > Account security; Forgot password on the login page; Find teammates in the server channel sidebar; Server settings > Safety > Automatic moderation.
+
+LIVE TEST CHECKLIST (before relying on this candidate)
+- Use disposable accounts and a private test server. Do not test a password reset on the only founder/admin account first.
+- Create a team; another member joins/leaves; verify team capacity with simultaneous joins; a nonmember cannot list or alter the team's records; expired/closed teams reject joins.
+- Turn phrase filtering on with an innocuous test phrase. Try sending/editing matching messages, mixed-case variants and unrelated text; test staff too. Disable the filter and verify ordinary sending works. Existing messages must remain unchanged. Verify only owners can edit rules.
+- Request recovery email on a test account; confirm link opens recover.html, then change password; test expired link and wrong password confirmation. Verify other-session revocation only affects other refresh tokens (existing access tokens may remain valid until expiry).
+- Regression: verify login persistence, profile cosmetic visibility, private channels, groups, mentions, media, calls, import, and existing automatic update behavior. Run direct database permission tests before storing sensitive data or inviting the public.
+- No new functionality for MFA, data exports/deletion, native screen sharing, captions, official game APIs or full bot platform. Gaming recruitment is self-reported only. New database and real account operations are unverified.

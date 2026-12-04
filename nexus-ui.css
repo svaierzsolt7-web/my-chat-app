@@ -473,3 +473,13 @@ html[data-reduce-motion=true] *,html[data-reduce-motion=true] *::before,html[dat
 @media(max-width:720px){.nx-cosmetics-editor{grid-template-columns:minmax(0,1fr);gap:16px;}.nx-cosmetics-preview{position:static;order:-1;}.nx-cosmetics-preview .profile-banner{height:85px;}}
 @media(prefers-reduced-motion:reduce){.nx-cosmetic-profile::after{animation:none!important;}}
 html[data-reduce-motion=true] .nx-cosmetic-profile::after{animation:none!important;}
+/* Account and team tools share the existing settings surfaces. */
+.nx-release-tools{display:flex;flex-direction:column;gap:12px;min-width:0}
+.nx-release-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.nx-release-head>div:first-child{flex:1;font-weight:650}
+.nx-lfg-list{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.nx-lfg-card{display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid var(--line,#404252);background:var(--panel,#222431);border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.nx-lfg-card h3,.nx-lfg-card p{margin:0;white-space:pre-wrap}
+.nx-lfg-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.nx-lfg-game{font-weight:650;color:var(--text,#ddd);font-size:.9rem}
+.nx-recovery-link{margin-top:8px;width:100%;text-align:center}

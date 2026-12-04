@@ -143,3 +143,11 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - PASS: Node syntax checks. Actual HTML/CSS/JS loaded into Chromium with simulated Supabase RPCs at 1440×900, 768×1024, 390×844 and 360×740. Profile appearance navigation, choice selection, PNG-to-JPEG banner upload, two-frame GIF upload, invalid GIF handling, failed save retains draft, successful save/reopen, reduced motion fallback, reset/save and no horizontal overflow in the editor. No page errors in focused tests.
 - NOT TESTED: live PostgreSQL execution, real account permissions/blocked contacts, database persistence, media delivery, actual Discord import, GitHub deployment or complete application regression.
 - Install V11.1 SQL first; upload the eight website files at the existing repository root. No Edge Function changes. If the UI fails, revert the website commit; the additive database table can remain. Test with two separate authorized accounts and a blocked account before public beta.
+
+## V12 candidate — focused tests
+
+- PASS: Node.js syntax validation for JavaScript modules (including separate recovery page script).
+- PASS: Chromium at 1440×900, 768×1024, 390×844, 360×740 using simulated database/auth responses: team creation, filtering, join and leave, moderation settings save, short-password rejection, password update action, revoke-other-sessions action, responsive team layout.
+- PASS: Isolated Chromium recovery logic with mocked location/history/fetch: valid token, expired token, missing token, password mismatch, failed update, fragment access token, explicit confirmation and URL cleanup. Real page navigation in this environment was blocked by browser policy; real recovery email links and deployed behavior were not tested.
+- PASS: Earlier profile customization regression at all four sizes using simulated data (upload, preview, save, reset, validation and reduced motion).
+- NOT TESTED: PostgreSQL migration execution, RLS/RPC authorization, actual phrase trigger behavior, concurrent team joins, membership revocation, real password/reset email delivery, real session revocation, calls, import, broad live performance and full security regression. The migration is source-reviewed only, not PostgreSQL-validated.
