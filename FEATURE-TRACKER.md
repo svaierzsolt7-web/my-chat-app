@@ -163,3 +163,10 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - Implemented source: expiring limited-use invite links, staff revoke, legacy invite compatibility; server events and RSVP; member/staff support ticket conversations; limited personal account snapshot; release history entry.
 - UI workflows tested in isolated Chromium with simulated RPCs at 360, 390, 768 and 1440px. SQL and live authorization remain untested.
 - Pending: full MFA/passkeys enforcement, complete export/deletion, ownership transfer, event/ticket notifications and archival, general bots/XP, gaming APIs, captions, native applications, public beta audit.
+
+## V12.2 — Community management
+- Added two-party ownership offers (24 hours), owner cancellation, recipient decline/accept, audit entries, and atomic membership/owner_id changes. Former owner becomes member; individually assigned custom roles remain.
+- Added owner-configurable welcome message, automatically offered on explicit public/invitation join when safe, and accessible from server navigation.
+- Added owner-enabled, member-opt-in XP (10 per eligible message of at least 10 characters, 60-second cooldown), levels and top 50 leaderboard. Opt-out removes score; membership removal deletes XP. No private/restricted channels, DMs, edits, historical messages or background scheduled messages (without sender auth). Not robust anti-cheat.
+- Expanded limited account snapshot with own ticket messages, event RSVPs and XP; still not a full account export.
+- MFA enforcement, passkeys, irreversible account deletion, automated bot messages, advanced anti-abuse, native apps and production audit remain pending. No third-party bot or SMTP changes.

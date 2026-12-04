@@ -1,28 +1,8 @@
-NEXUS V12.1 — COMMUNITY TOOLS / DEVELOPMENT RELEASE
-Requires V12 candidate SQL and the V12.0.5 website. No new paid service.
-
-1. Back up the database using the available dashboard tools. Keep the current GitHub commit for website rollback. The SQL migration is transactional; it does not reset data. Website rollback does not undo the migration.
-2. Run Nexus-V12.1-database.txt in Supabase SQL Editor. Check the last line is -- END NEXUS V12.1 before Run. Expected result: 4/4 Nexus V12.1 community tools installed. Stop if any error occurs.
-   https://supabase.com/dashboard/project/ihtitouawwcobnsmhcso/sql/new
-3. Upload only the files INSIDE WEBSITE (not the folder or SETUP) to the root of the main branch. All are replacement files or the new community-tools.js. Do not delete any other existing website files.
-   https://github.com/svaierzsolt7-web/my-chat-app/upload/main
-4. Check Nexus shows V12.1, then open the release notes. No SMTP settings, email templates or Edge Functions need changes.
-
-NEW TOOLS
-- Server settings / Invitations / Expiring invitations: one hour to seven days, 1–100 uses, revoke links. Old permanent invite codes still work; rotate them separately to invalidate old codes. New links open a join confirmation after sign-in; no automatic membership without clicking Join. A member who already joined does not consume another use.
-- Server navigation / Community events: staff creates and cancels; members RSVP or withdraw. Dates use local timezone; no reminder or push system yet.
-- Server navigation / Support tickets: ticket author and current server owner/admin can read, reply and close. Nonmembers have no access. Timed-out members may contact staff through tickets; limits apply. Tickets are stored on the server, not end-to-end encrypted. Manual refresh; no new notification system.
-- User settings / Account / Account data download: limited JSON snapshot of own basic profile, memberships, and up to 200 recent accessible messages authored by the user in each of server and DM history. Excludes other authors, attachments, groups, reports, tickets, credentials and other records; not a complete personal data export.
-- Release history: 47 entries; new version appears automatically when safe.
-
-LIVE VALIDATION — not yet performed
-Use disposable test accounts and a private server, not your only CEO account. Check:
-- Staff creates a one-use invitation; two accounts attempt to use it simultaneously; only one new member gets in. Try revoked/expired codes, a banned user, a suspended server, and a nonstaff attempt to create a link. Check old permanent codes still work. Verify a new link after login and refresh. Link holder can join; sharing outside intended people is not advised.
-- Create/cancel an event and RSVP from different accounts; verify a nonmember cannot read or modify and an ordinary member cannot create/cancel.
-- Open a ticket and reply as staff; another member must not be able to read it or list it. Verify a removed member cannot fetch a ticket, and closed tickets reject replies. Confirm ticket limits. Tickets intentionally allow timed-out members to request help. Ticket messages are separate from the main chat phrase filter; staff must moderate tickets themselves.
-- Export the account snapshot and verify it contains only authored accessible messages and the correct account. Keep the downloaded file private.
-- Confirm existing messaging, calls, cosmetics, server permissions, password recovery and automatic updates still work in real sessions.
-- The existing free tier has finite storage. Per-server caps: 500 retained invites, 500 retained events, 500 retained tickets; 200 open tickets, 3 open tickets per member per server, 200 messages per ticket. Old records are retained. Administrative archival/purge and cross-server quotas still needed before scale.
-
-LIMITATIONS
-Browser tests use isolated DOM and simulated database results; no live PostgreSQL execution or actual multi-account authorization was performed. This is not a public beta. MFA/passkeys and enforcement, full data export/deletion, ownership transfer, general bot platform, XP/leaderboards, official gaming integrations, captions and native screen sharing remain outstanding. No paid external API, backend runtime or account credentials added.
+NEXUS V12.2 COMMUNITY MANAGEMENT — INSTALLATION
+1. Confirm your V12.1 database migration succeeded. Back up important data/settings before any migration.
+2. Open https://supabase.com/dashboard/project/ihtitouawwcobnsmhcso/sql/new
+3. Copy and run the ENTIRE Nexus-V12.2-database.txt file in one SQL Editor query. Expected result: Nexus V12.2 community management installed. It is transactional; do not proceed if it errors.
+4. Extract the ZIP and upload only the files in WEBSITE (not the folders or SETUP). The package includes V12.1 replacement files so a V12.1 website upload isn't required separately. Assumes V12.0.5 or newer already installed. Upload to https://github.com/svaierzsolt7-web/my-chat-app/upload/main and commit. No need to delete existing files.
+5. After GitHub Pages deployment succeeds, open https://svaierzsolt7-web.github.io/my-chat-app/ and check the What's new screen says 12.2.
+6. Server settings > Access & roles > Community automation: enable welcome/XP as desired; both off by default. Server sidebar > Welcome / Leaderboard / Server ownership. Recipient must manually open Server ownership to accept an offer. No automated DM/email notification yet. Use a disposable test server and two test accounts: offer, decline/cancel, accept, verify new owner and previous member permissions. Check XP opt-in, one award per minute, private channel exclusion, opt-out. Account settings > Account data download for own limited snapshot.
+7. If SQL fails, copy the error only. Do not expose service keys or passwords. No SMTP changes.

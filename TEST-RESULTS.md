@@ -171,3 +171,9 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - Isolated Chromium test (actual new community module and app dialog/field/action helpers; mocked RPC, auth, clipboard/download context and URL) passed at 360x740, 390x844, 768x1024 and 1440x900: invitation parsing, foreign URL rejection, create/revoke/join, event create/RSVP/withdraw/cancel, member UI restriction, ticket creation/reply/closure, own-account snapshot generation.
 - Existing release-history focused tests repeated at all four sizes: 47 entries, search, safe deferral, once-per-version, settings overlay and future version fallback.
 - SQL reviewed structurally; no PostgreSQL engine or live Supabase access available. Database execution, cross-account permission and concurrency tests, actual clipboard/download and full app regression require live verification.
+
+## V12.2 focused tests
+- JavaScript syntax checks using Node: pass for every website JS file.
+- Chromium focused UI tests (mocked RPC/auth/database, actual modal/helpers and CSS): pass at 360x740, 390x844, 768x1024 and 1440x900. Tested required ownership acknowledgement, offer creation/cancellation/acceptance, settings save, automatic welcome suppression during draft, leaderboard opt-in, refresh and opt-out, expanded snapshot JSON.
+- SQL reviewed against V5, V10.3, V10.5, V10.9, V10.9.8, V12 and V12.1 source migrations; no PostgreSQL service available in this environment. Not executed on live Supabase. RLS/authorization, concurrent acceptance, former owner privileges, private-channel exclusion, award cooldown, opt-out race and previous feature regression require real multi-account tests. Existing platform and server creation code was not rewritten; ownership-count concurrency across different creation/transfer paths is not fully guaranteed.
+- SMTP and password recovery code unchanged. No claim of beta readiness.

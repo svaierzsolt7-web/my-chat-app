@@ -1,0 +1,116 @@
+-- Nexus 12.2: ownership offers, welcome page, opt-in XP and expanded snapshot.
+-- Run as one transaction. No account deletion or SMTP changes.
+begin;
+do $$ begin
+ if to_regprocedure('public.nx_ticket_read(uuid,uuid)') is null then raise exception 'Missing V12.1: nx_ticket_read(uuid,uuid)'; end if;
+ if to_regprocedure('nexus_private.nx_require_role_owner(uuid)') is null then raise exception 'Missing earlier migration: nx_require_role_owner(uuid)'; end if;
+ if to_regprocedure('nexus_private.nx_lfg_access(uuid)') is null then raise exception 'Missing V12: nx_lfg_access(uuid)'; end if;
+ if to_regprocedure('nexus_private.nx_timed_out(uuid,uuid)') is null then raise exception 'Missing moderation migration: nx_timed_out(uuid,uuid)'; end if;
+end $$;
+create table if not exists nexus_private.nx_owner_offers(
+ server_id uuid primary key references public.nx_servers(id) on delete cascade,
+ sender uuid not null, recipient uuid not null, offer_id uuid not null default gen_random_uuid(),expires_at timestamptz not null, check(sender<>recipient),
+ foreign key(server_id,sender) references public.nx_members(server_id,user_id) on delete cascade,
+ foreign key(server_id,recipient) references public.nx_members(server_id,user_id) on delete cascade
+);
+alter table nexus_private.nx_owner_offers enable row level security;
+revoke all on nexus_private.nx_owner_offers from public,anon,authenticated;
+create or replace function public.nx_owner_offer_get(p_server uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare r text; begin
+ r:=nexus_private.nx_lfg_access(p_server);
+ return (select jsonb_build_object('offer_id',o.offer_id,'sender',o.sender,'recipient',o.recipient,'sender_name',s.username,'recipient_name',t.username,'expires_at',o.expires_at) from nexus_private.nx_owner_offers o join public.profiles s on s.id=o.sender join public.profiles t on t.id=o.recipient join public.nx_servers v on v.id=o.server_id where o.server_id=p_server and o.expires_at>now() and v.owner_id=o.sender and (o.sender=auth.uid() or o.recipient=auth.uid()));
+end $$;
+create or replace function public.nx_owner_offer_create(p_server uuid,p_recipient uuid) returns uuid language plpgsql security definer set search_path='' as $$
+declare v_offer uuid; u uuid:=auth.uid();begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));
+ perform nexus_private.nx_require_active();perform nexus_private.nx_require_role_owner(p_server);
+ if p_recipient is null or p_recipient=u or not nexus_private.nx_is_active(p_recipient) or not exists(select 1 from public.nx_members where server_id=p_server and user_id=p_recipient and role in ('member','admin')) or nexus_private.nx_timed_out(p_server,p_recipient) then raise exception 'Recipient must be an active, unrestricted server member';end if;
+ insert into nexus_private.nx_owner_offers(server_id,sender,recipient,expires_at) values(p_server,u,p_recipient,now()+interval '24 hours') on conflict(server_id) do update set sender=excluded.sender,recipient=excluded.recipient,expires_at=excluded.expires_at,offer_id=gen_random_uuid() returning offer_id into v_offer;
+ insert into nexus_private.nx_audit(actor,action,target) values(u,'server '||p_server::text||' ownership offer created',p_recipient);return v_offer;
+end $$;
+create or replace function public.nx_owner_offer_action(p_server uuid,p_offer uuid,p_action text) returns void language plpgsql security definer set search_path='' as $$
+declare o nexus_private.nx_owner_offers%rowtype;u uuid:=auth.uid();r text;v_owner uuid; begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));r:=nexus_private.nx_lfg_access(p_server);
+ select * into o from nexus_private.nx_owner_offers where server_id=p_server and offer_id=p_offer for update;
+ if not found or o.expires_at<=now() or u not in (o.sender,o.recipient) then raise exception 'Ownership offer unavailable' using errcode='42501';end if;
+ select owner_id into v_owner from public.nx_servers where id=p_server and not suspended for update;
+ if v_owner is distinct from o.sender or not exists(select 1 from public.nx_members where server_id=p_server and user_id=o.sender and role='owner') then raise exception 'Ownership has changed';end if;
+ if p_action='cancel' and u=o.sender and r='owner' or p_action='decline' and u=o.recipient then
+  delete from nexus_private.nx_owner_offers where server_id=p_server;
+  insert into nexus_private.nx_audit(actor,action,target) values(u,'server '||p_server::text||' ownership offer '||p_action,o.recipient);return;
+ end if;
+ if p_action is distinct from 'accept' or u<>o.recipient or r not in ('member','admin') or not nexus_private.nx_is_active(o.sender) or nexus_private.nx_timed_out(p_server,u) then raise exception 'Not permitted' using errcode='42501';end if;
+ perform pg_advisory_xact_lock(hashtextextended('nx-owner-count:'||u::text,0));
+ if (select count(*) from public.nx_servers where owner_id=u)>=10 then raise exception 'Recipient already owns 10 servers';end if;
+ -- Update both sources of ownership together. Former owner becomes an ordinary member.
+ update public.nx_members set role='member' where server_id=p_server and user_id=o.sender;
+ update public.nx_members set role='owner' where server_id=p_server and user_id=u;
+ update public.nx_servers set owner_id=u where id=p_server;
+ delete from nexus_private.nx_owner_offers where server_id=p_server;
+ insert into nexus_private.nx_audit(actor,action,target) values(u,'server '||p_server::text||' ownership transferred from '||o.sender::text,u);
+end $$;
+revoke all on function public.nx_owner_offer_get(uuid),public.nx_owner_offer_create(uuid,uuid),public.nx_owner_offer_action(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.nx_owner_offer_get(uuid),public.nx_owner_offer_create(uuid,uuid),public.nx_owner_offer_action(uuid,uuid,text) to authenticated;
+-- Welcome settings and XP are independent of third-party bots and disabled initially.
+create table if not exists nexus_private.nx_community_settings(
+ server_id uuid primary key references public.nx_servers(id) on delete cascade,
+ welcome_enabled boolean not null default false,welcome_text text not null default '' check(char_length(welcome_text)<=1000),xp_enabled boolean not null default false
+);
+create table if not exists nexus_private.nx_member_xp(
+ server_id uuid not null,user_id uuid not null,xp bigint not null default 0 check(xp>=0),last_award timestamptz,
+ primary key(server_id,user_id),foreign key(server_id,user_id) references public.nx_members(server_id,user_id) on delete cascade
+);
+create index if not exists nx_member_xp_rank_idx on nexus_private.nx_member_xp(server_id,xp desc,user_id);
+alter table nexus_private.nx_community_settings enable row level security;alter table nexus_private.nx_member_xp enable row level security;
+revoke all on nexus_private.nx_community_settings,nexus_private.nx_member_xp from public,anon,authenticated;
+create or replace function public.nx_community_settings_get(p_server uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare s nexus_private.nx_community_settings%rowtype;begin
+ perform nexus_private.nx_lfg_access(p_server);
+ select * into s from nexus_private.nx_community_settings where server_id=p_server;
+ return jsonb_build_object('welcome_enabled',coalesce(s.welcome_enabled,false),'welcome_text',case when s.welcome_enabled or nexus_private.nx_role(p_server)='owner' then coalesce(s.welcome_text,'') else '' end,'xp_enabled',coalesce(s.xp_enabled,false));
+end $$;
+create or replace function public.nx_community_settings_save(p_server uuid,p_welcome boolean,p_text text,p_xp boolean) returns void language plpgsql security definer set search_path='' as $$
+begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));perform nexus_private.nx_require_active();perform nexus_private.nx_require_role_owner(p_server);
+ if p_welcome is null or p_xp is null or p_text is null or char_length(p_text)>1000 or (p_welcome and char_length(trim(p_text))<1) then raise exception 'Invalid welcome settings';end if;
+ insert into nexus_private.nx_community_settings values(p_server,p_welcome,trim(p_text),p_xp) on conflict(server_id) do update set welcome_enabled=excluded.welcome_enabled,welcome_text=excluded.welcome_text,xp_enabled=excluded.xp_enabled;
+ insert into nexus_private.nx_audit(actor,action,target) values(auth.uid(),'server '||p_server::text||' community settings changed',p_server);
+end $$;
+create or replace function public.nx_xp_opt(p_server uuid,p_enabled boolean) returns void language plpgsql security definer set search_path='' as $$
+begin
+ perform pg_advisory_xact_lock(hashtextextended('nx-member:'||p_server::text,0));perform nexus_private.nx_lfg_access(p_server);
+ if p_enabled is false then delete from nexus_private.nx_member_xp where server_id=p_server and user_id=auth.uid();
+ elsif p_enabled is true and exists(select 1 from nexus_private.nx_community_settings where server_id=p_server and xp_enabled) then insert into nexus_private.nx_member_xp(server_id,user_id) values(p_server,auth.uid()) on conflict do nothing;
+ else raise exception 'XP is not enabled in this server';end if;
+end $$;
+create or replace function public.nx_xp_board(p_server uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare enabled boolean;mine bigint;begin
+ perform nexus_private.nx_lfg_access(p_server);
+ select coalesce((select xp_enabled from nexus_private.nx_community_settings where server_id=p_server),false) into enabled;
+ select xp into mine from nexus_private.nx_member_xp where server_id=p_server and user_id=auth.uid();
+ return jsonb_build_object('enabled',enabled,'mine',mine,'leaders',case when enabled then coalesce((select jsonb_agg(to_jsonb(t) order by t.xp desc,t.id) from (select p.id,p.username,x.xp from nexus_private.nx_member_xp x join public.profiles p on p.id=x.user_id where x.server_id=p_server and x.xp>0 and nexus_private.nx_is_active(x.user_id) order by x.xp desc,p.id limit 50)t),'[]'::jsonb) else '[]'::jsonb end);
+end $$;
+-- Only normal, unrestricted text channels. No private-channel, DM, historical or scheduled-message tracking.
+create or replace function nexus_private.nx_award_xp() returns trigger language plpgsql security definer set search_path='' as $$
+declare s uuid;begin
+ if auth.uid() is distinct from new.user_id or not nexus_private.nx_is_active(new.user_id) or char_length(trim(coalesce(new.body,'')))<10 then return new;end if;
+ select c.server_id into s from public.nx_channels c join public.nx_servers v on v.id=c.server_id join nexus_private.nx_community_settings cs on cs.server_id=v.id where c.id=new.channel_id and c.kind='text' and not c.nx_private and not c.nx_read_only and not c.archived and not v.suspended and cs.xp_enabled;
+ if s is null or nexus_private.nx_timed_out(s,new.user_id) then return new;end if;
+ update nexus_private.nx_member_xp set xp=xp+10,last_award=now() where server_id=s and user_id=new.user_id and (last_award is null or last_award<=now()-interval '60 seconds');return new;
+end $$;
+revoke all on function nexus_private.nx_award_xp() from public,anon,authenticated;
+drop trigger if exists nx_xp_award on public.nx_messages;
+create trigger nx_xp_award after insert on public.nx_messages for each row execute function nexus_private.nx_award_xp();
+revoke all on function public.nx_community_settings_get(uuid),public.nx_community_settings_save(uuid,boolean,text,boolean),public.nx_xp_opt(uuid,boolean),public.nx_xp_board(uuid) from public,anon,authenticated;
+grant execute on function public.nx_community_settings_get(uuid),public.nx_community_settings_save(uuid,boolean,text,boolean),public.nx_xp_opt(uuid,boolean),public.nx_xp_board(uuid) to authenticated;
+-- Own community activity only; no other user's messages or private ticket contents.
+create or replace function public.nx_my_community_snapshot() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=auth.uid();begin
+ perform nexus_private.nx_require_active();
+ return jsonb_build_object('xp',coalesce((select jsonb_agg(to_jsonb(t)) from (select server_id,xp,last_award from nexus_private.nx_member_xp where user_id=u order by server_id limit 200)t),'[]'::jsonb),'eventRSVPs',coalesce((select jsonb_agg(to_jsonb(t)) from (select a.event_id,e.server_id,e.title,e.starts_at,e.cancelled from nexus_private.nx_event_rsvps a join nexus_private.nx_events e on e.id=a.event_id join public.nx_members m on m.server_id=e.server_id and m.user_id=u where a.user_id=u order by e.starts_at desc limit 200)t),'[]'::jsonb),'ownTicketMessages',coalesce((select jsonb_agg(to_jsonb(t)) from (select x.id,x.ticket_id,x.body,x.created_at from nexus_private.nx_ticket_messages x join nexus_private.nx_tickets t on t.id=x.ticket_id join public.nx_members m on m.server_id=t.server_id and m.user_id=u where x.author=u order by x.created_at desc limit 200)t),'[]'::jsonb));
+end $$;
+revoke all on function public.nx_my_community_snapshot() from public,anon,authenticated;
+grant execute on function public.nx_my_community_snapshot() to authenticated;
+commit;
+select 'Nexus V12.2 community management installed' as result;
+-- END NEXUS V12.2

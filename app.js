@@ -1287,6 +1287,7 @@ function drawSidebar() {
         b.append(nxIconButton(btn('Audit log',()=>guarded(()=>nxOpenServerAudit(id)),'nav'),'report','Audit log'),nxIconButton(btn('Active timeouts',()=>guarded(()=>nxOpenTimeoutList(id)),'nav'),'clock','Active timeouts'));
     }
     if (role()) { const id=server; b.append(nxIconButton(btn('Find teammates',()=>guarded(()=>nxOpenLfg(id)),'nav'),'people','Find teammates'),nxIconButton(btn('Community events',()=>guarded(()=>nxOpenEvents(id)),'nav'),'clock','Community events'),nxIconButton(btn('Support tickets',()=>guarded(()=>nxOpenTickets(id)),'nav'),'chat','Support tickets')); }
+    if (role()) { const id=server; b.append(nxIconButton(btn('Welcome',()=>guarded(()=>nxOpenWelcome(id)),'nav'),'people','Welcome'),nxIconButton(btn('Leaderboard',()=>guarded(()=>nxOpenLeaderboard(id)),'nav'),'people','Leaderboard'),nxIconButton(btn('Server ownership',()=>guarded(()=>nxOpenOwnership(id)),'nav'),'gear','Server ownership')); }
     if(nxCurrentTimeout()) b.append(el('p','nx-timeout-note','Timed out until '+new Date(nxCurrentTimeout().until_at).toLocaleString()));
     const groups = new Map();
     for (const c of channels) {
@@ -1346,6 +1347,7 @@ function tile(s, join = false) {
         }
         if ($('dialog').open) $('dialog').close();
         await openServer(s.id);
+        if(!joined) await nxOpenWelcome(s.id,{automatic:true}).catch(()=>{});
     }), 'primary'));
     return d;
 }
@@ -3018,8 +3020,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 120100;
-const NX_VERSION = "12.1";
+const NX_BUILD = 120200;
+const NX_VERSION = "12.2";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
