@@ -163,7 +163,7 @@ function nxUiInstall() {
     const oldModal = modal;
     modal = function(title) {
         if(!dialog.open){nxUiReturn=null;nxUiSettingsState=null;}
-        dialog.classList.remove('nx-settings-dialog','nx-full-settings','nx-settings-detail','nx-profile-dialog','nx-admin-dialog');
+        dialog.classList.remove('nx-settings-dialog','nx-full-settings','nx-settings-detail','nx-profile-dialog','nx-admin-dialog','nx-notification-dialog');
         detailNav.hidden=true;detailNav.replaceChildren();
         const d = oldModal(title);
         d.classList.remove('profile-editor');
@@ -208,4 +208,47 @@ function nxUiInstall() {
     const more=nxIconButton(btn('Conversation tools',nxUiMobileTools,'nx-tool'),'more','Conversation tools',true);
     more.id='nxMobileTools';$('sidebarBtn').before(more);
     sync();
+    const oldCounts=paintChatCounts;
+    paintChatCounts=function(){oldCounts();nxPaintFolderCounts();};
+    const oldRail=drawRail;
+    drawRail=function(){oldRail();nxOrganizeRail();};
+    const organize=nxIconButton(btn('Organize servers',nxOrganizeServers,'ghost'),'folder','Organize servers',true);
+    organize.id='nxOrganizeServers';$('createBtn').after(organize);
+}
+
+// Per-account, per-device server organization. Never changes server membership or access.
+let nxDiscoverFilter='all',nxDiscoverSort='default',nxInboxUnreadOnly=false;
+function nxOrganization(){
+    const empty={order:[],folders:[],assign:{},closed:[]};if(!user)return empty;
+    try{const x=JSON.parse(localStorage.getItem('nx-server-organization:'+user.id)||'null');if(!x)return empty;
+        return {order:Array.isArray(x.order)?x.order.filter(i=>typeof i==='string'):[],folders:Array.isArray(x.folders)?x.folders.filter(f=>f&&typeof f.id==='string'&&typeof f.name==='string').slice(0,20):[],assign:x.assign&&typeof x.assign==='object'?x.assign:{},closed:Array.isArray(x.closed)?x.closed:[]};
+    }catch{return empty;}
+}
+function nxSaveOrganization(o){if(!user)return;try{localStorage.setItem('nx-server-organization:'+user.id,JSON.stringify(o));}catch{throw Error('Device storage is unavailable.');}}
+function nxOrganizeRail(){
+    if(!user)return;const uid=user.id,rail=$('servers'),nodes=[...rail.children].filter(b=>b.dataset.nxServerId),o=nxOrganization();
+    const rank=id=>{const n=o.order.indexOf(id);return n<0?Number.MAX_SAFE_INTEGER:n;};nodes.sort((a,b)=>rank(a.dataset.nxServerId)-rank(b.dataset.nxServerId));
+    const grouped=new Map();for(const n of nodes){const f=o.folders.find(f=>f.id===o.assign[n.dataset.nxServerId]);if(!f){rail.append(n);continue;}let g=grouped.get(f.id);if(!g){g=el('details','nx-server-folder');const title=el('summary');title.title=f.name;title.setAttribute('aria-label',f.name+' server folder');title.append(nxUiIcon('folder'),el('span','nx-folder-name',f.name));const list=el('div','nx-folder-servers');g.append(title,list);g.open=!o.closed.includes(f.id)||nodes.some(n=>o.assign[n.dataset.nxServerId]===f.id&&n.classList.contains('active'));g.addEventListener('toggle',()=>{if(user?.id!==uid||!g.isConnected)return;try{const current=nxOrganization();current.closed=current.closed.filter(id=>id!==f.id);if(!g.open)current.closed.push(f.id);nxSaveOrganization(current);}catch{}});grouped.set(f.id,g);rail.append(g);}g.lastElementChild.append(n);}
+    nxPaintFolderCounts();
+}
+function nxPaintFolderCounts(){
+    for(const g of $('servers').querySelectorAll('.nx-server-folder')){const total=[...g.querySelectorAll('[data-nx-server-id]')].reduce((n,b)=>n+(chatUnread.get('server:'+b.dataset.nxServerId)||0),0);const summary=g.firstElementChild;let badge=summary.querySelector('.nx-folder-unread');if(!total){badge?.remove();continue;}if(!badge){badge=el('small','nx-folder-unread');summary.append(badge);}badge.textContent=unreadLabel(total);badge.title=total+' unread messages';}
+}
+
+function nxOrganizeServers(){
+    if(!user)return;const uid=user.id,d=modal('Organize servers'),o=nxOrganization();
+    const current=servers.filter(s=>!s.suspended&&s.id!==OFFICIAL_COMMUNITY&&memberships.some(m=>m.server_id===s.id));
+    const ids=new Set(current.map(s=>s.id));o.order=[...new Set([...o.order.filter(id=>ids.has(id)),...current.map(s=>s.id)])];
+    const save=()=>{if(user?.id!==uid)throw Error('Account changed.');nxSaveOrganization(o);drawRail();render();};
+    d.append(el('p','muted','Create folders and reorder your joined servers on this device. Community navigation stays separate.'));
+    const add=el('div','nx-organize-add'),name=el('input');name.placeholder='New folder name';name.maxLength=30;name.setAttribute('aria-label','New folder name');
+    add.append(name,nxIconButton(btn('Create folder',()=>guarded(()=>{const label=name.value.trim();if(!label)throw Error('Enter a folder name.');if(o.folders.length>=20)throw Error('Maximum 20 folders.');o.folders.push({id:typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name:label});name.value='';save();},dialogError),'primary'),'plus','Create folder'));d.append(add);
+    const list=el('div','nx-organize-list');d.append(list);
+    function render(){list.replaceChildren();for(const f of o.folders){const row=el('div','nx-organize-folder');row.append(el('strong','',f.name),nxIconButton(btn('Remove folder '+f.name,()=>guarded(()=>{o.folders=o.folders.filter(x=>x.id!==f.id);for(const id of Object.keys(o.assign))if(o.assign[id]===f.id)delete o.assign[id];o.closed=o.closed.filter(id=>id!==f.id);save();},dialogError),'ghost'),'trash','Remove folder '+f.name,true));list.append(row);}
+    if(!current.length)list.append(el('p','muted','Join a server to organize it.'));
+    for(const [i,id] of o.order.entries()){const s=current.find(s=>s.id===id);if(!s)continue;const row=el('div','nx-organize-row'),select=el('select');select.setAttribute('aria-label','Folder for '+s.name);for(const f of [{id:'',name:'No folder'},...o.folders]){const option=el('option','',f.name);option.value=f.id;select.append(option);}select.value=o.folders.some(f=>f.id===o.assign[id])?o.assign[id]:'';select.onchange=()=>guarded(()=>{if(select.value)o.assign[id]=select.value;else delete o.assign[id];save();},dialogError);
+        const move=delta=>guarded(()=>{const j=i+delta;if(j<0||j>=o.order.length)return;[o.order[i],o.order[j]]=[o.order[j],o.order[i]];save();},dialogError);
+        const up=btn('↑',()=>move(-1),'ghost'),down=btn('↓',()=>move(1),'ghost');up.setAttribute('aria-label','Move '+s.name+' up');down.setAttribute('aria-label','Move '+s.name+' down');up.disabled=i===0;down.disabled=i===o.order.length-1;
+        row.append(el('strong','',s.name),select,up,down);list.append(row);}}
+    render();
 }

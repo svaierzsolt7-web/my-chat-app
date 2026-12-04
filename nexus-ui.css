@@ -361,3 +361,54 @@ html[data-reduce-motion=true] *,html[data-reduce-motion=true] *::before,html[dat
  #dialog.nx-full-settings .nx-settings-link {min-height:66px;}
  .nx-profile-preview .profile-banner {height:76px;}
 }
+
+/* Discovery, inbox, stream layout and local server organization */
+.nx-discover-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,170px) minmax(120px,160px);gap:10px;align-items:center;}
+.nx-discover-controls input,.nx-discover-controls select {width:100%;min-width:0;}
+.nx-discover-count {margin:16px 0 10px;font-size:13px;}
+.nx-discover-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;}
+.nx-discover-empty {grid-column:1/-1;display:grid;justify-items:center;gap:8px;text-align:center;padding:36px 16px;border:1px dashed var(--line);border-radius:12px;}
+.nx-discover-empty>.nx-ui-icon {width:30px;height:30px;color:var(--muted);}
+.nx-discover-empty h3,.nx-discover-empty p {margin:0;}
+#dialog.nx-notification-dialog[open] {width:min(580px,calc(100% - 24px));max-height:85dvh;}
+.nx-notification-bar,.nx-notification-tabs,.nx-notification-heading {display:flex;align-items:center;gap:8px;}
+.nx-notification-bar {justify-content:space-between;flex-wrap:wrap;padding:8px 0;}
+.nx-notification-tabs button[aria-pressed=true],.nx-stream-toolbar button[aria-pressed=true] {color:var(--text);background:color-mix(in srgb,var(--accent) 23%,var(--panel));border-color:var(--accent);}
+.nx-notification-list {max-height:55dvh;gap:8px;}
+.nx-notification-list .nx-inbox-item {padding:14px;gap:8px;}
+.nx-notification-heading strong {flex:1;min-width:0;overflow-wrap:anywhere;}
+.nx-notification-heading>.nx-ui-icon {color:var(--accent);flex:none;}
+.nx-notification-dot {width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;}
+.nx-stream-toolbar {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0 4px;}
+.nx-stream-toolbar strong {margin-inline-end:auto;}
+.nx-stream-toolbar button {font-size:12px;min-height:36px;}
+.nx-call-grid.nx-spotlight-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+.nx-call-grid.nx-spotlight-grid .nx-stream-spotlight {grid-column:1/-1;grid-row:1;aspect-ratio:16/9;}
+.nx-call-grid .nx-video-tile .nx-stream-focus {position:absolute;top:8px;right:48px;z-index:2;}
+.nx-call-grid .nx-video-tile .nx-stream-focus[aria-pressed=true] {background:var(--accent);color:#fff;}
+#servers .nx-server-folder {width:100%;min-width:0;padding:3px 0;border-radius:12px;background:color-mix(in srgb,var(--accent) 9%,transparent);}
+.nx-server-folder summary {position:relative;list-style:none;cursor:pointer;display:grid;justify-items:center;gap:3px;padding:8px 2px;font-size:10px;color:var(--muted);}
+.nx-server-folder summary::-webkit-details-marker {display:none;}
+.nx-server-folder summary .nx-ui-icon {width:19px;height:19px;color:var(--accent);}
+.nx-folder-name {max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nx-folder-servers {display:grid;justify-items:center;gap:6px;}
+.nx-folder-unread {position:absolute;right:2px;top:1px;padding:2px 4px;background:#b7354b;color:white;border-radius:12px;font-size:10px;}
+.nx-organize-list {display:grid;gap:8px;}
+.nx-organize-add {display:flex;gap:8px;align-items:center;}
+.nx-organize-add input {flex:1;min-width:0;}
+.nx-organize-folder,.nx-organize-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:9px;}
+.nx-organize-row {grid-template-columns:minmax(0,1fr) minmax(90px,1fr) auto auto;}
+.nx-organize-row strong,.nx-organize-folder strong {overflow-wrap:anywhere;}
+.nx-organize-row select {min-width:0;width:100%;}
+.nx-organize-row button {min-width:36px;min-height:36px;}
+@media(max-width:560px){
+ .nx-discover-controls {grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+ .nx-discover-controls input {grid-column:1/-1;}
+ #dialog.nx-notification-dialog[open] {inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:88dvh;border-radius:18px 18px 0 0;}
+ .nx-notification-list {max-height:57dvh;}
+ .nx-organize-row {grid-template-columns:minmax(0,1fr) auto auto;}
+ .nx-organize-row strong {grid-column:1/-1;}
+ .nx-organize-add {flex-wrap:wrap;}
+}
+.nx-notification-tabs button[aria-pressed=false],.nx-stream-toolbar button[aria-pressed=false] {background:transparent;}
+#dialog .nx-notification-tabs button[aria-pressed=true],.nx-stream-toolbar button[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 27%,var(--panel));color:var(--text);}

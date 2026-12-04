@@ -46,6 +46,7 @@ function navDecor(b, k, label, full = label) {
 }
 // Shared line icons and compact controls. Keep accessible names on icon-only buttons.
 const NX_UI_PATHS = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
     chat:'<path d="M3 4h18v13H9l-6 4zM7 9h10m-10 4h6"/>', bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
     reply:'<path d="m9 10-5 5 5 5v-4h4c4 0 6 1 8 4-1-7-4-10-12-10z" transform="translate(0 -3)"/>',
     forward:'<path d="m15 5 6 6-6 6v-4h-4c-4 0-6 2-8 5 0-7 4-11 12-11z"/>',
@@ -777,17 +778,24 @@ async function refreshMentionCount(token=epoch) {
     catch(_) {if(token===epoch)paintMentionCount(0);}
 }
 async function openMentionInbox() {
-    const token=epoch,d=modal('Mentions inbox'),list=el('div','nx-inbox-list');
-    d.append(el('p','muted','Mentions from your accessible conversations. Latest 50 notifications.'),list);list.append(el('p','muted','Loading…'));
+    const token=epoch,d=modal('Notifications'),list=el('div','nx-inbox-list nx-notification-list');
+    $('dialog').classList.add('nx-notification-dialog');
+    d.append(el('p','muted','Mentions from your accessible conversations · latest 50.'),list);list.append(el('p','muted','Loading…'));
     try {
         const data=await rpc('nx_mentions_inbox',{p_limit:50});
-        if(token!==epoch||!list.isConnected)return;
+        if(token!==epoch||!list.isConnected||!$('dialog').open)return;
         paintMentionCount(data.unread);list.replaceChildren();
-        if(data.unread)list.append(btn('Mark all as read',()=>guarded(async()=>{await rpc('nx_mentions_read',{p_id:null});await openMentionInbox();},dialogError),'ghost'));
-        if(!data.items?.length)list.append(el('p','muted','No mentions yet.'));
-        for(const item of data.items||[]) {
+        const bar=el('div','nx-notification-bar'),tabs=el('div','nx-notification-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Notification filter');
+        const unread=btn('Unread',()=>render(true),'ghost'),all=btn('All mentions',()=>render(false),'ghost');tabs.append(all,unread);bar.append(tabs);
+        if(data.unread)bar.append(nxIconButton(btn('Mark all as read',()=>guarded(async()=>{await rpc('nx_mentions_read',{p_id:null});if(token===epoch&&list.isConnected&&$('dialog').open)await openMentionInbox();},dialogError),'ghost'),'check','Mark all as read'));
+        list.before(bar);
+        function render(onlyUnread){
+        nxInboxUnreadOnly=onlyUnread;all.setAttribute('aria-pressed',String(!onlyUnread));unread.setAttribute('aria-pressed',String(onlyUnread));list.replaceChildren();
+        const items=(data.items||[]).filter(item=>!onlyUnread||!item.read_at);
+        if(!items.length){const empty=el('div','nx-discover-empty');empty.append(nxUiIcon('check'),el('h3','',onlyUnread?'All caught up':'No mentions yet'),el('p','muted','New mentions will appear here.'));list.append(empty);}
+        for(const item of items) {
             const card=el('div','nx-inbox-item'+(item.read_at?'':' unread'));
-            card.append(el('strong','',item.author+' mentioned you'),el('small','muted',item.location+' · '+new Date(item.created_at).toLocaleString()));
+            const head=el('div','nx-notification-heading');head.append(nxUiIcon('chat'),el('strong','',item.author+' mentioned you'));if(!item.read_at)head.append(el('span','nx-notification-dot'));card.append(head,el('small','muted',item.location+' · '+new Date(item.created_at).toLocaleString()));
             const actions=el('div','nx-inbox-actions');
             actions.append(btn('Open message',()=>guarded(async()=>{
                 if(token!==epoch)return;
@@ -797,9 +805,11 @@ async function openMentionInbox() {
                 await rpc('nx_mentions_read',{p_id:item.id});await refreshMentionCount(token);
                 const target=$('nx-message-'+item.message_id);if(target){target.scrollIntoView({block:'center'});target.classList.add('nx-reply-highlight');setTimeout(()=>target.classList.remove('nx-reply-highlight'),1800);}else notice('This mention is older than the loaded message history.');
             }),'ghost'));
-            if(!item.read_at)actions.append(btn('Mark read',()=>guarded(async()=>{await rpc('nx_mentions_read',{p_id:item.id});await openMentionInbox();},dialogError),'ghost'));
+            if(!item.read_at)actions.append(nxIconButton(btn('Mark read',()=>guarded(async()=>{await rpc('nx_mentions_read',{p_id:item.id});if(token===epoch&&list.isConnected&&$('dialog').open)await openMentionInbox();},dialogError),'ghost'),'check','Mark read',true));
             card.append(actions);list.append(card);
         }
+        }
+        render(nxInboxUnreadOnly);
     } catch(e){if(list.isConnected)dialogError(e);}
 }
 async function openForwardText(row,dm,scope) {
@@ -843,6 +853,7 @@ function stop() {
     clearPendingUpload();
 }
 function clear() {
+    nxDiscoverFilter='all';nxDiscoverSort='default';nxInboxUnreadOnly=false;
     nxResetServerExtras();
     nxResetGroups();
     nxRosterReset();
@@ -1013,6 +1024,7 @@ function drawRail() {
         if (active) b.setAttribute('aria-current', 'page');
         const mark=el('span','server-mark',initials); b.append(mark,el('span', 'nav-label server-label', featured ? 'Official' : s.name)); nxPaintServerArt(s,mark);
         b.classList.add('server-nav');
+        b.dataset.nxServerId=s.id;
         if (featured) b.classList.add('nx-official-nav');
         chatCounter(b,'server:'+s.id);
         return b;
@@ -1348,24 +1360,28 @@ async function drawMain() {
     }
     if (view === 'discover') {
         const hero=el('section','nx-discovery-hero');hero.append(el('small','nx-admin-kicker','NEXUS / DISCOVER'),el('h1','','Find your community'),el('p','muted','Explore public Nexus servers. Private servers require an invitation code.'));m.append(hero);
+        const controls=el('div','nx-discover-controls');
         const search = el('input');
-        search.id = 'discoverSearch';
-        search.placeholder = 'Search public servers';
-        search.value = previousSearch;
-        search.setAttribute('aria-label', 'Search public servers');
-        m.append(search);
-        const g = el('div', 'grid');
-        g.style.marginTop = '15px';
-        m.append(g);
-        const render = () => {
-            g.replaceChildren();
-            for (const s of servers.filter(x => x.is_public && !x.suspended && (x.name + ' ' + x.description).toLowerCase().includes(search.value.toLowerCase())))
-                g.append(tile(s, true));
-            if (!g.children.length)
-                g.append(el('p', 'muted', 'No matching public servers.'));
+        search.id = 'discoverSearch';search.placeholder = 'Search public servers';search.value = previousSearch;search.setAttribute('aria-label', 'Search public servers');
+        const filter=el('select'),sort=el('select');filter.setAttribute('aria-label','Filter communities');sort.setAttribute('aria-label','Sort communities');
+        for(const [value,label] of [['all','All communities'],['joined','Joined'],['new','Not joined']]){const o=el('option','',label);o.value=value;filter.append(o);}
+        for(const [value,label] of [['default','Default order'],['az','Name A–Z'],['za','Name Z–A']]){const o=el('option','',label);o.value=value;sort.append(o);}
+        filter.value=nxDiscoverFilter;sort.value=nxDiscoverSort;
+        controls.append(search,filter,sort);m.append(controls);
+        const count=el('p','muted nx-discover-count');count.setAttribute('role','status');m.append(count);
+        const g=el('div','grid nx-discover-grid');m.append(g);
+        const render=()=>{
+            const q=search.value.trim().toLowerCase();nxDiscoverFilter=filter.value;nxDiscoverSort=sort.value;
+            const joined=id=>memberships.some(x=>x.server_id===id);
+            const rows=servers.filter(x=>x.is_public&&!x.suspended&&[x.name,x.description].some(s=>String(s||'').toLowerCase().includes(q))&&(filter.value==='all'||(filter.value==='joined'?joined(x.id):!joined(x.id))));
+            if(sort.value!=='default')rows.sort((a,b)=>(sort.value==='az'?1:-1)*a.name.localeCompare(b.name));
+            const stamp=JSON.stringify(rows.map(s=>[s.id,s.name,s.description,s.nx_brand_rev,joined(s.id)]));
+            count.textContent=rows.length+' '+(rows.length===1?'community':'communities');
+            if(g.dataset.stamp===stamp)return;g.dataset.stamp=stamp;g.replaceChildren();
+            for(const s of rows)g.append(tile(s,true));
+            if(!rows.length){const empty=el('div','nx-discover-empty');empty.append(nxUiIcon('eye'),el('h3','','No matching communities'),el('p','muted','Try another search or filter.'));g.append(empty);}
         };
-        search.oninput = render;
-        render();
+        search.oninput=render;filter.onchange=render;sort.onchange=render;render();
         return;
     }
     if (view === 'platform' && isPlatform()) {
@@ -2948,19 +2964,24 @@ function nxVoiceControls(v){const controls=el('div','voice-actions nx-call-contr
 function nxCallStatus(v){const n=[...v.peers.values()].filter(p=>p.pc.connectionState==='connected').length;return n?`Connected · ${n} ${n===1?'peer':'peers'}`:'Waiting for media';}
 function nxCallTiles(v,container){
     const grid=el('div','nx-video-grid nx-call-grid');
-    const add=(track,label,remote=false)=>{
+    const add=(track,label,key,remote=false)=>{
         const tile=el('div','nx-video-tile'),video=document.createElement('video');
         video.autoplay=true;video.muted=true;video.playsInline=true;
         const waiting=el('div','nx-video-wait',remote?'Waiting for video…':'Starting video…');
         const update=()=>{const ready=!!track&&!track.muted&&track.readyState==='live'&&video.readyState>=2&&video.videoWidth>0;waiting.hidden=ready;video.style.visibility=ready?'visible':'hidden';};
         video.addEventListener('loadeddata',update);video.addEventListener('playing',update);video.addEventListener('resize',update);video.addEventListener('waiting',update);
         if(track?.readyState==='live')video.srcObject=new MediaStream([track]);
-        tile.append(video,waiting,el('span','',label),nxVoiceButton('Full screen','expand',async()=>{if(tile.requestFullscreen)await tile.requestFullscreen();else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();else notice('Fullscreen is not supported here.')}));
+        tile.dataset.streamKey=key;const focus=nxVoiceButton('Spotlight '+label,'eye',()=>{v.uiSpotlight=key;v.uiLayout='spotlight';layout();});focus.classList.add('nx-stream-focus');tile.append(video,waiting,el('span','',label),focus,nxVoiceButton('Full screen','expand',async()=>{if(tile.requestFullscreen)await tile.requestFullscreen();else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();else notice('Fullscreen is not supported here.')}));
         update();grid.append(tile);if(video.srcObject)video.play().catch(()=>{});
     };
-    for(const [track,label] of [[v.camera,'You · camera'],[v.screen,'You · screen']])if(track?.readyState==='live')add(track,label);
-    for(const p of v.peers.values())for(const [active,video,label] of [[p.cameraOn,p.video,'camera'],[p.screenOn,p.screenVideo,'screen']])if(active===true)add(video?.srcObject?.getVideoTracks()[0],voiceProfile(p.uid).username+' · '+label,true);
-    if(grid.children.length)container.append(grid);
+    for(const [track,label] of [[v.camera,'You · camera'],[v.screen,'You · screen']])if(track?.readyState==='live')add(track,label,label);
+    for(const p of v.peers.values())for(const [active,video,label] of [[p.cameraOn,p.video,'camera'],[p.screenOn,p.screenVideo,'screen']])if(active===true)add(video?.srcObject?.getVideoTracks()[0],voiceProfile(p.uid).username+' · '+label,p.uid+':'+label,true);
+    if(!grid.children.length)return;
+    const toolbar=el('div','nx-stream-toolbar');const heading=el('strong','','Streams');
+    const gridBtn=nxIconButton(btn('Grid view',()=>{v.uiLayout='grid';layout();},'ghost'),'people','Grid view');
+    const focusBtn=nxIconButton(btn('Spotlight view',()=>{v.uiLayout='spotlight';layout();},'ghost'),'expand','Spotlight view');
+    function layout(){const tiles=[...grid.children];const spot=tiles.find(t=>t.dataset.streamKey===v.uiSpotlight)||tiles[0];v.uiSpotlight=spot.dataset.streamKey;const on=v.uiLayout==='spotlight';grid.classList.toggle('nx-spotlight-grid',on);gridBtn.setAttribute('aria-pressed',String(!on));focusBtn.setAttribute('aria-pressed',String(on));for(const t of tiles){const active=on&&t===spot;t.classList.toggle('nx-stream-spotlight',active);t.querySelector('.nx-stream-focus').setAttribute('aria-pressed',String(active));}}
+    toolbar.append(heading,gridBtn,focusBtn);container.append(toolbar,grid);layout();
 }
 function nxCallPeople(v,room){const members=el('div','voice-members');const card=(uid,label,p)=>{const profile=voiceProfile(uid),c=el('div','voice-person');c.dataset.voiceUser=uid;c.classList.toggle('nx-speaking',!!p?.speaking);c.append(avatarNode(profile),el('strong','',profile.username),el('small','muted',label));if(p){const vol=document.createElement('input');vol.type='range';vol.min=0;vol.max=100;vol.value=Math.round((p.volume??1)*100);vol.title='Volume for '+profile.username;vol.setAttribute('aria-label',vol.title);vol.oninput=()=>{p.volume=Number(vol.value)/100;if(p.audio)p.audio.volume=p.volume};c.append(vol);if(Number.isFinite(p.rtt))c.append(el('small','muted',Math.round(p.rtt*1000)+' ms'));}members.append(c);};card(user.id,v.muted||v.deafened?'Muted':'You',null);for(const p of v.peers.values())card(p.uid,p.pc.connectionState==='connected'?'Connected':p.pc.connectionState==='failed'?'Connection failed':'Connecting…',p);room.append(members);}
 function nxCallPanel(v,room){room.append(el('span','voice-live',nxCallStatus(v)));nxCallPeople(v,room);nxCallTiles(v,room);room.append(nxVoiceControls(v));if(v.warning)room.append(el('p','error',v.warning));if(v.relayWarning)room.append(el('p','muted',v.relayWarning));const diag=el('details','nx-call-diag');diag.append(el('summary','','Connection details'),el('p','muted',v.relayEnabled?'Optional TURN available · direct preferred':'Direct P2P only · no relay configured'));for(const p of v.peers.values())diag.append(el('p','muted',`${voiceProfile(p.uid).username}: ${p.pc.iceConnectionState||'new'} · ${p.route||'route pending'}${p.rtt!=null?' · '+Math.round(p.rtt*1000)+' ms':''}`));diag.open=!!v.diagnosticsOpen;diag.ontoggle=()=>{v.diagnosticsOpen=diag.open};room.append(diag);if([...v.peers.values()].some(p=>['failed','disconnected'].includes(p.pc.connectionState)||(p.pc.iceGatheringState==='complete'&&p.pc.connectionState==='new')))room.append(btn('Retry connection',()=>guarded(async()=>{const s={kind:v.kind||'server',scope:v.scope||v.channel,name:v.name,server:v.server};leaveVoice();await joinVoice(s)}),'ghost'));}
@@ -2995,8 +3016,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100911;
-const NX_VERSION = "10.9.9.1";
+const NX_BUILD = 100912;
+const NX_VERSION = "10.9.9.2";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

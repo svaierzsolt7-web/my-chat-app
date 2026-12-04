@@ -115,3 +115,10 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 - CEO workspace: separate server/report views, account-management screen, searchable directory by name/description/ID and current directory counts. Original backend moderation checks remain unchanged.
 - Discovery: refreshed heading and introduction; Friends: compact Add friend control.
 - No schema or database migration in this release. Voice and call screen redesign, complete discovery filters, dedicated notification center, server folders, and migration importer remain outstanding. Full live regression/security review is still required.
+
+## V10.9.9.2 — navigation and communication UI refinement
+- Server organizer: per-account, per-browser folders, collapse state, order controls, removal without leaving servers, and aggregated unread counts. Official community remains separate. Drag-and-drop ordering and cross-device preferences are not included.
+- Discovery: public-only search, joined/not-joined filters, name sorting, result count and empty state. Existing join action and backend unchanged. No category metadata invented.
+- Notifications: all/unread mention filters, compact notification cards and existing read/open actions. Existing push service is unchanged; this is not a new general-purpose notification backend.
+- Stream layout: grid/spotlight controls and individual stream selection retained through the existing call UI rebuilds; inactive stream filtering and fullscreen retained. No change to media negotiation or capture.
+- No SQL changes. Discord import, full UI accessibility and real-device regression remain outstanding.
