@@ -2643,3 +2643,7 @@ html[data-theme=light] #dialog.nx-action-dialog #dialogBody .nx-dialog-action.nx
 .nx-timeout-note{font-size:.85em;color:var(--muted);border-left:3px solid #d78b51;padding:7px 9px;overflow-wrap:anywhere}
 
 .nx-side-art{border-radius:10px;overflow:hidden;margin:4px 3px 10px}.nx-side-art .nx-art-mark{width:38px;height:38px;border-radius:11px}
+
+/* V12.4 actual video resolution */
+.nx-video-tile .nx-live-quality{position:absolute;left:8px;top:8px;padding:4px 7px;background:#10141bd9;color:#fff;border-radius:6px;font-size:11px;pointer-events:none;z-index:1}
+.nx-media-diagnostics{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
