@@ -22,42 +22,58 @@ function nxRecoveryDelay(error){
 }
 function nxRecoveryTime(seconds){return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
 function nxInstallAccountRecovery(){
- const key='nx-recovery-retry-v2';let retry={until:0,kind:'request'};
- function read(){try{const r=JSON.parse(localStorage.getItem(key)||'null');if(r&&Number.isFinite(r.until)&&r.until>Date.now()&&r.until<=Date.now()+3600000&&['request','email','sent'].includes(r.kind))return r;}catch(_){}return null;}
- retry=read()||retry;
+ const key='nx-recovery-retry-v3',email=$('email');
+ const retries=new Map();let inFlightEmail=null,feedback=null;
+ const normalize=value=>String(value||'').trim().toLowerCase();
+ const address=()=>normalize(email.value);
+ function read(){try{
+  const rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))return null;
+  const now=Date.now();return new Map(rows.slice(0,100).filter(r=>Array.isArray(r)&&typeof r[0]==='string'&&r[0].length<=320&&r[0]===normalize(r[0])&&r[0].includes('@')&&Number.isFinite(r[1]?.until)&&r[1].until>now&&r[1].until<=now+3600000&&['request','email','sent'].includes(r[1].kind)));
+ }catch(_){return null;}}
+ function mergeStored(){const stored=read();if(stored)for(const [a,r] of stored)if(r.until>(retries.get(a)?.until||0))retries.set(a,r);}
+ mergeStored();
+ // The old device-wide timer has no associated address and must not lock other accounts.
+ try{localStorage.removeItem('nx-recovery-retry-v2');}catch(_){}
  const status=el('p','nx-reset-status muted');status.id='nxResetStatus';status.setAttribute('role','status');
  const recovery=btn('Forgot password?',async()=>{
-  if(nxRecoveryInFlight||retry.until>Date.now())return;
-  const email=$('email');if(!email.value.trim()||!email.checkValidity()){email.reportValidity();email.focus();return;}
-  if(!db){authError('Authentication is still loading. Try again.');return;}
-  authError('');nxRecoveryInFlight=true;render();
+  mergeStored();const requested=address();
+  if(nxRecoveryInFlight||retries.get(requested)?.until>Date.now()){render();return;}
+  if(!requested||!email.checkValidity()){email.reportValidity();email.focus();return;}
+  if(!db){feedback={address:requested,message:'Authentication is still loading. Try again.'};render();return;}
+  authError('');feedback=null;nxRecoveryInFlight=true;inFlightEmail=requested;render();
   try{
    const result=await db.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:new URL('./recover.html',location.href).href});
-   if(result.error){const info=nxRecoveryDelay(result.error);if(info.seconds){setRetry(info.seconds,info.kind);authError(info.message);}else{authError(info.message);}return;}
-   setRetry(60,'sent');authError('');
-  }catch(_){authError('Unable to request a reset email. Check your connection and try again.');}
-  finally{nxRecoveryInFlight=false;render();}
+   if(result.error){const info=nxRecoveryDelay(result.error);if(info.seconds)setRetry(requested,info.seconds,info.kind);else feedback={address:requested,message:info.message};return;}
+   setRetry(requested,60,'sent');
+  }catch(_){feedback={address:requested,message:'Unable to request a reset email. Check your connection and try again.'};}
+  finally{nxRecoveryInFlight=false;inFlightEmail=null;render();}
  },'ghost nx-recovery-link');
  recovery.id='nxForgotPassword';recovery.setAttribute('aria-describedby','nxResetStatus');
- function setRetry(seconds,kind){retry={until:Date.now()+seconds*1000,kind};try{localStorage.setItem(key,JSON.stringify(retry));}catch(_){}render();}
- let lastState='';
- function render(){const remaining=Math.max(0,Math.ceil((retry.until-Date.now())/1000));
+ function setRetry(a,seconds,kind){
+  mergeStored();retries.set(a,{until:Date.now()+seconds*1000,kind});
+  const now=Date.now();for(const [k,r] of retries)if(r.until<=now)retries.delete(k);
+  const rows=[...retries].sort((a,b)=>b[1].until-a[1].until).slice(0,100);
+  try{localStorage.setItem(key,JSON.stringify(rows));}catch(_){}
+ }
+ function render(){
+  const a=address(),retry=retries.get(a),remaining=Math.max(0,Math.ceil(((retry?.until||0)-Date.now())/1000));
+  const ownBusy=nxRecoveryInFlight&&inFlightEmail===a;
   recovery.disabled=nxRecoveryInFlight||remaining>0;
-  const label=nxRecoveryInFlight?'Requesting reset…':remaining?'Request again in '+nxRecoveryTime(remaining):'Forgot password?';if(recovery.textContent!==label)recovery.textContent=label;
-  const state=nxRecoveryInFlight?'busy':remaining?retry.kind:'ready';
-  if(state!==lastState){
-   if(state==='email')status.textContent='Email sending limit reached. Estimated retry countdown; the provider may still refuse a request.';
-   else if(state==='sent')status.textContent='If an account exists and delivery is available, a reset link will arrive. Check your inbox and spam folder.';
-   else if(state==='request')status.textContent='Reset request cooldown. You can request again when the timer ends.';
-   else if(state==='busy')status.textContent='Contacting the email service…';
-   else if(lastState==='email'||lastState==='request'||lastState==='sent'){status.textContent='You can request another reset now. Delivery still depends on the email provider.';authError('');}
-   else if(lastState!=='busy')status.textContent='';
-   lastState=state;
-  }
+  const label=ownBusy?'Requesting reset…':nxRecoveryInFlight?'Finishing previous request…':remaining?'Request again in '+nxRecoveryTime(remaining):'Forgot password?';
+  if(recovery.textContent!==label)recovery.textContent=label;
+  let message='';
+  if(ownBusy)message='Contacting the email service…';
+  else if(remaining&&retry.kind==='email')message='Email sending limit reached for this attempt. Estimated retry countdown for this address; the provider may limit other accounts too.';
+  else if(remaining&&retry.kind==='sent')message='If an account exists and delivery is available, a reset link will arrive. Check your inbox and spam folder.';
+  else if(remaining)message='Reset request cooldown for this email. You can request again when the timer ends.';
+  else if(feedback?.address===a)message=feedback.message;
+  else if(retry)message='You can request another reset now. Delivery still depends on the email provider.';
+  if(status.textContent!==message)status.textContent=message;
  }
  $('authForm').after(recovery,status);render();setInterval(render,1000);
- window.addEventListener('storage',e=>{if(e.key===key){retry=read()||{until:0,kind:'request'};render();}});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
+ for(const type of ['input','change'])email.addEventListener(type,render);
+ window.addEventListener('storage',e=>{if(e.key===key){mergeStored();render();}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){mergeStored();render();}});
 }
 function nxServerScope(id){return !!user&&view==='server'&&server===id&&!!role();}
 async function nxOpenLfg(id=server){
