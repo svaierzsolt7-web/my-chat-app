@@ -207,21 +207,21 @@ function installWorkspace() {
     }
     const profileSettings = openAccount;
     function settings() {
-        const d = modal('Nexus settings');
-        d.append(el('p', 'muted', 'Manage your account, appearance and connected devices.'));
-        const g = el('div', 'nx-setting-grid');
-        const items = [['My profile', 'Avatar, bio, status and profile colour', profileSettings], ['Appearance', 'Themes, accent, density and accessibility', appearance], ['Voice & video', 'Devices, streaming quality and push-to-talk', mediaSettings], ['Notifications', 'Mention alerts on this device', () => guarded(nxNotificationSettings, dialogError)], ['Privacy & safety', 'What Nexus stores and how moderation works', privacySettings], ['Install Nexus', 'Install on your phone or desktop', () => guarded(installNexus, dialogError)], ['About & diagnostics', 'Build version, capabilities and connection', aboutSettings]];
-        for (const [name, desc, fn] of items) {
-            const b = btn('', fn, 'nx-setting-tile');
-            b.append(el('strong', '', name), el('small', 'muted', desc));
-            g.append(b);
-        }
-        d.append(g);
-        action(d, 'Log out', async () => {
-            await nxBeforeLogout();
-            await unwrap(db.auth.signOut({scope:'local'}));
-            await start(null);
-        });
+        nxUiSettingsHub('Nexus settings', [
+            {name:'Account',icon:'people',description:'Manage your profile and account.',items:[
+                {name:'My profile',icon:'edit',description:'Avatar, bio, status and profile color.',run:profileSettings},
+                {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
+                {name:'Log out',icon:'close',description:'Sign out of Nexus on this device.',danger:true,run:async()=>{await nxBeforeLogout();await unwrap(db.auth.signOut({scope:'local'}));await start(null);}}]},
+            {name:'Personalization',icon:'gear',description:'Make Nexus comfortable to use.',items:[
+                {name:'Appearance & accessibility',icon:'gear',description:'Theme, accent, density, text size and reduced motion.',run:appearance},
+                {name:'Notifications',icon:'report',description:'Manage mention alerts on this device.',run:nxNotificationSettings}]},
+            {name:'Communication',icon:'headphones',description:'Set up calling and streaming.',items:[
+                {name:'Voice & video',icon:'headphones',description:'Device permissions and microphone or camera tests.',run:mediaSettings},
+                {name:'Call & streaming settings',icon:'gear',description:'Select devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
+            {name:'Application',icon:'eye',description:'Installation and system information.',items:[
+                {name:'Install Nexus',icon:'download',description:'Install from a supported browser.',run:installNexus},
+                {name:'About & diagnostics',icon:'eye',description:'Version, browser support and connection.',run:aboutSettings}]}
+        ]);
     }
     function privacySettings() {
         const d = modal('Privacy & safety');
@@ -231,7 +231,7 @@ function installWorkspace() {
     }
     function aboutSettings() {
         const d = modal('About Nexus');
-        d.append(el('h3', '', 'Nexus V10.9.8'), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
+        d.append(el('h3', '', 'Nexus V' + NX_VERSION), el('p', 'muted', 'GitHub Pages frontend · Supabase backend · WebRTC media'), el('p', '', navigator.onLine ? 'Browser network: online' : 'Browser network: offline'), el('p', '', 'Media capture: ' + (navigator.mediaDevices?.getUserMedia ? 'supported' : 'unavailable')), el('p', '', 'Screen capture: ' + (navigator.mediaDevices?.getDisplayMedia ? 'supported by this browser' : 'unavailable in this browser')), el('p', '', 'Application mode: ' + (matchMedia('(display-mode: standalone)').matches ? 'Installed app' : 'Browser')), el('p', 'muted', 'Voice and video are experimental. Live peer connections need separate testing.'));
         action(d, 'Back to settings', settings);
     }
     function mediaSettings() {

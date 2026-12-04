@@ -1849,15 +1849,12 @@ function openChannel(c, initialKind = 'text') {
         await refresh(true);
     });
 }
-function openServerSettings() {
+function openServerSettings() { return nxUiServerHub(); }
+function nxUiServerOverview() {
     if (role() !== 'owner')
         return;
-    const s = selectedServer(), d = modal('Server settings'), name = field(d, 'Server name', s.name), desc = field(d, 'Description', s.description, 300), pub = check(d, 'Public server — anyone can find and join', s.is_public);
+    const s = selectedServer(), d = modal('Server overview'), name = field(d, 'Server name', s.name), desc = field(d, 'Description', s.description, 300), pub = check(d, 'Public server — anyone can find and join', s.is_public);
     d.append(el('p', 'settings-note', 'Enable this to show the server in Discover. Disable it for invite-only access. Existing members keep their membership.'));
-    action(d, 'Manage custom roles', () => openCustomRoles(s.id));
-    action(d, 'Server appearance', () => nxOpenServerArt(s.id));
-    action(d, 'Audit log', () => nxOpenServerAudit(s.id));
-    action(d, 'Active timeouts', () => nxOpenTimeoutList(s.id));
     action(d, 'Save settings', async () => {
         const saved = await unwrap(db.from('nx_servers').update({ name: name.value.trim(), description: desc.value.trim(), is_public: pub.checked }).eq('id', s.id).select('id,is_public').single());
         $('dialog').close();
@@ -2442,7 +2439,7 @@ function drawFriendsHome(m) {
     heading.append(el('h2', '', 'Friends'), btn('+ Add friend', openAddFriend, 'primary'));
     m.append(heading);
     const tabs = el('div', 'subtabs'), pending = friends.filter(f => f.state === 'pending' && f.recipient === user.id).length;
-    for (const [key, label] of [['all', 'All'], ['pending', 'Pending' + (pending ? ' · ' + pending : '')], ['outgoing', 'Sent']])
+    for (const [key, label] of [['all', 'All'], ['online', 'Online'], ['pending', 'Pending' + (pending ? ' · ' + pending : '')], ['outgoing', 'Sent']])
         tabs.append(btn(label, () => {
             friendTab = key;
             drawMain();
@@ -2456,21 +2453,21 @@ function drawFriendsHome(m) {
     m.append(list);
     const render = () => {
         list.replaceChildren();
-        const filtered = friends.filter(f => friendTab === 'all' ? f.state === 'accepted' : f.state === 'pending' && (friendTab === 'pending' ? f.recipient === user.id : f.requester === user.id)).filter(f => friendProfile(f).username.toLowerCase().includes(search.value.toLowerCase()));
+        const filtered = friends.filter(f => (friendTab === 'all' || friendTab === 'online') ? f.state === 'accepted' && (friendTab === 'all' || ['available','away','busy'].includes(displayPresence(friendProfile(f)))) : f.state === 'pending' && (friendTab === 'pending' ? f.recipient === user.id : f.requester === user.id)).filter(f => friendProfile(f).username.toLowerCase().includes(search.value.toLowerCase()));
         for (const f of filtered) {
             const p = friendProfile(f), r = el('div', 'friend-row'), name = btn('', () => openProfile(p), 'friend-name');
             name.append(el('strong', '', p.username), el('small', '', f.state === 'accepted' ? presenceLabel(displayPresence(p)) + (p.status_text && p.presence !== 'invisible' ? ' · ' + p.status_text : '') : friendTab === 'pending' ? 'Incoming request' : 'Request sent'));
             r.append(avatarNode(p, true), name);
             if (f.state === 'accepted')
-                r.append(btn('Message', () => guarded(() => openDM(f.id)), 'primary'));
+                r.append(nxIconButton(btn('Message', () => guarded(() => openDM(f.id)), 'ghost'),'chat','Message '+p.username,true));
             if (f.state === 'pending' && f.recipient === user.id)
-                r.append(btn('Accept', () => guarded(() => friendAction(f, 'accept')), 'primary'));
+                r.append(nxIconButton(btn('Accept', () => guarded(() => friendAction(f, 'accept')), 'primary'),'check','Accept '+p.username,true));
             r.append(btn(f.state === 'accepted' ? '⋯' : '×', () => f.state === 'accepted' ? openFriendOptions(f) : guarded(() => friendAction(f, 'remove')), 'ghost'));
             list.append(r);
         }
         if (!filtered.length) {
             const empty = el('div', 'empty-state');
-            empty.append(el('div', 'symbol', '✧'), el('h3', '', search.value ? 'No matching friends' : friendTab === 'all' ? 'Your circle starts here' : 'Nothing here yet'), el('p', '', friendTab === 'all' ? 'Share your friend code or meet people in a server.' : 'New requests will appear here.'));
+            empty.append(el('div', 'symbol', '✧'), el('h3', '', search.value ? 'No matching friends' : friendTab === 'all' ? 'Your circle starts here' : friendTab === 'online' ? 'No friends online' : 'Nothing here yet'), el('p', '', friendTab === 'all' ? 'Share your friend code or meet people in a server.' : friendTab === 'online' ? 'Friends will appear here when they connect.' : 'New requests will appear here.'));
             if (friendTab === 'all' && !search.value)
                 empty.append(btn('Add a friend', openAddFriend, 'primary'));
             list.append(empty);
@@ -2787,7 +2784,7 @@ function renderUploadPreview() {
     $('uploadPreviewMeta').textContent = 'Ready to send';
 }
 function openAccount() {
-    const d = modal('User settings');
+    const d = modal('Edit profile');
     d.classList.add('profile-editor');
     let draft = { ...me };
     const preview = el('div');
@@ -2869,7 +2866,7 @@ function openAccount() {
         $('dialog').close();
         await refresh(true);
     });
-    d.append(el('p', 'settings-note', 'Nexus V10.9.4 · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
+    d.append(el('p', 'settings-note', 'Nexus V' + NX_VERSION + ' · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
     action(d, 'Install Nexus', installNexus);
     action(d, 'Log out', async () => {
         await nxBeforeLogout();
@@ -2984,8 +2981,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 100909;
-const NX_VERSION = "10.9.8";
+const NX_BUILD = 100910;
+const NX_VERSION = "10.9.9";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3062,6 +3059,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 installWorkspace();
 nxInstallPolish();
 nxMInstall();
+nxUiInstall();
 (async () => {
     try {
         new window.URL(SUPABASE_URL);
