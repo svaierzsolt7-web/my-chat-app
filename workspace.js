@@ -198,6 +198,18 @@ function installWorkspace() {
             prefs.reduce = reduce.checked;
             save();
         };
+        action(d, 'Copy appearance preset', async () => {
+            const {theme,density,font,reduce,accent}=prefs;
+            const preset=JSON.stringify({theme,density,font,reduce,accent});
+            try { await navigator.clipboard.writeText(preset); dialogError('Appearance preset copied.'); }
+            catch { const out=el('textarea');out.value=preset;out.readOnly=true;d.append(out);out.select(); }
+        });
+        const importLabel=el('label','','Import appearance preset');const importInput=el('textarea');importInput.maxLength=1000;importInput.rows=3;importLabel.append(importInput);d.append(importLabel);
+        action(d, 'Apply appearance preset', () => {
+            let p;try{p=JSON.parse(importInput.value);}catch{dialogError('Invalid preset JSON.');return;}
+            if(!p||!['dark','light','ash','onyx'].includes(p.theme)||!['compact','default','spacious'].includes(p.density)||!Number.isInteger(p.font)||p.font<13||p.font>20||typeof p.reduce!=='boolean'||typeof p.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(p.accent)){dialogError('Invalid preset settings.');return;}
+            prefs={...prefs,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent};save();appearance();dialogError('Appearance preset applied.');
+        });
         action(d, 'Reset appearance', () => {
             prefs = { ...defaults };
             save();
@@ -214,7 +226,9 @@ function installWorkspace() {
                 ...(isPlatform()?[{name:'CEO dashboard',icon:'people',description:'Platform account, server and report controls.',run:async()=>{$('dialog').close();await setView('platform');}}]:[]),
                 {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
                 {name:'Account security',icon:'report',description:'Change password and revoke other sessions.',run:nxAccountSecurity},
-                {name:'Account data download',icon:'download',description:'Export a limited snapshot of your account, recent messages and community activity.',run:nxAccountSnapshot},
+                {name:'Authenticator security',icon:'report',description:'Configure an authenticator app and verify sign-ins.',run:()=>guarded(nxOpenMfa,dialogError)},
+                {name:'Account deletion request',icon:'report',description:'Request manual account deletion review.',run:()=>guarded(nxOpenDeletion,dialogError)},
+                {name:'Account data download',icon:'download',description:'Export a bounded snapshot of your account, own server/DM/group messages and community activity.',run:nxAccountSnapshot},
                 {name:'Log out',icon:'close',description:'Sign out of Nexus on this device.',danger:true,run:async()=>{await nxBeforeLogout();await unwrap(db.auth.signOut({scope:'local'}));await start(null);}}]},
             {name:'Personalization',icon:'gear',description:'Make Nexus comfortable to use.',items:[
                 {name:'Appearance & accessibility',icon:'gear',description:'Theme, accent, density, text size and reduced motion.',run:appearance},
@@ -223,6 +237,7 @@ function installWorkspace() {
                 {name:'Voice & video',icon:'headphones',description:'Device permissions and microphone or camera tests.',run:mediaSettings},
                 {name:'Call & streaming settings',icon:'gear',description:'Select devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
             {name:'Application',icon:'eye',description:'Installation and system information.',items:[
+                {name:'Personal notes',icon:'edit',description:'Device-local notes, not encrypted or synchronized.',run:nxPersonalNotes},
                 {name:'Install Nexus',icon:'download',description:'Install from a supported browser.',run:installNexus},
                 {name:'Update history',icon:'clock',description:'What’s new and notes from previous versions.',overlay:true,run:()=>nxOpenReleaseNotes()},
                 {name:'About & diagnostics',icon:'eye',description:'Version, browser support and connection.',run:aboutSettings}]}

@@ -182,3 +182,6 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 ## 12.4 — Ultra HD communications
 - Separate camera and screen resolutions through 2160p, independent frame rates through 60 FPS, screen motion/detail preference, and configurable aggregate outgoing video bitrate target. Browser congestion control remains responsible for adaptation.
 - Measured capture and received dimensions, RTP video bitrate/FPS/codec/limitation diagnostics where available. No new database migration, subscription, SFU, native mobile screen capture or screen audio. Existing six-person mesh remains. Live multi-device 4K validation is outstanding.
+
+## V13.0 candidate
+Restored security integration using security-center.js already present in repository; retained 4K, optional 120 FPS screen target, local notes, appearance preset copy/import. Requires V12.4 security migration and live tests. Not a complete V13 feature set.

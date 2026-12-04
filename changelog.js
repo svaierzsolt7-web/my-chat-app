@@ -2,6 +2,8 @@
 // Summaries describe shipped source, not a claim of live testing or public-beta readiness.
 'use strict';
 const NX_CHANGELOG = [
+ ['13.0','Combined review candidate',['Restored security controls, captions, slow mode and expanded export; retained 4K options.','Added optional 120 FPS screen capture target, local personal notes and shareable appearance presets. Live validation required.']],
+
  ['12.4','Ultra HD communications',['Independent camera and screen-sharing targets up to 2160p (4K) at 60 FPS, available without a subscription.','Configurable 6–48 Mbps combined video upload ceiling, distributed across active streams and peers; browser congestion control remains active.','Motion/detail modes, real capture/received resolution and RTP diagnostics for measured bitrate, FPS and codec. Actual 4K delivery requires compatible hardware, browser and bandwidth; live testing pending.']],
  ['12.3','Nexus welcome and CEO collection',['Branded responsive welcome page with Nexus watermark, feature cards and install controls before login.','Real username alongside an account-ID-bound CEO badge, dedicated CEO dashboard and profile appearance shortcut.','Exclusive CEO animated frames, gradients, nameplates and profile effects; requires the V12.3 cosmetics migration. Browser installation is a PWA, not a native store app.']],
  ['12.2','Community management',['Two-party server ownership transfers with 24-hour offers, acceptance, cancellation and audit records.','Owner-configurable welcome pages and opt-in XP, levels and leaderboards. Scores are awarded only for eligible unrestricted text messages.','Expanded limited account snapshot includes own ticket replies, RSVPs and XP. Requires V12.2 migration; live permission and concurrency tests remain outstanding.']],

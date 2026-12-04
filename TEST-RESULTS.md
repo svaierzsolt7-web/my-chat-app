@@ -187,3 +187,6 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 - All website JavaScript files passed Node syntax checks.
 - Focused Node tests passed for existing settings migration/defaults, independent camera/screen capture targets, 4K60 constraints, peer/stream bitrate allocation, FPS scaling and measured RTP stats calculations. Test script included in SETUP.
 - No live browser capture, hardware encoder, production database, cross-network or multi-user streaming test was performed. No claim of actual 4K60 or performance superiority until measured.
+
+## V13 candidate checks
+Node syntax checks of packaged JS and media target/budget tests passed. Existing repository security-center.js not included or executed; live MFA, database, captions, browser UI, notes, presets and actual media delivery untested.

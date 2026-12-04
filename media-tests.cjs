@@ -14,3 +14,6 @@ assert.equal(run('nxVP.screenFps=30; nxMediaCap("screen",1,["screen"])'),1560000
 run(`var p={};var reports=new Map([['v',{id:'v',type:'outbound-rtp',kind:'video',bytesSent:1000,timestamp:1000,frameWidth:3840,frameHeight:2160,framesPerSecond:60,codecId:'c'}],['c',{mimeType:'video/VP9'}]]);nxReadMediaStats(p,reports);reports.get('v').bytesSent+=1000000;reports.get('v').timestamp+=1000;nxReadMediaStats(p,reports);`);
 assert.match(run('p.mediaStats[0]'),/3840×2160 · 60 FPS · 8\.00 Mbps · VP9/);
 console.log('PASS: defaults, independent capture targets, 4K60, shared bitrate ceiling, FPS scaling, measured stats');
+
+run('nxVP.screenFps=120; nxVP.uploadBudget=48');assert.equal(run('nxVideoConstraints("screen").frameRate.ideal'),120);assert.equal(run('nxMediaCap("screen",1,["screen"])'),48000000);assert.equal(run('nxVideoConstraints("camera").frameRate.ideal'),60);
+console.log('PASS: 120 FPS target and shared bitrate budget');
