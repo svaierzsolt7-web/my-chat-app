@@ -81,6 +81,7 @@ function nxUiServerHub() {
     nxUiSettingsHub('Server settings', [
         {name:'General',icon:'gear',description:'Manage your server identity and visibility.',items:[
             {name:'Overview',icon:'gear',description:'Name, description and public or private access.',run:safe(nxUiServerOverview)},
+            {name:'Export server configuration',icon:'download',description:'Download a configuration inventory without messages or member data.',run:safe(()=>nxServerConfigExport(id))},
             {name:'Appearance',icon:'image',description:'Upload or change the server icon and banner.',run:safe(()=>nxOpenServerArt(id))},
             {name:'Invitations',icon:'plus',description:'Share or rotate your existing invitation code.',run:safe(openInvite)},
             {name:'Expiring invitations',icon:'invite',description:'Create and revoke links with expiration and use limits.',run:safe(()=>nxOpenLimitedInvites(id))}]},

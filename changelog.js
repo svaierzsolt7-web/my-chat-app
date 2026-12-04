@@ -2,6 +2,7 @@
 // Summaries describe shipped source, not a claim of live testing or public-beta readiness.
 'use strict';
 const NX_CHANGELOG = [
+ ['14.0','Combined free-tier tools',['Device-local bookmark folders and search, personal reminders and a configuration-only server export.','Microphone voice/music capture profiles, picture-in-picture when supported and browser capability diagnostics.','No SQL changes or paid services; live integration testing remains required.']],
  ['13.0','Combined review candidate',['Restored security controls, captions, slow mode and expanded export; retained 4K options.','Added optional 120 FPS screen capture target, local personal notes and shareable appearance presets. Live validation required.']],
 
  ['12.4','Ultra HD communications',['Independent camera and screen-sharing targets up to 2160p (4K) at 60 FPS, available without a subscription.','Configurable 6–48 Mbps combined video upload ceiling, distributed across active streams and peers; browser congestion control remains active.','Motion/detail modes, real capture/received resolution and RTP diagnostics for measured bitrate, FPS and codec. Actual 4K delivery requires compatible hardware, browser and bandwidth; live testing pending.']],

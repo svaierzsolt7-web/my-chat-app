@@ -1,10 +1,9 @@
-NEXUS V12.4 — ULTRA HD COMMUNICATIONS
+NEXUS V14.0 — COMBINED FREE-TIER UPDATE
+Baseline GitHub main: baaf3fecd01309ecb14201c6dd57d39ee02be557 (V13.0).
 
-1. If V12.3 is already installed, NO new SQL is needed. If not, install all missing migrations in order, including the included V12.3 SQL (requires V11.1, V12.1 and V12.2).
-2. Upload all files inside WEBSITE (not the folder itself or SETUP) to https://github.com/svaierzsolt7-web/my-chat-app/upload/main and commit. Do not delete database data.
-3. Open https://svaierzsolt7-web.github.io/my-chat-app/ and check V12.4. Check Settings → Voice & Video, or the call settings gear. Set Screen sharing resolution to 2160p 4K UHD, screen sharing frame rate to 60 FPS and total video bitrate ceiling to 24 Mbps (48 if sharing with multiple people and upload permits). Keep camera at 720p or 1080p for gaming.
-4. On desktop Chrome or Edge with a 4K display, join a call with a friend and share the display. In Connection details compare actual Sending/Receiving dimensions, FPS, bitrate and codec; a local capture resolution is NOT proof of remote 4K delivery. Test 720p/1080p first if connection is unstable. Test camera + screen and stopping and restarting each.
-5. Verify voice, DM/group/server calls, settings persistence, login and CEO/community functions. Test on different networks and with 2–6 participants. Existing optional TURN setup is unchanged.
-6. If stream settings or media fail, lower resolution/FPS or restart capture. If the release has a regression, restore the full V12.3 website package. No database rollback is necessary for this update.
+1. Save a copy of the existing repository or record the commit above for rollback.
+2. Extract ZIP. Upload only the eight files inside WEBSITE to the existing repository root, together in one commit. Do not delete existing files (especially security-center.js). Do not upload this ZIP itself.
+3. DATABASE contains instructions only: no new SQL. TESTING is for development, not website deployment.
+4. Check GitHub Pages deployment and reopen Nexus. Test with a separate test account before using sensitive information. If login breaks, revert the upload commit instead of disabling security or deleting accounts.
 
-Limitations: source resolution, hardware encoder, browser, network and receiver determine actual output. Browser congestion control may lower it. The video-only budget excludes audio, protocol overhead and retransmission; it is not a hard network traffic limit. In mesh calls each viewer adds upload work. Screen audio and native mobile screen capture are not implemented. No paid service required for direct connections, but TURN or a future SFU may have hosting costs. No production deployment or live 4K call tested.
+Free-tier architecture retained: GitHub Pages, existing Supabase, WebRTC mesh. No new services, subscriptions or keys. Existing provider quotas apply.

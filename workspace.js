@@ -237,9 +237,11 @@ function installWorkspace() {
                 {name:'Voice & video',icon:'headphones',description:'Device permissions and microphone or camera tests.',run:mediaSettings},
                 {name:'Call & streaming settings',icon:'gear',description:'Select devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
             {name:'Application',icon:'eye',description:'Installation and system information.',items:[
+                {name:'Personal reminders',icon:'clock',description:'Device-local reminders while Nexus is open.',run:nxOpenReminders},
                 {name:'Personal notes',icon:'edit',description:'Device-local notes, not encrypted or synchronized.',run:nxPersonalNotes},
                 {name:'Install Nexus',icon:'download',description:'Install from a supported browser.',run:installNexus},
                 {name:'Update history',icon:'clock',description:'What’s new and notes from previous versions.',overlay:true,run:()=>nxOpenReleaseNotes()},
+                {name:'Device compatibility',icon:'eye',description:'Check local browser media capabilities and storage.',run:nxDeviceDiagnostics},
                 {name:'About & diagnostics',icon:'eye',description:'Version, browser support and connection.',run:aboutSettings}]}
         ]);
     }
