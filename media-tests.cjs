@@ -86,3 +86,6 @@ assert.equal(ctx.nxThemePalette([]),null);
 assert.equal(ctx.nxThemePalette({...palette,muted:'#333333'}),null);
 assert.ok(Math.abs(ctx.nxThemeContrast('#ffffff','#000000')-21)<.0001);
 console.log('PASS: codec ordering and accessible custom palette');
+
+assert.equal(ctx.nxAudioLimit('510'),510);assert.equal(ctx.nxAudioLimit(448),448);assert.equal(ctx.nxAudioLimit(511),0);const maxAudio={encodings:[{}]};assert.ok(ctx.nxAudioEncodingLimit(maxAudio,510));assert.equal(maxAudio.encodings[0].maxBitrate,510000);
+const hub=fs.readFileSync(path.join(__dirname,'media-hub.js'),'utf8');vm.runInContext(hub.slice(hub.indexOf('function nxKlipyMediaUrl'),hub.indexOf('function nxMediaHub')),ctx);assert.equal(ctx.nxKlipyMediaUrl('https://static.klipy.com/a.gif'),'https://static.klipy.com/a.gif');assert.equal(ctx.nxKlipyMediaUrl('https://static.klipy.com.evil.test/a.gif'),null);assert.equal(ctx.nxKlipyMediaUrl('https://static.klipy.com/a.svg'),null);assert.equal(JSON.stringify(ctx.nxMediaHistory(['a','b'],'b',2)),'["b","a"]');console.log('PASS: high bitrate and media helpers');
