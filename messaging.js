@@ -4,7 +4,7 @@ const nxMMatches=c=>!!user&&c&&nxMContext()?.kind===c.kind&&nxMContext()?.scope=
 const nxMArgs=c=>({p_kind:c.kind,p_scope:c.scope});
 const nxMWritable=c=>nxMMatches(c)&&(c.kind!=='server'||canPost(selectedChannel()));
 const nxMRefresh=c=>nxMMatches(c)?(c.kind==='group'?nxLoadGroup(true):c.kind==='dm'?loadDM(true):loadMessages(true)):Promise.resolve();
-let nxMCache={key:'',data:{}};let nxMAssetCache={key:'',at:0,rows:[]};
+let nxMCache={key:'',data:{},rows:[]};let nxMAssetCache={key:'',at:0,rows:[]};
 const nxMKey=c=>epoch+':'+c.kind+':'+c.scope;
 const nxMState=(c,r)=>nxMCache.key===nxMKey(c)?nxMCache.data[r.id]||{}:{};
 function nxMButton(label,icon,fn,only=false){return nxIconButton(btn(label,fn,'ghost nx-m-control'),icon,label,only);}
@@ -25,7 +25,7 @@ function nxMPollCard(c,r,p){
 async function nxMEnhanceRows(rows,kind,scope,valid=()=>true){
     const c={kind,scope},key=nxMKey(c),token=epoch;if(!nxMMatches(c)||!rows?.length)return;
     let data;try{data=await rpc('nx_mextras',{...nxMArgs(c),p_ids:rows.map(r=>r.id)});}catch(e){if(nxMMatches(c))console.warn('Messaging extras:',e.message);return;}
-    if(token!==epoch||!nxMMatches(c)||!valid())return;nxMCache={key,data:data||{}};
+    if(token!==epoch||!nxMMatches(c)||!valid())return;nxMCache={key,data:data||{},rows:rows.map(r=>({id:r.id,body:r.body,created_at:r.created_at}))};
     for(const r of rows){const row=$('nx-message-'+r.id),body=row?.querySelector('.body')||row;if(!body)continue;const x=data?.[r.id],stamp=JSON.stringify(x||null);if(body.dataset.nxExtrasStamp===stamp)continue;body.dataset.nxExtrasStamp=stamp;body.querySelector(':scope > .nx-m-extras')?.remove();if(!x)continue;
         const box=el('div','nx-m-extras');if(x.poll)box.append(nxMPollCard(c,r,x.poll));if(x.thread)box.append(nxMButton(x.thread.title+' · '+x.thread.count+' replies','chat',()=>guarded(()=>nxMThread(c,r))));
         if(x.saved)box.append(el('small','nx-m-saved','◆ Saved'));
@@ -51,7 +51,7 @@ function nxMMenu(d,c,r){
 }
 function nxMGroupReact(c,r){const d=modal('Add reaction'),grid=el('div','nx-quick-reactions nx-m-wrap');for(const emoji of ['💯','🔥','👍','😂','❤️','🎉','😮','😢','👀','✅','👎','😍','🙏','😎','🤔','💜']){const mine=nxMState(c,r).reactions?.some(a=>a.emoji===emoji&&a.mine);grid.append(btn(emoji,()=>guarded(async()=>{await nxMAct(c,r,mine?'unreact':'react',emoji);$('dialog').close();await nxMRefresh(c);},dialogError),'nx-quick-reaction'));}d.append(grid);}
 async function nxMThread(c,r,before=null){
-    const d=modal('Message thread'),account=epoch;const alive=()=>$('dialog').open&&$('dialogTitle').textContent==='Message thread'&&account===epoch&&nxMMatches(c);
+    const d=modal('Message thread'),account=epoch,marker=el('span');marker.hidden=true;d.append(marker);const alive=()=>$('dialog').open&&marker.isConnected&&$('dialogTitle').textContent==='Message thread'&&account===epoch&&nxMMatches(c);
     const data=await rpc('nx_mthread_get',{...nxMArgs(c),p_message:r.id,p_before:before?.created_at||null,p_id:before?.id||null});if(!alive())return;
     d.append(el('h3','',data.title),el('p','nx-m-parent',String(r.body||'Attachment').slice(0,250)));const list=el('div','nx-m-thread-list');d.append(list);
     const input=el('textarea');input.rows=2;input.maxLength=nxMessageLimit();input.placeholder='Reply in thread';const controls=el('div','nx-m-row');
@@ -65,6 +65,30 @@ async function nxMThread(c,r,before=null){
     if(nxMWritable(c)&&!before){d.append(input);action(d,'Send reply',async()=>{await post('send',input.value);input.value='';await nxMThread(c,r);await nxMRefresh(c);});}
     // Poll while the thread dialog is open, retaining the unsent draft.
     const timer=setInterval(async()=>{if(!alive()||!list.isConnected){clearInterval(timer);return;}try{const next=await rpc('nx_mthread_get',{...nxMArgs(c),p_message:r.id,p_before:before?.created_at||null,p_id:before?.id||null});render(next.rows||[]);}catch(e){clearInterval(timer);if(alive()){list.replaceChildren(el('p','error','Thread access ended or connection failed.'));input.disabled=true;}}},5000);
+}
+function nxMTopicDirectory(){
+    const c=nxMContext(),uid=user?.id,token=epoch;
+    if(!c||!uid){notice('Open a text conversation first.');return;}
+    const key=nxMKey(c),d=modal('Conversation topics'),root=el('section','nx-topic-directory');
+    d.append(root);const valid=()=>root.isConnected&&$('dialog').open&&uid===user?.id&&epoch===token&&nxMMatches(c);
+    const search=el('input');search.placeholder='Search topics on the current history page';search.setAttribute('aria-label','Search topics');
+    const list=el('div','nx-topic-list');
+    root.append(el('p','muted','Browse threads attached to messages on the currently loaded page. Older messages have their own topics; use the history controls to find them. This is a view of existing threads, not a new channel type.'),search,list);
+    function render(){
+        if(!valid())return;
+        const data=nxMCache.key===key?nxMCache:{data:{},rows:[]};
+        const q=search.value.trim().toLocaleLowerCase();
+        const rows=data.rows.filter(r=>data.data[r.id]?.thread).filter(r=>!q||(String(data.data[r.id].thread.title)+' '+String(r.body||'')).toLocaleLowerCase().includes(q));
+        list.replaceChildren();
+        if(!rows.length){list.append(el('p','muted',q?'No topics match.':'No threads on this page yet. Create one from a message menu.'));return;}
+        for(const r of rows.slice().reverse()){
+            const t=data.data[r.id].thread,item=el('article','nx-m-entry');
+            item.append(el('strong','',t.title),el('p','muted',String(r.body||'Attachment').slice(0,200)),el('small','muted',String(t.count||0)+' replies'));
+            item.append(nxMButton('Open topic','chat',()=>{if(valid())guarded(()=>nxMThread(c,r),dialogError);}));
+            list.append(item);
+        }
+    }
+    search.addEventListener('input',render);render();
 }
 async function nxMBookmarks(){const uid=user?.id,token=epoch,d=modal('Saved messages'),rows=await rpc('nx_mbookmarks',{});if(uid!==user?.id||token!==epoch||!$('dialog').open||$('dialogTitle').textContent!=='Saved messages')return;if(!rows.length)d.append(el('p','muted','Save a message from its action menu.'));
     const account=user?.id,meta=nxBookmarkMeta(account), filter=el('select'), search=el('input'), list=el('section');filter.setAttribute('aria-label','Bookmark folder');search.placeholder='Search saved messages';search.setAttribute('aria-label','Search saved messages');d.append(el('p','muted','Folders are saved on this device only. Message access is still checked by Nexus.'),filter,search,list);
