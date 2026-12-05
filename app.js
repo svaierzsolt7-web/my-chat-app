@@ -1498,6 +1498,28 @@ function openPlatformJoin() {
         await openServer(serverId);
     });
 }
+function nxOwnDeleteDialog(){
+    const s=selectedServer();if(!s||!ownsCurrentServer(s.id)||s.id===OFFICIAL_COMMUNITY)return;
+    const uid=user.id,token=epoch,d=modal('Delete your server'),root=el('section','nx-ceo-delete-confirm');d.append(root);
+    const valid=()=>root.isConnected&&$('dialog').open&&epoch===token&&user?.id===uid&&ownsCurrentServer(s.id);
+    root.append(el('h3','',s.name),el('p','muted','Permanently remove this server, its channels, messages, memberships and related community data. This cannot be undone in Nexus. Servers with retained moderation reports are protected; contact Nexus support if deletion is blocked.'));
+    const id=el('input');id.value=s.id;id.readOnly=true;id.setAttribute('aria-label','Server ID to confirm');root.append(id);
+    action(root,'Copy server ID',async()=>{if(!valid())return;try{await navigator.clipboard.writeText(s.id);dialogError('Server ID copied.');}catch{id.select();dialogError('Select and copy the ID manually.');}});
+    const confirmation=field(root,'Type or paste the exact server ID','',36);
+    const remove=action(root,'Delete permanently',async()=>{
+        if(!valid()||confirmation.value!==s.id)return;
+        if(!confirm('Permanently delete '+s.name+'? This cannot be undone.'))return;
+        await rpc('nx_delete_own_server',{p_server:s.id,p_confirmation:confirmation.value,p_reason:'Owner requested deletion'});
+        if(user?.id!==uid||epoch!==token)return;
+        if(voice?.server===s.id)leaveVoice();
+        if(valid())$('dialog').close();
+        servers=servers.filter(x=>x.id!==s.id);memberships=memberships.filter(x=>x.server_id!==s.id);
+        if(view==='server'&&server===s.id)await setView('home');else drawRail();
+        notice('Your server has been permanently deleted.');await refresh(true);
+    });
+    remove.classList.add('danger','nx-destructive','nx-ceo-delete-button');
+    const sync=()=>remove.disabled=confirmation.value!==s.id;confirmation.addEventListener('input',sync);sync();
+}
 function nxCeoDeleteDialog(s){
     if(!isPlatform()||s.id===OFFICIAL_COMMUNITY)return;
     const uid=user.id,token=epoch,d=modal('Permanently delete server'),root=el('section','nx-ceo-delete-confirm');d.append(root);
@@ -3323,8 +3345,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170100;
-const NX_VERSION = "17.1";
+const NX_BUILD = 170101;
+const NX_VERSION = "17.1.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

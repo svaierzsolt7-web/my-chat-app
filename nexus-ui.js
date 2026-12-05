@@ -95,7 +95,8 @@ function nxUiServerHub() {
             {name:'Audit log',icon:'report',description:'Review recorded actions by server staff.',run:safe(()=>nxOpenServerAudit(id))},
             {name:'Automatic moderation',icon:'report',description:'Configure a server message phrase filter.',run:safe(()=>nxOpenPhraseRules(id))},
             {name:'Active timeouts',icon:'clock',description:'Review or remove temporary restrictions.',run:safe(()=>nxOpenTimeoutList(id))},
-            {name:'Server bans',icon:'block',description:'Review and remove server bans.',run:safe(()=>openServerBans(id))}]}
+            {name:'Server bans',icon:'block',description:'Review and remove server bans.',run:safe(()=>openServerBans(id))}]},
+        ...(id===OFFICIAL_COMMUNITY?[]:[{name:'Danger zone',icon:'trash',description:'Permanent server deletion.',items:[{name:'Delete server',icon:'trash',danger:true,description:'Permanently remove this server and its content. Only the current owner can do this.',run:safe(nxOwnDeleteDialog)}]}])
     ]);
 }
 function nxUiChannels(id) {
