@@ -736,7 +736,7 @@ function openMentionPicker() {
             const input=$('message'), start=input.selectionStart??input.value.length, end=input.selectionEnd??start;
             const added=alias+' '; const text=input.value.slice(0,start)+added+input.value.slice(end);
             if(text.length>2000){dialogError('Message is too long.');return;}
-            mentionDraft.set(alias,option.token);input.value=text;$('dialog').close();input.focus();input.setSelectionRange(start+added.length,start+added.length);sendChatTyping();
+            mentionDraft.set(alias,option.token);input.value=text;nxSaveAutoDraft(input);$('dialog').close();input.focus();input.setSelectionRange(start+added.length,start+added.length);sendChatTyping();
         },'ghost nx-mention-choice'));
     }
     search.addEventListener('input',render);render();
@@ -861,6 +861,7 @@ function clear() {
     nxRosterReset();
     stop();
     epoch++;
+    $('message').value='';clearMentionDraft();
     user = null;
     me = null;
     servers = [];
@@ -1557,8 +1558,8 @@ async function activateChannel(id) {
     if (view !== 'server')
         return;
     resetChatActivity();
-    if (channel !== id)
-        clearPendingUpload();
+    const switching=channel!==id;
+    if(switching){clearPendingUpload();clearMentionDraft();$('message').value='';}
     channel = id;
     nxVoiceDock();
     if (replyDraft && replyDraft.scope !== id) clearReply();
@@ -1575,6 +1576,7 @@ async function activateChannel(id) {
     $('title').textContent = c ? (c.kind === 'voice' ? 'Voice · ' : c.kind === 'rules' ? 'Rules · ' : '# ') + c.name : 'No channel selected';
     $('composer').hidden = !!c && c.kind === 'voice';
     $('message').disabled = !allowed;
+    if(switching&&allowed)nxRestoreAutoDraft({kind:'server',scope:id},$('message'));
     $('nxMention').disabled = !allowed;
     $('sendBtn').disabled = !allowed;
     $('attachBtn').disabled = !allowed;
@@ -1721,6 +1723,7 @@ $('composer').onsubmit = e => {
     }
     if (!channel || !canPost(selectedChannel()) || $('sendBtn').disabled)
         return;
+    const uid=user?.id,token=epoch,submitted=$('message').value;
     const id = channel, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, draft = nxFileDraft, body = raw || (draft ? '[attachment]' : image_data ? '[image]' : '');
     if (!body && !image_data && !draft)
         return;
@@ -1730,8 +1733,9 @@ $('composer').onsubmit = e => {
         try {
             if(draft) await nxSendAttachment(draft,false,id,raw,selectedReply(false,id));
             else await unwrap(db.from('nx_messages').insert({ channel_id: id, body, image_data, reply_to: selectedReply(false, id) }));
-            if (channel === id) {
-                $('message').value = '';
+            nxForgetAutoDraft(uid,{kind:'server',scope:id},submitted);
+            if (token===epoch&&uid===user?.id&&view==='server'&&channel === id) {
+                if($('message').value===submitted)$('message').value = '';
                 clearMentionDraft();
                 sendChatTyping();
                 clearReply();
@@ -1799,7 +1803,7 @@ function openCreate() {
     });
     d.append(el('hr','nx-import-divider'));
     const importButton=btn('Import a Discord server',nxOpenDiscordImport,'nx-dialog-action');
-    nxIconButton(importButton,'folder','Import a Discord server');d.append(importButton);
+    nxIconButton(importButton,'folder','Import a Discord server');d.append(importButton);action(d,'Restore Nexus configuration',nxOpenConfigRestore);
 }
 function openJoin() { nxOpenJoinInput(); }
 function openChannel(c, initialKind = 'text') {
@@ -2593,7 +2597,8 @@ async function openDM(id) {
     $('title').textContent = '@ ' + friendProfile(f).username;
     $('message').placeholder = 'Message ' + friendProfile(f).username;
     $('message').value = '';
-    $('message').disabled = false;
+    clearMentionDraft();$('message').disabled = false;
+    nxRestoreAutoDraft({kind:'dm',scope:id},$('message'));
     $('nxMention').disabled = false;
     $('sendBtn').disabled = false;
     await loadDM(true);
@@ -2673,6 +2678,7 @@ async function loadDM(force) {
 async function sendDM() {
     if (dmSending || nxFileSending || nxRecording || view !== 'dm' || !dmId)
         return;
+    const uid=user?.id,token=epoch,submitted=$('message').value;
     const id = dmId, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, draft = nxFileDraft, body = raw || (draft ? '[attachment]' : image_data ? '[image]' : '');
     if (!body && !image_data && !draft)
         return;
@@ -2682,8 +2688,9 @@ async function sendDM() {
     try {
         if(draft) await nxSendAttachment(draft,true,id,raw,selectedReply(true,id));
         else await unwrap(db.from('nx_dm_messages').insert({ friendship_id: id, body, image_data, reply_to: selectedReply(true, id) }));
-        if (view === 'dm' && dmId === id) {
-            $('message').value = '';
+        nxForgetAutoDraft(uid,{kind:'dm',scope:id},submitted);
+        if (token===epoch&&uid===user?.id&&view === 'dm' && dmId === id) {
+            if($('message').value===submitted)$('message').value = '';
             clearMentionDraft();
             sendChatTyping();
             clearReply();
@@ -2974,7 +2981,7 @@ function nxVoiceMatches(v,s=nxVoiceScope()){return !!v&&!!s&&((v.kind||'server')
 function voiceProfile(uid){return uid===user?.id?me:people.find(x=>x.user_id===uid)?.profiles||friendProfiles.get(uid)||[...(voice?.peers.values()||[])].find(p=>p.uid===uid)?.profile||{id:uid,username:'Member'};}
 function nxVoiceButton(label,icon,fn,active=false){const b=nxIconButton(btn(label,()=>guarded(fn),'ghost'),icon,label,true);if(active)b.classList.add('nx-call-active');return b;}
 function nxOutgoingAudioAllowed(v,prefs){return !!v&&!v.muted&&!v.deafened&&(!prefs.ptt||!!v.pttHeld);}
-function nxStopSharedAudio(v){const track=v.screenAudio;v.screenAudio=null;try{v.screenAudioSource?.disconnect();}catch{}v.screenAudioSource=null;if(track){track.onended=null;track.stop();}}
+function nxStopSharedAudio(v){try{v.screenAudioGain?.disconnect();}catch{}v.screenAudioGain=null;const track=v.screenAudio;v.screenAudio=null;try{v.screenAudioSource?.disconnect();}catch{}v.screenAudioSource=null;if(track){track.onended=null;track.stop();}}
 function nxMicState(v=voice){nxCaptionPrivacy();if(!v)return;const enabled=nxOutgoingAudioAllowed(v,nxVP);v.stream.getAudioTracks().forEach(t=>t.enabled=enabled);if(v.mixTrack)v.mixTrack.enabled=enabled;if(v.screenAudio)v.screenAudio.enabled=enabled;for(const p of v.peers.values())if(p.audio){p.audio.muted=!!v.deafened;p.audio.volume=p.volume??1;}}
 function nxToggleMute(){if(!voice||voice.deafened)return;voice.muted=!voice.muted;nxMicState();nxRefreshCall(voice);}
 function nxToggleDeafen(){if(!voice)return;voice.deafened=!voice.deafened;nxMicState();nxRefreshCall(voice);}
@@ -3003,7 +3010,7 @@ function nxCallTiles(v,container){
     toolbar.append(heading,gridBtn,focusBtn);container.append(toolbar,grid);layout();
 }
 function nxCallPeople(v,room){const members=el('div','voice-members');const card=(uid,label,p)=>{const profile=voiceProfile(uid),c=el('div','voice-person');c.dataset.voiceUser=uid;c.classList.toggle('nx-speaking',!!p?.speaking);c.append(avatarNode(profile),el('strong','',profile.username),el('small','muted',label));if(p){const vol=document.createElement('input');vol.type='range';vol.min=0;vol.max=100;vol.value=Math.round((p.volume??1)*100);vol.title='Volume for '+profile.username;vol.setAttribute('aria-label',vol.title);vol.oninput=()=>{p.volume=Number(vol.value)/100;if(p.audio)p.audio.volume=p.volume};c.append(vol);if(Number.isFinite(p.rtt))c.append(el('small','muted',Math.round(p.rtt*1000)+' ms'));}members.append(c);};card(user.id,v.muted||v.deafened?'Muted':'You',null);for(const p of v.peers.values())card(p.uid,p.pc.connectionState==='connected'?'Connected':p.pc.connectionState==='failed'?'Connection failed':'Connecting…',p);room.append(members);}
-function nxCallPanel(v,room){room.append(el('span','voice-live',nxCallStatus(v)));nxCallPeople(v,room);nxCallTiles(v,room);if(v.screenAudio)room.append(el('p','muted','Screen audio is being captured. Mute, deafen and push-to-talk also silence shared audio.'));room.append(nxVoiceControls(v),btn('Personal captions',()=>guarded(()=>nxToggleCaptions(v)),'ghost'));nxCaptionMount(room);if(v.warning)room.append(el('p','error',v.warning));if(v.relayWarning)room.append(el('p','muted',v.relayWarning));const diag=el('details','nx-call-diag');diag.append(el('summary','','Connection details'),el('p','muted',v.relayEnabled?'Optional TURN available · direct preferred':'Direct P2P only · no relay configured'));for(const p of v.peers.values())diag.append(el('p','muted',`${voiceProfile(p.uid).username}: ${p.pc.iceConnectionState||'new'} · ${p.route||'route pending'}${p.rtt!=null?' · '+Math.round(p.rtt*1000)+' ms':''}`));const media=el('div','nx-media-diagnostics');media.dataset.nxMediaStats='1';diag.append(media);nxPaintMediaStats(v,media);diag.open=!!v.diagnosticsOpen;diag.ontoggle=()=>{v.diagnosticsOpen=diag.open};room.append(diag);if([...v.peers.values()].some(p=>['failed','disconnected'].includes(p.pc.connectionState)||(p.pc.iceGatheringState==='complete'&&p.pc.connectionState==='new')))room.append(btn('Retry connection',()=>guarded(async()=>{const s={kind:v.kind||'server',scope:v.scope||v.channel,name:v.name,server:v.server};leaveVoice();await joinVoice(s)}),'ghost'));}
+function nxCallPanel(v,room){room.append(el('span','voice-live',nxCallStatus(v)));nxCallPeople(v,room);nxCallTiles(v,room);if(v.screenAudio){room.append(el('p','muted','Screen audio is being captured. Mute, deafen and push-to-talk also silence shared audio.'));if(v.screenAudioGain){const l=el('label','','Shared audio volume'),slider=el('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(Math.round(v.screenAudioGain.gain.value*100));slider.setAttribute('aria-label','Outgoing shared audio volume');slider.oninput=()=>{if(voice===v&&v.screenAudioGain)v.screenAudioGain.gain.value=nxAudioGain(Number(slider.value)/100);};l.append(slider);room.append(l);}}room.append(nxVoiceControls(v),btn('Personal captions',()=>guarded(()=>nxToggleCaptions(v)),'ghost'));nxCaptionMount(room);if(v.warning)room.append(el('p','error',v.warning));if(v.relayWarning)room.append(el('p','muted',v.relayWarning));const diag=el('details','nx-call-diag');diag.append(el('summary','','Connection details'),el('p','muted',v.relayEnabled?'Optional TURN available · direct preferred':'Direct P2P only · no relay configured'));for(const p of v.peers.values())diag.append(el('p','muted',`${voiceProfile(p.uid).username}: ${p.pc.iceConnectionState||'new'} · ${p.route||'route pending'}${p.rtt!=null?' · '+Math.round(p.rtt*1000)+' ms':''}`));const media=el('div','nx-media-diagnostics');media.dataset.nxMediaStats='1';diag.append(media);nxPaintMediaStats(v,media);diag.open=!!v.diagnosticsOpen;diag.ontoggle=()=>{v.diagnosticsOpen=diag.open};room.append(diag);if([...v.peers.values()].some(p=>['failed','disconnected'].includes(p.pc.connectionState)||(p.pc.iceGatheringState==='complete'&&p.pc.connectionState==='new')))room.append(btn('Retry connection',()=>guarded(async()=>{const s={kind:v.kind||'server',scope:v.scope||v.channel,name:v.name,server:v.server};leaveVoice();await joinVoice(s)}),'ghost'));}
 let nxCallCountStamp='',nxCallCountAt=0,nxCallCountBusy=false;
 async function nxCallCount(){const s=nxVoiceScope(),entry=$('nxCallEntry');if(!user||!db||!s||s.kind==='server'||!entry||nxCallCountBusy)return;const stamp=s.kind+':'+s.scope;if(stamp===nxCallCountStamp&&Date.now()-nxCallCountAt<10000)return;nxCallCountStamp=stamp;nxCallCountAt=Date.now();nxCallCountBusy=true;try{const n=Number(await rpc('nx_voice_count',{p_kind:s.kind,p_scope:s.scope}));const now=nxVoiceScope();if(now?.scope===s.scope&&now.kind===s.kind){entry.classList.toggle('nx-call-ringing',n>0&&!nxVoiceMatches(voice,s));entry.title=n>0?'Join active call ('+n+' joined)':'Join voice call';entry.setAttribute('aria-label',entry.title);}}catch{}finally{nxCallCountBusy=false;}}
 setInterval(nxCallCount,10000);
@@ -3159,7 +3166,7 @@ async function nxSetVideo(v,kind,withAudio=false){
       if(!await nxEnsureVoiceMix(v)||voice!==v)return;
       if(t.readyState!=='live')throw Error('Screen sharing ended.');
       const source=v.audioCtx.createMediaStreamSource(new MediaStream([audio]));
-      source.connect(v.mixDestination);v.screenAudio=audio;v.screenAudioSource=source;
+      const gain=v.audioCtx.createGain();gain.gain.value=0.5;source.connect(gain);gain.connect(v.mixDestination);v.screenAudioGain=gain;v.screenAudio=audio;v.screenAudioSource=source;
       audio.onended=()=>{if(v.screenAudio===audio){nxStopSharedAudio(v);if(voice===v)nxRefreshCall(v);}};
       nxMicState(v);
      }catch{audio.stop();nxStopSharedAudio(v);if(voice===v)v.warning='Screen audio unavailable; sharing video only.';}
@@ -3232,12 +3239,14 @@ function nxReadMediaStats(p, reports) {
     p.mediaStats = rows;
 }
 async function nxVoiceStats(v){if(voice!==v||v.statsBusy)return;v.statsBusy=true;try{for(const p of v.peers.values()){try{const reports=await p.pc.getStats();nxReadMediaStats(p,reports);let pair;reports.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=reports.get(r.selectedCandidatePairId)});if(pair){p.rtt=pair.currentRoundTripTime;const local=reports.get(pair.localCandidateId),remote=reports.get(pair.remoteCandidateId);p.route=local?.candidateType==='relay'||remote?.candidateType==='relay'?'TURN relay':'Direct P2P';}if(p.meter){const {analyser,buf}=p.meter;analyser.getByteTimeDomainData(buf);p.speaking=!v.deafened&&Math.sqrt(buf.reduce((a,x)=>a+((x-128)/128)**2,0)/buf.length)>.025;}for(const card of document.querySelectorAll('[data-voice-user]'))if(card.dataset.voiceUser===p.uid)card.classList.toggle('nx-speaking',!!p.speaking);}catch{}}if(voice===v)for(const root of document.querySelectorAll('[data-nx-media-stats]'))nxPaintMediaStats(v,root);}finally{v.statsBusy=false;}}
-async function nxVoiceSettings(){const d=modal('Voice & video settings');d.classList.remove('nx-call-dialog');const makeSelect=(label,values,value)=>{const s=document.createElement('select');s.setAttribute('aria-label',label);for(const [id,name] of values){const o=el('option','',name);o.value=id;s.append(o)}s.value=String(value);d.append(el('label','',label),s);return s};const qualities=[[360,'360p · low bandwidth'],[720,'720p HD'],[1080,'1080p Full HD'],[1440,'1440p QHD'],[2160,'2160p 4K UHD']],rates=[[15,'15 FPS'],[30,'30 FPS'],[60,'60 FPS']];const q=makeSelect('Camera resolution',qualities,nxVP.quality),fps=makeSelect('Camera frame rate',rates,nxVP.fps),sq=makeSelect('Screen sharing resolution',qualities,nxVP.screenQuality),sf=makeSelect('Screen sharing frame rate',[...rates,[120,'120 FPS · compatible sources only']],nxVP.screenFps),hint=makeSelect('Screen content', [['motion','Games · smoother motion'],['detail','Text · sharper detail']],nxVP.screenHint),budget=makeSelect('Total outgoing video bitrate ceiling',[[6,'6 Mbps · limited connection'],[12,'12 Mbps · balanced'],[24,'24 Mbps · high quality'],[48,'48 Mbps · high upload speed']],nxVP.uploadBudget);d.append(el('p','muted','4K and optional 120 FPS screen capture targets are available to everyone. Actual 120 FPS delivery is unverified. Actual quality depends on the source, device and connection. Each peer receives its own copy, so the video budget is shared across viewers and active streams. WebRTC can lower quality automatically. Use the separate Share screen with audio button for supported sources. Shared audio is mixed with the microphone, and mute, deafen and push-to-talk silence both. The browser may provide video only.'));const am=makeSelect('Microphone profile',[['voice','Voice · speech processing'],['music','Music · stereo capture request, no processing']],nxVP.audioMode);d.append(el('small','muted','Music mode requests stereo capture without echo cancellation, noise suppression or automatic gain. Use headphones. Codec and delivery depend on negotiation; rejoin to apply.'));const ab=makeSelect('Outgoing audio bitrate ceiling per peer',[[0,'Automatic · browser default'],[32,'32 kbps · low bandwidth'],[64,'64 kbps · voice'],[96,'96 kbps'],[128,'128 kbps'],[192,'192 kbps'],[256,'256 kbps · high quality'],[320,'320 kbps · music'],[384,'384 kbps'],[448,'448 kbps'],[510,'510 kbps · maximum Opus ceiling']],nxVP.audioBitrate);d.append(el('small','muted','A ceiling is not a guaranteed bitrate. Opus supports up to 510 kbps, but capture, negotiation and the network may lower it. Five peers at 510 kbps can use up to 2.55 Mbps of audio payload before overhead. Automatic is recommended for gaming.'));const vc=makeSelect('Preferred video codec (next call)',[['auto','Automatic · recommended'],['AV1','AV1'],['VP9','VP9'],['H264','H.264'],['VP8','VP8']],nxVP.videoCodec);d.append(el('small','muted','Preference only. Both browsers must negotiate a common codec; hardware acceleration is not guaranteed. Rejoin to apply.'));const ptt=check(d,'Push-to-talk (hold V or touch control)',nxVP.ptt),noise=check(d,'Noise suppression',nxVP.noise),echo=check(d,'Echo cancellation',nxVP.echo),relay=check(d,'Use configured TURN relay when needed (may incur provider costs)',nxVP.relay);let devices=[];try{devices=await navigator.mediaDevices.enumerateDevices()}catch{}if(!$('dialog').open||$('dialogBody')!==d)return;const dev=(kind,label,value)=>makeSelect(label,[['','System default'],...devices.filter(x=>x.kind===kind&&x.deviceId).map((x,i)=>[x.deviceId,x.label||label+' '+(i+1)])],value);const mic=dev('audioinput','Microphone',nxVP.mic),cam=dev('videoinput','Camera',nxVP.cam),speaker=dev('audiooutput','Speaker',nxVP.speaker);if(!HTMLMediaElement.prototype.setSinkId){speaker.disabled=true;d.append(el('small','muted','Speaker selection uses your operating system on this browser.'));}d.append(el('p','muted','Quality is a target, not a guaranteed resolution. Device changes apply when rejoining; video quality applies to active tracks where supported.'));action(d,'Save settings',async()=>{nxVP={...nxVP,quality:Number(q.value),fps:Number(fps.value),screenQuality:Number(sq.value),screenFps:Number(sf.value),screenHint:hint.value,uploadBudget:Number(budget.value),audioMode:am.value,audioBitrate:nxAudioLimit(ab.value),videoCodec:nxCodecChoice(vc.value),ptt:ptt.checked,noise:noise.checked,echo:echo.checked,relay:relay.checked,mic:mic.value,cam:cam.value,speaker:speaker.value};nxSaveVP();if(voice){voice.pttHeld=false;nxMicState();const v=voice;for(const kind of ['camera','screen']){const t=v[kind];if(t){try{await t.applyConstraints(nxVideoConstraints(kind));t.contentHint=kind==='screen'?nxVP.screenHint:'motion';}catch{v.warning='Some capture settings require restarting your camera or screen share.';}}}if(voice===v)await nxRetuneVideo(v);}d.classList.remove('nx-call-dialog');$('dialog').close();drawVoice();});}
+function nxAudioGain(value){const n=Number(value);return Number.isFinite(n)?Math.max(0,Math.min(1,n)):0.5;}
+function nxQualityPreset(key){return ({gaming:{quality:720,fps:30,screenQuality:1080,screenFps:60,uploadBudget:12,audioMode:'voice',audioBitrate:0},studio:{quality:1080,fps:30,screenQuality:2160,screenFps:60,uploadBudget:48,audioMode:'music',audioBitrate:510},limited:{quality:360,fps:15,screenQuality:720,screenFps:15,uploadBudget:6,audioMode:'voice',audioBitrate:64}})[key]||null;}
+async function nxVoiceSettings(){const d=modal('Voice & video settings');d.classList.remove('nx-call-dialog');const makeSelect=(label,values,value)=>{const s=document.createElement('select');s.setAttribute('aria-label',label);for(const [id,name] of values){const o=el('option','',name);o.value=id;s.append(o)}s.value=String(value);d.append(el('label','',label),s);return s};const qualities=[[360,'360p · low bandwidth'],[720,'720p HD'],[1080,'1080p Full HD'],[1440,'1440p QHD'],[2160,'2160p 4K UHD']],rates=[[15,'15 FPS'],[30,'30 FPS'],[60,'60 FPS']];const q=makeSelect('Camera resolution',qualities,nxVP.quality),fps=makeSelect('Camera frame rate',rates,nxVP.fps),sq=makeSelect('Screen sharing resolution',qualities,nxVP.screenQuality),sf=makeSelect('Screen sharing frame rate',[...rates,[120,'120 FPS · compatible sources only']],nxVP.screenFps),hint=makeSelect('Screen content', [['motion','Games · smoother motion'],['detail','Text · sharper detail']],nxVP.screenHint),budget=makeSelect('Total outgoing video bitrate ceiling',[[6,'6 Mbps · limited connection'],[12,'12 Mbps · balanced'],[24,'24 Mbps · high quality'],[48,'48 Mbps · high upload speed']],nxVP.uploadBudget);d.append(el('p','muted','4K and optional 120 FPS screen capture targets are available to everyone. Actual 120 FPS delivery is unverified. Actual quality depends on the source, device and connection. Each peer receives its own copy, so the video budget is shared across viewers and active streams. WebRTC can lower quality automatically. Use the separate Share screen with audio button for supported sources. Shared audio is mixed with the microphone, and mute, deafen and push-to-talk silence both. The browser may provide video only.'));const am=makeSelect('Microphone profile',[['voice','Voice · speech processing'],['music','Music · stereo capture request, no processing']],nxVP.audioMode);d.append(el('small','muted','Music mode requests stereo capture without echo cancellation, noise suppression or automatic gain. Use headphones. Codec and delivery depend on negotiation; rejoin to apply.'));const ab=makeSelect('Outgoing audio bitrate ceiling per peer',[[0,'Automatic · browser default'],[32,'32 kbps · low bandwidth'],[64,'64 kbps · voice'],[96,'96 kbps'],[128,'128 kbps'],[192,'192 kbps'],[256,'256 kbps · high quality'],[320,'320 kbps · music'],[384,'384 kbps'],[448,'448 kbps'],[510,'510 kbps · maximum Opus ceiling']],nxVP.audioBitrate);d.append(el('small','muted','A ceiling is not a guaranteed bitrate. Opus supports up to 510 kbps, but capture, negotiation and the network may lower it. Five peers at 510 kbps can use up to 2.55 Mbps of audio payload before overhead. Automatic is recommended for gaming.'));const vc=makeSelect('Preferred video codec (next call)',[['auto','Automatic · recommended'],['AV1','AV1'],['VP9','VP9'],['H264','H.264'],['VP8','VP8']],nxVP.videoCodec);d.append(el('small','muted','Preference only. Both browsers must negotiate a common codec; hardware acceleration is not guaranteed. Rejoin to apply.'));const preset=makeSelect('Quick quality preset',[['','Custom / choose a preset'],['gaming','Gaming · automatic audio'],['studio','Studio · 510 kbps ceiling'],['limited','Limited connection']], '');preset.onchange=()=>{const p=nxQualityPreset(preset.value);if(!p)return;q.value=p.quality;fps.value=p.fps;sq.value=p.screenQuality;sf.value=p.screenFps;budget.value=p.uploadBudget;am.value=p.audioMode;ab.value=p.audioBitrate;};d.append(el('small','muted','Presets change quality controls above. Review and save; microphone capture changes apply on rejoin.'));const ptt=check(d,'Push-to-talk (hold V or touch control)',nxVP.ptt),noise=check(d,'Noise suppression',nxVP.noise),echo=check(d,'Echo cancellation',nxVP.echo),relay=check(d,'Use configured TURN relay when needed (may incur provider costs)',nxVP.relay);let devices=[];try{devices=await navigator.mediaDevices.enumerateDevices()}catch{}if(!$('dialog').open||$('dialogBody')!==d)return;const dev=(kind,label,value)=>makeSelect(label,[['','System default'],...devices.filter(x=>x.kind===kind&&x.deviceId).map((x,i)=>[x.deviceId,x.label||label+' '+(i+1)])],value);const mic=dev('audioinput','Microphone',nxVP.mic),cam=dev('videoinput','Camera',nxVP.cam),speaker=dev('audiooutput','Speaker',nxVP.speaker);if(!HTMLMediaElement.prototype.setSinkId){speaker.disabled=true;d.append(el('small','muted','Speaker selection uses your operating system on this browser.'));}d.append(el('p','muted','Quality is a target, not a guaranteed resolution. Device changes apply when rejoining; video quality applies to active tracks where supported.'));action(d,'Save settings',async()=>{nxVP={...nxVP,quality:Number(q.value),fps:Number(fps.value),screenQuality:Number(sq.value),screenFps:Number(sf.value),screenHint:hint.value,uploadBudget:Number(budget.value),audioMode:am.value,audioBitrate:nxAudioLimit(ab.value),videoCodec:nxCodecChoice(vc.value),ptt:ptt.checked,noise:noise.checked,echo:echo.checked,relay:relay.checked,mic:mic.value,cam:cam.value,speaker:speaker.value};nxSaveVP();if(voice){voice.pttHeld=false;nxMicState();const v=voice;for(const kind of ['camera','screen']){const t=v[kind];if(t){try{await t.applyConstraints(nxVideoConstraints(kind));t.contentHint=kind==='screen'?nxVP.screenHint:'motion';}catch{v.warning='Some capture settings require restarting your camera or screen share.';}}}if(voice===v)await nxRetuneVideo(v);}d.classList.remove('nx-call-dialog');$('dialog').close();drawVoice();});}
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 150100;
-const NX_VERSION = "15.1";
+const NX_BUILD = 150200;
+const NX_VERSION = "15.2";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3245,7 +3254,7 @@ function nxVersionNewer(v){
 let nxLastActivity = Date.now(), nxPresenceTimer = null, nxBeatBusy = false, nxLastBeat = 0;
 const nxDeviceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000001';
 let nxPushEnabled = false, nxVersionBusy = false, nxLastMentionCount = null, nxToastTimer = null;
-function nxMentionToast(n){const toast=$('nxMentionToast');toast.textContent=n===1?'New mention · Open inbox':n+' new mentions · Open inbox';toast.hidden=false;clearTimeout(nxToastTimer);nxToastTimer=setTimeout(()=>toast.hidden=true,6500);}
+function nxMentionToast(n){if(user?.id&&nxReadLocal('quiet-foreground',user.id,false)===true)return;const toast=$('nxMentionToast');toast.textContent=n===1?'New mention · Open inbox':n+' new mentions · Open inbox';toast.hidden=false;clearTimeout(nxToastTimer);nxToastTimer=setTimeout(()=>toast.hidden=true,6500);}
 $('nxMentionToast').onclick=()=>{if(user&&!$('dialog').open){$('nxMentionToast').hidden=true;guarded(openMentionInbox);}};
 function nxIsActive() { return !document.hidden && (Date.now()-nxLastActivity < 300000 || !!voice); }
 async function nxHeartbeat(force=false) {
@@ -3292,7 +3301,7 @@ async function nxNotificationSettings(){
     const update=async()=>{try{const r=await nxPushRegistration();const sub=await r.pushManager.getSubscription();status.textContent=sub?'This device has a push subscription. Delivery depends on the server setup.':'Notifications are not enabled on this device.';}catch(e){status.textContent=e.message;}};
     action(d,'Enable mention notifications',async()=>{await nxEnablePush();await update();notice('Mention notification subscription saved.');});
     action(d,'Disable notifications on this device',async()=>{await nxDisablePush();await update();});
-    action(d,'Open mentions inbox',openMentionInbox);await update();
+    const uid=user?.id,token=epoch;const quiet=check(d,'Silence in-app mention popups on this device',nxReadLocal('quiet-foreground',uid,false)===true);quiet.onchange=()=>{if(uid===user?.id&&token===epoch){try{nxWriteLocal('quiet-foreground',uid,quiet.checked);if(quiet.checked)$('nxMentionToast').hidden=true;}catch(e){dialogError(e);}}};d.append(el('small','muted','Unread counts and the mentions inbox remain available. This does not change system push notifications.'));action(d,'Open mentions inbox',openMentionInbox);await update();
 }
 function nxCanUpdate(manual=false){return !nxMfaDialog&&!nxRecoveryInFlight&&!verificationBusy&&!nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('nxReleaseDialog')?.open&&!$('message').value.trim()&&(!!user||(!$('password').value&&mode==='login'&&$('verifyWaiting').hidden&&(manual||!['email','password'].includes(document.activeElement?.id))))&&!refreshJob;}
 let nxPendingVersion=null,nxUpdateReadyAt=0,nxUpdateNavigating=false;

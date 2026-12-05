@@ -24,7 +24,7 @@ function nxLocalPrivacy(){
  if(!user?.id)return;const uid=user.id,token=epoch,d=modal('Device-local privacy');
  const valid=()=>user?.id===uid&&epoch===token&&$('dialog').open&&$('dialogTitle').textContent==='Device-local privacy';
  d.append(el('p','muted','These tools store data in this browser, not in your Nexus account on the server. Clearing them is permanent on this device. Your account, server messages and synced bookmarks will not be deleted.'));
- const entries=[['Personal notes','nx-personal-notes:'+uid],['Personal reminders',nxLocalKey('reminders',uid)],['Bookmark folder metadata',nxLocalKey('bookmarks',uid)],['Media favourites',nxLocalKey('media-favourites',uid)],['Media recent history',nxLocalKey('media-recent',uid)],['Conversation drafts',nxLocalKey('conversation-drafts',uid)]];
+ const entries=[['Personal notes','nx-personal-notes:'+uid],['Personal reminders',nxLocalKey('reminders',uid)],['Bookmark folder metadata',nxLocalKey('bookmarks',uid)],['Media favourites',nxLocalKey('media-favourites',uid)],['Media recent history',nxLocalKey('media-recent',uid)],['Conversation drafts',nxLocalKey('conversation-drafts',uid)],['Automatic drafts',nxLocalKey('auto-drafts',uid)],['Foreground notification preference',nxLocalKey('quiet-foreground',uid)]];
  const status=el('p','muted');status.setAttribute('role','status');
  for(const [label,key] of entries)action(d,'Clear '+label.toLowerCase(),()=>{if(!valid()||!confirm('Permanently clear '+label.toLowerCase()+' for your account on this device?'))return;try{localStorage.removeItem(key);status.textContent=label+' cleared on this device.';}catch{status.textContent='Browser storage could not be changed.';}});
  d.append(status);
@@ -47,3 +47,36 @@ function nxConversationDraft(c){
  action(d,'Restore saved draft',()=>{if(!valid())return;const row=read().find(r=>r.key===key);if(!row)throw Error('No saved draft for this conversation.');if(input.value&&input.value!==row.text&&!confirm('Replace your current unsent text?'))return;input.value=row.text;input.dispatchEvent(new Event('input',{bubbles:true}));$('dialog').close();input.focus();});
  action(d,'Delete saved draft',()=>{if(!valid()||!confirm('Delete this saved copy?'))return;nxWriteLocal('conversation-drafts',uid,nxDraftChange(read(),key,'',Date.now()));dialogError('Saved copy deleted.');});
 }
+
+// Combined update: restore a private server using the already installed atomic import RPCs.
+function nxRestorePlan(value){
+ if(!value||value.format!=='nexus-config-inventory'||value.version!==1||!Array.isArray(value.channels)||!Array.isArray(value.roles)||value.channels.length>100||value.roles.length>50)throw Error('Invalid inventory or too many channels/roles.');
+ const name=typeof value.server?.name==='string'?value.server.name.trim():'',description=typeof value.server?.description==='string'?value.server.description:'';
+ if(name.length<2||name.length>60||description.length>300)throw Error('Invalid server name or description.');
+ const skipped=[],channels=[],roles=[],seen=new Set(),roleNames=new Set();
+ const reserved=['owner','admin','administrator','member','ceo','founder','nexus ceo','nexus founder','nexus staff','nexus moderator','platform admin','platform owner','@everyone','@here'];
+ for(const r of value.roles){const n=typeof r?.name==='string'?r.name.trim():'',k=n.toLowerCase();if(n.length<2||n.length>32||reserved.includes(k)||roleNames.has(k)||typeof r.color!=='string'||!/^#[0-9a-f]{6}$/i.test(r.color)){skipped.push('Unsupported, duplicate or reserved role: '+(n||'unnamed'));continue;}roleNames.add(k);roles.push({name:n,source:n,color:r.color.toLowerCase()});}
+ for(const c of value.channels){const n=typeof c?.name==='string'?c.name.trim():'',cat=typeof c?.category==='string'?c.category.trim():'',k=n.toLowerCase();if(c?.archived||!['text','voice'].includes(c?.kind)||!n||n.length>60||!cat||cat.length>60||['general','voice-lounge'].includes(k)||seen.has(k)){skipped.push('Skipped channel: '+(n||'unnamed'));continue;}seen.add(k);channels.push({name:n,source:n,category:cat,kind:c.kind,hadOverwrites:true});}
+ return {plan:{name,description,channels,roles},categories:new Set(channels.map(c=>c.category)).size,skipped,warnings:['A new private server is created. Existing servers are not modified.','Imported channels are staff-only, and roles are cosmetic. No membership, assignments, permissions, messages or invites are restored.','General is created automatically; archived and rules channels are not restored.']};
+}
+function nxSearchRange(from,to){const start=from?new Date(from+'T00:00:00'):null,end=to?new Date(to+'T00:00:00'):null;if(start&&!Number.isFinite(+start)||end&&!Number.isFinite(+end)||start&&end&&start>end)throw Error('Choose a valid date range.');if(end)end.setDate(end.getDate()+1);return {start:start?.toISOString()||null,end:end?.toISOString()||null};}
+function nxOpenConfigRestore(){
+ const uid=user?.id,token=epoch,d=modal('Restore Nexus configuration'),shell=el('section','nx-import-shell');d.append(shell);
+ const same=()=>!!uid&&uid===user?.id&&token===epoch,active=()=>same()&&$('dialog').open&&shell.isConnected;
+ shell.append(el('p','muted','Select a Nexus configuration inventory exported by a server owner. Creates a new private server; review access before inviting anyone.'));
+ const file=el('input');file.type='file';file.accept='.json,application/json';file.setAttribute('aria-label','Configuration JSON file');shell.append(file);
+ const steps=el('div','nx-import-steps');for(const [i,label] of ['File','Review','Create'].entries())steps.append(el('span',i===0?'active':'',String(i+1)+'. '+label));shell.append(steps);
+ const review=el('div');let busy=false;const preview=btn('Review configuration',async()=>{
+ if(!active()||busy)return;const selected=file.files?.[0];if(!selected||selected.size>128*1024){dialogError('Select a JSON inventory no larger than 128 KiB.');return;}
+ busy=true;preview.disabled=true;file.disabled=true;back.disabled=true;review.replaceChildren();dialogError('');
+ try{const data=nxRestorePlan(JSON.parse(await selected.text()));if(!active())return;data.attempt=await rpc('nx_import_begin',{});if(!active())return;nxValidateDiscordPreview(data);steps.children[0].classList.remove('active');steps.children[1].classList.add('active');steps.children[2].classList.remove('active');nxRenderDiscordReview(review,data,active,same,steps,locked=>{preview.disabled=locked;file.disabled=locked;back.disabled=locked;});}catch(e){if(active())dialogError(e);}finally{busy=false;if(active()){preview.disabled=false;file.disabled=false;back.disabled=false;}}
+ },'primary');const back=btn('Back to create server',openCreate,'ghost');shell.append(preview,review,back);
+ file.addEventListener('change',()=>{review.replaceChildren();steps.children[0].classList.add('active');steps.children[1].classList.remove('active');steps.children[2].classList.remove('active');dialogError('');});
+}
+// Optional local automatic drafts, separate from manual saved copies.
+function nxAutoDraftEnabled(uid){return nxReadLocal('auto-draft-enabled',uid,false)===true;}
+function nxSaveAutoDraft(input){const uid=user?.id,c=nxMContext(),key=nxDraftKey(c);if(!uid||!key||!nxAutoDraftEnabled(uid)||!nxMWritable(c)||input!==$(c.kind==='group'?'nxGroupInput':'message')||input.disabled)return;try{nxWriteLocal('auto-drafts',uid,nxDraftChange(nxReadLocal('auto-drafts',uid,[]),key,input.value,Date.now()));}catch{}}
+function nxRestoreAutoDraft(c,input){const uid=user?.id,key=nxDraftKey(c);if(!uid||!key||!input||input.disabled||!nxAutoDraftEnabled(uid)||!nxMWritable(c))return;const row=nxDraftRows(nxReadLocal('auto-drafts',uid,[])).find(r=>r.key===key);if(row&&!input.value)input.value=row.text;}
+function nxForgetAutoDraft(uid,c,submitted){if(!uid||uid!==user?.id||!nxAutoDraftEnabled(uid))return;const key=nxDraftKey(c);if(!key)return;try{const rows=nxDraftRows(nxReadLocal('auto-drafts',uid,[])),row=rows.find(r=>r.key===key);if(row?.text===submitted)nxWriteLocal('auto-drafts',uid,nxDraftChange(rows,key,'',Date.now()));}catch{}}
+function nxAutoDraftSettings(){const uid=user?.id,token=epoch,d=modal('Automatic drafts'),valid=()=>uid===user?.id&&token===epoch&&$('dialog').open&&$('dialogTitle').textContent==='Automatic drafts';if(!uid)return;d.append(el('p','muted','Optional local storage of unsent text for up to 50 conversations. Not encrypted or synchronised. Mentions restore as ordinary text, not notification tokens. No attachments or reply data are saved.'));const enabled=check(d,'Automatically save unsent text',nxAutoDraftEnabled(uid));action(d,'Save preference',()=>{if(!valid())return;nxWriteLocal('auto-draft-enabled',uid,enabled.checked);if(!enabled.checked)localStorage.removeItem(nxLocalKey('auto-drafts',uid));dialogError('Preference saved.');});action(d,'Clear automatic drafts',()=>{if(valid()&&confirm('Delete all automatically saved text on this device?')){localStorage.removeItem(nxLocalKey('auto-drafts',uid));dialogError('Automatic drafts cleared.');}});}
+document.addEventListener('input',e=>{if(['message','nxGroupInput'].includes(e.target?.id))nxSaveAutoDraft(e.target);});

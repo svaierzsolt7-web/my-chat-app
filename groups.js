@@ -64,7 +64,7 @@ function nxDrawGroup(m) {
     input.addEventListener('input',()=>{if(Date.now()-nxMGLastTyping>=2000||!input.value.trim()){nxMGLastTyping=Date.now();nxMGTyping(g.id,!!input.value.trim());}});input.addEventListener('blur',()=>nxMGTyping(g.id,false));
     shell.addEventListener('dragover',e=>{if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();});shell.addEventListener('drop',e=>{if(!e.dataTransfer?.files.length)return;e.preventDefault();if(e.dataTransfer.files.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},e.dataTransfer.files[0]);});input.addEventListener('paste',e=>{const f=e.clipboardData?.files;if(!f?.length)return;e.preventDefault();if(f.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},f[0]);});
     shell.append(top,nav,history,typing,reply,composer,el('small','muted','Private group · Shared history'));
-    m.append(shell); return nxLoadGroup(true);
+    m.append(shell);nxRestoreAutoDraft({kind:'group',scope:g.id},input);return nxLoadGroup(true);
 }
 async function nxLoadGroup(force=false) {
     const id=nxGroupId, token=epoch, history=$('nxGroupHistory');
@@ -104,8 +104,9 @@ function nxGroupSetReply(r){
 }
 async function nxSendGroup(){
     if(nxGroupBusy||view!=='group')return;const id=nxGroupId,input=$('nxGroupInput'),body=input.value.trim();if(!body)return;
-    const token=epoch;nxGroupBusy=true;const send=$('nxGroupSend');send.disabled=true;
+    const uid=user?.id,submitted=input.value,token=epoch;nxGroupBusy=true;const send=$('nxGroupSend');send.disabled=true;
     try{await rpc('nx_group_message',{p_group:id,p_action:'send',p_body:body,p_reply:nxGroupReply?.id||null});
+        nxForgetAutoDraft(uid,{kind:'group',scope:id},submitted);
         if(token!==epoch||view!=='group'||id!==nxGroupId||input!==$('nxGroupInput'))return;
         if(input.value.trim()===body)input.value='';nxMGTyping(id,false);nxGroupSetReply(null);nxGroupBefore=null;await nxLoadGroup(true);
     }finally{nxGroupBusy=false;send.disabled=false;}
