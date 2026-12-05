@@ -1,5 +1,6 @@
 // V15 — original media library; optional, separately configured KLIPY search.
 'use strict';
+const NX_KLIPY_UI_ENABLED=false; // Enable only after provider setup and verification.
 function nxKlipyMediaUrl(value){return typeof value==='string'&&value.length<=1000&&/^https:\/\/static[12]?\.klipy\.com\/[A-Za-z0-9_/-]+\.(gif|webp|jpg|png)$/i.test(value)?value:null;}
 function nxMediaHistory(rows,key,limit=30){return [key,...(Array.isArray(rows)?rows:[]).filter(x=>typeof x==='string'&&x!==key)].slice(0,limit);}
 function nxMediaFilter(items,kind,query,mode,history){const q=String(query||'').trim().toLowerCase(),keys=Array.isArray(history)?history:[];return items.filter(x=>(kind==='all'||x.kind===kind)&&(!q||x.name.toLowerCase().includes(q))&&(mode==='all'||keys.includes(x.kind+':'+x.name))).sort((a,b)=>mode==='recent'?keys.indexOf(a.kind+':'+a.name)-keys.indexOf(b.kind+':'+b.name):0);}
@@ -18,11 +19,12 @@ function nxMediaHub(kind,active,choose,upload){
  if(!grid.childNodes.length)grid.append(el('p','muted','No matching items.'));
  }
  q.addEventListener('input',render);d.append(tabs,filters,q,el('p','muted','Original Nexus media. Favourites and recent selections stay on this device.'),status,grid);
- action(d,'Search online GIFs and stickers',()=>{if(still())nxOpenKlipy(active,()=>nxMediaHub(kind,active,choose,upload));});action(d,'Upload your own GIF or image',()=>{if(still())upload();});render();
+ if(NX_KLIPY_UI_ENABLED)action(d,'Search online GIFs and stickers',()=>{if(still())nxOpenKlipy(active,()=>nxMediaHub(kind,active,choose,upload));});else d.append(el('p','muted','Online GIF search is temporarily unavailable. Use the original library, custom stickers or upload your own media.'));action(d,'Upload your own GIF or image',()=>{if(still())upload();});render();
 }
 function nxKlipyBrand(root,onReady,onMissing){const brand=el('div'),img=el('img');img.alt='KLIPY';img.style.maxWidth='96px';img.style.maxHeight='32px';brand.append(img,el('small','muted','Powered by KLIPY'));root.append(brand);img.onload=()=>onReady?.();img.onerror=()=>{img.remove();onMissing?.();};img.src='./klipy-logo.svg';}
-function nxShowKlipyPreview(url){const safe=nxKlipyMediaUrl(url);if(!safe)return;const d=modal('External media preview');d.append(el('p','muted','Loading contacts KLIPY and reveals your network address to its media host. The file is not copied into Nexus storage.'));const gate=btn('Load image from KLIPY',()=>{gate.disabled=true;nxKlipyBrand(d,()=>{if(!$('dialog').open||$('dialogTitle').textContent!=='External media preview')return;const img=el('img');img.alt='KLIPY GIF or sticker';img.style.maxWidth='100%';img.style.maxHeight='360px';img.referrerPolicy='no-referrer';img.src=safe;d.append(img);},()=>d.append(el('p','muted','Provider attribution is not configured. Use the original message link.')));});d.append(gate);}
+function nxShowKlipyPreview(url){if(!NX_KLIPY_UI_ENABLED){notice('Online media is temporarily unavailable. You can open the original link yourself.');return;}const safe=nxKlipyMediaUrl(url);if(!safe)return;const d=modal('External media preview');d.append(el('p','muted','Loading contacts KLIPY and reveals your network address to its media host. The file is not copied into Nexus storage.'));const gate=btn('Load image from KLIPY',()=>{gate.disabled=true;nxKlipyBrand(d,()=>{if(!$('dialog').open||$('dialogTitle').textContent!=='External media preview')return;const img=el('img');img.alt='KLIPY GIF or sticker';img.style.maxWidth='100%';img.style.maxHeight='360px';img.referrerPolicy='no-referrer';img.src=safe;d.append(img);},()=>d.append(el('p','muted','Provider attribution is not configured. Use the original message link.')));});d.append(gate);}
 function nxOpenKlipy(active,back){
+ if(!NX_KLIPY_UI_ENABLED)return;
  const c=nxMContext(),uid=user?.id,token=epoch;if(!c||!active()||!uid)return;
  const d=modal('Online GIFs and stickers'),still=()=>active()&&uid===user?.id&&token===epoch&&nxMMatches(c)&&$('dialog').open&&$('dialogTitle').textContent==='Online GIFs and stickers';
  const q=el('input'),kind=el('select'),status=el('p','muted'),grid=el('div','nx-media-grid');q.type='search';q.placeholder='Search KLIPY';q.maxLength=100;q.setAttribute('aria-label','Search KLIPY');

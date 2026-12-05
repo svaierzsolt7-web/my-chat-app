@@ -247,7 +247,7 @@ function installWorkspace() {
                 {name:'Profile appearance',icon:'gear',description:'Banners, animated avatars, frames and effects.',run:nxOpenCosmetics},
                 ...(isPlatform()?[{name:'CEO dashboard',icon:'people',description:'Platform account, server and report controls.',run:async()=>{$('dialog').close();await setView('platform');}}]:[]),
                 {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
-                {name:'Device-local privacy',icon:'report',description:'Clear your local notes, reminders or bookmark folder metadata.',run:nxLocalPrivacy},
+                {name:'Device-local privacy',icon:'report',description:'Clear local notes, reminders, media history, bookmark folders or drafts.',run:nxLocalPrivacy},
                 {name:'Account security',icon:'report',description:'Change password and revoke other sessions.',run:nxAccountSecurity},
                 {name:'Authenticator security',icon:'report',description:'Configure an authenticator app and verify sign-ins.',run:()=>guarded(nxOpenMfa,dialogError)},
                 {name:'Account deletion request',icon:'report',description:'Request manual account deletion review.',run:()=>guarded(nxOpenDeletion,dialogError)},

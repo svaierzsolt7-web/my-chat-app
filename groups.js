@@ -59,7 +59,7 @@ function nxDrawGroup(m) {
     const composer=el('form','nx-group-composer');const input=el('textarea');input.id='nxGroupInput';input.maxLength=2000;input.placeholder='Message '+g.name;input.setAttribute('aria-label','Group message');input.rows=2;
     const send=el('button','primary','Send');send.type='submit';send.id='nxGroupSend';nxIconButton(send,'send','Send group message',true);composer.append(nxMButton('Group messaging tools','plus',nxMTools,true),input,send);
     composer.onsubmit=e=>{e.preventDefault();guarded(nxSendGroup);};
-    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();guarded(nxSendGroup);}};
+    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();guarded(nxSendGroup);}};
     const typing=el('div','nx-typing');typing.id='nxGroupTyping';typing.setAttribute('role','status');
     input.addEventListener('input',()=>{if(Date.now()-nxMGLastTyping>=2000||!input.value.trim()){nxMGLastTyping=Date.now();nxMGTyping(g.id,!!input.value.trim());}});input.addEventListener('blur',()=>nxMGTyping(g.id,false));
     shell.addEventListener('dragover',e=>{if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();});shell.addEventListener('drop',e=>{if(!e.dataTransfer?.files.length)return;e.preventDefault();if(e.dataTransfer.files.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},e.dataTransfer.files[0]);});input.addEventListener('paste',e=>{const f=e.clipboardData?.files;if(!f?.length)return;e.preventDefault();if(f.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},f[0]);});
