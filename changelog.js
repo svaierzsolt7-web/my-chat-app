@@ -1,68 +1,523 @@
-// Public release notes. For each release, prepend a new entry and bump NX_VERSION and version.json.
-// Summaries describe shipped source, not a claim of live testing or public-beta readiness.
 'use strict';
+// User-facing release history.
 const NX_CHANGELOG = [
- ['15.3','Combined settings and profile redesign',['Search across user and server settings, clearer category panels, mobile navigation and accessible on/off switches for existing settings.','Moving profile gradients, orbit and pulse decorations, animated effects, device animation preference and reduced-motion support.','Live profile preview and unsaved-change save bar; existing account-backed cosmetic choices retained. No new database migration or paid services.']],
- ['15.2','Combined experience improvements',['Restore exported Nexus configuration into a new private server using the existing atomic importer; preview channels and roles without restoring permissions or messages.','Advanced conversation search by sender, date range and files; text optional with a filter.','Opt-in automatic local drafts, account-scoped foreground notification silence, gaming/studio/limited-bandwidth call presets, and adjustable outgoing shared audio volume.','Optional 10,000-character message capability for channels, DMs, groups, thread replies, scheduled messages and captions after the reviewed database upgrade; safe 2,000 fallback otherwise. KLIPY stays disabled pending provider approval. No paid infrastructure. Full browser and real-call tests outstanding.']],
- ['15.1','Shared audio and offline drafts',['Optional desktop screen-share audio for supported sources, with explicit confirmation, stop control, and mute/deafen/push-to-talk gating. Video-only remains the default.','Save, restore or delete a local text draft per conversation; mobile group Enter inserts a newline.','Online GIF search stays disabled until provider setup is complete. Existing media library and uploads remain. Live browser and call tests outstanding.']],
- ['15.0','Full Experience candidate',['Audio bitrate ceilings extend to 510 kbps per peer, with Opus preference when supported and automatic fallback. Actual audio quality is not yet verified.','Search, favourites and recent selections for original Nexus GIFs and stickers; shared picker for server, direct and group messages.','Optional KLIPY integration source requires deployment, provider credentials and official attribution. Online links and opt-in previews avoid storing third-party media.']],
- ['14.3','Custom themes and codec preferences',['Create and share a custom colour palette for theme-aware surfaces, with text contrast validation and reset controls.','Choose AV1, VP9, H.264 or VP8 as a preference for new video calls; browser negotiation and alternative codecs remain available.','Snooze a delivered local reminder for ten minutes. No new SQL or paid infrastructure. Actual codec negotiation and browser UI still need live testing.']],
- ['14.2','Audio controls and device privacy',['Optional outgoing audio bitrate ceiling from 32 to 256 kbps per peer; automatic remains the default. Actual bitrate depends on negotiation and browser support.','Connection details now show measured audio bitrate, codec, jitter and packet loss where available.','Clear your local notes, reminders and bookmark folder metadata individually without deleting synced messages or bookmarks. No new SQL or paid services. Live call and privacy regression checks remain outstanding.']],
- ['14.1','Discord imports and stream quality',['Updated clients load the revised Discord template importer. An invalid preview explains which Supabase function to check.','Screen sharing asks the encoder to preserve text detail or smooth motion according to your setting.','Connection details identify camera and screen streams and show received video jitter and recent packet loss when available.']],
- ['14.0','Combined free-tier tools',['Device-local bookmark folders and search, personal reminders and a configuration-only server export.','Microphone voice/music capture profiles, picture-in-picture when supported and browser capability diagnostics.','No SQL changes or paid services; live integration testing remains required.']],
- ['13.0','Combined review candidate',['Restored security controls, captions, slow mode and expanded export; retained 4K options.','Added optional 120 FPS screen capture target, local personal notes and shareable appearance presets. Live validation required.']],
-
- ['12.4','Ultra HD communications',['Independent camera and screen-sharing targets up to 2160p (4K) at 60 FPS, available without a subscription.','Configurable 6–48 Mbps combined video upload ceiling, distributed across active streams and peers; browser congestion control remains active.','Motion/detail modes, real capture/received resolution and RTP diagnostics for measured bitrate, FPS and codec. Actual 4K delivery requires compatible hardware, browser and bandwidth; live testing pending.']],
- ['12.3','Nexus welcome and CEO collection',['Branded responsive welcome page with Nexus watermark, feature cards and install controls before login.','Real username alongside an account-ID-bound CEO badge, dedicated CEO dashboard and profile appearance shortcut.','Exclusive CEO animated frames, gradients, nameplates and profile effects; requires the V12.3 cosmetics migration. Browser installation is a PWA, not a native store app.']],
- ['12.2','Community management',['Two-party server ownership transfers with 24-hour offers, acceptance, cancellation and audit records.','Owner-configurable welcome pages and opt-in XP, levels and leaderboards. Scores are awarded only for eligible unrestricted text messages.','Expanded limited account snapshot includes own ticket replies, RSVPs and XP. Requires V12.2 migration; live permission and concurrency tests remain outstanding.']],
- ['12.1','Community tools and account snapshot',['Expiring invitation links with use limits, staff revocation and compatibility with existing invite codes.','Server events with RSVPs, private support tickets with replies and closure, and a limited account data download.','Requires the V12.1 migration. Live permissions and deployment need verification; MFA and native apps remain pending.']],
- ['12.0.5','Release history',['New What’s new popup opens once per installed version on each browser or installed app.','Browse and search previous release notes from Settings → Application → Update history, or from the login screen.','The existing safe automatic updater, account recovery and SMTP configuration are unchanged.']],
- ['12.0.4','Account and update reliability',['Improved recovery errors, password visibility and optional session revocation after reset.','Current-password and verification-code controls when required by Supabase.','Manual update works with a typed email; automatic reload waits while editing credentials.']],
- ['12.0.3','Timer reset',['Cleared old local password-reset cooldowns on upgrade.','Retained individual email countdowns and server-side rate limits.']],
- ['12.0.2','Per-email recovery countdown',['Each attempted email gets its own local retry countdown.','Switching addresses no longer inherits the old global countdown.']],
- ['12.0.1','Recovery countdown and live updates',['Visible retry countdown and clearer quota guidance.','Update available banner, 20-second version checks and safe automatic reload.']],
- ['12.0','Combined development candidate',['Password recovery page, password change and other-session revocation.','Server team recruitment and owner-controlled phrase filtering.','Development candidate, not a completed public beta.']],
- ['11.1','Profile appearance',['Custom banners, GIF avatars on profile cards and gradient presets.','Free avatar decorations, nameplates and profile effects with live preview.']],
- ['11.0','Discord template import',['Read-only template lookup, import preview and selective private-server creation.','Compatible categories, text/voice channels and cosmetic roles; permissions require review.']],
- ['10.9.9.2','Navigation and stream layouts',['Local server folders and ordering, discovery filters and improved mentions inbox.','Grid and spotlight stream layouts.']],
- ['10.9.9.1','Professional settings workspace',['Full-screen user and server settings, profile preview and grouped message menus.','CEO dashboard with server search and separate reports/account views.']],
- ['10.9.9','UI foundation',['Shared visual system, mobile navigation drawer and collapsible categories.','Organized settings, online friends filter and accessibility styling.']],
- ['10.9.8','Server customization and moderation',['Server icons and banners, temporary member timeouts and staff audit log.']],
- ['10.9.7.1','Communication and verification repairs',['Voice participant list before joining, explicit camera and screen state to avoid blank tiles.','Improved verification page and email template guidance.']],
- ['10.9.7','Advanced communications',['WebRTC server, DM and group calls; camera and screen sharing with HD quality targets.','Device settings, speaking indicators, volume, push-to-talk, soundboard and call retention during navigation.','Remote media delivery and relay reliability require live testing.']],
- ['10.9.6','Performance repair',['Faster conversation loading, parallel metadata requests and unchanged message reuse.','Coalesced background requests and safer rapid navigation.']],
- ['10.9.5','Combined messaging',['Polls, threads, private bookmarks, scheduled text (scheduler required), basic Markdown and spoilers.','Group files, voice notes, reactions, pins, typing, search and forwarding.','Custom server emojis and stickers; basic safe link cards.']],
- ['10.9.4','Message and interface polish',['Original Nexus monogram, compact icon controls, quick reactions and mobile long-press menus.']],
- ['10.9.3','Groups and contact privacy',['Invitation-only group conversations, member management and message reports.','Blocking and friend/group invitation privacy settings.']],
- ['10.9.2','Files and voice messages',['Audio, video and document attachments, recorded voice notes, previews and download actions.','Private file access checks and reported attachment evidence.']],
- ['10.9.1','Media and history',['Built-in GIFs and stickers, small animated GIF uploads and paginated message history.']],
- ['10.9','Advanced channel permissions',['Owner-managed role-restricted channels and posting permissions.','Access checks cover message and voice features.']],
- ['10.8','Always connected',['Persistent login, automatic idle/offline presence and foreground mention notifications.','Optional background push service and automatic update checking.']],
- ['10.7.1','Mentions and forwarding',['Mention picker, personal mentions inbox, text forwarding and clickable links.']],
- ['10.7','Messaging tools',['Reactions, pinned messages, typing and unread indicators.']],
- ['10.6','Badge improvements',['Refined graphical profile badges and membership milestones.']],
- ['10.5','Badges and server roles',['Membership badges and owner-managed custom server roles.']],
- ['10.4','Design update',['Refined navigation, community buttons and application appearance.']],
- ['10.3','Moderation update',['Message replies and platform/server moderation controls.']],
- ['10.2','Voice update',['Voice connection troubleshooting and calling changes.']],
- ['10.1','Verification update',['Email verification screen and authentication redirect handling.']],
- ['10.0','Application foundation',['Responsive desktop/mobile workspace, split frontend files, theme settings and message search.','Existing Supabase chat, server and WebRTC beta features retained.']],
- ['9','Installable communication app',['PWA manifest and icons; expanded communication interface.']],
- ['8.5','Database repair',['Follow-up SQL repair for the V8 installation.']],
- ['8.4','Database repair',['Reworked SQL installation and diagnostic repair.']],
- ['8.3','Diagnostic installer',['Combined migration with section-level debugging.']],
- ['8.2','Split migration',['Smaller migration sections for the phone SQL editor.']],
- ['8.1','SQL installer revision',['Reworked migration quoting and installation structure.']],
- ['8','Voice and moderation foundations',['Voice lounge beta, message edit/delete, user and DM reporting, server suspension and visible moderation join.']],
- ['7','Early community release',['Earlier community/chat application iteration; detailed release notes not retained.']],
- ['6.2.1','Early patch',['Earlier patch; detailed release notes not retained.']],
- ['6.2','Early database iteration',['Earlier database and website iteration; detailed release notes not retained.']],
- ['6.1','Early interface patch',['Earlier website iteration; detailed release notes not retained.']],
- ['6','Early platform foundation',['Earlier database-backed platform iteration; detailed release notes not retained.']],
- ['5','Early database foundation',['Earlier database-backed chat iteration; detailed release notes not retained.']],
- ['4','Early prototype',['Archived website prototype; detailed release notes not retained.']],
- ['3','Early prototype',['Archived website prototype; detailed release notes not retained.']]
+  [
+    "15.4",
+    "Meet your new What's New screen",
+    [
+      "See the highlights of each major update in a new illustrated layout, with clear explanations of what you can do.",
+      "Missed an update? Browse the complete release history and search for a feature anytime."
+    ]
+  ],
+  [
+    "15.3",
+    "Make Nexus yours",
+    [
+      "Find settings faster with searchable menus, clearer categories and simple on/off switches.",
+      "Give your profile some life with moving colour gradients, rotating avatar decorations and glowing effects. Preview your look before saving. Turn off profile animations in Appearance & accessibility.",
+      "Enjoy a refreshed friends list, chat composer and call interface."
+    ]
+  ],
+  [
+    "15.2",
+    "More control, less hassle",
+    [
+      "Find messages by sender, date or attached files. Turn on automatic drafts to save unsent text on this device.",
+      "Recreate a saved server layout as a new private server. Messages, members and old permissions are not copied.",
+      "Pick a gaming, studio or low-bandwidth call preset and adjust the sound you share from your screen.",
+      "10,000-character messages are not available yet. The limit stays at 2,000 until the upgrade is activated."
+    ]
+  ],
+  [
+    "15.1",
+    "Share the sound, too",
+    [
+      "Share sound from a supported desktop tab or screen alongside your video. Stop the audio separately whenever you like.",
+      "Save unfinished messages on this device and restore them later. Enter adds a new line in mobile group chats.",
+      "The built-in GIF and sticker collection remains available while online search is being prepared."
+    ]
+  ],
+  [
+    "15.0",
+    "More ways to express yourself",
+    [
+      "Search the built-in GIF and sticker collection, save favourites and find recently used media.",
+      "Choose an audio quality ceiling up to 510 kbps. Actual quality depends on your device and connection; automatic is recommended for everyday calls.",
+      "Online GIF and sticker search is not available yet."
+    ]
+  ],
+  [
+    "14.3",
+    "A look and sound of your own",
+    [
+      "Create and share your own colour theme, with readable text colours. Reset it whenever you want.",
+      "Choose a preferred video format for new calls on compatible devices.",
+      "Snooze a personal reminder for another ten minutes."
+    ]
+  ],
+  [
+    "14.2",
+    "Fine-tune your calls",
+    [
+      "Choose an outgoing audio quality limit up to 256 kbps in this release, or leave it on automatic.",
+      "Check connection details when a call sounds choppy.",
+      "Clear notes, reminders and bookmark folders on this device without deleting shared conversations."
+    ]
+  ],
+  [
+    "14.1",
+    "Bring your community over",
+    [
+      "Preview a Discord server template before creating a new private Nexus server. Get clearer guidance if the preview fails.",
+      "Choose sharper text or smoother movement for your screen share, and see more connection details."
+    ]
+  ],
+  [
+    "14.0",
+    "Useful tools for everyday chats",
+    [
+      "Organise bookmarks into folders, search saved items and create personal reminders.",
+      "Save a copy of your server layout without messages or member information.",
+      "Choose a voice or music microphone mode, and use picture-in-picture on supported devices."
+    ]
+  ],
+  [
+    "13.0",
+    "More options, more control",
+    [
+      "Personal captions, slow mode and account security tools return alongside expanded data downloads.",
+      "Try higher screen-share frame-rate settings on compatible devices, keep personal notes and share appearance presets."
+    ]
+  ],
+  [
+    "12.4",
+    "A sharper view",
+    [
+      "Choose camera and screen-share quality separately, with up to 4K and 60 FPS targets without a subscription.",
+      "Adjust how much connection speed video can use, and choose smooth movement or sharper text. Actual quality depends on your device and connection."
+    ]
+  ],
+  [
+    "12.3",
+    "A new welcome to Nexus",
+    [
+      "Explore a refreshed welcome page and install Nexus from a supported browser.",
+      "The founder's username appears next to the CEO badge, with exclusive profile styles when enabled."
+    ]
+  ],
+  [
+    "12.2",
+    "Build your community together",
+    [
+      "Offer server ownership to another member, who can choose whether to accept.",
+      "Welcome new members and optionally reward eligible chat activity with XP, levels and leaderboards.",
+      "Include more of your own community activity in an account download."
+    ]
+  ],
+  [
+    "12.1",
+    "Bring people together",
+    [
+      "Create invites that expire or have limited uses.",
+      "Organise events, respond to invitations and open private support tickets. Download a limited copy of your account data."
+    ]
+  ],
+  [
+    "12.0.5",
+    "Never miss an update",
+    [
+      "See what's new once per installed version. Revisit previous updates from Settings or the login screen."
+    ]
+  ],
+  [
+    "12.0.4",
+    "Easier account recovery",
+    [
+      "Get clearer password-reset messages, reveal a password while typing and optionally sign out other sessions after resetting.",
+      "Nexus avoids automatic refreshes while you are entering login details."
+    ]
+  ],
+  [
+    "12.0.3",
+    "Password reset improvements",
+    [
+      "Old reset countdowns are cleared when updating, while email sending limits still apply."
+    ]
+  ],
+  [
+    "12.0.2",
+    "Separate email countdowns",
+    [
+      "Each email address has its own password-reset countdown, so switching addresses no longer carries over the previous timer."
+    ]
+  ],
+  [
+    "12.0.1",
+    "Know when to try again",
+    [
+      "See when you can request another reset email and when a new Nexus update is available."
+    ]
+  ],
+  [
+    "12.0",
+    "Account and community tools",
+    [
+      "Recover your password, change it and sign out other sessions.",
+      "Find teammates and use an optional server phrase filter."
+    ]
+  ],
+  [
+    "11.1",
+    "Give your profile personality",
+    [
+      "Upload a banner or small GIF avatar for your profile card. Choose free frames, nameplates, gradients and effects, with a preview before saving."
+    ]
+  ],
+  [
+    "11.0",
+    "Move your server layout",
+    [
+      "Preview a Discord template and choose channels and roles to recreate in a private Nexus server. Review permissions before inviting people."
+    ]
+  ],
+  [
+    "10.9.9.2",
+    "Find your way around",
+    [
+      "Organise servers into folders, filter discovery results and browse mentions more easily.",
+      "Switch between grid and spotlight views when watching streams."
+    ]
+  ],
+  [
+    "10.9.9.1",
+    "A better settings experience",
+    [
+      "Explore full-screen settings, preview your profile and find grouped message actions. Platform management has clearer views."
+    ]
+  ],
+  [
+    "10.9.9",
+    "A more comfortable layout",
+    [
+      "Open navigation more easily on mobile, collapse channel categories and filter online friends."
+    ]
+  ],
+  [
+    "10.9.8",
+    "Make your server feel like home",
+    [
+      "Customise server icons and banners. Staff can use temporary timeouts and review recorded moderation actions."
+    ]
+  ],
+  [
+    "10.9.7.1",
+    "Know who's in the call",
+    [
+      "See voice participants before joining and get clearer camera and screen-share states. Email verification guidance is easier to follow."
+    ]
+  ],
+  [
+    "10.9.7",
+    "Hang out beyond chat",
+    [
+      "Try voice, video and screen sharing in servers, direct messages and groups, with device controls, speaking indicators, soundboard and push-to-talk. Reliability varies by device and network."
+    ]
+  ],
+  [
+    "10.9.6",
+    "A smoother conversation",
+    [
+      "Changes aimed at making conversations load faster and reducing interruptions when switching between them."
+    ]
+  ],
+  [
+    "10.9.5",
+    "Do more with messages",
+    [
+      "Create polls and threads, save bookmarks, use spoilers and format text. Scheduled messages require the scheduling service to be available.",
+      "Send group attachments and voice notes, react, pin, search and forward messages. Use custom server emojis and stickers."
+    ]
+  ],
+  [
+    "10.9.4",
+    "Little details, big difference",
+    [
+      "A refreshed Nexus logo, compact controls, quick reactions and long-press actions on mobile."
+    ]
+  ],
+  [
+    "10.9.3",
+    "Private group chats",
+    [
+      "Create invitation-only groups, manage members, report messages, block accounts and manage who can contact you."
+    ]
+  ],
+  [
+    "10.9.2",
+    "Send more than text",
+    [
+      "Share audio, video, documents and recorded voice notes with previews and downloads. Private attachments have access restrictions."
+    ]
+  ],
+  [
+    "10.9.1",
+    "Make conversations more fun",
+    [
+      "Send built-in GIFs, stickers and small animated GIF uploads, and browse older messages."
+    ]
+  ],
+  [
+    "10.9",
+    "Choose who can access channels",
+    [
+      "Server owners can restrict channels and posting access to chosen roles, including voice access."
+    ]
+  ],
+  [
+    "10.8",
+    "Stay connected",
+    [
+      "Stay signed in, show automatic idle or offline status and receive mention alerts. Optional background push requires setup."
+    ]
+  ],
+  [
+    "10.7.1",
+    "Keep up with mentions",
+    [
+      "Find mentions in one place, forward text and open links from messages."
+    ]
+  ],
+  [
+    "10.7",
+    "More ways to chat",
+    [
+      "React to messages, pin important posts and see typing and unread indicators."
+    ]
+  ],
+  [
+    "10.6",
+    "Celebrate your membership",
+    [
+      "Refreshed profile badges and membership milestones."
+    ]
+  ],
+  [
+    "10.5",
+    "Roles and badges",
+    [
+      "Display membership badges and create custom server roles."
+    ]
+  ],
+  [
+    "10.4",
+    "A refreshed look",
+    [
+      "Cleaner navigation, community buttons and application styling."
+    ]
+  ],
+  [
+    "10.3",
+    "Replies and moderation",
+    [
+      "Reply to individual messages and use server or platform moderation tools when authorised."
+    ]
+  ],
+  [
+    "10.2",
+    "Voice call improvements",
+    [
+      "Changes aimed at making voice connections easier to troubleshoot."
+    ]
+  ],
+  [
+    "10.1",
+    "Verify your account",
+    [
+      "A clearer email verification screen and improved sign-in link handling."
+    ]
+  ],
+  [
+    "10.0",
+    "A home for your conversations",
+    [
+      "An adaptive desktop and mobile layout, theme settings and message search, alongside early chat and voice features."
+    ]
+  ],
+  [
+    "9",
+    "Take Nexus with you",
+    [
+      "Install Nexus as a browser-based app on supported devices and explore the expanded communication layout."
+    ]
+  ],
+  [
+    "8.5",
+    "Early reliability repair",
+    [
+      "Follow-up maintenance for the early Nexus release."
+    ]
+  ],
+  [
+    "8.4",
+    "Early reliability repair",
+    [
+      "Maintenance for the early Nexus release."
+    ]
+  ],
+  [
+    "8.3",
+    "Early reliability improvements",
+    [
+      "Changes to help diagnose setup problems in early Nexus."
+    ]
+  ],
+  [
+    "8.2",
+    "Early setup improvements",
+    [
+      "Changes aimed at making initial setup easier on a phone."
+    ]
+  ],
+  [
+    "8.1",
+    "Early setup improvements",
+    [
+      "Maintenance for early platform setup."
+    ]
+  ],
+  [
+    "8",
+    "Early voice and moderation",
+    [
+      "An early voice lounge, message editing and deletion, reporting and moderation controls."
+    ]
+  ],
+  [
+    "7",
+    "Early Nexus development",
+    [
+      "This release is part of Nexus history. Detailed feature notes were not retained."
+    ]
+  ],
+  [
+    "6.2.1",
+    "Early Nexus development",
+    [
+      "This release is part of Nexus history. Detailed feature notes were not retained."
+    ]
+  ],
+  [
+    "6.2",
+    "Early Nexus development",
+    [
+      "This release is part of Nexus history. Detailed feature notes were not retained."
+    ]
+  ],
+  [
+    "6.1",
+    "Early Nexus development",
+    [
+      "This release is part of Nexus history. Detailed feature notes were not retained."
+    ]
+  ],
+  [
+    "6",
+    "Early Nexus development",
+    [
+      "This release is part of Nexus history. Detailed feature notes were not retained."
+    ]
+  ],
+  [
+    "5",
+    "Early Nexus development",
+    [
+      "This release is part of Nexus history. Detailed feature notes were not retained."
+    ]
+  ],
+  [
+    "4",
+    "Early Nexus development",
+    [
+      "This release is part of Nexus history. Detailed feature notes were not retained."
+    ]
+  ],
+  [
+    "3",
+    "Early Nexus development",
+    [
+      "This release is part of Nexus history. Detailed feature notes were not retained."
+    ]
+  ]
 ];
+const NX_RELEASE_ART = {
+  "15.4": [
+    [
+      "release-history.svg",
+      "A visual guide to every update",
+      "Browse illustrated highlights and search past releases whenever you like."
+    ]
+  ],
+  "15.3": [
+    [
+      "release-settings.svg",
+      "Find it, switch it, make it yours",
+      "Search settings and use simple on/off switches for existing preferences."
+    ],
+    [
+      "release-profile.svg",
+      "Profiles with personality",
+      "Moving gradients, rotating decorations and glowing effects. Choose your look, preview it, then save."
+    ]
+  ],
+  "15.2": [
+    [
+      "release-messages.svg",
+      "Pick up where you left off",
+      "Find older messages and opt in to saving drafts on this device."
+    ],
+    [
+      "release-calls.svg",
+      "Fine-tune your time together",
+      "Choose a call preset or adjust screen-share sound."
+    ]
+  ],
+  "15.1": [
+    [
+      "release-calls.svg",
+      "Let your friends hear what you share",
+      "Share audio from supported desktop tabs or screens."
+    ]
+  ],
+  "15.0": [
+    [
+      "release-media.svg",
+      "Find the right reaction",
+      "Search Nexus's built-in GIFs and stickers. Online search is still unavailable."
+    ]
+  ],
+  "14.3": [
+    [
+      "release-settings.svg",
+      "Your colours, your space",
+      "Make a personal theme or share a preset."
+    ]
+  ],
+  "12.4": [
+    [
+      "release-calls.svg",
+      "More control over video quality",
+      "Select quality targets for camera and screen sharing."
+    ]
+  ],
+  "11.1": [
+    [
+      "release-profile.svg",
+      "A profile that feels like you",
+      "Choose a banner, frame and effects; see the result before saving."
+    ]
+  ]
+};
+function nxReleaseMatches(row,query){const [version,title,notes]=row;const art=NX_RELEASE_ART[version]||[];const hay=['v'+version,title,...notes,...art.flatMap(x=>x.slice(1))].join(' ').toLowerCase();return String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean).every(word=>hay.includes(word));}
 const NX_RELEASE_SEEN_KEY='nx-release-notes-seen-v1';
 let nxReleaseNotesReady=false, nxReleaseSeenInMemory='';
 function nxCompareReleaseVersions(a,b){
@@ -82,25 +537,39 @@ function nxReleaseEntries(){
  if(!rows.some(r=>nxCompareReleaseVersions(r[0],NX_VERSION)===0))rows.push([NX_VERSION,'Release notes unavailable',['This version has been installed, but detailed notes have not been published yet.']]);
  return rows.sort((a,b)=>nxCompareReleaseVersions(b[0],a[0]));
 }
+function nxReleaseFeature(file,label,detail){
+ const feature=el('figure','nx-release-feature'),img=el('img','nx-release-art');
+ img.src='./'+file;img.alt='';img.loading='lazy';img.decoding='async';img.width=720;img.height=300;img.onerror=()=>{img.hidden=true;};
+ const copy=el('figcaption','nx-release-feature-copy');copy.append(el('h4','',label),el('p','',detail));feature.append(img,copy);return feature;
+}
 function nxOpenReleaseNotes(automatic=false){
  const dialog=$('nxReleaseDialog');if(!dialog||dialog.open)return false;
- const list=$('nxReleaseList'),search=$('nxReleaseSearch'),heading=$('nxReleaseHeading');
- heading.textContent=automatic?'What’s new in Nexus':'Update history';
- $('nxReleaseIntro').textContent='Installed version: V'+NX_VERSION+' · Browse changes from this and previous releases.';
- const entries=nxReleaseEntries();
- const render=()=>{
-  const q=search.value.trim().toLowerCase();list.replaceChildren();
-  for(const [version,title,notes] of entries){
-   if(q&&!('v'+version+' '+title+' '+notes.join(' ')).toLowerCase().includes(q))continue;
+ const list=$('nxReleaseList'),search=$('nxReleaseSearch'),heading=$('nxReleaseHeading'),history=$('nxReleaseHistory'),latest=$('nxReleaseLatest'),intro=$('nxReleaseIntro');
+ let showHistory=!automatic;const entries=nxReleaseEntries();
+ function render(){
+  heading.textContent=showHistory?'Update history':'What’s new in Nexus';
+  intro.textContent=showHistory?'Find out how Nexus has grown, one update at a time.':'Here’s what’s changed and what you can try next.';
+  history.hidden=showHistory;latest.hidden=!showHistory;search.hidden=!showHistory;
+  list.replaceChildren();
+  const visible=showHistory?entries.filter(row=>nxReleaseMatches(row,search.value)):entries.filter(row=>nxCompareReleaseVersions(row[0],NX_VERSION)===0);
+  for(const [version,title,notes] of visible){
    const current=nxCompareReleaseVersions(version,NX_VERSION)===0;
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
-   const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Installed'));
-   section.append(head,el('h3','',title));const ul=el('ul');for(const note of notes)ul.append(el('li','',note));section.append(ul);list.append(section);
+   const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Your version'));
+   section.append(head,el('h3','nx-release-title',title));
+   for(const item of NX_RELEASE_ART[version]||[])section.append(nxReleaseFeature(...item));
+   const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);list.append(section);
   }
-  if(!list.childElementCount)list.append(el('p','muted nx-release-empty','No updates match your search.'));
- };
- search.value='';search.oninput=render;render();list.scrollTop=0;
- try{dialog.showModal();}catch(_){return false;}
+  if(!showHistory&&visible[0]?.[0]==='15.4'){
+   const recent=el('section','nx-release-recent');recent.append(el('h3','','In case you missed it'));
+   for(const item of NX_RELEASE_ART['15.3'])recent.append(nxReleaseFeature(...item));list.append(recent);
+  }
+  if(!list.childElementCount)list.append(el('p','muted nx-release-empty','No updates match your search. Try a different word.'));
+ }
+ search.value='';search.oninput=render;
+ history.onclick=()=>{showHistory=true;render();list.scrollTop=0;search.focus();};
+ latest.onclick=()=>{showHistory=false;search.value='';render();list.scrollTop=0;history.focus();};
+ render();list.scrollTop=0;try{dialog.showModal();}catch(_){return false;}
  $('nxReleaseDone').focus({preventScroll:true});nxMarkReleaseSeen();return true;
 }
 function nxMaybeShowReleaseNotes(){
@@ -113,7 +582,7 @@ function nxInstallReleaseNotes(){
  const top=el('div','nx-release-top');const title=el('h2','','Update history');title.id='nxReleaseHeading';const close=nxIconButton(btn('Close update history',()=>dialog.close(),'ghost'),'close','Close update history',true);top.append(title,close);
  const intro=el('p','muted');intro.id='nxReleaseIntro';const search=el('input');search.id='nxReleaseSearch';search.type='search';search.placeholder='Search versions or changes';search.setAttribute('aria-label','Search update history');
  const list=el('section','nx-release-list');list.id='nxReleaseList';list.setAttribute('aria-label','Release notes');
- const footer=el('div','nx-release-footer');const done=btn('Got it',()=>dialog.close(),'primary');done.id='nxReleaseDone';footer.append(done);
+ const footer=el('div','nx-release-footer');const history=btn('View all updates',null,'ghost');history.id='nxReleaseHistory';const latest=btn('Latest highlights',null,'ghost');latest.id='nxReleaseLatest';const done=btn('Got it',()=>dialog.close(),'primary');done.id='nxReleaseDone';footer.append(history,latest,done);
  dialog.append(top,intro,search,list,footer);document.body.append(dialog);
  const login=nxIconButton(btn('Update history',()=>nxOpenReleaseNotes(),'ghost nx-release-login'),'clock','Update history');login.id='nxReleaseLogin';$('authError').before(login);
  setInterval(nxMaybeShowReleaseNotes,1000);

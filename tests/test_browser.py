@@ -125,6 +125,22 @@ class NexusBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("document.documentElement.dataset.profileMotion"), "false")
         self.assertEqual(self.errors, [])
 
+    def test_visual_release_history(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.load()
+        self.page.evaluate("nxOpenReleaseNotes(true)")
+        expect(self.page.get_by_role("heading", name="What’s new in Nexus")).to_be_visible()
+        expect(self.page.locator("#nxReleaseList img").first).to_be_visible()
+        self.page.get_by_role("button", name="View all updates").click()
+        expect(self.page.get_by_role("heading", name="Update history")).to_be_visible()
+        self.page.get_by_label("Search update history").fill("V15.3")
+        expect(self.page.locator("#nxReleaseList article")).to_have_count(1)
+        expect(self.page.get_by_role("heading", name="Make Nexus yours")).to_be_visible()
+        self.page.get_by_role("button", name="Latest highlights").click()
+        expect(self.page.get_by_role("heading", name="What’s new in Nexus")).to_be_visible()
+        self.page.get_by_role("button", name="Got it").click()
+        self.assertEqual(self.errors, [])
+
     def test_import_selection_and_retry(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         preview = self.open_importer()
