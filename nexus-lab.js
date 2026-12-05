@@ -89,7 +89,22 @@
       request++; send.disabled=false; output.textContent=capabilities();
       status.textContent='Local checks only: API availability does not prove media or security features work.';
     });
-    panel.append(mode, context, prompt, consentLabel, send, status, output, copy, button('Clear',clear), node('hr'), diagnostics);
+    const localTools = node('div');
+    localTools.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+    localTools.append(button('Count words & characters (local)', () => {
+      if (!valid()) return;
+      request++; send.disabled=false; consent.checked=false;
+      const t=prompt.value;
+      const words=t.trim()?t.trim().split(/\s+/u).length:0;
+      output.textContent='Words: '+words+'\nCharacters (message-limit units): '+t.length+'\nLines: '+(t?t.split(/\r?\n/).length:0);
+      status.textContent='Calculated on this device; nothing was sent.';
+    }),button('Clean whitespace (local)', () => {
+      if (!valid()) return;
+      request++; send.disabled=false; consent.checked=false;
+      output.textContent=prompt.value.replace(/\r\n/g,'\n').split('\n').map(line=>line.trimEnd()).join('\n').trim();
+      status.textContent='Trailing whitespace removed locally. Your input was not modified.';
+    }),diagnostics);
+    panel.append(mode, context, prompt, consentLabel, send, status, output, copy, button('Clear',clear), node('hr'),node('strong','On-device tools'),localTools);
     // A closed/replaced dialog or changed account cannot receive late results.
     dialog.addEventListener('close', () => { request++; prompt.value=''; context.value=''; output.textContent=''; consent.checked=false; }, {once:true});
   }
