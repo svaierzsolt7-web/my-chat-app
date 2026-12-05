@@ -78,7 +78,7 @@ function nxMTopicDirectory(){
         if(!valid())return;
         const data=nxMCache.key===key?nxMCache:{data:{},rows:[]};
         const q=search.value.trim().toLocaleLowerCase();
-        const rows=data.rows.filter(r=>data.data[r.id]?.thread).filter(r=>!q||(String(data.data[r.id].thread.title)+' '+String(r.body||'')).toLocaleLowerCase().includes(q));
+        const rows=(data.rows||[]).filter(r=>$('nx-message-'+r.id)?.isConnected&&data.data[r.id]?.thread).filter(r=>!q||(String(data.data[r.id].thread.title)+' '+String(r.body||'')).toLocaleLowerCase().includes(q));
         list.replaceChildren();
         if(!rows.length){list.append(el('p','muted',q?'No topics match.':'No threads on this page yet. Create one from a message menu.'));return;}
         for(const r of rows.slice().reverse()){
