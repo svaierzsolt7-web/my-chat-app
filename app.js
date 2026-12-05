@@ -1383,7 +1383,7 @@ async function drawMain() {
         search.id = 'discoverSearch';search.placeholder = 'Search public servers';search.value = previousSearch;search.setAttribute('aria-label', 'Search public servers');
         const filter=el('select'),sort=el('select');filter.setAttribute('aria-label','Filter communities');sort.setAttribute('aria-label','Sort communities');
         for(const [value,label] of [['all','All communities'],['joined','Joined'],['new','Not joined']]){const o=el('option','',label);o.value=value;filter.append(o);}
-        for(const [value,label] of [['default','Default order'],['az','Name A–Z'],['za','Name Z–A']]){const o=el('option','',label);o.value=value;sort.append(o);}
+        for(const [value,label] of [['default','Default order'],['az','Name A–Z'],['za','Name Z–A'],['newest','Newest communities']]){const o=el('option','',label);o.value=value;sort.append(o);}
         filter.value=nxDiscoverFilter;sort.value=nxDiscoverSort;
         controls.append(search,filter,sort);m.append(controls);
         const count=el('p','muted nx-discover-count');count.setAttribute('role','status');m.append(count);
@@ -1392,7 +1392,7 @@ async function drawMain() {
             const q=search.value.trim().toLowerCase();nxDiscoverFilter=filter.value;nxDiscoverSort=sort.value;
             const joined=id=>memberships.some(x=>x.server_id===id);
             const rows=servers.filter(x=>x.is_public&&!x.suspended&&[x.name,x.description].some(s=>String(s||'').toLowerCase().includes(q))&&(filter.value==='all'||(filter.value==='joined'?joined(x.id):!joined(x.id))));
-            if(sort.value!=='default')rows.sort((a,b)=>(sort.value==='az'?1:-1)*a.name.localeCompare(b.name));
+            if(sort.value!=='default')rows.sort((a,b)=>sort.value==='newest'?String(b.created_at||'').localeCompare(String(a.created_at||''))||a.name.localeCompare(b.name):sort.value==='az'?a.name.localeCompare(b.name):b.name.localeCompare(a.name));
             const stamp=JSON.stringify(rows.map(s=>[s.id,s.name,s.description,s.nx_brand_rev,joined(s.id)]));
             count.textContent=rows.length+' '+(rows.length===1?'community':'communities');
             if(g.dataset.stamp===stamp)return;g.dataset.stamp=stamp;g.replaceChildren();
@@ -1405,7 +1405,7 @@ async function drawMain() {
     if (view === 'platform' && isPlatform()) {
         const title = el('div','nx-admin-heading');
         title.append(el('div','nx-admin-kicker','NEXUS / TRUST & SAFETY'),el('h1','','CEO dashboard'),el('p','muted','Manage accounts, communities and reported content. Moderation joins are visible to server members.'));
-        const ceo=el('div','nx-ceo-console');ceo.append(avatarNode(me,true),el('strong','',me.username || 'Member'),el('span','nx-ceo-badge','CEO'),btn('Exclusive styles',nxOpenCosmetics,'ghost'),btn('Account security',nxAccountSecurity,'ghost'),btn('Deletion requests',()=>guarded(nxOpenDeletionQueue),'ghost'));title.append(ceo);
+        const ceo=el('div','nx-ceo-console');ceo.append(avatarNode(me,true),el('strong','',me.username || 'Member'),el('span','nx-ceo-badge','CEO'),btn('Exclusive styles',nxOpenCosmetics,'ghost'),btn('Account security',nxAccountSecurity,'ghost'),btn('Deletion requests',()=>guarded(nxOpenDeletionQueue),'ghost'),btn('Social reports',nxSocialReports,'ghost'));title.append(ceo);
         const head = el('div', 'platform-head');
         const chip = el('span', 'live-chip', 'Connecting report feed'); chip.id = 'reportConnection';
         head.append(chip);
@@ -2550,7 +2550,7 @@ function drawFriendsHome(m) {
     const heading = el('div', 'sectiontop');
     heading.append(el('h2', '', 'Friends'), nxIconButton(btn('Add friend',openAddFriend,'primary'),'plus','Add friend'));
     m.append(heading);
-    const hub=el('div','nx-home-shortcuts');hub.append(nxIconButton(btn('Designs',nxDesignLibrary,'ghost'),'gear','Designs'),nxIconButton(btn('Workspace',nxPersonalBoard,'ghost'),'edit','Workspace'));m.append(hub);
+    const hub=el('div','nx-home-shortcuts');hub.append(nxIconButton(btn('Designs',nxDesignLibrary,'ghost'),'gear','Designs'),nxIconButton(btn('Workspace',nxPersonalBoard,'ghost'),'edit','Workspace'),nxIconButton(btn('Moments',()=>nxSocialOpen('moment'),'ghost'),'image','Moments'),nxIconButton(btn('Design Store',()=>nxSocialOpen('design'),'ghost'),'gear','Design Store'));m.append(hub);
     const tabs = el('div', 'subtabs'), pending = friends.filter(f => f.state === 'pending' && f.recipient === user.id).length;
     for (const [key, label] of [['all', 'All'], ['online', 'Online'], ['pending', 'Pending' + (pending ? ' · ' + pending : '')], ['outgoing', 'Sent']])
         tabs.append(btn(label, () => {

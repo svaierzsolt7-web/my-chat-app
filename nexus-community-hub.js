@@ -14,6 +14,7 @@ function nxDesignLibrary(){
  const ctx=nxHubPanel('Design collection');if(!ctx)return;const {uid,root,valid}=ctx;
  const read=()=>nxHubRows('design-library',uid,r=>r&&typeof r.name==='string'&&typeof r.id==='string'&&nxValidateDesignPreset(r.preset),30);
  root.append(el('p','muted','Save your own designs, import safe presets, and share designs through server channels. No third-party scripts or remote stylesheets.'));
+ action(root,'Browse Nexus Design Store',()=>nxSocialOpen('design'));
  const name=field(root,'Name your current design','',40),list=el('div','nx-hub-grid');
  action(root,'Save current design',()=>{if(!valid())return;const n=name.value.trim(),rows=read();if(!n||rows.length>=30)throw Error('Enter a name; maximum 30 saved designs.');rows.unshift({id:crypto.randomUUID(),name:n,preset:nxGetDesignPreset()});nxWriteLocal('design-library',uid,rows);name.value='';render();});
  const input=el('textarea');input.rows=3;input.maxLength=1600;input.placeholder='Paste appearance preset JSON';input.setAttribute('aria-label','Import design');root.append(input);
@@ -125,6 +126,7 @@ function nxGamingLive(){
  if(view!=='server')return;const ctx=nxHubPanel('Gaming & live rooms');if(!ctx)return;const {root,valid}=ctx,sid=server,alive=()=>valid()&&view==='server'&&server===sid;
  root.append(el('p','muted','Find teammates, plan events and see active voice rooms in this community. Participants in voice are not necessarily streaming.'));
  if(typeof nxOpenLfg==='function')action(root,'Find teammates',()=>nxOpenLfg(sid));
+ action(root,'Tournament planner',nxTournamentPlanner);
  if(typeof nxOpenEvents==='function')action(root,'Community events',()=>nxOpenEvents(sid));
  const list=el('div','nx-hub-grid');let seq=0;
  async function load(){const n=++seq;const rows=await rpc('nx_voice_roster',{p_server:sid});if(!alive()||seq!==n)return;list.replaceChildren();for(const c of channels.filter(x=>x.kind==='voice'&&!x.archived)){const participants=(Array.isArray(rows)?rows:[]).filter(r=>r.channel_id===c.id);if(!participants.length)continue;const card=el('article','nx-hub-card');card.append(el('h3','',c.name),el('p','muted',participants.length+' in voice'),el('p','',participants.map(r=>r.username).join(', ')));action(card,'Open voice room',async()=>{if(!alive())return;if(nxHubHasDraft())throw Error('Finish your draft first.');$('dialog').close();await activateChannel(c.id);});list.append(card);}if(!list.children.length)list.append(el('p','muted','No active accessible voice rooms right now.'));}
