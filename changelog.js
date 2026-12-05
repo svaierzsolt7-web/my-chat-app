@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["16.1.1","See what’s new",[
+    "New illustrated guides show how server dragging, folders and channel organisation work. The appearance update and adaptive streaming update have also received new artwork.",
+    "Release notes now have a visual fallback for updates without custom artwork."
+  ]],
   ["16.1","Organise your communities",[
     "Hold a server icon and drag it above or below another. Drop onto the centre to create a folder or add to one. Drag to the ungroup area to move a server out.",
     "Owners and administrators can move channels by dragging their handles, including between categories, or use the channel organisation editor. Shared changes use the server's existing permissions.",
@@ -471,6 +475,23 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+  "16.1.1": [
+    ["release-illustrated.svg","Updates at a glance","Every release can now display an illustration, with feature-specific artwork for major changes."],
+    ["release-organize-servers.svg","Hold, drag and drop","Move servers or group them into folders from the sidebar."],
+    ["release-organize-channels.svg","A place for every channel","Owners and administrators can move channels across existing categories or create a new category in the organiser."]
+  ],
+  "16.1": [
+    ["release-organize-servers.svg","Put your servers in order","Hold and drag an icon above or below another, or drop in the middle to create a folder."],
+    ["release-organize-channels.svg","Group and reorder channels","Use drag handles or the channel organisation editor. Shared layout changes require management permissions."]
+  ],
+  "16.0": [
+    ["release-design-layouts.svg","Choose your chat layout","Classic, Messenger and Studio are available in Appearance & accessibility."],
+    ["release-design-colors.svg","Find your colours","Six new collections, customizable backgrounds, corners and more."]
+  ],
+  "15.5": [
+    ["release-adaptive-video.svg","Adjust to changing connections","Adaptive video lowers the selected bitrate ceiling when conditions are weak and gradually recovers. This is an illustration, not a live performance measurement."],
+    ["release-messages.svg","Stay on top of conversations","Browse topics and check the character counter. Longer messages and uploads require database upgrades."]
+  ],
   "15.4": [
     [
       "release-history.svg",
@@ -560,7 +581,7 @@ function nxReleaseEntries(){
 }
 function nxReleaseFeature(file,label,detail){
  const feature=el('figure','nx-release-feature'),img=el('img','nx-release-art');
- img.src='./'+file;img.alt='';img.loading='lazy';img.decoding='async';img.width=720;img.height=300;img.onerror=()=>{img.hidden=true;};
+ img.src='./'+file;img.alt=label+' (illustration)';img.loading='lazy';img.decoding='async';img.width=720;img.height=300;img.onerror=()=>{img.hidden=true;};
  const copy=el('figcaption','nx-release-feature-copy');copy.append(el('h4','',label),el('p','',detail));feature.append(img,copy);return feature;
 }
 function nxOpenReleaseNotes(automatic=false){
@@ -578,7 +599,7 @@ function nxOpenReleaseNotes(automatic=false){
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
    const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Your version'));
    section.append(head,el('h3','nx-release-title',title));
-   for(const item of NX_RELEASE_ART[version]||[])section.append(nxReleaseFeature(...item));
+   for(const item of NX_RELEASE_ART[version]||[['release-illustrated.svg','Nexus release history','Release illustration — read the notes below for the actual changes.']])section.append(nxReleaseFeature(...item));
    const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);list.append(section);
   }
   if(!showHistory&&visible[0]?.[0]==='15.4'){
