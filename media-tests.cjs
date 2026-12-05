@@ -91,3 +91,22 @@ assert.equal(ctx.nxAudioLimit('510'),510);assert.equal(ctx.nxAudioLimit(448),448
 const hub=fs.readFileSync(path.join(__dirname,'media-hub.js'),'utf8');vm.runInContext(hub.slice(hub.indexOf('function nxKlipyMediaUrl'),hub.indexOf('function nxMediaHub')),ctx);assert.equal(ctx.nxKlipyMediaUrl('https://static.klipy.com/a.gif'),'https://static.klipy.com/a.gif');assert.equal(ctx.nxKlipyMediaUrl('https://static.klipy.com.evil.test/a.gif'),null);assert.equal(ctx.nxKlipyMediaUrl('https://static.klipy.com/a.svg'),null);assert.equal(JSON.stringify(ctx.nxMediaHistory(['a','b'],'b',2)),'["b","a"]');console.log('PASS: high bitrate and media helpers');
 
 const draftSrc=fs.readFileSync(path.join(__dirname,'nexus-plus.js'),'utf8');vm.runInContext(draftSrc.slice(draftSrc.indexOf('function nxDraftKey('),draftSrc.indexOf('function nxConversationDraft(')),ctx);const dk='dm:12345678-1234-1234-1234-123456789abc';assert.equal(ctx.nxDraftChange([],dk,'hello',1)[0].text,'hello');assert.equal(ctx.nxDraftChange([{key:dk,text:'old',at:1}],dk,'',2).length,0);vm.runInContext(take('function nxOutgoingAudioAllowed(', 'function nxMicState('),ctx);assert.equal(ctx.nxOutgoingAudioAllowed({muted:true},{ptt:false}),false);assert.equal(ctx.nxOutgoingAudioAllowed({pttHeld:true},{ptt:true}),true);console.log('PASS: draft helpers and shared audio gating');
+
+async function nxTestMixerFixtures(create){
+ const assert=(x,m)=>{if(!x)throw Error(m);};let count=0;const check=(x,m)=>{assert(x,m);count++;};
+ function fixture(fail=false){
+  const mic={kind:'audio',readyState:'live'},mixed={kind:'audio',readyState:'live',enabled:true,stop(){this.readyState='ended';}};
+  let builds=0,disconnects=0;
+  const sender={track:mic,async replaceTrack(t){await Promise.resolve();this.track=t;}};
+  const sender2={track:mic,async replaceTrack(t){if(fail&&t===mixed)throw Error('Fixture rejection');await Promise.resolve();this.track=t;}};
+  const v={stream:{getAudioTracks:()=>[mic]},peers:new Map([['one',{pc:{getSenders:()=>[sender]}}],['two',{pc:{getSenders:()=>[sender2]}}]]),muted:true,audioCtx:{async resume(){},createMediaStreamDestination(){builds++;return {stream:{getAudioTracks:()=>[mixed]}};},createMediaStreamSource(){return {connect(){},disconnect(){disconnects++;}};}}};
+  return {v,mic,mixed,sender,sender2,builds:()=>builds,disconnects:()=>disconnects};
+ }
+ const x=fixture(),fx=create(x.v);const values=await Promise.all([fx(x.v),fx(x.v)]);
+ check(values.every(Boolean),'concurrent success');check(x.builds()===1,'single mixer');check(x.sender.track===x.mixed&&x.sender2.track===x.mixed,'both senders');check(x.mixed.enabled===false,'mute applied before replace');
+ const y=fixture(true),fy=create(y.v);let failed=false;try{await fy(y.v);}catch{failed=true;}
+ check(failed,'failure surfaced');check(y.sender.track===y.mic&&y.sender2.track===y.mic,'rollback restores mic');check(y.mixed.readyState==='ended'&&y.disconnects()===1,'rollback releases resources');check(y.v.mixTrack===null&&y.v.mixPromise===null,'reset state');
+ return count;
+}
+const makeMixer=new Function('voice','const nxVP={ptt:false};function nxMicState(){};'+take('function nxOutgoingAudioAllowed(','function nxMicState(')+take('async function nxEnsureVoiceMix(','// Soundboard: short original synthesized effects')+'return nxEnsureVoiceMix;');
+nxTestMixerFixtures(makeMixer).then(n=>console.log('PASS: '+n+' mixer fixture checks')).catch(e=>{console.error(e);process.exitCode=1;});

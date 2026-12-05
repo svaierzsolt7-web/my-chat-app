@@ -203,3 +203,5 @@ Audio ceiling through 510 kbps per peer, Opus preference with fallback; actual b
 
 ## 15.1 combined candidate
 Optional browser-provided screen audio mixed into existing microphone sender; explicit per-share confirmation, separate stop and cleanup; mute/deafen/PTT silence both. No independent stream volume, native mobile capture or guaranteed system-wide audio. Explicit local conversation text drafts (50 per account, 2,000 chars each), restore confirmation and privacy clearing. Mobile group Enter no longer sends. KLIPY UI disabled pending provider setup. No new SQL, subscriptions or provider calls required. Remaining: encryption/passkeys, larger uploads/messages, bots, forum/stage channels, gaming integrations, native apps, security review and real tests.
+
+Screen audio uses the existing single outgoing audio sender; after first mixing it stays on the mixer until leaving the call, so direct mic capture characteristics may differ. Rejoin for unmixed microphone mode. No paid media service.
