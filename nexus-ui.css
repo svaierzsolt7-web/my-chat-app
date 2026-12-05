@@ -633,3 +633,26 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
 
 /* V17.1: mobile-first CEO directory and community filters */
 .nx-ceo-directory-controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(120px,1fr) minmax(120px,1fr);gap:8px;margin:10px 0;align-items:center}.nx-ceo-directory-controls>*{min-width:0;width:100%}.nx-ceo-delete-confirm{display:grid;gap:10px}.nx-ceo-delete-confirm>h3,.nx-ceo-delete-confirm>p{margin:0}.nx-ceo-delete-button{border:1px solid #c95160!important;color:#ffb2bc!important;background:rgba(166,48,60,.13)!important}.nx-ceo-delete-button:hover:not(:disabled){background:rgba(166,48,60,.24)!important}.nx-ceo-delete-button:disabled{opacity:.5}.nx-ceo-delete-confirm input[readonly]{font-size:.85rem}.nx-ceo-delete-confirm .nx-dialog-action{min-height:44px}@media(max-width:650px){.nx-ceo-directory-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.nx-ceo-directory-controls>input{grid-column:1/-1}}
+
+/* Visible, scoped platform moderation mode */
+.nx-ceo-duty{display:grid;gap:8px;padding:12px;border:1px solid var(--accent);border-radius:var(--nx-radius);background:var(--panel);min-width:0}.nx-ceo-duty strong{overflow-wrap:anywhere}.nx-ceo-duty button{min-height:44px}.nx-ceo-duty-badge{display:inline-flex;width:fit-content;max-width:100%;padding:4px 8px;border-radius:6px;background:var(--card);border:1px solid var(--accent);color:var(--text);font-size:11px;line-height:1.3;overflow-wrap:anywhere}.nx-ceo-duty-badge+.nx-ceo-duty-badge{margin-left:4px}
+
+/* Combined candidate: compact, individual badge artwork and scoped official identity. */
+.nx-official-marker[hidden],#nxCeoLabel[hidden]{display:none!important}
+.nx-compact-badges{display:inline-flex;flex-wrap:wrap;align-items:center;vertical-align:middle;gap:0;max-width:100%;min-width:0;margin-inline:3px}
+.nx-compact-badges:empty{display:none}
+.nx-member-badge-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+.nx-member-badge-line>.ghost{width:auto;max-width:100%;overflow-wrap:anywhere}
+.nx-compact-badges .nx-emblem,.nx-emblem-strip .nx-emblem,#dialog .nx-compact-badges .nx-emblem,#dialog .nx-emblem-strip .nx-emblem{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:24px;height:24px;min-width:0;min-height:0;max-width:24px;padding:3px;margin:0!important;background:transparent;border:0;border-radius:4px;box-shadow:none;vertical-align:middle;line-height:1}
+.nx-compact-badges .nx-emblem svg{width:16px;height:16px;flex:none;filter:none}
+.nx-emblem-strip{gap:2px;flex-wrap:wrap}
+.nx-emblem-strip .nx-emblem,#dialog .nx-emblem-strip .nx-emblem{width:28px;height:28px;max-width:28px}
+.nx-emblem-strip .nx-emblem svg{width:22px;height:22px;flex:none;filter:none}
+.nx-compact-badges .nx-emblem:hover,.nx-emblem-strip .nx-emblem:hover,.nx-emblem[aria-expanded=true]{background:color-mix(in srgb,var(--text) 8%,transparent);border:0}
+.nx-emblem:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.nx-badge-panel{margin:5px 0 10px}
+.nx-badge-tooltip{position:fixed;z-index:10020;inset:auto;margin:0;display:grid;gap:5px;max-width:min(260px,calc(100vw - 16px));width:max-content;padding:9px 12px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;box-shadow:0 8px 24px #0005;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.nx-badge-tooltip strong{font-size:13px}.nx-badge-tooltip span{color:var(--muted)}
+.nx-badge-tooltip[popover]:not(:popover-open){display:none}
+.nx-group-message-head .nx-compact-badges .nx-emblem{margin-left:0!important}
+@media(max-width:480px){.nx-compact-badges{margin-inline:2px}.nx-compact-badges .nx-emblem,#dialog .nx-compact-badges .nx-emblem{width:24px;height:24px}.nx-emblem-strip .nx-emblem,#dialog .nx-emblem-strip .nx-emblem{width:28px;height:28px}}
