@@ -735,7 +735,7 @@ function openMentionPicker() {
             while(mentionDraft.has(alias)&&mentionDraft.get(alias)!==option.token)alias='@['+option.label.slice(1)+' '+n+++']';
             const input=$('message'), start=input.selectionStart??input.value.length, end=input.selectionEnd??start;
             const added=alias+' '; const text=input.value.slice(0,start)+added+input.value.slice(end);
-            if(text.length>2000){dialogError('Message is too long.');return;}
+            if(text.length>nxMessageLimit()){dialogError('Message is too long.');return;}
             mentionDraft.set(alias,option.token);input.value=text;nxSaveAutoDraft(input);$('dialog').close();input.focus();input.setSelectionRange(start+added.length,start+added.length);sendChatTyping();
         },'ghost nx-mention-choice'));
     }
@@ -853,7 +853,11 @@ function stop() {
     loadSeq++;
     clearPendingUpload();
 }
+let nxMessageMax=2000;
+function nxMessageLimit(){return nxMessageMax===10000?10000:2000;}
+async function nxLoadMessageLimit(token){let limit=2000;try{if(Number(await rpc('nx_message_limit',{}))===10000)limit=10000;}catch{}if(token!==epoch||!user)return;nxMessageMax=limit;$('message').maxLength=limit;}
 function clear() {
+    nxMessageMax=2000;$('message').maxLength=2000;
     nxCancelMfaGate(); nxStopCaptions();
     nxDiscoverFilter='all';nxDiscoverSort='default';nxInboxUnreadOnly=false;
     nxResetServerExtras();
@@ -914,6 +918,7 @@ async function start(session) {
         me = await unwrap(db.from('profiles').select(PROFILE_FIELDS).eq('id', user.id).single());
         if (token !== epoch)
             return;
+        await nxLoadMessageLimit(token);if(token!==epoch)return;
         $('auth').hidden = true;
         $('app').hidden = false;
         nxPaintIdentityName();
@@ -1727,7 +1732,7 @@ $('composer').onsubmit = e => {
     const id = channel, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, draft = nxFileDraft, body = raw || (draft ? '[attachment]' : image_data ? '[image]' : '');
     if (!body && !image_data && !draft)
         return;
-    if(body.length>2000){notice('Message is too long after adding mentions (maximum 2,000 characters).');return;}
+    if(body.length>nxMessageLimit()){notice('Message is too long after adding mentions (maximum '+nxMessageLimit().toLocaleString()+' characters).');return;}
     $('sendBtn').disabled = true;
     guarded(async () => {
         try {
@@ -1745,7 +1750,7 @@ $('composer').onsubmit = e => {
             }
         }
         finally {
-            $('sendBtn').disabled = !canPost(selectedChannel());
+            if(token===epoch&&uid===user?.id&&view==='server'&&channel===id)$('sendBtn').disabled = !canPost(selectedChannel());
         }
     });
 };
@@ -2176,7 +2181,7 @@ function openMessageMenu(r, dm) {
     if (mine)
         action(d, 'Edit message', () => {
             const e = modal('Edit message'), input = el('textarea');
-            input.maxLength = 2000;
+            input.maxLength = nxMessageLimit();
             input.value = ['[image]','[attachment]'].includes(r.body) ? '' : r.body;
             e.append(input);
             action(e, 'Save edit', async () => {
@@ -2682,7 +2687,7 @@ async function sendDM() {
     const id = dmId, raw = encodeMentionDraft($('message').value.trim()), image_data = pendingImageData, draft = nxFileDraft, body = raw || (draft ? '[attachment]' : image_data ? '[image]' : '');
     if (!body && !image_data && !draft)
         return;
-    if(body.length>2000){notice('Message is too long after adding mentions (maximum 2,000 characters).');return;}
+    if(body.length>nxMessageLimit()){notice('Message is too long after adding mentions (maximum '+nxMessageLimit().toLocaleString()+' characters).');return;}
     dmSending = true;
     $('sendBtn').disabled = true;
     try {
@@ -2704,7 +2709,7 @@ async function sendDM() {
     }
     finally {
         dmSending = false;
-        if (view === 'dm' && dmId === id)
+        if (token===epoch&&uid===user?.id&&view === 'dm' && dmId === id)
             $('sendBtn').disabled = false;
     }
 }
@@ -3240,7 +3245,7 @@ function nxReadMediaStats(p, reports) {
 }
 async function nxVoiceStats(v){if(voice!==v||v.statsBusy)return;v.statsBusy=true;try{for(const p of v.peers.values()){try{const reports=await p.pc.getStats();nxReadMediaStats(p,reports);let pair;reports.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=reports.get(r.selectedCandidatePairId)});if(pair){p.rtt=pair.currentRoundTripTime;const local=reports.get(pair.localCandidateId),remote=reports.get(pair.remoteCandidateId);p.route=local?.candidateType==='relay'||remote?.candidateType==='relay'?'TURN relay':'Direct P2P';}if(p.meter){const {analyser,buf}=p.meter;analyser.getByteTimeDomainData(buf);p.speaking=!v.deafened&&Math.sqrt(buf.reduce((a,x)=>a+((x-128)/128)**2,0)/buf.length)>.025;}for(const card of document.querySelectorAll('[data-voice-user]'))if(card.dataset.voiceUser===p.uid)card.classList.toggle('nx-speaking',!!p.speaking);}catch{}}if(voice===v)for(const root of document.querySelectorAll('[data-nx-media-stats]'))nxPaintMediaStats(v,root);}finally{v.statsBusy=false;}}
 function nxAudioGain(value){const n=Number(value);return Number.isFinite(n)?Math.max(0,Math.min(1,n)):0.5;}
-function nxQualityPreset(key){return ({gaming:{quality:720,fps:30,screenQuality:1080,screenFps:60,uploadBudget:12,audioMode:'voice',audioBitrate:0},studio:{quality:1080,fps:30,screenQuality:2160,screenFps:60,uploadBudget:48,audioMode:'music',audioBitrate:510},limited:{quality:360,fps:15,screenQuality:720,screenFps:15,uploadBudget:6,audioMode:'voice',audioBitrate:64}})[key]||null;}
+function nxQualityPreset(key){if(!['gaming','studio','limited'].includes(key))return null;return ({gaming:{quality:720,fps:30,screenQuality:1080,screenFps:60,uploadBudget:12,audioMode:'voice',audioBitrate:0},studio:{quality:1080,fps:30,screenQuality:2160,screenFps:60,uploadBudget:48,audioMode:'music',audioBitrate:510},limited:{quality:360,fps:15,screenQuality:720,screenFps:15,uploadBudget:6,audioMode:'voice',audioBitrate:64}})[key]||null;}
 async function nxVoiceSettings(){const d=modal('Voice & video settings');d.classList.remove('nx-call-dialog');const makeSelect=(label,values,value)=>{const s=document.createElement('select');s.setAttribute('aria-label',label);for(const [id,name] of values){const o=el('option','',name);o.value=id;s.append(o)}s.value=String(value);d.append(el('label','',label),s);return s};const qualities=[[360,'360p · low bandwidth'],[720,'720p HD'],[1080,'1080p Full HD'],[1440,'1440p QHD'],[2160,'2160p 4K UHD']],rates=[[15,'15 FPS'],[30,'30 FPS'],[60,'60 FPS']];const q=makeSelect('Camera resolution',qualities,nxVP.quality),fps=makeSelect('Camera frame rate',rates,nxVP.fps),sq=makeSelect('Screen sharing resolution',qualities,nxVP.screenQuality),sf=makeSelect('Screen sharing frame rate',[...rates,[120,'120 FPS · compatible sources only']],nxVP.screenFps),hint=makeSelect('Screen content', [['motion','Games · smoother motion'],['detail','Text · sharper detail']],nxVP.screenHint),budget=makeSelect('Total outgoing video bitrate ceiling',[[6,'6 Mbps · limited connection'],[12,'12 Mbps · balanced'],[24,'24 Mbps · high quality'],[48,'48 Mbps · high upload speed']],nxVP.uploadBudget);d.append(el('p','muted','4K and optional 120 FPS screen capture targets are available to everyone. Actual 120 FPS delivery is unverified. Actual quality depends on the source, device and connection. Each peer receives its own copy, so the video budget is shared across viewers and active streams. WebRTC can lower quality automatically. Use the separate Share screen with audio button for supported sources. Shared audio is mixed with the microphone, and mute, deafen and push-to-talk silence both. The browser may provide video only.'));const am=makeSelect('Microphone profile',[['voice','Voice · speech processing'],['music','Music · stereo capture request, no processing']],nxVP.audioMode);d.append(el('small','muted','Music mode requests stereo capture without echo cancellation, noise suppression or automatic gain. Use headphones. Codec and delivery depend on negotiation; rejoin to apply.'));const ab=makeSelect('Outgoing audio bitrate ceiling per peer',[[0,'Automatic · browser default'],[32,'32 kbps · low bandwidth'],[64,'64 kbps · voice'],[96,'96 kbps'],[128,'128 kbps'],[192,'192 kbps'],[256,'256 kbps · high quality'],[320,'320 kbps · music'],[384,'384 kbps'],[448,'448 kbps'],[510,'510 kbps · maximum Opus ceiling']],nxVP.audioBitrate);d.append(el('small','muted','A ceiling is not a guaranteed bitrate. Opus supports up to 510 kbps, but capture, negotiation and the network may lower it. Five peers at 510 kbps can use up to 2.55 Mbps of audio payload before overhead. Automatic is recommended for gaming.'));const vc=makeSelect('Preferred video codec (next call)',[['auto','Automatic · recommended'],['AV1','AV1'],['VP9','VP9'],['H264','H.264'],['VP8','VP8']],nxVP.videoCodec);d.append(el('small','muted','Preference only. Both browsers must negotiate a common codec; hardware acceleration is not guaranteed. Rejoin to apply.'));const preset=makeSelect('Quick quality preset',[['','Custom / choose a preset'],['gaming','Gaming · automatic audio'],['studio','Studio · 510 kbps ceiling'],['limited','Limited connection']], '');preset.onchange=()=>{const p=nxQualityPreset(preset.value);if(!p)return;q.value=p.quality;fps.value=p.fps;sq.value=p.screenQuality;sf.value=p.screenFps;budget.value=p.uploadBudget;am.value=p.audioMode;ab.value=p.audioBitrate;};d.append(el('small','muted','Presets change quality controls above. Review and save; microphone capture changes apply on rejoin.'));const ptt=check(d,'Push-to-talk (hold V or touch control)',nxVP.ptt),noise=check(d,'Noise suppression',nxVP.noise),echo=check(d,'Echo cancellation',nxVP.echo),relay=check(d,'Use configured TURN relay when needed (may incur provider costs)',nxVP.relay);let devices=[];try{devices=await navigator.mediaDevices.enumerateDevices()}catch{}if(!$('dialog').open||$('dialogBody')!==d)return;const dev=(kind,label,value)=>makeSelect(label,[['','System default'],...devices.filter(x=>x.kind===kind&&x.deviceId).map((x,i)=>[x.deviceId,x.label||label+' '+(i+1)])],value);const mic=dev('audioinput','Microphone',nxVP.mic),cam=dev('videoinput','Camera',nxVP.cam),speaker=dev('audiooutput','Speaker',nxVP.speaker);if(!HTMLMediaElement.prototype.setSinkId){speaker.disabled=true;d.append(el('small','muted','Speaker selection uses your operating system on this browser.'));}d.append(el('p','muted','Quality is a target, not a guaranteed resolution. Device changes apply when rejoining; video quality applies to active tracks where supported.'));action(d,'Save settings',async()=>{nxVP={...nxVP,quality:Number(q.value),fps:Number(fps.value),screenQuality:Number(sq.value),screenFps:Number(sf.value),screenHint:hint.value,uploadBudget:Number(budget.value),audioMode:am.value,audioBitrate:nxAudioLimit(ab.value),videoCodec:nxCodecChoice(vc.value),ptt:ptt.checked,noise:noise.checked,echo:echo.checked,relay:relay.checked,mic:mic.value,cam:cam.value,speaker:speaker.value};nxSaveVP();if(voice){voice.pttHeld=false;nxMicState();const v=voice;for(const kind of ['camera','screen']){const t=v[kind];if(t){try{await t.applyConstraints(nxVideoConstraints(kind));t.contentHint=kind==='screen'?nxVP.screenHint:'motion';}catch{v.warning='Some capture settings require restarting your camera or screen share.';}}}if(voice===v)await nxRetuneVideo(v);}d.classList.remove('nx-call-dialog');$('dialog').close();drawVoice();});}
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 

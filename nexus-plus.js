@@ -32,8 +32,8 @@ function nxLocalPrivacy(){
 
 // Explicit offline text drafts: account and conversation scoped, no automatic sends.
 function nxDraftKey(c){return c&&['server','dm','group'].includes(c.kind)&&typeof c.scope==='string'&&/^[0-9a-f-]{36}$/i.test(c.scope)?c.kind+':'+c.scope:null;}
-function nxDraftRows(value){return (Array.isArray(value)?value:[]).filter(r=>r&&typeof r.key==='string'&&/^(server|dm|group):[0-9a-f-]{36}$/i.test(r.key)&&typeof r.text==='string'&&r.text.length<=2000&&r.text.trim()&&Number.isFinite(r.at)).slice(0,50);}
-function nxDraftChange(rows,key,text,now){const list=nxDraftRows(rows).filter(r=>r.key!==key);if(typeof text==='string'&&text.trim()&&text.length<=2000)list.unshift({key,text,at:now});return list.slice(0,50);}
+function nxDraftRows(value){return (Array.isArray(value)?value:[]).filter(r=>r&&typeof r.key==='string'&&/^(server|dm|group):[0-9a-f-]{36}$/i.test(r.key)&&typeof r.text==='string'&&r.text.length<=10000&&r.text.trim()&&Number.isFinite(r.at)).slice(0,50);}
+function nxDraftChange(rows,key,text,now){const list=nxDraftRows(rows).filter(r=>r.key!==key);if(typeof text==='string'&&text.trim()&&text.length<=10000)list.unshift({key,text,at:now});return list.slice(0,50);}
 function nxConversationDraft(c){
  const uid=user?.id,token=epoch,key=nxDraftKey(c),input=$(c?.kind==='group'?'nxGroupInput':'message');
  if(!uid||!key||!nxMWritable(c)||!input||input.disabled)return;
@@ -41,10 +41,10 @@ function nxConversationDraft(c){
  const read=()=>nxDraftRows(nxReadLocal('conversation-drafts',uid,[]));
  const saved=read().find(r=>r.key===key);
  d.append(el('p','muted','Save or restore a text draft on this browser. It works without sending anything to Nexus, but is not encrypted, synced or automatically deleted after sending. Attachments and reply metadata are not saved.'));
- const text=el('textarea');text.rows=6;text.maxLength=2000;text.setAttribute('aria-label','Draft text');text.value=input.value||saved?.text||'';d.append(text);
+ const text=el('textarea');text.rows=6;text.maxLength=nxMessageLimit();text.setAttribute('aria-label','Draft text');text.value=input.value||saved?.text||'';d.append(text);
  if(saved)d.append(el('small','muted','Last saved '+new Date(saved.at).toLocaleString()));
  action(d,'Save draft',()=>{if(!valid())return;nxWriteLocal('conversation-drafts',uid,nxDraftChange(read(),key,text.value,Date.now()));dialogError('Draft saved on this device.');});
- action(d,'Restore saved draft',()=>{if(!valid())return;const row=read().find(r=>r.key===key);if(!row)throw Error('No saved draft for this conversation.');if(input.value&&input.value!==row.text&&!confirm('Replace your current unsent text?'))return;input.value=row.text;input.dispatchEvent(new Event('input',{bubbles:true}));$('dialog').close();input.focus();});
+ action(d,'Restore saved draft',()=>{if(!valid())return;const row=read().find(r=>r.key===key);if(!row)throw Error('No saved draft for this conversation.');if(row.text.length>input.maxLength)throw Error('Saved draft exceeds the current server message limit.');if(input.value&&input.value!==row.text&&!confirm('Replace your current unsent text?'))return;input.value=row.text;input.dispatchEvent(new Event('input',{bubbles:true}));$('dialog').close();input.focus();});
  action(d,'Delete saved draft',()=>{if(!valid()||!confirm('Delete this saved copy?'))return;nxWriteLocal('conversation-drafts',uid,nxDraftChange(read(),key,'',Date.now()));dialogError('Saved copy deleted.');});
 }
 
@@ -76,7 +76,7 @@ function nxOpenConfigRestore(){
 // Optional local automatic drafts, separate from manual saved copies.
 function nxAutoDraftEnabled(uid){return nxReadLocal('auto-draft-enabled',uid,false)===true;}
 function nxSaveAutoDraft(input){const uid=user?.id,c=nxMContext(),key=nxDraftKey(c);if(!uid||!key||!nxAutoDraftEnabled(uid)||!nxMWritable(c)||input!==$(c.kind==='group'?'nxGroupInput':'message')||input.disabled)return;try{nxWriteLocal('auto-drafts',uid,nxDraftChange(nxReadLocal('auto-drafts',uid,[]),key,input.value,Date.now()));}catch{}}
-function nxRestoreAutoDraft(c,input){const uid=user?.id,key=nxDraftKey(c);if(!uid||!key||!input||input.disabled||!nxAutoDraftEnabled(uid)||!nxMWritable(c))return;const row=nxDraftRows(nxReadLocal('auto-drafts',uid,[])).find(r=>r.key===key);if(row&&!input.value)input.value=row.text;}
+function nxRestoreAutoDraft(c,input){const uid=user?.id,key=nxDraftKey(c);if(!uid||!key||!input||input.disabled||!nxAutoDraftEnabled(uid)||!nxMWritable(c))return;const row=nxDraftRows(nxReadLocal('auto-drafts',uid,[])).find(r=>r.key===key);if(row&&!input.value&&row.text.length<=input.maxLength)input.value=row.text;}
 function nxForgetAutoDraft(uid,c,submitted){if(!uid||uid!==user?.id||!nxAutoDraftEnabled(uid))return;const key=nxDraftKey(c);if(!key)return;try{const rows=nxDraftRows(nxReadLocal('auto-drafts',uid,[])),row=rows.find(r=>r.key===key);if(row?.text===submitted)nxWriteLocal('auto-drafts',uid,nxDraftChange(rows,key,'',Date.now()));}catch{}}
 function nxAutoDraftSettings(){const uid=user?.id,token=epoch,d=modal('Automatic drafts'),valid=()=>uid===user?.id&&token===epoch&&$('dialog').open&&$('dialogTitle').textContent==='Automatic drafts';if(!uid)return;d.append(el('p','muted','Optional local storage of unsent text for up to 50 conversations. Not encrypted or synchronised. Mentions restore as ordinary text, not notification tokens. No attachments or reply data are saved.'));const enabled=check(d,'Automatically save unsent text',nxAutoDraftEnabled(uid));action(d,'Save preference',()=>{if(!valid())return;nxWriteLocal('auto-draft-enabled',uid,enabled.checked);if(!enabled.checked)localStorage.removeItem(nxLocalKey('auto-drafts',uid));dialogError('Preference saved.');});action(d,'Clear automatic drafts',()=>{if(valid()&&confirm('Delete all automatically saved text on this device?')){localStorage.removeItem(nxLocalKey('auto-drafts',uid));dialogError('Automatic drafts cleared.');}});}
 document.addEventListener('input',e=>{if(['message','nxGroupInput'].includes(e.target?.id))nxSaveAutoDraft(e.target);});
