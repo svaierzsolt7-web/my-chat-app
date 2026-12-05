@@ -192,5 +192,5 @@ Restored security integration using security-center.js already present in reposi
 - Screen sharing applies the motion/detail setting to the outgoing encoder where supported. Connection details label camera and screen streams when the browser reports their media IDs, and show receiving video jitter and interval packet loss.
 - The current Pages release, public example template and production function preflight were checked. A signed-in production preview, private-server creation, permission checks and cross-network call quality still need live verification.
 
-## Next combined candidate (unreleased)
-Added an optional per-peer audio bitrate ceiling (automatic by default), measured audio RTP statistics, and explicit per-account controls to clear local notes/reminders/bookmark folder metadata without deleting synced content. No SQL or paid infrastructure changes. Browser/real call and regression testing outstanding. This is not a complete next release.
+## 14.2 — Audio controls and device privacy
+Added an optional per-peer audio bitrate ceiling (automatic by default), measured audio RTP statistics, and explicit per-account controls to clear local notes/reminders/bookmark folder metadata without deleting synced content. No SQL or paid infrastructure changes. Browser/real call and regression testing outstanding. This release does not include the remaining roadmap features.
