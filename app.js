@@ -369,7 +369,13 @@ async function getCustomRoles(id) {
 }
 
 const isPlatform = () => user?.id === PLATFORM_OWNER;
-const role = () => memberships.find(m => m.server_id === server)?.role;
+let nxCeoModeIds=new Set();
+const nxCeoMode=(id=server)=>isPlatform()&&nxCeoModeIds.has(id)&&servers.some(s=>s.id===id&&!s.suspended)&&memberships.some(m=>m.server_id===id);
+const role = () => {const r=memberships.find(m=>m.server_id===server)?.role;return r&&r!=='owner'&&nxCeoMode(server)?'admin':r;};
+function nxServerDisplayName(uid,fallback='Member'){return people.find(p=>p.user_id===uid)?.nickname||fallback;}
+function nxMemberProtected(p){return !!p?.moderating;}
+function nxCanManageMember(p){return !!p&&p.user_id!==user?.id&&!nxMemberProtected(p)&&(nxCeoMode()||p.role!=='owner'&&(role()==='owner'||role()==='admin'&&p.role==='member'));}
+
 const manager = () => ['owner', 'admin'].includes(role());
 const selectedServer = () => servers.find(s => s.id === server);
 const selectedChannel = () => channels.find(c => c.id === channel);
@@ -863,6 +869,7 @@ function clear() {
     nxCancelMfaGate(); nxStopCaptions();
     nxDiscoverFilter='all';nxDiscoverSort='default';nxInboxUnreadOnly=false;
     nxResetServerExtras();
+    nxCeoModeIds.clear();
     nxResetGroups();
     nxRosterReset();
     stop();
@@ -960,12 +967,13 @@ async function refresh(force = false) {
         const status = await rpc("nx_account_status", {});
         if (token !== epoch) return;
         if (status?.banned) { await showAccountBan(status.reason); return; }
-        const [s, m, friendsChanged, groupsChanged] = await Promise.all([unwrap(db.from('nx_servers').select('*').order('created_at').order('id')), unwrap(db.from('nx_members').select('server_id,role').eq('user_id', user.id).order('server_id')), refreshFriends(token), nxRefreshGroups(token)]);
+        const [s, m, friendsChanged, groupsChanged, modes] = await Promise.all([unwrap(db.from('nx_servers').select('*').order('created_at').order('id')), unwrap(db.from('nx_members').select('server_id,role').eq('user_id', user.id).order('server_id')), refreshFriends(token), nxRefreshGroups(token),isPlatform()?rpc('nx_ceo_modes_list',{}).catch(()=>[]):Promise.resolve([])]);
         // Counters need not delay navigation or conversation rendering.
         if(token===epoch) Promise.all([refreshChatCounts(token),refreshMentionCount(token)]).catch(()=>{});
         if (token !== epoch)
             return;
-        const changed = JSON.stringify(s) !== JSON.stringify(servers) || JSON.stringify(m) !== JSON.stringify(memberships);
+        const nextModes=new Set(Array.isArray(modes)?modes:[]);const modeChanged=nextModes.size!==nxCeoModeIds.size||[...nextModes].some(x=>!nxCeoModeIds.has(x));nxCeoModeIds=nextModes;
+        const changed = modeChanged||JSON.stringify(s) !== JSON.stringify(servers) || JSON.stringify(m) !== JSON.stringify(memberships);
         servers = s;
         memberships = m;
         if (token !== epoch)
@@ -1187,7 +1195,7 @@ function nxOpenTimeout(id,member) {
     action(d,'Apply timeout',async()=>{
         if(server!==id||!manager())throw Error('Server access changed.');
         if(reason.value.trim().length<3)throw Error('Enter a reason (at least 3 characters).');
-        await rpc('nx_timeout_set',{p_server:id,p_user:member.user_id,p_minutes:Number(select.value),p_reason:reason.value.trim()});
+        await rpc(nxCeoMode(id)?'nx_ceo_member_action':'nx_timeout_set',{p_server:id,p_user:member.user_id,p_minutes:Number(select.value),p_reason:reason.value.trim(),...(nxCeoMode(id)?{p_action:'timeout'}:{})});
         if(server===id&&manager()){await nxOpenTimeoutList(id);}else $('dialog').close();
     });
 }
@@ -1217,7 +1225,7 @@ async function nxOpenServerAudit(id) {
 
 async function loadServer(force) {
     const id = server, token = epoch;
-    const [c, p, custom, timeoutStatus] = await Promise.all([unwrap(db.from('nx_channels').select('*').eq('server_id', id).order('position').order('name')), unwrap(db.from('nx_members').select('user_id,role,profiles(' + PROFILE_FIELDS + ')').eq('server_id', id)), getCustomRoles(id), rpc('nx_timeout_status',{p_server:id}).catch(()=>null)]);
+    const [c, p, custom, timeoutStatus, metadata] = await Promise.all([unwrap(db.from('nx_channels').select('*').eq('server_id', id).order('position').order('name')), unwrap(db.from('nx_members').select('user_id,role,profiles(' + PROFILE_FIELDS + ')').eq('server_id', id)), getCustomRoles(id), rpc('nx_timeout_status',{p_server:id}).catch(()=>null),rpc('nx_server_member_metadata',{p_server:id}).catch(()=>[])]);
     if (token !== epoch || view !== 'server' || id !== server)
         return;
     await nxApplyPresence(p.map(x => x.profiles).filter(Boolean), token);
@@ -1228,7 +1236,7 @@ async function loadServer(force) {
     if(nxCurrentTimeout()&&voice?.kind==='server'&&voice.server===id)leaveVoice();
     channels = c;
     customRoleState = custom;
-    people = p.map(person => ({ ...person, customRoles: customRolesFor(person.user_id) }));
+    const meta=new Map((Array.isArray(metadata)?metadata:[]).map(x=>[x.user_id,x]));people=p.map(person=>({...person,nickname:meta.get(person.user_id)?.nickname||'',moderating:meta.get(person.user_id)?.moderating===true,customRoles:customRolesFor(person.user_id)}));
     nxRosterRefresh(force);
     const old = channel;
     if (!channels.some(x => x.id === channel))
@@ -1287,6 +1295,7 @@ function drawSidebar() {
         return;
     }
     $('sideTitle').textContent = selectedServer()?.name || 'Server';
+    if(nxCeoMode()){const duty=el('section','nx-ceo-duty');duty.append(el('strong','','CEO · Moderation mode'),el('small','muted','Server-scoped authority · actions audited'),btn('End moderation mode',()=>nxCeoDutyDialog(server,false),'ghost'));b.append(duty);}
     const artServer=selectedServer();
     if(artServer?.nx_brand_rev){const cover=el('div','nx-side-art nx-art-cover'),mark=el('div','nx-art-mark',artServer.name.slice(0,2).toUpperCase());cover.append(mark);b.append(cover);nxPaintServerArt(artServer,mark,cover);}
     if (manager())
@@ -1464,16 +1473,10 @@ function renderPlatformDirectory() {
             notice('Server ID copied.');
         }), 'ghost'));
         if (!s.suspended) {
-            const joined = memberships.some(m => m.server_id === s.id);
-            actions.append(btn(joined ? 'Open server' : 'Join for moderation', () => guarded(async () => {
-                if (!joined) {
-                    if (!confirm('Join this server using your visible Nexus account?'))
-                        return;
-                    await rpc('nx_platform_join', { p_server: s.id });
-                    await refresh(true);
-                }
-                await openServer(s.id);
-            }), 'primary'));
+            const joined=memberships.some(m=>m.server_id===s.id),duty=nxCeoMode(s.id);
+            if(joined)actions.append(btn('Open server',()=>guarded(()=>openServer(s.id)),'ghost'));
+            if(duty){head.append(el('span','nx-ceo-duty-badge','On moderation duty'));actions.append(btn('End moderation',()=>nxCeoDutyDialog(s.id,false),'ghost'));}
+            else actions.append(btn(joined?'Start moderation mode':'Join for moderation',()=>nxCeoDutyDialog(s.id,true),'primary'));
         }
         actions.append(btn(s.suspended ? 'Restore server' : 'Suspend server', () => openServerAction(s), 'danger'));
         if(s.id!==OFFICIAL_COMMUNITY)actions.append(btn('Permanently delete',()=>nxCeoDeleteDialog(s),'danger nx-ceo-delete-button'));
@@ -1484,19 +1487,26 @@ function renderPlatformDirectory() {
     if (!g.children.length)
         g.append(el('p', 'muted', 'No matching servers.'));
 }
+function nxCeoDutyDialog(id,enabled){
+    if(!isPlatform())return;
+    const uid=user.id,token=epoch,d=modal(enabled?'Join for moderation':'End moderation mode'),root=el('section','nx-ceo-duty');d.append(root);
+    const valid=()=>root.isConnected&&$('dialog').open&&uid===user?.id&&epoch===token&&isPlatform();
+    root.append(el('strong','',servers.find(s=>s.id===id)?.name||'Server'),el('p','muted',enabled?'Your visible CEO account will have server moderation authority. Existing server bans and timeouts on your account are cleared. The server owner retains ownership.':'Your previous membership role stays unchanged. Local staff can moderate your account again under the usual rules. Previous bans and timeouts are not reinstated.'));
+    const reason=field(root,'Moderation reason','',300);
+    action(root,enabled?'Enter moderation mode':'Return to ordinary membership',async()=>{
+        if(!valid())return;const why=reason.value.trim();if(why.length<3)throw Error('Enter a reason (at least 3 characters).');
+        if(nxHubHasDraft())throw Error('Finish or save your current draft before switching.');
+        await rpc('nx_ceo_mode_set',{p_server:id,p_enabled:enabled,p_reason:why});
+        if(!valid())return;$('dialog').close();await refresh(true);if(user?.id===uid&&epoch===token){if(enabled)await openServer(id);notice(enabled?'CEO moderation mode enabled.':'Moderation mode ended.');}
+    });
+}
 function openPlatformJoin() {
     if (!isPlatform())
         return;
     const d = modal('Join by server ID');
-    d.append(el('p', 'muted', 'Your account will appear as a member. Use this only for legitimate server moderation.'));
-    const id = field(d, 'Server ID', '', 36);
-    action(d, 'Join server', async () => {
-        const serverId = id.value.trim();
-        await rpc('nx_platform_join', { p_server: serverId });
-        $('dialog').close();
-        await refresh(true);
-        await openServer(serverId);
-    });
+    d.append(el('p','muted','Enter an explicit, visible CEO moderation session. Your original membership role is retained. Existing bans and timeouts on your account will be cleared.'));
+    const id=field(d,'Server ID','',36),reason=field(d,'Moderation reason','',300);
+    action(d,'Join for moderation',async()=>{if(!isPlatform())return;const why=reason.value.trim();if(why.length<3)throw Error('Enter a reason.');if(nxHubHasDraft())throw Error('Finish your current draft first.');const sid=await rpc('nx_ceo_mode_set',{p_server:id.value.trim(),p_enabled:true,p_reason:why});$('dialog').close();await refresh(true);if(isPlatform())await openServer(sid);});
 }
 function nxOwnDeleteDialog(){
     const s=selectedServer();if(!s||!ownsCurrentServer(s.id)||s.id===OFFICIAL_COMMUNITY)return;
@@ -1673,7 +1683,7 @@ function appendMessageDay(history, dateValue, previousDay) {
 }
 // Render text as soon as the history request resolves; decorate independently.
 function nxChatPaintPlan(rows,dm,id,force) {
-    const profiles=dm?[me,friendProfile(friends.find(f=>f.id===id))]:people.map(p=>[p.user_id,p.role,p.profiles]);
+    const profiles=dm?[me,friendProfile(friends.find(f=>f.id===id))]:people.map(p=>[p.user_id,p.role,p.profiles,p.nickname,p.moderating]);
     const stamp=JSON.stringify([epoch,dm,id,nxHistoryPages,rows,profiles,dm?null:selectedChannel()]);
     const same=!force&&nxChatRender?.stamp===stamp;
     if(!same)nxChatRender={stamp,activity:null,quotes:null};
@@ -1726,10 +1736,10 @@ async function loadMessages(force) {
     for (const r of rows.slice().reverse()) {
         previousDay = appendMessageDay(h, r.created_at, previousDay);
         const person = people.find(p => p.user_id === r.user_id), profile = person?.profiles;
-        const n = profile?.username || 'Former member';
+        const n=nxServerDisplayName(r.user_id,profile?.username||'Former member');
         const d = el('article', 'message'), body = el('div', 'body'), head = el('div');
         head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'));
-        if(r.user_id===PLATFORM_OWNER)head.append(el('span','nx-ceo-badge nx-chat-ceo','CEO'));
+        if(r.user_id===PLATFORM_OWNER)head.append(el('span','nx-ceo-badge nx-chat-ceo',person?.moderating?'CEO · On duty':'CEO'));
         head.append(messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         d.classList.toggle('nx-message-own',r.user_id===user.id);
@@ -1981,51 +1991,60 @@ function openInvite() {
     });
 }
 function openMembers() {
-    const d = modal('Server members'), id = server;
-    if (role() === 'owner') {
-        action(d, 'Manage custom roles', () => openCustomRoles(id));
-        action(d, 'Server ban list', () => openServerBans(id));
-    }
+    const d=modal('Server members'),id=server;
+    if(role()==='owner')action(d,'Manage custom roles',()=>openCustomRoles(id));
+    if(role()==='owner'||nxCeoMode(id))action(d,'Server ban list',()=>openServerBans(id));
     for (const p of people) {
         const row = el('div', 'listrow'), info = el('div');
-        info.append(btn(p.profiles?.username || 'Member', () => p.profiles && openProfile(p.profiles, p.role), 'ghost'), el('div', 'muted', p.role));
+        info.append(btn(nxServerDisplayName(p.user_id,p.profiles?.username||'Member'),()=>p.profiles&&openProfile(p.profiles,p.role),'ghost'),el('div','muted',p.role+(p.nickname?' · @'+(p.profiles?.username||'Member'):'')));
+        if(p.moderating)info.append(el('span','nx-ceo-duty-badge','CEO · Moderation duty'));
         if (p.customRoles?.length) info.append(roleChips(p.customRoles));
         row.append(avatarNode(p.profiles || { username: 'Member' }), info);
         if (role() === 'owner' && p.user_id === user.id) row.append(btn('Custom roles', () => openCustomRoleAssignment(id, p), 'ghost'));
-        if (p.user_id !== user.id && p.role !== 'owner' && (role() === 'owner' || (role() === 'admin' && p.role === 'member')))
-            row.append(btn('Manage', () => openServerMember(id, p), 'ghost'));
+        if(nxCanManageMember(p))row.append(btn('Manage',()=>openServerMember(id,p),'ghost'));
         d.append(row);
     }
 }
 function openServerMember(id, member) {
-    if (server !== id || !manager()) return;
-    const name = member.profiles?.username || 'Member';
-    const d = modal('Manage ' + name);
-    d.append(el('p', 'muted', 'Server role: ' + member.role));
-    if (role() === 'owner') {
+    if(server!==id||!nxCanManageMember(member))return;
+    const name=nxServerDisplayName(member.user_id,member.profiles?.username||'Member'),d=modal('Manage '+name),ceo=nxCeoMode(id);
+    d.append(el('p','muted','Server role: '+member.role+(ceo?' · CEO moderation authority':'')));
+    action(d,'Rename in this server',()=>nxNicknameDialog(id,member));
+    if (member.role!=='owner'&&(role()==='owner'||ceo)) {
         const sel = el('select');
         for (const r of ['member', 'admin']) {
             const o = el('option', '', r); o.value = r; o.selected = member.role === r; sel.append(o);
         }
         d.append(el('label', '', 'Assign role'), sel);
         action(d, 'Save role', async () => {
-            await rpc('nx_server_member_action', { p_server: id, p_user: member.user_id, p_action: sel.value });
+            if(ceo){const why=prompt('Reason for changing this member’s role','');if(!why||why.trim().length<3)return;await rpc('nx_ceo_member_action',{p_server:id,p_user:member.user_id,p_action:sel.value,p_minutes:0,p_reason:why.trim()});}else await rpc('nx_server_member_action',{p_server:id,p_user:member.user_id,p_action:sel.value});
             await refresh(true); if (server === id) openMembers();
         });
-        action(d, 'Assign custom roles', () => openCustomRoleAssignment(id, member));
+        if(role()==='owner')action(d,'Assign custom roles',()=>openCustomRoleAssignment(id,member));
     }
     action(d, 'Timeout member', () => nxOpenTimeout(id,member));
     const reason = field(d, 'Moderation reason', '', 300);
-    for (const [key, label, warning] of [['kick', 'Kick from server', 'They can rejoin later.'], ['ban', 'Ban from server', 'They cannot rejoin until the owner unbans them.']]) {
+    for(const [key,label,warning] of member.role==='owner'?[]:[['kick','Kick from server','They can rejoin later.'],['ban','Ban from server','They cannot rejoin until unbanned.']]){
         const b = action(d, label, async () => {
             if (reason.value.trim().length < 3) throw Error('Enter a reason first.');
             if (!confirm(label + '? ' + warning)) return;
-            await rpc('nx_server_member_action', { p_server: id, p_user: member.user_id, p_action: key, p_reason: reason.value.trim() });
+            await rpc(ceo?'nx_ceo_member_action':'nx_server_member_action',{p_server:id,p_user:member.user_id,p_action:key,p_reason:reason.value.trim(),...(ceo?{p_minutes:0}:{})});
             await refresh(true); if (server === id) openMembers();
         });
         b.classList.add('danger');
     }
     action(d, 'Back to members', openMembers);
+}
+function nxNicknameDialog(id,member){
+    if(server!==id||!nxCanManageMember(member))return;
+    const uid=user.id,token=epoch,d=modal('Rename server member');
+    d.append(el('p','muted','Changes the displayed nickname in this server only. The original account username is unchanged. Leave blank to remove the nickname.'));
+    const n=field(d,'Server nickname',member.nickname||'',32),reason=field(d,'Moderation reason','',300);
+    action(d,'Save nickname',async()=>{
+        if(user?.id!==uid||epoch!==token||server!==id||!nxCanManageMember(people.find(p=>p.user_id===member.user_id)))throw Error('Member or permission changed.');
+        await rpc('nx_server_nickname_set',{p_server:id,p_user:member.user_id,p_name:n.value.trim(),p_reason:reason.value.trim()});
+        await refresh(true);if(user?.id===uid&&epoch===token&&server===id)openMembers();
+    });
 }
 function ownsCurrentServer(id) {
     return view === 'server' && server === id && role() === 'owner';
@@ -2096,7 +2115,7 @@ async function openCustomRoleAssignment(id, member) {
     });
 }
 async function openServerBans(id) {
-    if (server !== id || role() !== 'owner') return;
+    if(server!==id||!(role()==='owner'||nxCeoMode(id)))return;
     const d = modal('Server bans');
     action(d, 'Back to members', openMembers);
     const result = el('div'); d.append(result);
@@ -2109,7 +2128,7 @@ async function openServerBans(id) {
             card.append(el('strong', '', row.username), el('p', 'muted', row.reason));
             action(card, 'Unban', async () => {
                 if (!confirm('Allow ' + row.username + ' to join this server again?')) return;
-                await rpc('nx_server_member_action', { p_server: id, p_user: row.id, p_action: 'unban' });
+                if(nxCeoMode(id)){const why=prompt('Reason for unbanning this member','');if(!why||why.trim().length<3)return;await rpc('nx_ceo_member_action',{p_server:id,p_user:row.id,p_action:'unban',p_minutes:0,p_reason:why.trim()});}else await rpc('nx_server_member_action',{p_server:id,p_user:row.id,p_action:'unban'});
                 await openServerBans(id);
             }); result.append(card);
         }
@@ -2165,7 +2184,7 @@ function replyAuthor(row, dm) {
     const uid = dm ? row.sender_id : row.user_id;
     if (uid === user?.id) return me?.username || 'You';
     if (dm) return friendProfiles.get(uid)?.username || 'Member';
-    return people.find(p => p.user_id === uid)?.profiles?.username || 'Former member';
+    return nxServerDisplayName(uid,people.find(p=>p.user_id===uid)?.profiles?.username||'Former member');
 }
 function replySnippet(row) {
     if (!row) return 'Original message unavailable';
@@ -2519,6 +2538,7 @@ function openProfile(p, serverRole) {
         });
     else
         d.append(el('p', 'muted', 'Friend request pending.'));
+    if(view==='server'){const member=people.find(x=>x.user_id===p.id);if(nxCanManageMember(member))action(d,'Manage server member',()=>openServerMember(server,member));}
     action(d, 'Report user', () => openUserReport(p));
     action(d, 'Block account', () => nxConfirmBlock(p.id,p.username));
     if (isPlatform()) {

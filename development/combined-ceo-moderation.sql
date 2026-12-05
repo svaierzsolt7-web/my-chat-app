@@ -160,4 +160,19 @@ AS $function$
                                       if not coalesce(nexus_private.nx_role(p_server) in ('owner','admin'),false) then raise exception 'Not permitted';end if;
                                        return coalesce((select jsonb_agg(to_jsonb(q) order by q.until_at) from (select t.user_id,p.username,t.until_at,t.reason,m.role from nexus_private.nx_server_timeouts t join public.profiles p on p.id=t.user_id join public.nx_members m on m.server_id=t.server_id and m.user_id=t.user_id where t.server_id=p_server and t.until_at>now() and (nexus_private.nx_role(p_server)='owner' or nexus_private.nx_ceo_mode_here(p_server) or m.role='member') order by t.until_at limit 100) q),'[]'::jsonb);
                                        end $function$;
+CREATE OR REPLACE FUNCTION public.nx_custom_roles_assign(p_server uuid, p_user uuid, p_roles uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+                                             begin
+                                              perform nexus_private.nx_require_role_owner(p_server); if p_user<>auth.uid() and nexus_private.nx_ceo_mode_for(p_server,p_user) then raise exception 'This member is on active Nexus moderation duty' using errcode='42501';end if;
+                                               if not exists(select 1 from public.nx_members where server_id=p_server and user_id=p_user) then raise exception 'Member not found'; end if;
+                                                if p_roles is null or cardinality(p_roles)>50 or exists(select 1 from unnest(p_roles) as x(id) where x.id is null or not exists(select 1 from nexus_private.nx_custom_roles r where r.server_id=p_server and r.id=x.id)) then raise exception 'Invalid roles for this server'; end if;
+                                                 delete from nexus_private.nx_custom_role_members where server_id=p_server and user_id=p_user;
+                                                  insert into nexus_private.nx_custom_role_members(server_id,user_id,role_id) select distinct p_server,p_user,x.id from unnest(p_roles) as x(id);
+                                                   insert into nexus_private.nx_audit(actor,action,target) values(auth.uid(),'custom server roles assigned: '||p_server::text,p_user);
+                                                   end;
+                                                   $function$;
 commit;
