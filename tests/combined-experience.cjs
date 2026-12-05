@@ -19,3 +19,16 @@ assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
 assert.match(read('index.html'),/nexus-social\.js\?v=combined-dev/);
 assert.match(read('index.html'),/nexus-tournaments\.js\?v=combined-dev/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
+
+const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
+for(const code of ['founder','staff','developer']){
+ assert.equal(allowed(code,true,false),false);
+ assert.equal(allowed(code,true,true),true);
+ assert.equal(allowed(code,false,false),true);
+}
+for(const code of ['new','member','launch','early_supporter','bug_hunter','custom_avatar','server_owner','server_admin'])assert.equal(allowed(code,true,false),true);
+assert.match(app,/nxCompactBadges\(profile.id,id\)/);
+assert.match(app,/nxCompactBadges\(r.sender_id,null\)/);
+assert.match(read('groups.js'),/nxCompactBadges\(r.sender_id,null\)/);
+assert.match(read('nexus-ui.css'),/nx-official-marker\[hidden\]/);
+console.log('Official badge visibility and compact badge wiring checks passed.');

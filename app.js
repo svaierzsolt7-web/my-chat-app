@@ -870,6 +870,7 @@ function clear() {
     nxDiscoverFilter='all';nxDiscoverSort='default';nxInboxUnreadOnly=false;
     nxResetServerExtras();
     nxCeoModeIds.clear();
+    nxResetBadgePresentation();
     nxResetGroups();
     nxRosterReset();
     stop();
@@ -1064,6 +1065,7 @@ function drawRail() {
     }
 }
 async function setView(v) {
+    nxCloseBadgeTip();
     nxRosterReset();
     if (v !== 'group') { nxGroupId=null; nxGroupReply=null; nxGroupRequest++; }
     resetChatActivity();
@@ -1089,6 +1091,7 @@ async function setView(v) {
     nxVoiceDock(); await drawMain();
 }
 async function openServer(id) {
+    nxCloseBadgeTip();
     nxRosterReset();
     nxGroupReply=null; nxGroupRequest++;
     if (!memberships.some(m => m.server_id === id) || !servers.some(s => s.id === id && !s.suspended))
@@ -1237,6 +1240,7 @@ async function loadServer(force) {
     channels = c;
     customRoleState = custom;
     const meta=new Map((Array.isArray(metadata)?metadata:[]).map(x=>[x.user_id,x]));people=p.map(person=>({...person,nickname:meta.get(person.user_id)?.nickname||'',moderating:meta.get(person.user_id)?.moderating===true,customRoles:customRolesFor(person.user_id)}));
+    nxRefreshBadgeVisibility();
     nxRosterRefresh(force);
     const old = channel;
     if (!channels.some(x => x.id === channel))
@@ -1288,8 +1292,9 @@ function drawSidebar() {
     $('sidebarBtn').title = 'Open ' + label.toLowerCase();
     const b = $('sideBody');
     b.replaceChildren();
+    nxPaintIdentityName();nxRefreshBadgeVisibility();
     $('sideSettings').hidden = view !== 'server' || role() !== 'owner';
-    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view === 'server' && role() && !isPlatform() ? ' · ' + role() : '');
+    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view==='server'&&role()?' · '+(nxCeoMode()?'CEO on duty':role()):'');
     if (view !== 'server') {
         drawFriendsSidebar(b);
         return;
@@ -1739,7 +1744,8 @@ async function loadMessages(force) {
         const n=nxServerDisplayName(r.user_id,profile?.username||'Former member');
         const d = el('article', 'message'), body = el('div', 'body'), head = el('div');
         head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'));
-        if(r.user_id===PLATFORM_OWNER)head.append(el('span','nx-ceo-badge nx-chat-ceo',person?.moderating?'CEO · On duty':'CEO'));
+        if(r.user_id===PLATFORM_OWNER)head.append(nxCeoMarker(r.user_id,id));
+        if(profile?.id)head.append(nxCompactBadges(profile.id,id));
         head.append(messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         d.classList.toggle('nx-message-own',r.user_id===user.id);
@@ -1820,6 +1826,7 @@ $('composer').onsubmit = e => {
     });
 };
 function modal(title) {
+    nxCloseBadgeTip();
     nxCancelRecording(); nxReleasePreview();
     $('dialog').classList.toggle('nx-action-dialog', ['Message actions','Group message','Add attachment'].includes(title));
     $('dialogTitle').textContent = title;
@@ -1996,8 +2003,7 @@ function openMembers() {
     if(role()==='owner'||nxCeoMode(id))action(d,'Server ban list',()=>openServerBans(id));
     for (const p of people) {
         const row = el('div', 'listrow'), info = el('div');
-        info.append(btn(nxServerDisplayName(p.user_id,p.profiles?.username||'Member'),()=>p.profiles&&openProfile(p.profiles,p.role),'ghost'),el('div','muted',p.role+(p.nickname?' · @'+(p.profiles?.username||'Member'):'')));
-        if(p.moderating)info.append(el('span','nx-ceo-duty-badge','CEO · Moderation duty'));
+        const nameLine=el('div','nx-member-badge-line');nameLine.append(btn(nxServerDisplayName(p.user_id,p.profiles?.username||'Member'),()=>p.profiles&&openProfile(p.profiles,p.role),'ghost'));if(p.user_id===PLATFORM_OWNER)nameLine.append(nxCeoMarker(p.user_id,id));nameLine.append(nxCompactBadges(p.user_id,id));info.append(nameLine,el('div','muted',p.role+(p.nickname?' · @'+(p.profiles?.username||'Member'):'')));
         if (p.customRoles?.length) info.append(roleChips(p.customRoles));
         row.append(avatarNode(p.profiles || { username: 'Member' }), info);
         if (role() === 'owner' && p.user_id === user.id) row.append(btn('Custom roles', () => openCustomRoleAssignment(id, p), 'ghost'));
@@ -2346,15 +2352,16 @@ function nxPaintIdentityName() {
     const name=me?.username || 'Member';
     $('meName').textContent=name;
     $('meName').title=name;
-    $('nxCeoLabel').hidden=!isPlatform();
-    $('myProfileBtn').title=name+(isPlatform()?' · Nexus CEO':'')+' · Your profile';
+    const onDuty=nxCeoOfficialVisible(user?.id,view==='server'?server:null);
+    $('nxCeoLabel').hidden=!onDuty;
+    $('myProfileBtn').title=name+(onDuty?' · Nexus CEO':'')+' · Your profile';
 }
 function updateIdentity() {
     if (!me)
         return;
     paintAvatar($('avatar'), me, true);
     nxPaintIdentityName();
-    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view === 'server' && role() && !isPlatform() ? ' · ' + role() : '');
+    $('meRole').textContent = presenceLabel(displayPresence(me)) + (view==='server'&&role()?' · '+(nxCeoMode()?'CEO on duty':role()):'');
 }
 // Platform badges: the server verifies every award; icons never grant privileges.
 const badgeDesigns = {
@@ -2381,70 +2388,115 @@ const optionalBadges = [
     {code:'bug_hunter',title:'Bug hunter',description:'Recognised for finding or reporting bugs.'},
     {code:'early_supporter',title:'Early supporter',description:'Recognised for supporting the early community.'}
 ];
-let badgeSequence = 0;
-const badgeRequests = new Map();
-function badgeArt(code) {
-    const [light,dark,shape,detail] = badgeDesigns[code] || badgeDesigns.member;
-    const ns='http://www.w3.org/2000/svg';
-    const svg=document.createElementNS(ns,'svg');
-    svg.setAttribute('viewBox','0 0 32 32');
-    svg.setAttribute('aria-hidden','true');
-    svg.setAttribute('focusable','false');
-    const node=(name,attrs,parent=svg)=>{const e=document.createElementNS(ns,name);for(const [key,value] of Object.entries(attrs))e.setAttribute(key,value);parent.append(e);return e;};
-    const id='nx-badge-gradient-'+(++badgeSequence);
-    const defs=node('defs',{}), gradient=node('linearGradient',{id,x1:'0%',y1:'0%',x2:'100%',y2:'100%'},defs);
-    node('stop',{offset:'0%','stop-color':light},gradient);
-    node('stop',{offset:'100%','stop-color':dark},gradient);
-    node('path',{d:'M16 1.5 28 8.2 30 16 26 25 16 30.5 6 25 2 16 4 8.2Z',fill:dark,stroke:light,'stroke-width':'1.2'});
-    node('path',{d:'M16 4 26 10 27.5 16 24 23 16 27.5 8 23 4.5 16 6 10Z',fill:'url(#'+id+')',opacity:'.94'});
-    const g=node('g',{transform:'translate(5.2 5.2) scale(.9)','stroke-linecap':'round','stroke-linejoin':'round'});
-    node('path',{d:shape,fill:'#17223a','fill-opacity':'.88',stroke:'#17223a','stroke-width':'1.1'},g);
-    node('path',{d:detail,fill:'none',stroke:light,'stroke-width':'1.7'},g);
-    return svg;
+// Official identity is a presentation choice, never a source of permission.
+const NX_CEO_OFFICIAL_BADGES=new Set(['founder','staff','developer']);
+function nxBadgeAllowed(code,isCeo,onDuty){
+    return !isCeo||onDuty||!NX_CEO_OFFICIAL_BADGES.has(code);
 }
-function badgeButton(b, showDetails) {
-    const button=el('button','nx-emblem nx-emblem-'+b.code);
-    button.type='button';button.title=b.title;button.setAttribute('aria-label',b.title);button.setAttribute('aria-pressed','false');
-    button.append(badgeArt(b.code));
-    button.onclick=()=>showDetails(b,button);
-    return button;
+function nxCeoOfficialVisible(uid,scope){
+    if(uid!==PLATFORM_OWNER||!scope||view!=='server'||server!==scope)return false;
+    return uid===user?.id?nxCeoMode(scope):people.some(p=>p.user_id===uid&&p.moderating===true);
 }
-// Coalesce repeated profile previews while the request is running. No persistent award cache.
-function fetchBadges(id) {
+function nxOfficialMarker(node,uid,scope){
+    node.dataset.nxBadgeUser=uid;node.dataset.nxBadgeScope=scope||'';
+    node.classList.add('nx-official-marker');node.hidden=!nxCeoOfficialVisible(uid,scope);return node;
+}
+function nxCeoMarker(uid,scope){
+    const n=el('span','nx-ceo-badge nx-chat-ceo','CEO');n.title='Nexus CEO · Active platform moderation';return nxOfficialMarker(n,uid,scope);
+}
+function nxRefreshBadgeVisibility(){
+    for(const n of document.querySelectorAll('.nx-official-marker')){
+        const hidden=!nxCeoOfficialVisible(n.dataset.nxBadgeUser,n.dataset.nxBadgeScope||null);
+        if(hidden&&!n.hidden)nxCloseBadgeTip();
+        n.hidden=hidden;
+    }
+}
+const badgeRequests=new Map(),nxInlineBadgeCache=new Map(),nxInlineBadgePending=new Map(),nxInlineBadgeQueue=[];
+let nxInlineBadgeActive=0,nxBadgeTip=null;
+function badgeArt(code){
+    const [light,dark,shape,detail]=badgeDesigns[code]||badgeDesigns.member,ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+    const path=(d,fill,stroke,width)=>{const n=document.createElementNS(ns,'path');for(const [k,v] of Object.entries({d,fill,stroke,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round'}))n.setAttribute(k,v);svg.append(n);};
+    // Individual silhouettes, no oversized common medallion or gradients.
+    path(shape,light,dark,'1.25');path(detail,'none',dark,'1.8');return svg;
+}
+function nxCloseBadgeTip(){
+    if(!nxBadgeTip)return;const {tip,abort,button}=nxBadgeTip;nxBadgeTip=null;abort.abort();button.setAttribute('aria-expanded','false');try{tip.hidePopover?.();}catch{}tip.remove();
+}
+function nxShowBadgeTip(b,button){
+    if(nxBadgeTip?.button===button){nxCloseBadgeTip();return;}nxCloseBadgeTip();
+    const tip=el('div','nx-badge-tooltip'),abort=new AbortController();tip.setAttribute('role','status');
+    tip.append(el('strong','',b.title),el('span','',b.description||'Nexus badge'));
+    const parent=button.closest('dialog[open]')||document.body;parent.append(tip);
+    if(typeof tip.showPopover==='function'){tip.setAttribute('popover','manual');try{tip.showPopover();}catch{tip.removeAttribute('popover');}}
+    const r=button.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+    tip.style.left=Math.max(8,Math.min(r.left+r.width/2-w/2,window.innerWidth-w-8))+'px';
+    tip.style.top=Math.max(8,r.bottom+h+8<window.innerHeight?r.bottom+5:r.top-h-5)+'px';
+    button.setAttribute('aria-expanded','true');nxBadgeTip={tip,abort,button};
+    const opts={capture:true,signal:abort.signal};
+    document.addEventListener('pointerdown',e=>{if(!tip.contains(e.target)&&!button.contains(e.target))nxCloseBadgeTip();},opts);
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'){nxCloseBadgeTip();e.stopPropagation();e.preventDefault();}},opts);
+    document.addEventListener('scroll',nxCloseBadgeTip,opts);window.addEventListener('resize',nxCloseBadgeTip,{signal:abort.signal});parent.addEventListener('close',nxCloseBadgeTip,{signal:abort.signal});
+}
+function badgeButton(b,uid,scope){
+    const button=el('button','nx-emblem nx-emblem-'+b.code);button.type='button';button.title=b.title+' — '+(b.description||'Nexus badge');button.setAttribute('aria-label',button.title);button.setAttribute('aria-expanded','false');
+    button.append(badgeArt(b.code));button.onclick=e=>{e.stopPropagation();nxShowBadgeTip(b,button);};
+    if(!nxBadgeAllowed(b.code,uid===PLATFORM_OWNER,false))nxOfficialMarker(button,uid,scope);return button;
+}
+function nxValidBadges(rows){
+    const seen=new Set();return (Array.isArray(rows)?rows:[]).filter(b=>b&&Object.hasOwn(badgeDesigns,b.code)&&typeof b.title==='string'&&typeof b.description==='string'&&!seen.has(b.code)&&seen.add(b.code));
+}
+// Coalesce profile requests; raw awards remain accessible to authorised badge management.
+function fetchBadges(id){
     const key=String(epoch)+':'+user?.id+':'+id;
-    if (badgeRequests.has(key)) return badgeRequests.get(key);
-    const request=rpc('nx_badges_get',{p_user:id}).then(rows=>{
-        if(!Array.isArray(rows))throw Error('Invalid badge response');return rows;
-    });
+    if(badgeRequests.has(key))return badgeRequests.get(key);
+    const request=rpc('nx_badges_get',{p_user:id}).then(rows=>{if(!Array.isArray(rows))throw Error('Invalid badge response');return rows;});
     badgeRequests.set(key,request);
     request.finally(()=>{if(badgeRequests.get(key)===request)badgeRequests.delete(key);}).catch(()=>{});
     return request;
 }
-function badgeStrip(p, serverRole) {
-    const wrap=el('div','nx-badge-panel'), strip=el('div','badge-strip nx-emblem-strip'), details=el('div','nx-badge-details');
-    details.setAttribute('aria-live','polite');details.hidden=true;
-    wrap.append(strip,details);
-    const show=(badge,button)=>{
-        const wasSelected=button.getAttribute('aria-pressed')==='true';
-        for(const item of strip.children)item.setAttribute('aria-pressed','false');
-        details.hidden=wasSelected;
-        if(!wasSelected){button.setAttribute('aria-pressed','true');details.replaceChildren(el('strong','',badge.title),el('span','',badge.description));}
-    };
+function nxResetBadgePresentation(){
+    nxCloseBadgeTip();nxInlineBadgeCache.clear();badgeRequests.clear();nxInlineBadgePending.clear();
+    for(const job of nxInlineBadgeQueue.splice(0))job.resolve([]);
+}
+function nxDrainInlineBadges(){
+    while(nxInlineBadgeActive<4&&nxInlineBadgeQueue.length){
+        const job=nxInlineBadgeQueue.shift();if(job.epoch!==epoch||job.viewer!==user?.id){job.resolve([]);continue;}
+        nxInlineBadgeActive++;
+        fetchBadges(job.uid).then(rows=>{
+            if(job.epoch===epoch&&job.viewer===user?.id){if(nxInlineBadgeCache.size>=128)nxInlineBadgeCache.delete(nxInlineBadgeCache.keys().next().value);nxInlineBadgeCache.set(job.key,{at:Date.now(),rows});job.resolve(rows);}else job.resolve([]);
+        }).catch(()=>job.resolve([])).finally(()=>{nxInlineBadgeActive--;if(nxInlineBadgePending.get(job.key)===job.promise)nxInlineBadgePending.delete(job.key);nxDrainInlineBadges();});
+    }
+}
+function nxInlineBadgeRows(uid){
+    if(!uid||!user)return Promise.resolve([]);
+    const key=epoch+':'+user.id+':'+uid,cached=nxInlineBadgeCache.get(key);
+    if(cached&&Date.now()-cached.at<90000)return Promise.resolve(cached.rows);
+    if(nxInlineBadgePending.has(key))return nxInlineBadgePending.get(key);
+    if(nxInlineBadgeQueue.length>=48)return Promise.resolve([]);
+    let resolve;const promise=new Promise(r=>resolve=r);
+    nxInlineBadgePending.set(key,promise);nxInlineBadgeQueue.push({key,uid,viewer:user.id,epoch,promise,resolve});nxDrainInlineBadges();return promise;
+}
+function nxCompactBadges(uid,scope){
+    const strip=el('span','nx-compact-badges'),token=epoch,viewer=user?.id;
+    strip.setAttribute('aria-label','Member badges');
+    nxInlineBadgeRows(uid).then(rows=>{
+        if(token!==epoch||viewer!==user?.id||!strip.isConnected)return;
+        if(scope&&(view!=='server'||server!==scope))return;
+        strip.replaceChildren(...nxValidBadges(rows).map(b=>badgeButton(b,uid,scope)));
+    });return strip;
+}
+function badgeStrip(p,serverRole,scope){
+    const wrap=el('div','nx-badge-panel'),strip=el('div','badge-strip nx-emblem-strip'),status=el('small','nx-badge-status','Loading badges…');
     const context=[];
     if(serverRole==='owner')context.push({code:'server_owner',title:'Server owner',description:'Owns this server.'});
     if(serverRole==='admin')context.push({code:'server_admin',title:'Server administrator',description:'Has administrator permissions in this server.'});
     if(p.avatar_data)context.push({code:'custom_avatar',title:'Custom avatar',description:'Uses a personalised profile picture.'});
-    const status=el('small','nx-badge-status','Loading badges…');wrap.append(status);
-    const paint=rows=>{
-        strip.replaceChildren();details.hidden=true;
-        for(const badge of [...rows,...context]){
-            const b=badgeButton(badge,show);if(['new','established','regular','dedicated','anniversary','veteran'].includes(badge.code))b.classList.add('nx-tenure');strip.append(b);
-        }
-    };
+    wrap.append(strip,status);
+    const paint=rows=>strip.replaceChildren(...nxValidBadges([...rows,...context]).map(b=>badgeButton(b,p.id,scope)));
     paint([]);
     const load=async()=>{
-        status.hidden=false;status.textContent='Loading badges…';
-        const token=epoch, viewer=user?.id;
+        status.hidden=false;status.textContent='Loading badges…';const token=epoch,viewer=user?.id;
         try{const rows=await fetchBadges(p.id);if(token!==epoch||viewer!==user?.id||!wrap.isConnected)return;paint(rows);status.hidden=true;}
         catch(e){if(token!==epoch||viewer!==user?.id||!wrap.isConnected)return;status.replaceChildren(document.createTextNode('Badges unavailable. '),btn('Retry',load,'ghost'));}
     };
@@ -2467,7 +2519,7 @@ async function openBadgeAwards(row) {
         action(panel,'Save badges',async()=>{
             if(reason.value.trim().length<3)throw Error('Enter a reason for the badge changes.');
             await rpc('nx_badges_set',{p_user:row.id,p_codes:inputs.filter(([,input])=>input.checked).map(([code])=>code),p_reason:reason.value.trim()});
-            notice('Platform badges updated.');openBadgeAwards(row);
+            nxInlineBadgeCache.clear();notice('Platform badges updated.');openBadgeAwards(row);
         });
         action(panel,'Back to accounts',()=>openPlatformUsers(row.id));
     }catch(e){if(panel.isConnected){panel.replaceChildren(el('p','muted','Unable to load platform badges. Check that the V10.6 database update is installed.'));dialogError(e);action(panel,'Retry',()=>openBadgeAwards(row));}}
@@ -2475,8 +2527,9 @@ async function openBadgeAwards(row) {
 function profileCard(p, serverRole, loadCosmetics = true) {
     const card = el('div', 'profile-hero'), banner = el('div', 'profile-banner'), body = el('div', 'profile-content');
     banner.style.background = 'linear-gradient(125deg,' + (p.accent || '#7469ed') + ',#222638)';
-    body.append(avatarNode(p, true), el('h2', '', p.username || 'Member'), badgeStrip(p, serverRole), el('p', 'muted', presenceLabel(displayPresence(p))));
-    if(p.id===PLATFORM_OWNER)body.querySelector('h2').append(el('span','nx-ceo-badge','CEO'));
+    const scope=view==='server'&&server&&(serverRole||people.some(x=>x.user_id===p.id)||p.id===user?.id)?server:null;
+    const heading=el('h2','',p.username||'Member');if(p.id===PLATFORM_OWNER)heading.append(nxCeoMarker(p.id,scope));
+    body.append(avatarNode(p,true),heading,badgeStrip(p,serverRole,scope),el('p','muted',presenceLabel(displayPresence(p))));
     const custom = serverRole ? customRolesFor(p.id) : [];
     if (custom.length) body.append(el('p', 'muted', 'SERVER ROLES'), roleChips(custom));
     if (p.status_text && (p.id === user?.id || p.presence !== 'invisible'))
@@ -2651,6 +2704,7 @@ function openFriendOptions(f) {
     });
 }
 async function openDM(id) {
+    nxCloseBadgeTip();
     nxGroupReply=null; nxGroupRequest++;
     const f = friends.find(x => x.id === id && x.state === 'accepted');
     if (!f)
@@ -2720,7 +2774,7 @@ async function loadDM(force) {
         previousDay = appendMessageDay(h, r.created_at, previousDay);
         const profile = r.sender_id === user.id ? me : p, d = el('article', 'message'), body = el('div', 'body'), head = el('div');
         head.append(btn(profile.username, () => openProfile(profile), 'profile-link'));
-        if(r.sender_id===PLATFORM_OWNER)head.append(el('span','nx-ceo-badge nx-chat-ceo','CEO'));
+        head.append(nxCompactBadges(r.sender_id,null));
         head.append(messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         d.classList.toggle('nx-message-own',r.sender_id===user.id);
