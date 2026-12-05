@@ -105,6 +105,26 @@ class NexusBrowserTests(unittest.TestCase):
         self.page.get_by_label("I have permission").check()
         return self.page.get_by_role("button", name="Preview template")
 
+
+    def test_combined_settings_search_and_switch(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id: 'test-user'};
+            $('auth').hidden = true; $('app').hidden = false;
+            $('accountBtn').click();
+        }""")
+        self.page.get_by_label("Search settings", exact=True).fill("appearance accessibility")
+        self.page.get_by_role("button", name="Appearance & accessibility", exact=True).click()
+        switch = self.page.get_by_role("switch", name="Reduce motion")
+        expect(switch).to_be_visible()
+        switch.check()
+        self.assertEqual(self.page.evaluate("document.documentElement.dataset.reduceMotion"), "true")
+        motion = self.page.get_by_role("switch", name="Animate profile decorations, effects and GIF avatars")
+        motion.uncheck()
+        self.assertEqual(self.page.evaluate("document.documentElement.dataset.profileMotion"), "false")
+        self.assertEqual(self.errors, [])
+
     def test_import_selection_and_retry(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         preview = self.open_importer()
