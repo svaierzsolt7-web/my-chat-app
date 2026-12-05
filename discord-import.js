@@ -15,17 +15,38 @@ async function nxDiscordImportError(error) {
     let payload; try { payload=await response?.json(); } catch {}
     const detail=typeof payload?.error==='string'?payload.error.slice(0,300):typeof payload?.message==='string'?payload.message.slice(0,300):'';
     if(status===401) return 'HTTP 401: Authentication rejected. Sign out and back in. If it persists, check the Edge Function JWT configuration.';
-    if(status===404) return detail&&/template not found/i.test(detail)?'HTTP 404: '+detail:'HTTP 404: Import endpoint or template not found. Verify the deployed rapid-responder URL and template.';
+    if(status===404) {
+        if(/function.*not found/i.test(detail)) return 'HTTP 404: Supabase could not find rapid-responder. Check the deployed function slug.';
+        if(/template/i.test(detail)) return 'HTTP 404: '+detail;
+        return 'HTTP 404: Import endpoint or template not found. Check the template link and the deployed rapid-responder function.';
+    }
     if(status===403) return 'HTTP 403: '+(detail||'Access denied. Check account permissions and function configuration.');
     if(status===429) return 'HTTP 429: '+(detail||'Preview limit reached or import database unavailable. Check the function logs before retrying.');
     if(status) return 'HTTP '+status+': '+(detail||'Import service failed. Check the Supabase function logs.');
     return 'Cannot reach the import service (rapid-responder). Check internet, function deployment and CORS settings in Supabase.';
 }
+
+function nxValidateDiscordPreview(data) {
+    if (typeof data?.error === 'string') throw Error(data.error.slice(0, 300));
+    const plan = data?.plan;
+    const validChannels = Array.isArray(plan?.channels) && plan.channels.every(channel =>
+        typeof channel?.name === 'string' && ['text', 'voice'].includes(channel.kind));
+    const validRoles = Array.isArray(plan?.roles) && plan.roles.every(role =>
+        typeof role?.name === 'string');
+    if (!data?.attempt ||
+        typeof plan?.name !== 'string' || !validChannels || !validRoles ||
+        (data.warnings != null && !Array.isArray(data.warnings)) ||
+        (data.skipped != null && !Array.isArray(data.skipped))) {
+        throw Error('The rapid-responder function responded, but it did not return a Discord import preview. Check that the deployed function contains the template importer.');
+    }
+}
+
 // Template import UI. All writes are made atomically by the authenticated database RPC.
 function nxOpenDiscordImport() {
     const d=modal('Import a Discord server');
     const account=user?.id, generation=epoch;
-    const active=()=>!!account&&user?.id===account&&epoch===generation&&$('dialog').open&&shell.isConnected&&d.contains(shell);
+    const sameSession=()=>!!account&&user?.id===account&&epoch===generation;
+    const active=()=>sameSession()&&$('dialog').open&&shell.isConnected&&d.contains(shell);
     const shell=el('section','nx-import-shell');d.append(shell);
     shell.append(el('p','settings-note','Bring over the structure of a Discord server you are authorized to use. Your original Discord server will not be changed.'));
     const steps=el('div','nx-import-steps');for(const [i,label] of ['Template','Review','Create'].entries()){const node=el('span',i===0?'active':'',`${i+1}. ${label}`);steps.append(node);}shell.append(steps);
@@ -35,7 +56,7 @@ function nxOpenDiscordImport() {
     const status=el('p','nx-import-status');status.setAttribute('role','status');shell.append(status);
     const review=el('section','nx-import-review');shell.append(review);
     const lookup=btn('Preview template',async()=>{
-        if(!confirm.checked||!input.value.trim()||lookup.disabled)return;
+        if(!active()||!confirm.checked||!input.value.trim()||lookup.disabled)return;
         let code; try { code=nxDiscordTemplateCode(input.value); } catch(e) { dialogError(e); return; }
         lookup.disabled=true;input.disabled=true;confirm.disabled=true;back.disabled=true;review.replaceChildren();steps.children[0].classList.add('active');steps.children[1].classList.remove('active');steps.children[2].classList.remove('active');status.textContent='Retrieving the template…';dialogError('');
         try{
@@ -43,11 +64,11 @@ function nxOpenDiscordImport() {
             if(!active())return;
             if(result.error) throw Error(await nxDiscordImportError(result.error));
             if(!active())return;
-            if(!result.data?.attempt||!Array.isArray(result.data?.plan?.channels)||!Array.isArray(result.data?.plan?.roles))throw Error('The import service returned an invalid preview.');
+            nxValidateDiscordPreview(result.data);
+            nxRenderDiscordReview(review,result.data,active,sameSession,steps,locked=>{lookup.disabled=locked;input.disabled=locked;confirm.disabled=locked;back.disabled=locked;});
             status.textContent='Template loaded. Review the import below.';
             steps.children[0].classList.remove('active');steps.children[1].classList.add('active');
-            nxRenderDiscordReview(review,result.data,active,steps,locked=>{lookup.disabled=locked;input.disabled=locked;confirm.disabled=locked;back.disabled=locked;});
-        }catch(e){if(active()){status.textContent='';dialogError(e);}}
+        }catch(e){if(active()){review.replaceChildren();status.textContent='';dialogError(e);}}
         finally{if(active()){input.disabled=false;confirm.disabled=false;back.disabled=false;enable();}}
     },'primary');nxIconButton(lookup,'search','Preview template');lookup.disabled=true;
     const enable=()=>{lookup.disabled=!confirm.checked||!input.value.trim();};
@@ -56,7 +77,7 @@ function nxOpenDiscordImport() {
     shell.insertBefore(lookup,status);
     const back=btn('Back to create server',openCreate,'ghost');nxIconButton(back,'back','Back to create server');shell.append(back);
 }
-function nxRenderDiscordReview(parent,data,active,steps,lockPreview){
+function nxRenderDiscordReview(parent,data,active,sameSession,steps,lockPreview){
     const plan=data.plan;
     const name=field(parent,'New Nexus server name',plan.name,60);
     const descLabel=el('label','','Server description');const desc=el('textarea');desc.id='nxImportDescription';descLabel.htmlFor=desc.id;desc.maxLength=300;desc.value=plan.description||'';parent.append(descLabel,desc);
@@ -97,7 +118,10 @@ function nxRenderDiscordReview(parent,data,active,steps,lockPreview){
             if(!active()||!parent.isConnected)return;
             state.textContent='Private server created. Review its channel permissions before inviting members.';
             $('dialog').close();
-            try{await refresh(true);await openServer(id);}catch{notice('Server imported successfully. Reopen Nexus to see it in your server list.');}
+            try{
+                await refresh(true);
+                if(sameSession()) await openServer(id);
+            }catch{if(sameSession()) notice('Server imported successfully. Reopen Nexus to see it in your server list.');}
         }catch(e){if(active()&&parent.isConnected){state.textContent='';dialogError(e);steps.children[1].classList.add('active');steps.children[2].classList.remove('active');}}
         finally{if(!created&&active()&&parent.isConnected){lockPreview(false);all.disabled=false;none.disabled=false;agreement.disabled=false;name.disabled=false;desc.disabled=false;for(const item of [...selectedChannels,...selectedRoles])item.tick.disabled=false;commit.disabled=!agreement.checked;}}
     },'primary');nxIconButton(commit,'check','Import private server');commit.disabled=true;agreement.addEventListener('change',()=>{commit.disabled=!agreement.checked;});parent.append(commit);

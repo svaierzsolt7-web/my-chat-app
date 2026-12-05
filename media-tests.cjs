@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'../WEBSITE/app.js'),'utf8');
+const src=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
 const take=(start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)));
 const ctx=vm.createContext({localStorage:{getItem:()=>'{"quality":1080,"fps":60}'}});
 vm.runInContext(take('const NX_QUALITY','Object.assign(NX_UI_PATHS')+take('function nxVoicePrefs()','function nxSaveVP()')+take('function nxVideoConstraints(','function nxVideoSlots(')+take('function nxReadMediaStats(','async function nxVoiceStats('),ctx);
@@ -17,3 +17,39 @@ console.log('PASS: defaults, independent capture targets, 4K60, shared bitrate c
 
 run('nxVP.screenFps=120; nxVP.uploadBudget=48');assert.equal(run('nxVideoConstraints("screen").frameRate.ideal'),120);assert.equal(run('nxMediaCap("screen",1,["screen"])'),48000000);assert.equal(run('nxVideoConstraints("camera").frameRate.ideal'),60);
 console.log('PASS: 120 FPS target and shared bitrate budget');
+
+const inbound = {id: 'in', type: 'inbound-rtp', kind: 'video', mid: '1',
+    frameWidth: 640, frameHeight: 360, bytesReceived: 100, timestamp: 1000,
+    packetsReceived: 200, packetsLost: 5, jitter: 0.018};
+ctx.inbound = inbound;
+run('var rx = {}; var inboundReports = new Map([["in", inbound]]); nxReadMediaStats(rx, inboundReports)');
+assert.match(run('rx.mediaStats[0]'), /18 ms jitter/);
+assert.doesNotMatch(run('rx.mediaStats[0]'), /packet loss|Mbps/);
+Object.assign(inbound, {bytesReceived: 125100, timestamp: 2000, packetsReceived: 298, packetsLost: 7});
+run('nxReadMediaStats(rx, inboundReports)');
+assert.match(run('rx.mediaStats[0]'), /1\.00 Mbps · 2\.0% packet loss/);
+Object.assign(inbound, {bytesReceived: 50, timestamp: 3000, packetsReceived: 1, packetsLost: 0});
+run('nxReadMediaStats(rx, inboundReports)');
+assert.doesNotMatch(run('rx.mediaStats[0]'), /packet loss|Mbps/);
+
+vm.runInContext(take('async function nxTuneSender(', 'async function nxApplyVideo('), ctx);
+async function verifyEncoderFallback() {
+    const screen = {readyState: 'live'};
+    const peer = {}, call = {screen, peers: new Map([['remote', peer]])}, settings = [];
+    const sender = {
+        track: screen,
+        getParameters: () => ({encodings: [{}]}),
+        async setParameters(params) {
+            settings.push(params);
+            if (params.degradationPreference) throw Error('Unsupported preference');
+        }
+    };
+    await ctx.nxTuneSender(call, peer, {sender}, 'screen');
+    assert.equal(settings[0].degradationPreference, 'maintain-framerate');
+    assert.equal(settings[1].degradationPreference, undefined);
+    assert.equal(settings[1].encodings[0].maxBitrate, 48000000);
+    assert.equal(settings[1].encodings[0].maxFramerate, 120);
+    assert.ok(!peer.mediaTuneErrors?.size);
+    console.log('PASS: measured jitter, interval loss, counter resets and encoder fallback');
+}
+verifyEncoderFallback().catch(error => { console.error(error); process.exitCode = 1; });
