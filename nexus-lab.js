@@ -60,16 +60,18 @@
     status.setAttribute('role','status');
     const output = node('pre'); output.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;margin:0';
     output.setAttribute('aria-live','polite');
-    let request = 0;
-    const clear = () => { request++; prompt.value=''; context.value=''; consent.checked=false; output.textContent=''; status.textContent='Cleared on this device.'; send.disabled=false; };
+    let request = 0, inFlight = false;
+    const invalidate = () => {request++; consent.checked=false; output.textContent=''; status.textContent=inFlight?'Previous request still running; result will be discarded.':'Ready. Confirm permission before sending.'; send.disabled=inFlight;};
+    prompt.addEventListener('input',invalidate);context.addEventListener('input',invalidate);mode.addEventListener('change',invalidate);
+    const clear = () => { request++; prompt.value=''; context.value=''; consent.checked=false; output.textContent=''; status.textContent='Cleared on this device.'; send.disabled=inFlight; };
     const send = button('Ask Nexus AI', async () => {
-      if (!valid()) return;
+      if (!valid()||inFlight) return;
       if (uid !== PLATFORM_OWNER) { status.textContent='Remote AI is restricted to the platform owner during development.'; return; }
       const text = prompt.value.trim(), extra = context.hidden ? '' : context.value.trim();
       if (!text || !consent.checked || (!context.hidden && !extra)) {
         status.textContent='Enter the required text and confirm permission before sending.'; return;
       }
-      const seq = ++request;
+      const seq = ++request; inFlight=true;
       send.disabled = true; consent.checked = false; output.textContent=''; status.textContent='Processing your selected text…';
       try {
         const {data,error} = await db.functions.invoke('nexus-ai',{body:{mode:mode.value,text,context:extra}});
@@ -78,7 +80,7 @@
         output.textContent = data.text; status.textContent='AI suggestion — review before using. No action has been taken.';
       } catch {
         if (valid() && request === seq) status.textContent='AI unavailable. Check deployment, provider configuration and access; no automatic retry.';
-      } finally { if (valid() && request === seq) send.disabled=false; }
+      } finally { inFlight=false; if (valid()) send.disabled=false; }
     });
     const copy = button('Copy result', async () => {
       if (!valid() || !output.textContent) return;
@@ -86,21 +88,22 @@
       catch { if(valid()) status.textContent='Clipboard unavailable; select the result manually.'; }
     });
     const diagnostics = button('Check device compatibility (local)', () => {
-      request++; send.disabled=false; output.textContent=capabilities();
+      if(!valid())return;
+      request++; send.disabled=inFlight; output.textContent=capabilities();
       status.textContent='Local checks only: API availability does not prove media or security features work.';
     });
     const localTools = node('div');
     localTools.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
     localTools.append(button('Count words & characters (local)', () => {
       if (!valid()) return;
-      request++; send.disabled=false; consent.checked=false;
+      request++; send.disabled=inFlight; consent.checked=false;
       const t=prompt.value;
       const words=t.trim()?t.trim().split(/\s+/u).length:0;
       output.textContent='Words: '+words+'\nCharacters (message-limit units): '+t.length+'\nLines: '+(t?t.split(/\r?\n/).length:0);
       status.textContent='Calculated on this device; nothing was sent.';
     }),button('Clean whitespace (local)', () => {
       if (!valid()) return;
-      request++; send.disabled=false; consent.checked=false;
+      request++; send.disabled=inFlight; consent.checked=false;
       output.textContent=prompt.value.replace(/\r\n/g,'\n').split('\n').map(line=>line.trimEnd()).join('\n').trim();
       status.textContent='Trailing whitespace removed locally. Your input was not modified.';
     }),diagnostics);

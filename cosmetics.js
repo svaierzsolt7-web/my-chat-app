@@ -10,7 +10,7 @@ const NX_CEO_STYLES={gradient:[['ceo_nebula','CEO · Nebula'],['ceo_gold','CEO �
 function nxCosmeticChoices(key,id){return [...NX_COSMETIC_CHOICES[key],...(id===PLATFORM_OWNER?NX_CEO_STYLES[key]:[])];}
 const nxCosmeticRequests = new Map();
 function nxCosmeticImage(v,kind) {
- return typeof v==='string' && v.length<=(kind==='banner'?120000:100000) && (kind==='banner'? /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/ : /^data:image\/gif;base64,[A-Za-z0-9+/]+={0,2}$/).test(v);
+ return typeof v==='string' && v.length<=(kind==='banner'?120000:100000) && (kind==='banner'? /^data:image\/(jpeg|gif);base64,[A-Za-z0-9+/]+={0,2}$/ : /^data:image\/gif;base64,[A-Za-z0-9+/]+={0,2}$/).test(v);
 }
 function nxCosmeticClean(data,id) {
  const out={...NX_COSMETIC_DEFAULTS};
@@ -34,7 +34,7 @@ function nxPaintCosmetics(card,p,data) {
  card.classList.add('nx-cosmetic-profile');card.dataset.nxEffect=c.effect;
  card._nxCosmeticSnapshot={profile:p,data:c};banner.dataset.nxGradient=c.gradient;avatar.dataset.nxFrame=c.frame;name.dataset.nxNameplate=c.nameplate;
  banner.querySelector('.nx-profile-cover')?.remove();
- if(c.banner)banner.append(nxArtImage(c.banner,'nx-profile-cover'));
+ if(c.banner&&(!c.banner.startsWith('data:image/gif;')||!nxCosmeticReduced()))banner.append(nxArtImage(c.banner,'nx-profile-cover'));
  // Always restore the normal static avatar before applying animation.
  paintAvatar(avatar,p,true);
  if(c.animated_avatar&&!nxCosmeticReduced()){
@@ -61,7 +61,16 @@ async function nxCosmeticUpload(file,key) {
   if(!nxCosmeticImage(data,key))throw Error('GIF exceeds the size limit.');
   return data;
  }
- if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error('Choose a JPEG, PNG or WebP under 10 MB.');
+ if(key==='banner'&&file.type==='image/gif'){
+  if(file.size>89900)throw Error('Choose an animated banner GIF up to 89 KB.');
+  const b=new Uint8Array(await file.arrayBuffer());
+  const w=b[6]+256*b[7],h=b[8]+256*b[9];
+  if(b.length<14||!w||!h||w>960||h>480)throw Error('Choose a GIF up to 960 × 480.');
+  const data=await nxGifFile(file);
+  if(!nxCosmeticImage(data,key))throw Error('GIF exceeds the banner size limit.');
+  return data;
+ }
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error('Choose a JPEG, PNG, WebP or small GIF.');
  const image=await createImageBitmap(file);
  try{
   const canvas=document.createElement('canvas');canvas.width=960;canvas.height=320;
@@ -99,8 +108,8 @@ async function nxOpenCosmetics() {
   finally{saving=false;updateSave();}
   }catch(e){if(panel.isConnected&&token===epoch&&viewer===user?.id)dialogError(e);}
  },'primary'),'check','Save appearance');fields.append(save);
- for(const [key,label,detail] of [['banner','Profile banner','JPEG, PNG or WebP · cropped to 960 × 320'],['animated_avatar','Animated avatar','GIF · up to 74 KB / 512 × 512']]){
-  const section=el('section','nx-cosmetic-section'),input=el('input');input.type='file';input.hidden=true;input.accept=key==='banner'?'image/jpeg,image/png,image/webp':'image/gif';
+ for(const [key,label,detail] of [['banner','Profile banner','JPEG, PNG, WebP · 960 × 320 crop; animated GIF · 89 KB / 960 × 480 (database update required)'],['animated_avatar','Animated avatar','GIF · up to 74 KB / 512 × 512']]){
+  const section=el('section','nx-cosmetic-section'),input=el('input');input.type='file';input.hidden=true;input.accept=key==='banner'?'image/jpeg,image/png,image/webp,image/gif':'image/gif';
   const state=el('small','muted',draft[key]?'Custom image selected':'No custom image');
   const pick=nxIconButton(btn('Upload '+label.toLowerCase(),()=>input.click(),'ghost'),'upload','Upload '+label.toLowerCase());
   const remove=nxIconButton(btn('Remove '+label.toLowerCase(),()=>{if(busy||saving)return;draft[key]='';state.textContent='No custom image';paint();},'ghost'),'trash','Remove '+label.toLowerCase(),true);
@@ -124,7 +133,7 @@ async function nxOpenCosmetics() {
  const reset=nxIconButton(btn('Reset appearance',()=>{if(busy||saving)return;draft={...NX_COSMETIC_DEFAULTS};for(const b of fields.querySelectorAll('.nx-cosmetic-choice'))b.setAttribute('aria-pressed',String(b.dataset.value===NX_COSMETIC_DEFAULTS[b.querySelector('.nx-cosmetic-swatch').dataset.kind]));for(const n of fields.querySelectorAll('.nx-cosmetic-section > small:nth-of-type(2)'))n.textContent='No custom image';paint();},'ghost'),'close','Reset appearance');fields.append(reset);
  panel._nxCanLeave=()=>{if(busy||saving){dialogError('Finish the current profile operation first.');return false;}return !dirty()||confirm('Discard unsaved profile appearance changes?');};
  const bar=el('div','nx-profile-savebar');saveStatus=el('span','muted');saveStatus.setAttribute('role','status');bar.append(saveStatus,save);fields.append(bar);updateSave();
- const motion=el('p','muted','Moving gradients and decorations follow your Appearance settings and device motion preference.');preview.prepend(motion);
+ const motion=el('p','muted','Moving gradients, GIF banners and decorations follow your motion preference. GIF banners fall back to the selected gradient when motion is off.');preview.prepend(motion);
 }
 // Repaint only currently mounted profile cards when the OS motion preference changes.
 function nxRefreshProfileMotion(){for(const card of document.querySelectorAll('.nx-cosmetic-profile')){const snapshot=card._nxCosmeticSnapshot;if(snapshot)nxPaintCosmetics(card,snapshot.profile,snapshot.data);}}

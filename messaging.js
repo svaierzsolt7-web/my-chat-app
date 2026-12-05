@@ -4,7 +4,7 @@ const nxMMatches=c=>!!user&&c&&nxMContext()?.kind===c.kind&&nxMContext()?.scope=
 const nxMArgs=c=>({p_kind:c.kind,p_scope:c.scope});
 const nxMWritable=c=>nxMMatches(c)&&(c.kind!=='server'||canPost(selectedChannel()));
 const nxMRefresh=c=>nxMMatches(c)?(c.kind==='group'?nxLoadGroup(true):c.kind==='dm'?loadDM(true):loadMessages(true)):Promise.resolve();
-let nxMCache={key:'',data:{}};let nxMAssetCache={key:'',at:0,rows:[]};
+let nxMCache={key:'',data:{},rows:[]};let nxMAssetCache={key:'',at:0,rows:[]};
 const nxMKey=c=>epoch+':'+c.kind+':'+c.scope;
 const nxMState=(c,r)=>nxMCache.key===nxMKey(c)?nxMCache.data[r.id]||{}:{};
 function nxMButton(label,icon,fn,only=false){return nxIconButton(btn(label,fn,'ghost nx-m-control'),icon,label,only);}
@@ -25,7 +25,7 @@ function nxMPollCard(c,r,p){
 async function nxMEnhanceRows(rows,kind,scope,valid=()=>true){
     const c={kind,scope},key=nxMKey(c),token=epoch;if(!nxMMatches(c)||!rows?.length)return;
     let data;try{data=await rpc('nx_mextras',{...nxMArgs(c),p_ids:rows.map(r=>r.id)});}catch(e){if(nxMMatches(c))console.warn('Messaging extras:',e.message);return;}
-    if(token!==epoch||!nxMMatches(c)||!valid())return;nxMCache={key,data:data||{}};
+    if(token!==epoch||!nxMMatches(c)||!valid())return;nxMCache={key,data:data||{},rows:rows.map(r=>({id:r.id,body:r.body,created_at:r.created_at}))};
     for(const r of rows){const row=$('nx-message-'+r.id),body=row?.querySelector('.body')||row;if(!body)continue;const x=data?.[r.id],stamp=JSON.stringify(x||null);if(body.dataset.nxExtrasStamp===stamp)continue;body.dataset.nxExtrasStamp=stamp;body.querySelector(':scope > .nx-m-extras')?.remove();if(!x)continue;
         const box=el('div','nx-m-extras');if(x.poll)box.append(nxMPollCard(c,r,x.poll));if(x.thread)box.append(nxMButton(x.thread.title+' · '+x.thread.count+' replies','chat',()=>guarded(()=>nxMThread(c,r))));
         if(x.saved)box.append(el('small','nx-m-saved','◆ Saved'));
@@ -51,7 +51,7 @@ function nxMMenu(d,c,r){
 }
 function nxMGroupReact(c,r){const d=modal('Add reaction'),grid=el('div','nx-quick-reactions nx-m-wrap');for(const emoji of ['💯','🔥','👍','😂','❤️','🎉','😮','😢','👀','✅','👎','😍','🙏','😎','🤔','💜']){const mine=nxMState(c,r).reactions?.some(a=>a.emoji===emoji&&a.mine);grid.append(btn(emoji,()=>guarded(async()=>{await nxMAct(c,r,mine?'unreact':'react',emoji);$('dialog').close();await nxMRefresh(c);},dialogError),'nx-quick-reaction'));}d.append(grid);}
 async function nxMThread(c,r,before=null){
-    const d=modal('Message thread'),account=epoch;const alive=()=>$('dialog').open&&$('dialogTitle').textContent==='Message thread'&&account===epoch&&nxMMatches(c);
+    const d=modal('Message thread'),account=epoch,marker=el('span');marker.hidden=true;d.append(marker);const alive=()=>$('dialog').open&&marker.isConnected&&$('dialogTitle').textContent==='Message thread'&&account===epoch&&nxMMatches(c);
     const data=await rpc('nx_mthread_get',{...nxMArgs(c),p_message:r.id,p_before:before?.created_at||null,p_id:before?.id||null});if(!alive())return;
     d.append(el('h3','',data.title),el('p','nx-m-parent',String(r.body||'Attachment').slice(0,250)));const list=el('div','nx-m-thread-list');d.append(list);
     const input=el('textarea');input.rows=2;input.maxLength=nxMessageLimit();input.placeholder='Reply in thread';const controls=el('div','nx-m-row');
@@ -65,6 +65,30 @@ async function nxMThread(c,r,before=null){
     if(nxMWritable(c)&&!before){d.append(input);action(d,'Send reply',async()=>{await post('send',input.value);input.value='';await nxMThread(c,r);await nxMRefresh(c);});}
     // Poll while the thread dialog is open, retaining the unsent draft.
     const timer=setInterval(async()=>{if(!alive()||!list.isConnected){clearInterval(timer);return;}try{const next=await rpc('nx_mthread_get',{...nxMArgs(c),p_message:r.id,p_before:before?.created_at||null,p_id:before?.id||null});render(next.rows||[]);}catch(e){clearInterval(timer);if(alive()){list.replaceChildren(el('p','error','Thread access ended or connection failed.'));input.disabled=true;}}},5000);
+}
+function nxMTopicDirectory(){
+    const c=nxMContext(),uid=user?.id,token=epoch;
+    if(!c||!uid){notice('Open a text conversation first.');return;}
+    const key=nxMKey(c),d=modal('Conversation topics'),root=el('section','nx-topic-directory');
+    d.append(root);const valid=()=>root.isConnected&&$('dialog').open&&uid===user?.id&&epoch===token&&nxMMatches(c);
+    const search=el('input');search.placeholder='Search topics on the current history page';search.setAttribute('aria-label','Search topics');
+    const list=el('div','nx-topic-list');
+    root.append(el('p','muted','Browse threads attached to messages on the currently loaded page. Older messages have their own topics; use the history controls to find them. This is a view of existing threads, not a new channel type.'),search,list);
+    function render(){
+        if(!valid())return;
+        const data=nxMCache.key===key?nxMCache:{data:{},rows:[]};
+        const q=search.value.trim().toLocaleLowerCase();
+        const rows=(data.rows||[]).filter(r=>$('nx-message-'+r.id)?.isConnected&&data.data[r.id]?.thread).filter(r=>!q||(String(data.data[r.id].thread.title)+' '+String(r.body||'')).toLocaleLowerCase().includes(q));
+        list.replaceChildren();
+        if(!rows.length){list.append(el('p','muted',q?'No topics match.':'No threads on this page yet. Create one from a message menu.'));return;}
+        for(const r of rows.slice().reverse()){
+            const t=data.data[r.id].thread,item=el('article','nx-m-entry');
+            item.append(el('strong','',t.title),el('p','muted',String(r.body||'Attachment').slice(0,200)),el('small','muted',String(t.count||0)+' replies'));
+            item.append(nxMButton('Open topic','chat',()=>{if(valid())guarded(()=>nxMThread(c,r),dialogError);}));
+            list.append(item);
+        }
+    }
+    search.addEventListener('input',render);render();
 }
 async function nxMBookmarks(){const uid=user?.id,token=epoch,d=modal('Saved messages'),rows=await rpc('nx_mbookmarks',{});if(uid!==user?.id||token!==epoch||!$('dialog').open||$('dialogTitle').textContent!=='Saved messages')return;if(!rows.length)d.append(el('p','muted','Save a message from its action menu.'));
     const account=user?.id,meta=nxBookmarkMeta(account), filter=el('select'), search=el('input'), list=el('section');filter.setAttribute('aria-label','Bookmark folder');search.placeholder='Search saved messages';search.setAttribute('aria-label','Search saved messages');d.append(el('p','muted','Folders are saved on this device only. Message access is still checked by Nexus.'),filter,search,list);
@@ -105,9 +129,9 @@ async function nxMAssets(c){if(!nxMMatches(c)||c.kind!=='server')return;const si
     if(role()==='owner'){const name=field(d,'Asset name (letters, numbers, underscores)','',24),kind=el('select'),file=el('input');for(const k of ['emoji','sticker']){const o=el('option','',k);o.value=k;kind.append(o);}file.type='file';file.accept='image/png,image/jpeg,image/webp,image/gif';d.append(kind,file,el('p','muted','40 assets per server · up to 96 KiB encoded per asset.'));action(d,'Upload asset',async()=>{const f=file.files[0];if(!f||!['image/png','image/jpeg','image/webp','image/gif'].includes(f.type)||f.size>73700)throw Error('Choose a supported raster image below 73 KB');const data='data:'+f.type+';base64,'+await nxReadBase64(f);if(!nxMAssetSafe(data))throw Error('Invalid image');await rpc('nx_masset_set',{p_server:sid,p_action:'add',p_name:name.value,p_kind:kind.value,p_data:data});await nxMAssets(c);});}
     if(!rows.length)d.append(el('p','muted','No custom assets yet. The server owner can upload them.'));
 }
-function nxMGroupFile(c,initial=null,voiceNote=false){const d=modal('Group attachment'),file=el('input'),caption=field(d,'Caption','',nxMessageLimit()),hint=el('p','muted','Choose one file up to 4 MiB.');file.type='file';file.accept='image/*,audio/*,video/*,.pdf,.txt,.csv,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx';d.prepend(file,hint);let staged=initial,voice=voiceNote;const show=()=>{const f=staged||file.files[0];hint.textContent=f?f.name+' · '+nxFileLabel(f.size):'Choose one file up to 4 MiB.';};file.onchange=()=>{staged=null;voice=false;show();};show();
+function nxMGroupFile(c,initial=null,voiceNote=false){const d=modal('Group attachment'),file=el('input'),caption=field(d,'Caption','',nxMessageLimit()),hint=el('p','muted','Choose one file up to '+nxFileLimitLabel()+'.');file.type='file';file.accept='image/*,audio/*,video/*,.pdf,.txt,.csv,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx';d.prepend(file,hint);let staged=initial,voice=voiceNote;const show=()=>{const f=staged||file.files[0];hint.textContent=f?f.name+' · '+nxFileLabel(f.size):'Choose one file up to '+nxFileLimitLabel()+'.';};file.onchange=()=>{staged=null;voice=false;show();};show();
     action(d,'Preview file',()=>{const f=staged||file.files[0];if(!f)throw Error('Choose a file first');const mime=nxFileMime(f);if(!mime)throw Error('Unsupported file type');d.querySelector('.nx-m-preview')?.remove();nxReleasePreview();const box=el('div','nx-m-preview');d.append(box);nxDisplayFile(box,{name:f.name,mime,voice},new Blob([f],{type:mime}));});
-    action(d,'Send attachment',async()=>{const f=staged||file.files[0];if(!nxMMatches(c)||!f||!f.size||f.size>NX_FILE_MAX)throw Error('Choose a non-empty file up to 4 MiB');const mime=nxFileMime(f);if(!mime)throw Error('Unsupported file type');await rpc('nx_group_file_send',{p_scope:c.scope,p_body:caption.value,p_reply:nxGroupReply?.id||null,p_name:nxFileName(f.name,mime),p_mime:mime,p_base64:await nxReadBase64(f),p_voice:voice});$('dialog').close();nxGroupSetReply(null);nxGroupBefore=null;await nxMRefresh(c);});
+    action(d,'Send attachment',async()=>{const f=staged||file.files[0];if(!nxMMatches(c)||!f||!f.size||f.size>NX_FILE_MAX)throw Error('Choose a non-empty file up to '+nxFileLimitLabel());const mime=nxFileMime(f);if(!mime)throw Error('Unsupported file type');await rpc('nx_group_file_send',{p_scope:c.scope,p_body:caption.value,p_reply:nxGroupReply?.id||null,p_name:nxFileName(f.name,mime),p_mime:mime,p_base64:await nxReadBase64(f),p_voice:voice});$('dialog').close();nxGroupSetReply(null);nxGroupBefore=null;await nxMRefresh(c);});
 }
 async function nxMGroupOpenFile(c,r){const d=modal(r.attachment.voice?'Voice message':'Attachment'),token=++nxPreviewSeq;d.append(el('p','muted','Loading file…'));const data=await rpc('nx_group_file_get',{p_group:c.scope,p_message:r.id});if(token!==nxPreviewSeq||!nxMMatches(c)||!$('dialog').open)return;nxDisplayFile(d,data,nxFileBlob(data));}
 function nxMGroupAttachment(row,r,c){if(!r.attachment)return;const b=nxMButton(r.attachment.name+' · '+nxFileLabel(r.attachment.size),'download',()=>guarded(()=>nxMGroupOpenFile(c,r),dialogError));row.append(b);}
@@ -119,7 +143,7 @@ function nxMGroupMedia(c,kind='gif'){
  const uid=user?.id,token=epoch,active=()=>uid===user?.id&&token===epoch&&nxMWritable(c);
  nxMediaHub(kind,active,item=>{if(!active())return false;const raw=atob(item.data.split(',')[1]);nxMGroupFile(c,new File([Uint8Array.from(raw,x=>x.charCodeAt(0))],item.name+'.'+item.kind,{type:item.kind==='gif'?'image/gif':'image/png'}));return true;},()=>{if(active())nxMGroupFile(c);});
 }
-function nxMTools(){const c=nxMContext(),d=modal('Messaging tools');action(d,'Saved messages',nxMBookmarks);action(d,'Scheduled messages',()=>nxMScheduled(c));if(c&&nxMWritable(c)){action(d,'Create poll',()=>nxMNewPoll(c));action(d,'Save or restore text draft',()=>nxConversationDraft(c));}if(c?.kind==='group'){action(d,'Search group',()=>nxMGSearch(c));action(d,'Group pinned messages',()=>nxMGroupPins(c));action(d,'Add attachment',()=>nxMGroupFile(c));action(d,'Record voice message',()=>nxMGroupRecord(c));action(d,'GIFs and stickers',()=>nxMGroupMedia(c));}if(c?.kind==='server')action(d,'Server emojis & stickers',()=>nxMAssets(c));if(c){action(d,'Formatting help',()=>{const b=modal('Message formatting');b.append(el('p','', '**bold** · *italic* · __underline__ · ~~strike~~ · `code` · ```code block``` · ||spoiler||'));b.append(el('p','muted','Formatting is applied when the message is displayed.'));});}}
+function nxMTools(){const c=nxMContext(),d=modal('Messaging tools');action(d,'Saved messages',nxMBookmarks);action(d,'Scheduled messages',()=>nxMScheduled(c));if(c)action(d,'Conversation topics',nxMTopicDirectory);if(c&&nxMWritable(c)){action(d,'Create poll',()=>nxMNewPoll(c));action(d,'Save or restore text draft',()=>nxConversationDraft(c));}if(c?.kind==='group'){action(d,'Search group',()=>nxMGSearch(c));action(d,'Group pinned messages',()=>nxMGroupPins(c));action(d,'Add attachment',()=>nxMGroupFile(c));action(d,'Record voice message',()=>nxMGroupRecord(c));action(d,'GIFs and stickers',()=>nxMGroupMedia(c));}if(c?.kind==='server')action(d,'Server emojis & stickers',()=>nxMAssets(c));if(c){action(d,'Formatting help',()=>{const b=modal('Message formatting');b.append(el('p','', '**bold** · *italic* · __underline__ · ~~strike~~ · `code` · ```code block``` · ||spoiler||'));b.append(el('p','muted','Formatting is applied when the message is displayed.'));});}}
 function nxMInstall(){
     const b=nxMButton('Messaging tools','more',nxMTools,true);b.id='nxMessagingTools';b.classList.add('nx-tool');$('nxInbox').before(b);const input=$('message');input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('composer').requestSubmit();}});
 }
@@ -134,3 +158,25 @@ async function nxMForward(c,row){
     const load=async()=>{const n=++seq;choices.replaceChildren();send.disabled=true;details.textContent='Loading…';try{if(dest.value==='dm'){for(const f of friends.filter(x=>x.state==='accepted'))option(choices,f.id,friendProfile(f).username);}else if(dest.value==='group'){for(const g of nxGroups.filter(x=>x.state==='joined'))option(choices,g.id,g.name);}else{const sid=dest.value,baseRole=memberships.find(m=>m.server_id===sid)?.role,[rows,roles]=await Promise.all([unwrap(db.from('nx_channels').select('id,name,kind,archived,nx_read_only,nx_post_roles').eq('server_id',sid).order('position')),getCustomRoles(sid)]);if(n!==seq||token!==epoch||!choices.isConnected)return;const assigned=roles.assignments.filter(a=>a.user_id===user.id).map(a=>a.role_id);for(const ch of rows.filter(x=>nxCanPostFor(x,baseRole,assigned)))option(choices,ch.id,'# '+ch.name);}if(n===seq){send.disabled=!choices.value;details.textContent=choices.options.length?'':'No accessible destinations.';}}catch(e){if(n===seq)details.textContent=e.message;}};
     dest.onchange=load;await load();
 }
+
+/* Character counts follow the database capability, including old clients and groups. */
+function nxMCountText(value,limit){
+    const n=String(value||'').length;
+    const max=Number.isInteger(limit)&&limit>0?limit:2000;
+    return {used:n,max,remaining:max-n,near:n>=max*.85};
+}
+function nxMUpdateComposerCounts(){
+    for(const id of ['message','nxGroupInput']){
+        const input=$(id);
+        if(!input||!input.isConnected)continue;
+        const container=id==='message'?input.closest('.composerbox'):input.closest('.nx-group-composer');
+        if(!container)continue;
+        let meter=container.querySelector('.nx-composer-count');
+        if(!meter){meter=el('small','nx-composer-count muted');meter.style.cssText='display:block;text-align:right;font-size:11px;grid-column:1/-1;flex-basis:100%;';container.append(meter);}
+        const n=nxMCountText(input.value,input.maxLength),label=n.used.toLocaleString()+' / '+n.max.toLocaleString();
+        if(meter.textContent!==label)meter.textContent=label;
+        meter.classList.toggle('error',n.remaining<0);meter.hidden=!n.used;
+    }
+}
+document.addEventListener('input',e=>{if(['message','nxGroupInput'].includes(e.target?.id))nxMUpdateComposerCounts();});
+setInterval(()=>{if(!document.hidden&&user)nxMUpdateComposerCounts();},1000);
