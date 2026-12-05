@@ -200,3 +200,8 @@ Added optional six-colour palette with 4.5:1 text and secondary text contrast va
 
 ## V15.0 — Full Experience development candidate (draft)
 Audio ceiling through 510 kbps per peer, Opus preference with fallback; actual bitrate/stereo/quality not demonstrated. Common original-media picker with local search, favourites and recent selections; optional KLIPY search/link sharing and consent-based external previews gated on configuration. Provider function, quota migration and activation instructions included; not deployed. No paid infrastructure added. Native clients, system audio, encryption, passkeys, larger files/messages, full bots and community automation, gaming integrations and production audit remain outstanding. Do not advertise full parity or measured superior audio.
+
+## 15.1 combined candidate
+Optional browser-provided screen audio mixed into existing microphone sender; explicit per-share confirmation, separate stop and cleanup; mute/deafen/PTT silence both. No independent stream volume, native mobile capture or guaranteed system-wide audio. Explicit local conversation text drafts (50 per account, 2,000 chars each), restore confirmation and privacy clearing. Mobile group Enter no longer sends. KLIPY UI disabled pending provider setup. No new SQL, subscriptions or provider calls required. Remaining: encryption/passkeys, larger uploads/messages, bots, forum/stage channels, gaming integrations, native apps, security review and real tests.
+
+Screen audio uses the existing single outgoing audio sender; after first mixing it stays on the mixer until leaving the call, so direct mic capture characteristics may differ. Rejoin for unmixed microphone mode. No paid media service.

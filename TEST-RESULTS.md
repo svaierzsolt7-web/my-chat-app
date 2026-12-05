@@ -206,3 +206,8 @@ Twelve isolated assertions ran against exact helper definitions for codec normal
 
 ## V15 candidate checks
 18 isolated helper assertions passed during preparation: high audio ceiling normalization, URL validation, media history/search and provider-response normalization. Added repository fixtures. No real call, full browser or database execution, provider key, or live Edge Function deployment. Keep draft until tests and outstanding review complete.
+
+## 15.1 candidate validation
+13 isolated helper assertions passed for account/conversation draft key validation, bounded drafts, replace/delete and mute/deafen/PTT gates plus shared-audio cleanup idempotence. Changed JS parsed via Function. Browser/audio mixer lifecycle, cross-device playback, full repository test suite and production database not executed. No actual audio superiority or native screen audio claimed. Keep as draft for review.
+
+Additional 8 asynchronous mixer fixture assertions executed against the exact mixer function: concurrent callers share one mixer, mute before replace, all senders replaced, failed replacement rolls back the microphone and releases resources. These use mock audio nodes and senders, not actual browser capture.

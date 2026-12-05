@@ -24,8 +24,26 @@ function nxLocalPrivacy(){
  if(!user?.id)return;const uid=user.id,token=epoch,d=modal('Device-local privacy');
  const valid=()=>user?.id===uid&&epoch===token&&$('dialog').open&&$('dialogTitle').textContent==='Device-local privacy';
  d.append(el('p','muted','These tools store data in this browser, not in your Nexus account on the server. Clearing them is permanent on this device. Your account, server messages and synced bookmarks will not be deleted.'));
- const entries=[['Personal notes','nx-personal-notes:'+uid],['Personal reminders',nxLocalKey('reminders',uid)],['Bookmark folder metadata',nxLocalKey('bookmarks',uid)],['Media favourites',nxLocalKey('media-favourites',uid)],['Media recent history',nxLocalKey('media-recent',uid)]];
+ const entries=[['Personal notes','nx-personal-notes:'+uid],['Personal reminders',nxLocalKey('reminders',uid)],['Bookmark folder metadata',nxLocalKey('bookmarks',uid)],['Media favourites',nxLocalKey('media-favourites',uid)],['Media recent history',nxLocalKey('media-recent',uid)],['Conversation drafts',nxLocalKey('conversation-drafts',uid)]];
  const status=el('p','muted');status.setAttribute('role','status');
  for(const [label,key] of entries)action(d,'Clear '+label.toLowerCase(),()=>{if(!valid()||!confirm('Permanently clear '+label.toLowerCase()+' for your account on this device?'))return;try{localStorage.removeItem(key);status.textContent=label+' cleared on this device.';}catch{status.textContent='Browser storage could not be changed.';}});
  d.append(status);
+}
+
+// Explicit offline text drafts: account and conversation scoped, no automatic sends.
+function nxDraftKey(c){return c&&['server','dm','group'].includes(c.kind)&&typeof c.scope==='string'&&/^[0-9a-f-]{36}$/i.test(c.scope)?c.kind+':'+c.scope:null;}
+function nxDraftRows(value){return (Array.isArray(value)?value:[]).filter(r=>r&&typeof r.key==='string'&&/^(server|dm|group):[0-9a-f-]{36}$/i.test(r.key)&&typeof r.text==='string'&&r.text.length<=2000&&r.text.trim()&&Number.isFinite(r.at)).slice(0,50);}
+function nxDraftChange(rows,key,text,now){const list=nxDraftRows(rows).filter(r=>r.key!==key);if(typeof text==='string'&&text.trim()&&text.length<=2000)list.unshift({key,text,at:now});return list.slice(0,50);}
+function nxConversationDraft(c){
+ const uid=user?.id,token=epoch,key=nxDraftKey(c),input=$(c?.kind==='group'?'nxGroupInput':'message');
+ if(!uid||!key||!nxMWritable(c)||!input||input.disabled)return;
+ const d=modal('Conversation draft'),valid=()=>uid===user?.id&&token===epoch&&nxMWritable(c)&&$('dialog').open&&$('dialogTitle').textContent==='Conversation draft'&&input===$(c.kind==='group'?'nxGroupInput':'message')&&!input.disabled;
+ const read=()=>nxDraftRows(nxReadLocal('conversation-drafts',uid,[]));
+ const saved=read().find(r=>r.key===key);
+ d.append(el('p','muted','Save or restore a text draft on this browser. It works without sending anything to Nexus, but is not encrypted, synced or automatically deleted after sending. Attachments and reply metadata are not saved.'));
+ const text=el('textarea');text.rows=6;text.maxLength=2000;text.setAttribute('aria-label','Draft text');text.value=input.value||saved?.text||'';d.append(text);
+ if(saved)d.append(el('small','muted','Last saved '+new Date(saved.at).toLocaleString()));
+ action(d,'Save draft',()=>{if(!valid())return;nxWriteLocal('conversation-drafts',uid,nxDraftChange(read(),key,text.value,Date.now()));dialogError('Draft saved on this device.');});
+ action(d,'Restore saved draft',()=>{if(!valid())return;const row=read().find(r=>r.key===key);if(!row)throw Error('No saved draft for this conversation.');if(input.value&&input.value!==row.text&&!confirm('Replace your current unsent text?'))return;input.value=row.text;input.dispatchEvent(new Event('input',{bubbles:true}));$('dialog').close();input.focus();});
+ action(d,'Delete saved draft',()=>{if(!valid()||!confirm('Delete this saved copy?'))return;nxWriteLocal('conversation-drafts',uid,nxDraftChange(read(),key,'',Date.now()));dialogError('Saved copy deleted.');});
 }
