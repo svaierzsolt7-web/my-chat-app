@@ -608,3 +608,25 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
 .nx-profile-savebar button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:560px){.nx-profile-savebar{flex-wrap:wrap}.nx-profile-savebar>button{flex:1}.composerbox{padding:5px}.nx-cosmetics-options{gap:8px}}
 @media(prefers-reduced-motion:reduce){.friend-row,.nx-member,.nx-settings-link,.nx-cosmetic-choice{transition:none}}
+
+/* Illustrated, user-first release history. */
+#nxReleaseDialog{width:min(720px,calc(100vw - 28px));max-height:min(90dvh,860px);padding:24px;background:var(--panel);border:1px solid var(--line);box-shadow:0 24px 80px #0006}
+#nxReleaseDialog [hidden]{display:none!important}
+#nxReleaseDialog .nx-release-top{flex:none}
+#nxReleaseDialog h2{font-size:clamp(21px,5vw,29px);letter-spacing:-.035em}
+#nxReleaseDialog #nxReleaseIntro{font-size:14px;line-height:1.5}
+#nxReleaseList{gap:16px;padding:2px 3px}
+.nx-release-entry,.nx-release-entry.nx-release-current{border:1px solid var(--line);background:var(--bg);padding:18px;border-radius:14px}
+.nx-release-entry.nx-release-current{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.nx-release-entry .nx-release-title{font-size:clamp(20px,4vw,27px);letter-spacing:-.025em;line-height:1.2;margin:10px 0 18px}
+.nx-release-feature{margin:0 0 18px;overflow:hidden;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.nx-release-art{display:block;width:100%;height:auto;aspect-ratio:12/5;object-fit:contain;background:#29233f}
+.nx-release-feature-copy{padding:14px 16px}
+.nx-release-feature-copy h4{font-size:17px;line-height:1.35;margin:0 0 6px}
+.nx-release-feature-copy p{font-size:14px;line-height:1.55;color:var(--muted);margin:0}
+.nx-release-entry .nx-release-points{font-size:14px;line-height:1.65;padding-left:19px}
+.nx-release-entry .nx-release-points li+li{margin-top:10px}
+.nx-release-recent{padding:6px 1px}.nx-release-recent h3{margin:0 0 12px;font-size:18px}
+.nx-release-footer{gap:9px;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px}
+#nxReleaseDone{margin-left:auto}
+@media(max-width:600px){#nxReleaseDialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:92dvh;padding:14px;gap:10px}.nx-release-entry,.nx-release-entry.nx-release-current{padding:12px}.nx-release-feature-copy{padding:12px}.nx-release-footer{gap:8px;flex-wrap:wrap}.nx-release-footer button{flex:1;min-width:0}#nxReleaseDone{width:auto;margin:0}.nx-release-entry .nx-release-title{margin-bottom:12px}}
