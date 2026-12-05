@@ -211,3 +211,8 @@ Twelve isolated assertions ran against exact helper definitions for codec normal
 13 isolated helper assertions passed for account/conversation draft key validation, bounded drafts, replace/delete and mute/deafen/PTT gates plus shared-audio cleanup idempotence. Changed JS parsed via Function. Browser/audio mixer lifecycle, cross-device playback, full repository test suite and production database not executed. No actual audio superiority or native screen audio claimed. Keep as draft for review.
 
 Additional 8 asynchronous mixer fixture assertions executed against the exact mixer function: concurrent callers share one mixer, mute before replace, all senders replaced, failed replacement rolls back the microphone and releases resources. These use mock audio nodes and senders, not actual browser capture.
+
+## Combined 15.2 validation
+18 isolated assertions executed for restore-plan filtering, role validation, reserved names, bounds, privacy flags, gain clamp, preset selection, date filtering. Changed JS syntax parsed. Supabase catalog inspection confirmed existing import RPCs with active-account checks, limits, private creation and staff-only imported channels; no production writes during this change. Full repository suites and live browser/restore/call tests not executed here.
+
+Long-message preflight: six live message length constraints found (five current tables plus one unused legacy table); four current RPC definitions contain explicit message limits. Candidate SQL changes five current constraints and exactly four RPC definitions, guards the original definitions, preserves grants, and leaves legacy table and attachment byte quotas unchanged. Syntax parsed for modified JS; SQL not executed. Browser falls back to 2,000 without capability RPC.

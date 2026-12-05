@@ -56,7 +56,7 @@ function nxDrawGroup(m) {
     const latest=btn('Latest',()=>guarded(async()=>{nxGroupBefore=null;await nxLoadGroup(true);}), 'ghost');latest.id='nxGroupLatest';nav.append(older,latest);
     const history=el('div','nx-group-history');history.append(el('p','muted nx-loading-chat','Loading messages…'));history.id='nxGroupHistory';history.setAttribute('aria-live','polite');
     const reply=el('div','nx-group-reply');reply.id='nxGroupReply';reply.hidden=true;
-    const composer=el('form','nx-group-composer');const input=el('textarea');input.id='nxGroupInput';input.maxLength=2000;input.placeholder='Message '+g.name;input.setAttribute('aria-label','Group message');input.rows=2;
+    const composer=el('form','nx-group-composer');const input=el('textarea');input.id='nxGroupInput';input.maxLength=nxMessageLimit();input.placeholder='Message '+g.name;input.setAttribute('aria-label','Group message');input.rows=2;
     const send=el('button','primary','Send');send.type='submit';send.id='nxGroupSend';nxIconButton(send,'send','Send group message',true);composer.append(nxMButton('Group messaging tools','plus',nxMTools,true),input,send);
     composer.onsubmit=e=>{e.preventDefault();guarded(nxSendGroup);};
     input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();guarded(nxSendGroup);}};
@@ -64,7 +64,7 @@ function nxDrawGroup(m) {
     input.addEventListener('input',()=>{if(Date.now()-nxMGLastTyping>=2000||!input.value.trim()){nxMGLastTyping=Date.now();nxMGTyping(g.id,!!input.value.trim());}});input.addEventListener('blur',()=>nxMGTyping(g.id,false));
     shell.addEventListener('dragover',e=>{if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();});shell.addEventListener('drop',e=>{if(!e.dataTransfer?.files.length)return;e.preventDefault();if(e.dataTransfer.files.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},e.dataTransfer.files[0]);});input.addEventListener('paste',e=>{const f=e.clipboardData?.files;if(!f?.length)return;e.preventDefault();if(f.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},f[0]);});
     shell.append(top,nav,history,typing,reply,composer,el('small','muted','Private group · Shared history'));
-    m.append(shell); return nxLoadGroup(true);
+    m.append(shell);nxRestoreAutoDraft({kind:'group',scope:g.id},input);return nxLoadGroup(true);
 }
 async function nxLoadGroup(force=false) {
     const id=nxGroupId, token=epoch, history=$('nxGroupHistory');
@@ -103,9 +103,10 @@ function nxGroupSetReply(r){
     if(r){bar.append(el('span','', 'Replying to '+r.username+': '+r.body.slice(0,100)),btn('Cancel',()=>nxGroupSetReply(null),'ghost'));$('nxGroupInput')?.focus();}
 }
 async function nxSendGroup(){
-    if(nxGroupBusy||view!=='group')return;const id=nxGroupId,input=$('nxGroupInput'),body=input.value.trim();if(!body)return;
-    const token=epoch;nxGroupBusy=true;const send=$('nxGroupSend');send.disabled=true;
+    if(nxGroupBusy||view!=='group')return;const id=nxGroupId,input=$('nxGroupInput'),body=input.value.trim();if(!body)return;if(body.length>nxMessageLimit())throw Error('Message is too long.');
+    const uid=user?.id,submitted=input.value,token=epoch;nxGroupBusy=true;const send=$('nxGroupSend');send.disabled=true;
     try{await rpc('nx_group_message',{p_group:id,p_action:'send',p_body:body,p_reply:nxGroupReply?.id||null});
+        nxForgetAutoDraft(uid,{kind:'group',scope:id},submitted);
         if(token!==epoch||view!=='group'||id!==nxGroupId||input!==$('nxGroupInput'))return;
         if(input.value.trim()===body)input.value='';nxMGTyping(id,false);nxGroupSetReply(null);nxGroupBefore=null;await nxLoadGroup(true);
     }finally{nxGroupBusy=false;send.disabled=false;}
@@ -115,7 +116,7 @@ function nxGroupMenu(r){
     action(d,'Reply',()=>{$('dialog').close();if(view==='group'&&nxGroupId===id)nxGroupSetReply(r);});
     action(d,'Copy text',()=>navigator.clipboard.writeText(r.body));
     if(r.sender_id===user.id){
-        action(d,'Edit message',()=>{const edit=modal('Edit group message'),value=el('textarea');value.maxLength=2000;value.value=r.body;edit.append(value);action(edit,'Save edit',async()=>{await rpc('nx_group_message',{p_group:id,p_action:'edit',p_message:r.id,p_body:value.value});$('dialog').close();await nxLoadGroup(true);});});
+        action(d,'Edit message',()=>{const edit=modal('Edit group message'),value=el('textarea');value.maxLength=nxMessageLimit();value.value=r.body;edit.append(value);action(edit,'Save edit',async()=>{await rpc('nx_group_message',{p_group:id,p_action:'edit',p_message:r.id,p_body:value.value});$('dialog').close();await nxLoadGroup(true);});});
         action(d,'Delete message',async()=>{if(!confirm('Delete this message?'))return;await rpc('nx_group_message',{p_group:id,p_action:'delete',p_message:r.id});$('dialog').close();await nxLoadGroup(true);});
     }else{
         action(d,'Report message',()=>{const report=modal('Report group message'),reason=field(report,'Reason','',480);report.append(el('p','muted','Only this selected message and your reason will be sent to platform moderation.'));action(report,'Submit report',async()=>{await rpc('nx_group_report',{p_group:id,p_message:r.id,p_reason:reason.value});$('dialog').close();notice('Report submitted.');});});

@@ -262,6 +262,7 @@ function installWorkspace() {
             {name:'Application',icon:'eye',description:'Installation and system information.',items:[
                 {name:'Personal reminders',icon:'clock',description:'Device-local reminders while Nexus is open.',run:nxOpenReminders},
                 {name:'Personal notes',icon:'edit',description:'Device-local notes, not encrypted or synchronized.',run:nxPersonalNotes},
+                {name:'Automatic drafts',icon:'edit',description:'Opt in to locally saving unsent text per conversation.',run:nxAutoDraftSettings},
                 {name:'Install Nexus',icon:'download',description:'Install from a supported browser.',run:installNexus},
                 {name:'Update history',icon:'clock',description:'What’s new and notes from previous versions.',overlay:true,run:()=>nxOpenReleaseNotes()},
                 {name:'Device compatibility',icon:'eye',description:'Check local browser media capabilities and storage.',run:nxDeviceDiagnostics},
@@ -320,7 +321,7 @@ function installWorkspace() {
                     dialogError('Message is too long.');
                     return;
                 }
-                input.value = next;
+                input.value = next;nxSaveAutoDraft(input);
                 $('dialog').close();
                 input.focus();
                 input.setSelectionRange(pos + emoji.length, pos + emoji.length);
@@ -336,12 +337,15 @@ function installWorkspace() {
         const d = modal('Search this conversation'), form = el('form', 'nx-search-form');
         d.append(el('p', 'muted', 'Search saved message text, including older messages. Results are limited to the current conversation.'));
         const q = field(form, 'Search text', '', 200);
-        q.required = true;
+        q.required = false;
         const date = el('input');
         date.type = 'date';
         const l = el('label', '', 'On or after (local date)');
         l.append(date);
         form.append(l);
+        const until=el('input');until.type='date';const endLabel=el('label','','On or before (local date)');endLabel.append(until);form.append(endLabel);
+        const author=el('select');author.setAttribute('aria-label','Sender');const option=(value,label)=>{const o=el('option','',label);o.value=value;author.append(o);};option('','Any sender');option(user.id,'Me');if(dm){const friend=friends.find(f=>f.id===scope);const p=friend&&friendProfile(friend);if(p?.id&&p.id!==user.id)option(p.id,p.username);}else for(const member of people){if(member.user_id!==user.id)option(member.user_id,member.profiles?.username||'Member');}form.append(el('label','','Sender'),author);
+        const attachment=check(form,'Files only (not inline images)',false);
         const controls = el('div', 'nx-search-controls'), go = el('button', 'primary', 'Search');
         go.type = 'submit';
         controls.append(go);
@@ -353,20 +357,18 @@ function installWorkspace() {
             const id = ++serial;
             if (reset) {
                 offset = 0;
-                activeQuery = { text: q.value.trim(), date: date.value };
+                activeQuery = { text: q.value.trim(), ...nxSearchRange(date.value,until.value), author:author.value,attachment:attachment.checked };
                 result.replaceChildren();
             }
-            if (!activeQuery?.text)
-                return;
+            if (!activeQuery||(!activeQuery.text&&!activeQuery.start&&!activeQuery.end&&!activeQuery.author&&!activeQuery.attachment)) {dialogError('Enter text or select a search filter.');return;}
             const cur = activeQuery;
             go.disabled = true;
             try {
                 const literal = cur.text.replace(/[\\%_]/g, c => '\\' + c);
-                let query = db.from(dm ? 'nx_dm_messages' : 'nx_messages').select('id,' + (dm ? 'sender_id' : 'user_id') + ',body,created_at').eq(dm ? 'friendship_id' : 'channel_id', scope).ilike('body', '%' + literal + '%').order('created_at', { ascending: false }).order('id', { ascending: false });
-                if (cur.date)
-                    query = query.gte('created_at', new Date(cur.date + 'T00:00:00').toISOString());
+                let query = db.from(dm ? 'nx_dm_messages' : 'nx_messages').select('id,' + (dm ? 'sender_id' : 'user_id') + ',body,created_at').eq(dm ? 'friendship_id' : 'channel_id', scope).order('created_at', { ascending: false }).order('id', { ascending: false });
+                if(cur.text)query=query.ilike('body','%'+literal+'%');if(cur.start)query=query.gte('created_at',cur.start);if(cur.end)query=query.lt('created_at',cur.end);if(cur.author)query=query.eq(dm?'sender_id':'user_id',cur.author);if(cur.attachment)query=query.not('attachment','is',null);
                 const rows = await unwrap(query.range(offset, offset + 20));
-                if (id !== serial || scopeEpoch !== epoch || !d.isConnected || view !== (dm ? 'dm' : 'server') || (dm ? dmId : channel) !== scope)
+                if (id !== serial || scopeEpoch !== epoch || !result.isConnected || !$('dialog').open || view !== (dm ? 'dm' : 'server') || (dm ? dmId : channel) !== scope)
                     return;
                 result.querySelector('.nx-more-results')?.remove();
                 if (!rows.length && offset === 0)
@@ -392,8 +394,7 @@ function installWorkspace() {
         }
         form.onsubmit = e => {
             e.preventDefault();
-            if (q.value.trim())
-                guarded(() => run(true), dialogError);
+            guarded(() => run(true), dialogError);
         };
     };
     function syncVoice() {
