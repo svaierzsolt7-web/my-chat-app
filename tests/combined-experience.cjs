@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const social=read('nexus-social.js'),games=read('nexus-tournaments.js'),app=read('app.js'),hub=read('nexus-community-hub.js');
+for(const s of [social,games,app,hub])new Function(s);
+const filter=new Function(social.slice(0,social.indexOf('function nxSocialOpen'))+';return nxSocialFilter;')();
+const entries=[{id:'a',title:'Forest',rating:4,votes:2,created_at:'2026-01-01'},{id:'b',title:'Forest dusk',rating:5,votes:1,created_at:'2025-01-01'},{id:'c',title:'Ocean',rating:3,votes:1,created_at:'2026-02-01'}];
+assert.deepEqual(filter(entries,'forest','rating').map(x=>x.id),['b','a']);
+assert.equal(filter(entries,'','new')[0].id,'c');
+assert.equal(filter(null,'','new').length,0);
+const {nxBracketSeed,nxBracketChoose}=new Function(games.slice(0,games.indexOf('function nxTournamentPlanner'))+';return {nxBracketSeed,nxBracketChoose};')();
+for(let n=2;n<=32;n++){const names=Array.from({length:n},(_,i)=>'Team '+(i+1));const b=nxBracketSeed(names);assert.equal(b[0].flatMap(x=>[x.a,x.b]).filter(Boolean).length,n);assert.equal(b[0].filter(x=>x.winner).length,2**Math.ceil(Math.log2(n))-n);}
+assert.throws(()=>nxBracketSeed(['A','a']));
+let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
+b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
+b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
+assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
+assert.match(read('index.html'),/nexus-social\.js\?v=combined-dev/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=combined-dev/);
+console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
