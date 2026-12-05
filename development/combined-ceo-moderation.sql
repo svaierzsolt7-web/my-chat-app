@@ -137,4 +137,27 @@ begin
  if f.proname not in ('nx_ceo_mode_for','nx_ceo_mode_here','nx_ceo_protect_target') then execute format('grant execute on function %s to authenticated',f.sig);end if;
  end loop;
 end $grants$;
+CREATE OR REPLACE FUNCTION public.nx_server_banned_users(p_server uuid)
+ RETURNS TABLE(id uuid, username text, reason text, created_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+                                                                                                                begin
+                                                                                                                 perform nexus_private.nx_require_active();
+                                                                                                                  if coalesce(nexus_private.nx_role(p_server),'')<>'owner' and not nexus_private.nx_ceo_mode_here(p_server) then raise exception 'Not permitted'; end if;
+                                                                                                                   return query select p.id,p.username::text,b.reason,b.created_at from nexus_private.nx_server_bans b join public.profiles p on p.id=b.user_id where b.server_id=p_server order by b.created_at desc;
+                                                                                                                   end;
+                                                                                                                   $function$;
+CREATE OR REPLACE FUNCTION public.nx_timeout_list(p_server uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+                                    begin
+                                     perform nexus_private.nx_require_active();
+                                      if not coalesce(nexus_private.nx_role(p_server) in ('owner','admin'),false) then raise exception 'Not permitted';end if;
+                                       return coalesce((select jsonb_agg(to_jsonb(q) order by q.until_at) from (select t.user_id,p.username,t.until_at,t.reason,m.role from nexus_private.nx_server_timeouts t join public.profiles p on p.id=t.user_id join public.nx_members m on m.server_id=t.server_id and m.user_id=t.user_id where t.server_id=p_server and t.until_at>now() and (nexus_private.nx_role(p_server)='owner' or nexus_private.nx_ceo_mode_here(p_server) or m.role='member') order by t.until_at limit 100) q),'[]'::jsonb);
+                                       end $function$;
 commit;
