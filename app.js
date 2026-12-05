@@ -1311,6 +1311,7 @@ function drawSidebar() {
         b.append(el('div', 'category', g));
         for (const c of items) {
             const row = el('div', 'channel ' + (c.id === channel ? 'active' : ''));
+            row.dataset.nxChannelId=c.id;
             const cb = btn((c.kind === 'voice' ? '🔊 ' : c.kind === 'rules' ? '▤ ' : '# ') + c.name, () => guarded(() => activateChannel(c.id)));
             if (c.kind === 'voice' || c.kind === 'rules') {
                 navDecor(cb, c.kind === 'voice' ? 'voice' : 'rules', c.name, (c.kind === 'voice' ? 'Voice channel: ' : 'Rules channel: ') + c.name);
@@ -3292,8 +3293,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 160000;
-const NX_VERSION = "16.0";
+const NX_BUILD = 160100;
+const NX_VERSION = "16.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

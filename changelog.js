@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["16.1","Organise your communities",[
+    "Hold a server icon and drag it above or below another. Drop onto the centre to create a folder or add to one. Drag to the ungroup area to move a server out.",
+    "Owners and administrators can move channels by dragging their handles, including between categories, or use the channel organisation editor. Shared changes use the server's existing permissions.",
+    "Quick Switch has been removed for a cleaner mobile sidebar."
+  ]],
   ["16.0","Make Nexus your space",[
     "Choose classic conversation rows, message bubbles or individual cards, and mix them with four backgrounds and three corner styles.",
     "Explore six colour collections and customize desktop sidebar width, message avatars and existing appearance options. Share your look using appearance presets.",

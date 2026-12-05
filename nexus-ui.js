@@ -138,6 +138,7 @@ function nxUiOrganizeSidebar() {
         if (n.classList.contains('category')) {
             const name = n.textContent, key = 'category:'+server+':'+name;
             group = el('details','nx-channel-category');
+            group.dataset.nxCategory=name;
             const summary = el('summary','nx-category-toggle');
             summary.append(nxUiIcon('arrow'),el('span','',name));
             group.open = !nxUiCollapsed.has(key);
@@ -236,7 +237,7 @@ function nxSaveOrganization(o){if(!user)return;try{localStorage.setItem('nx-serv
 function nxOrganizeRail(){
     if(!user)return;const uid=user.id,rail=$('servers'),nodes=[...rail.children].filter(b=>b.dataset.nxServerId),o=nxOrganization();
     const rank=id=>{const n=o.order.indexOf(id);return n<0?Number.MAX_SAFE_INTEGER:n;};nodes.sort((a,b)=>rank(a.dataset.nxServerId)-rank(b.dataset.nxServerId));
-    const grouped=new Map();for(const n of nodes){const f=o.folders.find(f=>f.id===o.assign[n.dataset.nxServerId]);if(!f){rail.append(n);continue;}let g=grouped.get(f.id);if(!g){g=el('details','nx-server-folder');const title=el('summary');title.title=f.name;title.setAttribute('aria-label',f.name+' server folder');title.append(nxUiIcon('folder'),el('span','nx-folder-name',f.name));const list=el('div','nx-folder-servers');g.append(title,list);g.open=!o.closed.includes(f.id)||nodes.some(n=>o.assign[n.dataset.nxServerId]===f.id&&n.classList.contains('active'));g.addEventListener('toggle',()=>{if(user?.id!==uid||!g.isConnected)return;try{const current=nxOrganization();current.closed=current.closed.filter(id=>id!==f.id);if(!g.open)current.closed.push(f.id);nxSaveOrganization(current);}catch{}});grouped.set(f.id,g);rail.append(g);}g.lastElementChild.append(n);}
+    const grouped=new Map();for(const n of nodes){const f=o.folders.find(f=>f.id===o.assign[n.dataset.nxServerId]);if(!f){rail.append(n);continue;}let g=grouped.get(f.id);if(!g){g=el('details','nx-server-folder');g.dataset.nxFolderId=f.id;const title=el('summary');title.title=f.name;title.setAttribute('aria-label',f.name+' server folder');title.append(nxUiIcon('folder'),el('span','nx-folder-name',f.name));const list=el('div','nx-folder-servers');g.append(title,list);g.open=!o.closed.includes(f.id)||nodes.some(n=>o.assign[n.dataset.nxServerId]===f.id&&n.classList.contains('active'));g.addEventListener('toggle',()=>{if(user?.id!==uid||!g.isConnected)return;try{const current=nxOrganization();current.closed=current.closed.filter(id=>id!==f.id);if(!g.open)current.closed.push(f.id);nxSaveOrganization(current);}catch{}});grouped.set(f.id,g);rail.append(g);}g.lastElementChild.append(n);}
     nxPaintFolderCounts();
 }
 function nxPaintFolderCounts(){
@@ -248,7 +249,7 @@ function nxOrganizeServers(){
     const current=servers.filter(s=>!s.suspended&&s.id!==OFFICIAL_COMMUNITY&&memberships.some(m=>m.server_id===s.id));
     const ids=new Set(current.map(s=>s.id));o.order=[...new Set([...o.order.filter(id=>ids.has(id)),...current.map(s=>s.id)])];
     const save=()=>{if(user?.id!==uid)throw Error('Account changed.');nxSaveOrganization(o);drawRail();render();};
-    d.append(el('p','muted','Create folders and reorder your joined servers on this device. Community navigation stays separate.'));
+    d.append(el('p','muted','Hold and drag a server icon above or below another to reorder it. Drop onto the middle to group them, or onto a folder to add it. You can also use these accessible controls. Community navigation stays separate.'));
     const add=el('div','nx-organize-add'),name=el('input');name.placeholder='New folder name';name.maxLength=30;name.setAttribute('aria-label','New folder name');
     add.append(name,nxIconButton(btn('Create folder',()=>guarded(()=>{const label=name.value.trim();if(!label)throw Error('Enter a folder name.');if(o.folders.length>=20)throw Error('Maximum 20 folders.');o.folders.push({id:typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name:label});name.value='';save();},dialogError),'primary'),'plus','Create folder'));d.append(add);
     const list=el('div','nx-organize-list');d.append(list);
