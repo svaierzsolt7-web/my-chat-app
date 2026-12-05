@@ -1298,6 +1298,7 @@ function drawSidebar() {
         b.append(nxIconButton(btn('Audit log',()=>guarded(()=>nxOpenServerAudit(id)),'nav'),'report','Audit log'),nxIconButton(btn('Active timeouts',()=>guarded(()=>nxOpenTimeoutList(id)),'nav'),'clock','Active timeouts'));
     }
     if (role()) { const id=server; b.append(nxIconButton(btn('Find teammates',()=>guarded(()=>nxOpenLfg(id)),'nav'),'people','Find teammates'),nxIconButton(btn('Community events',()=>guarded(()=>nxOpenEvents(id)),'nav'),'clock','Community events'),nxIconButton(btn('Support tickets',()=>guarded(()=>nxOpenTickets(id)),'nav'),'chat','Support tickets')); }
+    if(role()){b.append(nxIconButton(btn('Community feed',nxCommunityFeed,'nav'),'chat','Community feed'),nxIconButton(btn('Gaming & live rooms',nxGamingLive,'nav'),'headphones','Gaming & live rooms'));}
     if (role()) { const id=server; b.append(nxIconButton(btn('Welcome',()=>guarded(()=>nxOpenWelcome(id)),'nav'),'people','Welcome'),nxIconButton(btn('Leaderboard',()=>guarded(()=>nxOpenLeaderboard(id)),'nav'),'people','Leaderboard'),nxIconButton(btn('Server ownership',()=>guarded(()=>nxOpenOwnership(id)),'nav'),'gear','Server ownership')); }
     if(nxCurrentTimeout()) b.append(el('p','nx-timeout-note','Timed out until '+new Date(nxCurrentTimeout().until_at).toLocaleString()));
     const groups = new Map();
@@ -1686,7 +1687,7 @@ async function loadMessages(force) {
         if(r.forwarded)body.append(el('div','nx-forward-label','↪ Forwarded message'));
         appendReplyQuote(body, r, quotes, false);
         if (r.body && r.body !== '[image]' && !(r.attachment && r.body === '[attachment]'))
-            body.append(richMessage(r.body, false, r.image_data ? 'message-caption' : ''));
+            body.append(nxHubParse(r.body)?nxHubMessageCard(nxHubParse(r.body)):richMessage(r.body, false, r.image_data ? 'message-caption' : ''));
         if (r.image_data) {
             const img = el('img', 'message-image');
             img.src = r.image_data;
@@ -2499,6 +2500,7 @@ function drawFriendsHome(m) {
     const heading = el('div', 'sectiontop');
     heading.append(el('h2', '', 'Friends'), nxIconButton(btn('Add friend',openAddFriend,'primary'),'plus','Add friend'));
     m.append(heading);
+    const hub=el('div','nx-home-shortcuts');hub.append(nxIconButton(btn('Designs',nxDesignLibrary,'ghost'),'gear','Designs'),nxIconButton(btn('Workspace',nxPersonalBoard,'ghost'),'edit','Workspace'));m.append(hub);
     const tabs = el('div', 'subtabs'), pending = friends.filter(f => f.state === 'pending' && f.recipient === user.id).length;
     for (const [key, label] of [['all', 'All'], ['online', 'Online'], ['pending', 'Pending' + (pending ? ' · ' + pending : '')], ['outgoing', 'Sent']])
         tabs.append(btn(label, () => {
@@ -3293,8 +3295,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 160101;
-const NX_VERSION = "16.1.1";
+const NX_BUILD = 170000;
+const NX_VERSION = "17.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3398,6 +3400,8 @@ installWorkspace();
 nxInstallPolish();
 nxMInstall();
 nxUiInstall();
+const nxHubOldSidebar=drawSidebar;drawSidebar=function(){nxHubOldSidebar();nxRefreshConversationDesign();};
+const nxHubOldClear=clear;clear=function(){nxHubOldClear();nxRefreshConversationDesign();};
 try{const e=sessionStorage.getItem('nx-update-login-email');sessionStorage.removeItem('nx-update-login-email');if(e&&!$('email').value)$('email').value=e;}catch(_){}
 nxInstallAccountRecovery();
 nxInstallReleaseNotes();

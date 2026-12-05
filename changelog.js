@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["17.0","Your design, your community",[
+    "Save and import appearance presets, choose a chat font and bubble tint, or use a compressed local wallpaper for individual conversations.",
+    "Publish discussion posts, design presets and shared task cards in existing text channels. Browse the latest 100 channel messages in the community feed and vote using existing reactions.",
+    "Organise your private tasks into To do, In progress and Done. Open Gaming & live rooms to find active voice rooms, events and teammate searches.",
+    "The design exchange is channel-based. Personal workspaces are device-local. Moments, full collaborative documents and dedicated broadcast streaming are not included yet."
+  ]],
   ["16.1.1","See what’s new",[
     "New illustrated guides show how server dragging, folders and channel organisation work. The appearance update and adaptive streaming update have also received new artwork.",
     "Release notes now have a visual fallback for updates without custom artwork."
@@ -475,6 +481,11 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+  "17.0":[
+    ["release-17-design.svg","Make every chat yours","Save and exchange safe designs, choose fonts, bubble colours and private wallpapers."],
+    ["release-17-community.svg","A new way to browse communities","Discussion posts, designs and task cards use existing channel messages and permissions."],
+    ["release-17-workspace.svg","Keep your plans together","A personal task board and a directory of active community voice rooms."]
+  ],
   "16.1.1": [
     ["release-illustrated.svg","Updates at a glance","Every release can now display an illustration, with feature-specific artwork for major changes."],
     ["release-organize-servers.svg","Hold, drag and drop","Move servers or group them into folders from the sidebar."],
