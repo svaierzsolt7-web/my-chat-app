@@ -194,3 +194,6 @@ Restored security integration using security-center.js already present in reposi
 
 ## 14.2 — Audio controls and device privacy
 Added an optional per-peer audio bitrate ceiling (automatic by default), measured audio RTP statistics, and explicit per-account controls to clear local notes/reminders/bookmark folder metadata without deleting synced content. No SQL or paid infrastructure changes. Browser/real call and regression testing outstanding. This release does not include the remaining roadmap features.
+
+## 14.3 — Custom themes and codec preferences
+Added optional six-colour palette with 4.5:1 text and secondary text contrast validation against main, panel and card backgrounds; shares through existing appearance presets. Fixed branded colours remain. Added selectable video codec preference for new calls, preserves alternative codecs and browser fallback. Added ten-minute snooze for delivered local reminders. No SQL changes or paid services; no claim of verified AV1 encoding or live delivery.

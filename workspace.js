@@ -1,7 +1,10 @@
 // Workspace settings and navigation. Loaded before app.js.
 'use strict';
+function nxThemeLuminance(hex){const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];}
+function nxThemeContrast(a,b){const x=nxThemeLuminance(a),y=nxThemeLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+function nxThemePalette(value){if(!value||typeof value!=='object'||Array.isArray(value))return null;const keys=['bg','panel','card','text','muted','line'];const p={};for(const k of keys){if(typeof value[k]!=='string'||!/^#[0-9a-f]{6}$/i.test(value[k]))return null;p[k]=value[k].toLowerCase();}for(const surface of ['bg','panel','card'])for(const ink of ['text','muted'])if(nxThemeContrast(p[surface],p[ink])<4.5)return null;return p;}
 function installWorkspace() {
-    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true };
+    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null };
     let prefs = { ...defaults };
     try {
         prefs = { ...defaults, ...JSON.parse(localStorage.getItem('nexus.workspace.v10') || '{}') };
@@ -20,6 +23,10 @@ function installWorkspace() {
         const font = Math.min(20, Math.max(13, Number(prefs.font) || 15));
         const root = document.documentElement;
         root.dataset.theme = prefs.theme;
+        const palette=nxThemePalette(prefs.palette);
+        prefs.palette=palette;
+        for(const k of ['bg','panel','card','text','muted','line','rail','input','top','account'])root.style.removeProperty('--'+k);
+        if(palette){for(const [k,value] of Object.entries(palette))root.style.setProperty('--'+k,value);for(const [k,source] of Object.entries({rail:'bg',input:'bg',top:'panel',account:'panel'}))root.style.setProperty('--'+k,palette[source]);}
         root.dataset.density = prefs.density;
         root.dataset.reduceMotion = String(!!prefs.reduce);
         root.style.setProperty('--ui-size', font + 'px');
@@ -198,9 +205,23 @@ function installWorkspace() {
             prefs.reduce = reduce.checked;
             save();
         };
+        const custom=el('details');custom.append(el('summary','','Custom colour palette'));
+        custom.open=!!prefs.palette;
+        custom.append(el('p','muted','Choose colours for the application surfaces and text. Text and secondary text must have at least 4.5:1 contrast against all three surfaces. Applies to theme-aware components; some branded accents remain fixed.'));
+        const controls={};
+        const computed=getComputedStyle(document.documentElement);
+        for(const [key,label] of Object.entries({bg:'Main background',panel:'Panels',card:'Cards',text:'Text',muted:'Secondary text',line:'Borders'})){
+            const item=el('label','',label),input=el('input');input.type='color';
+            const value=prefs.palette?.[key]||computed.getPropertyValue('--'+key).trim();
+            input.value=/^#[0-9a-f]{6}$/i.test(value)?value:({bg:'#1a1b26',panel:'#20212d',card:'#2a2c3a',text:'#f0f0f6',muted:'#aeb2c4',line:'#363847'})[key];
+            item.append(input);custom.append(item);controls[key]=input;
+        }
+        action(custom,'Apply custom colours',()=>{const p=nxThemePalette(Object.fromEntries(Object.entries(controls).map(([k,input])=>[k,input.value])));if(!p){dialogError('Choose lighter text on dark surfaces or darker text on light surfaces. All text must meet the contrast check.');return;}prefs.palette=p;save();appearance();dialogError('Custom colours applied.');});
+        action(custom,'Remove custom colours',()=>{prefs.palette=null;save();appearance();});
+        d.append(custom);
         action(d, 'Copy appearance preset', async () => {
-            const {theme,density,font,reduce,accent}=prefs;
-            const preset=JSON.stringify({theme,density,font,reduce,accent});
+            const {theme,density,font,reduce,accent,palette}=prefs;
+            const preset=JSON.stringify({theme,density,font,reduce,accent,palette});
             try { await navigator.clipboard.writeText(preset); dialogError('Appearance preset copied.'); }
             catch { const out=el('textarea');out.value=preset;out.readOnly=true;d.append(out);out.select(); }
         });
@@ -208,7 +229,8 @@ function installWorkspace() {
         action(d, 'Apply appearance preset', () => {
             let p;try{p=JSON.parse(importInput.value);}catch{dialogError('Invalid preset JSON.');return;}
             if(!p||!['dark','light','ash','onyx'].includes(p.theme)||!['compact','default','spacious'].includes(p.density)||!Number.isInteger(p.font)||p.font<13||p.font>20||typeof p.reduce!=='boolean'||typeof p.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(p.accent)){dialogError('Invalid preset settings.');return;}
-            prefs={...prefs,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent};save();appearance();dialogError('Appearance preset applied.');
+            const palette=p.palette==null?null:nxThemePalette(p.palette);if(p.palette!=null&&!palette){dialogError('Custom colours are invalid or have insufficient contrast.');return;}
+            prefs={...prefs,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent,palette};save();appearance();dialogError('Appearance preset applied.');
         });
         action(d, 'Reset appearance', () => {
             prefs = { ...defaults };

@@ -200,3 +200,6 @@ Node syntax checks of packaged JS and media target/budget tests passed. Existing
 
 ## 14.2 — Audio controls and device privacy
 Eight isolated assertions executed against the exact audio limit/encoding helper definitions: valid and invalid values, default, cap, repeat, reset and empty encodings. Added corresponding repository media tests and a measured audio stats fixture. Full repository Node/Chromium tests have not been executed here; run before merging. No live Supabase or physical-call tests.
+
+## 14.3 focused validation
+Twelve isolated assertions ran against exact helper definitions for codec normalization, preference ordering, unsupported/automatic fallback, preserving source and alternative codecs, palette normalization, rejecting CSS injection/arrays/low contrast and contrast calculation. Expanded repository tests below; full Node and browser suites and live calls not executed here. Theme applies only to existing CSS-variable-aware components.
