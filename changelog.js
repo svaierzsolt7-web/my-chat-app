@@ -2,6 +2,16 @@
 // User-facing release history.
 const NX_CHANGELOG = [
   [
+    "15.5",
+    "Nexus Lab and smarter conversations",
+    [
+      "Try Nexus Lab's local writing tools and device checks. Remote AI is an owner-only experiment and is not available until the backend is configured.",
+      "Adaptive video bitrate can reduce the selected ceiling on weak connections and recover it when conditions improve. Actual quality depends on the browser and network.",
+      "Browse topics from threads on the current conversation page and see character counts while typing.",
+      "GIF profile banners, 10,000-character messages and 8 MiB uploads require separate database upgrades. Existing message and file limits remain in force until enabled."
+    ]
+  ],
+  [
     "15.4",
     "Meet your new What's New screen",
     [
