@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["17.1.2","A more reliable Discord template transfer",[
+    "Keep channels together in their original category order, including categories with matching positions or names. Reserved category names are safely renamed and age-restricted categories are skipped.",
+    "Review selected channels, categories and roles before creating a private Nexus server. Invalid previews are rejected, and clearer errors distinguish rate limits and service problems.",
+    "Import preview and creation enforce existing account MFA requirements. Imported channels remain staff-only until permissions are reviewed. Repeating the same import ticket does not create another server."
+  ]],
   ["17.1.1","Your server, your choice",[
     "Server owners can permanently delete their own active servers in Server settings → Danger zone → Delete server. Confirm the exact server ID before deleting.",
     "Server administrators and members cannot delete someone else’s server. The official community and servers with retained moderation reports remain protected."
@@ -490,6 +495,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+  "17.1.2":[["release-template-transfer.svg","Bring your server structure across","Paste a synced Discord template, review its channels and cosmetic roles, and create a new private Nexus server."]],
   "17.1.1":[["release-owner-delete.svg","Delete your own server","Open Server settings, find Danger zone and confirm the exact server ID. This permanently removes the eligible server."]],
   "17.1":[
     ["release-17-1-admin.svg","A cleaner CEO dashboard","Filter the directory, restore suspended servers or permanently delete eligible servers with explicit confirmation."],

@@ -21,7 +21,8 @@ async function nxDiscordImportError(error) {
         return 'HTTP 404: Import endpoint or template not found. Check the template link and the deployed rapid-responder function.';
     }
     if(status===403) return 'HTTP 403: '+(detail||'Access denied. Check account permissions and function configuration.');
-    if(status===429) return 'HTTP 429: '+(detail||'Preview limit reached or import database unavailable. Check the function logs before retrying.');
+    if(status===429) return detail||'Preview limit reached. Try again later.';
+    if(status===503) return detail||'Import service temporarily unavailable. Please try again later.';
     if(status) return 'HTTP '+status+': '+(detail||'Import service failed. Check the Supabase function logs.');
     return 'Cannot reach the import service (rapid-responder). Check internet, function deployment and CORS settings in Supabase.';
 }
@@ -29,12 +30,15 @@ async function nxDiscordImportError(error) {
 function nxValidateDiscordPreview(data) {
     if (typeof data?.error === 'string') throw Error(data.error.slice(0, 300));
     const plan = data?.plan;
-    const validChannels = Array.isArray(plan?.channels) && plan.channels.every(channel =>
-        typeof channel?.name === 'string' && ['text', 'voice'].includes(channel.kind));
-    const validRoles = Array.isArray(plan?.roles) && plan.roles.every(role =>
-        typeof role?.name === 'string');
-    if (!data?.attempt ||
-        typeof plan?.name !== 'string' || !validChannels || !validRoles ||
+    const within=(v,min,max)=>typeof v==='string'&&Array.from(v.trim()).length>=min&&Array.from(v).length<=max;
+    const validChannels = Array.isArray(plan?.channels) && plan.channels.length<=100 && plan.channels.every(channel =>
+        within(channel?.name,1,60) && within(channel?.category,1,60) && ['text','voice'].includes(channel.kind) && !['general','voice-lounge'].includes(channel.name.trim().toLowerCase())) &&
+        new Set(plan.channels.map(c=>c.name.trim().toLowerCase())).size===plan.channels.length;
+    const validRoles = Array.isArray(plan?.roles) && plan.roles.length<=50 && plan.roles.every(role =>
+        within(role?.name,2,32) && typeof role.color==='string' && /^#[0-9a-f]{6}$/i.test(role.color)) &&
+        new Set(plan.roles.map(r=>r.name.trim().toLowerCase())).size===plan.roles.length;
+    if (typeof data?.attempt!=='string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.attempt) ||
+        !within(plan?.name,2,60) || !within(plan?.description??'',0,300) || !validChannels || !validRoles ||
         (data.warnings != null && !Array.isArray(data.warnings)) ||
         (data.skipped != null && !Array.isArray(data.skipped))) {
         throw Error('The rapid-responder function responded, but it did not return a Discord import preview. Check that the deployed function contains the template importer.');
@@ -51,7 +55,7 @@ function nxOpenDiscordImport() {
     shell.append(el('p','settings-note','Bring over the structure of a Discord server you are authorized to use. Your original Discord server will not be changed.'));
     const steps=el('div','nx-import-steps');for(const [i,label] of ['Template','Review','Create'].entries()){const node=el('span',i===0?'active':'',`${i+1}. ${label}`);steps.append(node);}shell.append(steps);
     const label=el('label','','Discord template link or code');const input=el('input');input.id='nxDiscordTemplateInput';label.htmlFor=input.id;input.maxLength=300;input.placeholder='https://discord.new/…';input.autocomplete='off';input.spellcheck=false;shell.append(label,input);
-    shell.append(el('p','settings-note','In Discord, go to Server Settings → Server Template and copy the template link. Normal discord.gg invitations are not templates.'));
+    shell.append(el('p','settings-note','In Discord on desktop or browser, open Server Settings → Server Template. Generate or sync the template, then copy its link. Normal discord.gg invitations are not templates.'));
     const confirm=check(shell,'I have permission to use this server template.',false);
     const status=el('p','nx-import-status');status.setAttribute('role','status');shell.append(status);
     const review=el('section','nx-import-review');shell.append(review);
@@ -84,9 +88,9 @@ function nxRenderDiscordReview(parent,data,active,sameSession,steps,lockPreview)
     const counts=el('div','nx-import-counts');
     for(const [label,value] of [['Categories',data.categories||0],['Text',plan.channels.filter(c=>c.kind==='text').length],['Voice',plan.channels.filter(c=>c.kind==='voice').length],['Roles',plan.roles.length]]){const box=el('div','nx-import-count');box.append(el('strong','',String(value)),el('span','',label));counts.append(box);}parent.append(counts);
     if(data.updatedAt){const t=new Date(data.updatedAt);if(!Number.isNaN(+t))parent.append(el('p','settings-note','Template last updated: '+t.toLocaleString()));}
-    const warn=el('section','nx-import-warning');warn.append(el('h3','','Private import — review required'));
+    const warn=el('section','nx-import-warning');warn.append(el('h3','','Private import — review required'),el('p','','This preview is valid for 15 minutes. You can safely retry the same import if the connection fails.'));
     for(const message of data.warnings||[])warn.append(el('p','',message));parent.append(warn);
-    const csection=el('details','nx-import-details');csection.open=true;csection.append(el('summary','','Channels to import'));
+    const csection=el('details','nx-import-details');csection.open=true;csection.append(el('summary','','Channels to import (in category order)'));
     const selectedChannels=[];let last=null;
     for(const ch of plan.channels){if(ch.category!==last){csection.append(el('h4','',ch.category));last=ch.category;}
         const row=el('label','nx-import-row'), tick=el('input');tick.type='checkbox';tick.checked=true;tick.setAttribute('aria-label','Import channel '+ch.name);
@@ -98,7 +102,7 @@ function nxRenderDiscordReview(parent,data,active,sameSession,steps,lockPreview)
     if(!selectedRoles.length)rsection.append(el('p','settings-note','No custom roles to import.'));
     const selections=[...selectedChannels,...selectedRoles];
     const selected=el('p','settings-note');selected.setAttribute('role','status');
-    const updateSelection=()=>{selected.textContent=selectedChannels.filter(x=>x.tick.checked).length+' of '+selectedChannels.length+' channels · '+selectedRoles.filter(x=>x.tick.checked).length+' of '+selectedRoles.length+' roles selected';};
+    const updateSelection=()=>{const chosen=selectedChannels.filter(x=>x.tick.checked);selected.textContent=chosen.length+' of '+selectedChannels.length+' channels · '+new Set(chosen.map(x=>x.ch.category)).size+' populated categories · '+selectedRoles.filter(x=>x.tick.checked).length+' of '+selectedRoles.length+' roles selected. Nexus also creates two default rooms.';};
     const all=btn('Select all',()=>{if(!active()||all.disabled)return;for(const x of selections)x.tick.checked=true;updateSelection();},'ghost');
     const none=btn('Deselect all',()=>{if(!active()||none.disabled)return;for(const x of selections)x.tick.checked=false;updateSelection();},'ghost');
     for(const x of selections)x.tick.addEventListener('change',updateSelection);
