@@ -78,27 +78,39 @@ function nxCommunityFeed(){
  root.append(el('p','muted','Browse discussion posts, design presets and shared task cards from a text channel. These are ordinary Nexus messages with existing access and moderation. The feed checks the latest 100 messages.'));
  const choices=el('select');choices.setAttribute('aria-label','Feed channel');for(const c of channels.filter(c=>!c.archived&&c.kind!=='voice')){const o=el('option','',c.name);o.value=c.id;choices.append(o);}if([...choices.options].some(o=>o.value===channel))choices.value=channel;
  const filter=el('select');filter.setAttribute('aria-label','Post type');for(const [v,label] of [['all','All posts'],['discussion','Discussions'],['design','Design exchange'],['task','Shared task cards']]){const o=el('option','',label);o.value=v;filter.append(o);}
- const list=el('div','nx-hub-grid');root.append(choices,filter);let sequence=0;
+ const search=el('input');search.type='search';search.placeholder='Search loaded posts';search.setAttribute('aria-label','Search community posts');
+ const sort=el('select');sort.setAttribute('aria-label','Sort community posts');for(const [v,label] of [['new','Newest first'],['old','Oldest first'],['votes','Most voted']]){const o=el('option','',label);o.value=v;sort.append(o);}
+ const status=el('p','muted');status.setAttribute('role','status');const controls=el('div','nx-ceo-directory-controls');controls.append(search,filter,sort);
+ const list=el('div','nx-hub-grid');root.append(choices,controls,status);let sequence=0,cached=null;
  async function load(){
-  const id=choices.value,seq=++sequence;if(!alive())return;list.replaceChildren(el('p','muted','Loading posts…'));if(!id){list.replaceChildren(el('p','muted','No text channels available.'));return;}
+  const id=choices.value,seq=++sequence;if(!alive())return;cached=null;status.textContent='';list.replaceChildren(el('p','muted','Loading posts…'));if(!id){list.replaceChildren(el('p','muted','No text channels available.'));return;}
   const rows=await unwrap(db.from('nx_messages').select('id,user_id,body,created_at').eq('channel_id',id).order('created_at',{ascending:false}).limit(100));
-  const parsed=rows.map(r=>({r,post:nxHubParse(r.body)})).filter(x=>x.post&&(filter.value==='all'||x.post.kind===filter.value));
+  const parsed=rows.map(r=>({r,post:nxHubParse(r.body)})).filter(x=>x.post);
   const reactions=parsed.length?await rpc('nx_chat_state',{p_dm:false,p_scope:id,p_ids:parsed.map(x=>x.r.id)}).catch(()=>null):null;
-  if(!alive()||seq!==sequence)return;list.replaceChildren();
-  for(const {r,post} of parsed){const card=nxHubMessageCard(post),profile=people.find(x=>x.user_id===r.user_id)?.profiles;card.append(el('small','muted',(profile?.username||'Member')+' · '+new Date(r.created_at).toLocaleString()));
+  if(!alive()||seq!==sequence)return;cached={id,parsed,reactions};render();
+ }
+ function render(){
+  if(!alive()||!cached||cached.id!==choices.value)return;
+  const {id,parsed,reactions}=cached;const q=search.value.trim().toLowerCase();
+  const voteCount=x=>Number(reactions?.reactions?.find(r=>r.message_id===x.r.id&&r.emoji==='👍')?.count||0);
+  const matches=parsed.filter(x=>(filter.value==='all'||x.post.kind===filter.value)&&(!q||[x.post.title,x.post.kind,x.post.kind==='design'?'':x.post.detail].some(v=>String(v).toLowerCase().includes(q))));
+  sort.querySelector('option[value=votes]').disabled=!reactions;if(sort.value==='votes'&&!reactions)sort.value='new';
+  matches.sort((a,b)=>sort.value==='old'?String(a.r.created_at).localeCompare(String(b.r.created_at)):sort.value==='votes'?voteCount(b)-voteCount(a)||String(b.r.created_at).localeCompare(String(a.r.created_at)):String(b.r.created_at).localeCompare(String(a.r.created_at)));
+  list.replaceChildren();status.textContent=matches.length+' of '+parsed.length+' loaded posts';
+  for(const {r,post} of matches){const card=nxHubMessageCard(post),profile=people.find(x=>x.user_id===r.user_id)?.profiles;card.append(el('small','muted',(profile?.username||'Member')+' · '+new Date(r.created_at).toLocaleString()));
    const likes=reactions?.reactions?.find(x=>x.message_id===r.id&&x.emoji==='👍');
    if(reactions)action(card,(likes?.mine?'Remove vote':'Vote')+' · '+(likes?.count||0),async()=>{if(!alive()||id!==choices.value)return;await rpc('nx_react',{p_dm:false,p_scope:id,p_message:r.id,p_emoji:'👍',p_add:!likes?.mine});await load();});
    action(card,'Open channel & discuss',async()=>{if(!alive())return;if(nxHubHasDraft())throw Error('Finish or save your draft before switching.');$('dialog').close();if(channel!==id)await activateChannel(id);if(view==='server'&&server===sid&&channel===id){await loadMessages(true);const node=$('nx-message-'+r.id);if(node)node.scrollIntoView({block:'center'});else notice('Use message search or history to locate the post.');}});
    list.append(card);
   }
-  if(!parsed.length)list.append(el('p','muted','No matching posts in the latest 100 messages.'));
+  if(!matches.length)list.append(el('p','muted','No matching posts in the latest 100 messages.'));
  }
  const compose=el('section','nx-hub-card');compose.append(el('h3','','Create a post in the current channel'));
  const kind=el('select');for(const [v,label] of [['discussion','Discussion'],['task','Task card'],['design','Share current design']]){const o=el('option','',label);o.value=v;kind.append(o);}
  const title=field(compose,'Title','',100),detail=el('textarea');detail.rows=4;detail.maxLength=1200;detail.placeholder='Write your post or checklist';detail.setAttribute('aria-label','Post content');compose.append(kind,detail);kind.onchange=()=>detail.hidden=kind.value==='design';
  action(compose,'Publish post',async()=>{if(!alive())return;const id=choices.value;if(id!==channel)throw Error('Open the selected channel before posting.');await nxHubPublish(id,kind.value,title.value,kind.value==='design'?JSON.stringify(nxGetDesignPreset()):detail.value);title.value='';detail.value='';await load();});
  if(canPost(selectedChannel()))root.append(compose);
- action(root,'Refresh feed',load);root.append(list);choices.onchange=filter.onchange=()=>guarded(load,dialogError);guarded(load,dialogError);
+ action(root,'Refresh feed',load);root.append(list);choices.onchange=()=>guarded(load,dialogError);filter.onchange=sort.onchange=search.oninput=render;guarded(load,dialogError);
 }
 function nxPersonalBoard(){
  const ctx=nxHubPanel('Personal workspace');if(!ctx)return;const {uid,root,valid}=ctx,read=()=>nxHubRows('personal-board',uid,x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&['todo','doing','done'].includes(x.state),100);

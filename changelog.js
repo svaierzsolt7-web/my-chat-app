@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["17.1","Cleaner communities and stronger CEO controls",[
+    "The CEO can permanently delete active or suspended servers using the exact server ID and a deletion reason. The official Nexus community and servers with retained moderation reports are protected.",
+    "The CEO server directory opens on active servers. Switch to suspended, public, private or all servers, and sort or search the directory.",
+    "Community feeds now support local search, sorting by date or votes when available, and a matching-post count without repeatedly downloading the same posts."
+  ]],
   ["17.0","Your design, your community",[
     "Save and import appearance presets, choose a chat font and bubble tint, or use a compressed local wallpaper for individual conversations.",
     "Publish discussion posts, design presets and shared task cards in existing text channels. Browse the latest 100 channel messages in the community feed and vote using existing reactions.",
@@ -481,6 +486,10 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+  "17.1":[
+    ["release-17-1-admin.svg","A cleaner CEO dashboard","Filter the directory, restore suspended servers or permanently delete eligible servers with explicit confirmation."],
+    ["release-17-1-feed.svg","Find the right community post","Search the currently loaded posts and sort by newest, oldest or votes when available."]
+  ],
   "17.0":[
     ["release-17-design.svg","Make every chat yours","Save and exchange safe designs, choose fonts, bubble colours and private wallpapers."],
     ["release-17-community.svg","A new way to browse communities","Discussion posts, designs and task cards use existing channel messages and permissions."],

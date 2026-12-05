@@ -1417,7 +1417,10 @@ async function drawMain() {
         const directory=el('section','nx-admin-pane'), reports=el('section','nx-admin-pane');
         const dirHead=el('div','nx-admin-pane-head');dirHead.append(el('h2','','Server directory'),nxIconButton(btn('Join by server ID',openPlatformJoin,'ghost'),'plus','Join by server ID'));
         const search=el('input');search.id='nxPlatformSearch';search.placeholder='Search name or server ID';search.setAttribute('aria-label','Search server directory');search.oninput=renderPlatformDirectory;
-        const g=el('div','grid');g.id='platformDirectory';directory.append(dirHead,search,g);
+        const filter=el('select');filter.id='nxPlatformFilter';filter.setAttribute('aria-label','Filter server directory');for(const [value,label] of [['active','Active servers'],['suspended','Suspended servers'],['all','All servers'],['public','Public servers'],['private','Private servers']]){const o=el('option','',label);o.value=value;filter.append(o);}filter.onchange=renderPlatformDirectory;
+        const sort=el('select');sort.id='nxPlatformSort';sort.setAttribute('aria-label','Sort server directory');for(const [value,label] of [['new','Newest first'],['az','Name A–Z'],['za','Name Z–A']]){const o=el('option','',label);o.value=value;sort.append(o);}sort.onchange=renderPlatformDirectory;
+        const tools=el('div','nx-ceo-directory-controls');tools.append(search,filter,sort);const result=el('p','muted');result.id='nxPlatformResult';result.setAttribute('role','status');
+        const g=el('div','grid');g.id='platformDirectory';directory.append(dirHead,tools,result,g);
         const list=el('div');list.id='platformReports';reports.append(el('h2','','Message and user reports'),list);
         const show=(key)=>{directory.hidden=key!=='servers';reports.hidden=key!=='reports';for(const b of tabs.querySelectorAll('[data-pane]')){const on=b.dataset.pane===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}};
         for(const [key,label,icon] of [['servers','Servers','people'],['reports','Reports','report']]){const b=nxIconButton(btn(label,()=>show(key),'nx-admin-tab'),icon,label);b.dataset.pane=key;tabs.append(b);}
@@ -1436,7 +1439,11 @@ function renderPlatformDirectory() {
     const counts={Communities:servers.length,Public:servers.filter(s=>s.is_public&&!s.suspended).length,Suspended:servers.filter(s=>s.suspended).length};
     for(const count of document.querySelectorAll('#main [data-admin-count]'))count.textContent=String(counts[count.dataset.adminCount]??0);
     const query=($('nxPlatformSearch')?.value||'').trim().toLowerCase();
-    for (const s of servers.filter(s=>!query||[s.name,s.description,s.id].some(v=>String(v||'').toLowerCase().includes(query)))) {
+    const filter=$('nxPlatformFilter')?.value||'active',sort=$('nxPlatformSort')?.value||'new';
+    const rows=servers.filter(s=>(filter==='all'||(filter==='active'&&!s.suspended)||(filter==='suspended'&&s.suspended)||(filter==='public'&&!s.suspended&&s.is_public)||(filter==='private'&&!s.suspended&&!s.is_public))&&(!query||[s.name,s.description,s.id].some(v=>String(v||'').toLowerCase().includes(query))));
+    rows.sort((a,b)=>sort==='az'?a.name.localeCompare(b.name):sort==='za'?b.name.localeCompare(a.name):String(b.created_at||'').localeCompare(String(a.created_at||''))||a.name.localeCompare(b.name));
+    const result=$('nxPlatformResult');if(result)result.textContent=rows.length+' shown · '+servers.filter(s=>s.suspended).length+' suspended in total';
+    for (const s of rows) {
         const d = el('article', 'tile mod-server'), head = el('div', 'sectiontop');
         head.append(el('h3', '', s.name), el('span', 'mod-pill ' + (s.suspended ? 'suspended' : s.is_public ? 'public' : 'private'), s.suspended ? 'Suspended' : s.is_public ? 'Public' : 'Private'));
         d.append(head, el('p', 'muted', s.description || 'No description'));
@@ -1469,6 +1476,8 @@ function renderPlatformDirectory() {
             }), 'primary'));
         }
         actions.append(btn(s.suspended ? 'Restore server' : 'Suspend server', () => openServerAction(s), 'danger'));
+        if(s.id!==OFFICIAL_COMMUNITY)actions.append(btn('Permanently delete',()=>nxCeoDeleteDialog(s),'danger nx-ceo-delete-button'));
+        else d.append(el('small','muted','Official community · protected from permanent deletion'));
         d.append(actions);
         g.append(d);
     }
@@ -1488,6 +1497,25 @@ function openPlatformJoin() {
         await refresh(true);
         await openServer(serverId);
     });
+}
+function nxCeoDeleteDialog(s){
+    if(!isPlatform()||s.id===OFFICIAL_COMMUNITY)return;
+    const uid=user.id,token=epoch,d=modal('Permanently delete server'),root=el('section','nx-ceo-delete-confirm');d.append(root);
+    const valid=()=>root.isConnected&&$('dialog').open&&epoch===token&&user?.id===uid&&isPlatform();
+    root.append(el('h3','',s.name),el('p','muted','This cannot be undone in Nexus. The server, channels, messages, memberships and related community data will be removed. Servers with retained moderation reports cannot be deleted. A deletion audit entry is retained.'));
+    const id=el('input');id.value=s.id;id.readOnly=true;id.setAttribute('aria-label','Server ID to confirm');root.append(id);
+    action(root,'Copy server ID',async()=>{if(!valid())return;try{await navigator.clipboard.writeText(s.id);dialogError('Server ID copied.');}catch{id.select();dialogError('Select and copy the ID manually.');}});
+    const confirmation=field(root,'Type or paste the exact server ID','',36),reason=field(root,'Deletion reason','',300);
+    const remove=action(root,'Delete permanently',async()=>{
+        if(!valid()||confirmation.value!==s.id||reason.value.trim().length<3)return;
+        if(!confirm('Permanently delete '+s.name+'? This cannot be undone.'))return;
+        await rpc('nx_platform_delete_server',{p_server:s.id,p_confirmation:confirmation.value,p_reason:reason.value.trim()});
+        if(!valid())return;
+        $('dialog').close();servers=servers.filter(x=>x.id!==s.id);memberships=memberships.filter(x=>x.server_id!==s.id);drawRail();renderPlatformDirectory();notice('Server permanently deleted.');
+        await refresh(true);
+    });
+    remove.classList.add('danger','nx-destructive','nx-ceo-delete-button');
+    const sync=()=>remove.disabled=confirmation.value!==s.id||reason.value.trim().length<3;confirmation.addEventListener('input',sync);reason.addEventListener('input',sync);sync();
 }
 function openServerAction(s) {
     const d = modal(s.suspended ? 'Restore server' : 'Suspend server');
@@ -3295,8 +3323,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170000;
-const NX_VERSION = "17.0";
+const NX_BUILD = 170100;
+const NX_VERSION = "17.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
