@@ -2,6 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const src=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
 const take=(start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)));
 const ctx=vm.createContext({localStorage:{getItem:()=>'{"quality":1080,"fps":60}'}});
+vm.runInContext(take('function nxAudioLimit(', 'async function nxTuneAudio('),ctx);
 vm.runInContext(take('const NX_QUALITY','Object.assign(NX_UI_PATHS')+take('function nxVoicePrefs()','function nxSaveVP()')+take('function nxVideoConstraints(','function nxVideoSlots(')+take('function nxReadMediaStats(','async function nxVoiceStats('),ctx);
 const run=x=>vm.runInContext(x,ctx);
 assert.equal(run('nxVP.screenQuality'),1080);assert.equal(run('nxVP.quality'),1080);
@@ -53,3 +54,17 @@ async function verifyEncoderFallback() {
     console.log('PASS: measured jitter, interval loss, counter resets and encoder fallback');
 }
 verifyEncoderFallback().catch(error => { console.error(error); process.exitCode = 1; });
+
+// The new helper functions are loaded with nxTuneSender by the existing source slice.
+assert.equal(ctx.nxAudioLimit('128'),128);
+assert.equal(ctx.nxAudioLimit(999),0);
+const audioParams={encodings:[{},{}]};
+assert.equal(ctx.nxAudioEncodingLimit(audioParams,128),true);
+assert.equal(audioParams.encodings[0].maxBitrate,128000);
+assert.equal(ctx.nxAudioEncodingLimit(audioParams,128),false);
+assert.equal(ctx.nxAudioEncodingLimit(audioParams,0),true);
+assert.ok(!('maxBitrate' in audioParams.encodings[0]));
+assert.equal(ctx.nxAudioEncodingLimit({encodings:[]},64),false);
+run(`var ar={id:'a',type:'inbound-rtp',kind:'audio',timestamp:1000,bytesReceived:100,packetsReceived:100,packetsLost:1,jitter:0.012,codecId:'opus'};var ars=new Map([['a',ar],['opus',{mimeType:'audio/opus'}]]);var ap={};nxReadMediaStats(ap,ars);ar.timestamp=2000;ar.bytesReceived=16100;ar.packetsReceived=198;ar.packetsLost=3;nxReadMediaStats(ap,ars);`);
+assert.match(run('ap.mediaStats[0]'),/Receiving audio · 128 kbps · opus · 12 ms jitter · 2\.0% packet loss/);
+console.log('PASS: audio limit validation, reset and receive diagnostics');
