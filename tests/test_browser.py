@@ -1,0 +1,184 @@
+"""Run with python -m unittest discover -s tests (Playwright and Chromium required)."""
+import json
+import os
+import shutil
+import unittest
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = json.loads((ROOT / "version.json").read_text())
+ORIGIN = "https://nexus.test"
+TEMPLATE = {
+    "attempt": "test-attempt",
+    "plan": {
+        "name": "Friends", "description": "",
+        "channels": [
+            {"name": "welcome", "kind": "text", "category": "Club", "source": "welcome"},
+            {"name": "lounge", "kind": "voice", "category": "Club", "source": "lounge"},
+        ],
+        "roles": [{"name": "Team", "source": "Team", "color": "#abcdef"}],
+    },
+}
+CLIENT = """
+window.supabase = {createClient: () => ({
+    auth: {getSession: async () => ({data: {session: null}}), onAuthStateChange() {}},
+    functions: {async invoke(name, {body}) {
+        const response = await fetch('/fixture/functions/' + name, {method: 'POST', body: JSON.stringify(body)});
+        return response.ok ? {data: await response.json()} : {error: {context: response}};
+    }},
+    async rpc(name, args) {
+        const response = await fetch('/fixture/rpc/' + name, {method: 'POST', body: JSON.stringify(args)});
+        return response.json();
+    }
+})};
+"""
+
+
+class NexusBrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        cls.addClassCleanup(cls.pw.stop)
+        cls.browser = cls.pw.chromium.launch(executable_path=shutil.which("chromium"))
+        cls.addClassCleanup(cls.browser.close)
+
+    def setUp(self):
+        self.context = self.browser.new_context(service_workers="block")
+        self.addCleanup(self.context.close)
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(5000)
+        self.errors = []
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.add_init_script(
+            "localStorage.setItem('nx-release-notes-seen-v1', " + json.dumps(VERSION["version"]) + ")"
+        )
+        self.loaded = []
+        self.invocations = []
+        self.context.route("**/*", self.serve)
+        self.preview = TEMPLATE
+        self.preview_status = 200
+        self.commit_result = {"data": "test-server"}
+
+    def serve(self, route):
+        url = urlparse(route.request.url)
+        if url.hostname == "cdn.jsdelivr.net":
+            return route.fulfill(content_type="text/javascript", body=CLIENT)
+        if url.hostname != "nexus.test":
+            return route.abort()
+        if url.path.startswith("/fixture/"):
+            self.invocations.append((url.path, route.request.post_data_json))
+            if url.path == "/fixture/functions/rapid-responder":
+                return route.fulfill(status=self.preview_status, json=self.preview)
+            if url.path == "/fixture/rpc/nx_import_commit":
+                return route.fulfill(json=self.commit_result)
+            return route.fulfill(status=404, json={"error": "Unexpected API call"})
+        self.loaded.append(url)
+        path = ROOT / (url.path.strip("/") or "index.html")
+        if path.is_file() and path.parent == ROOT:
+            return route.fulfill(path=path)
+        return route.fulfill(status=404)
+
+    def load(self):
+        self.page.goto(ORIGIN)
+        self.page.wait_for_function("nxReleaseNotesReady")
+        self.assertEqual(self.page.evaluate("[NX_VERSION, NX_BUILD, NX_CHANGELOG[0][0]]"),
+                         [VERSION["version"], VERSION["build"], VERSION["version"]])
+
+    def open_importer(self):
+        self.load()
+        # Supply a signed-in UI fixture. The production Create button runs the importer.
+        self.page.evaluate("""() => {
+            user = {id: 'test-user'};
+            $('auth').hidden = true;
+            $('app').hidden = false;
+            refresh = async () => {};
+            openServer = async id => { window.openedServer = id; };
+        }""")
+        if self.page.locator("#sidebarBtn").is_visible():
+            self.page.locator("#sidebarBtn").click()
+        self.page.locator("#createBtn").click()
+        self.page.get_by_role("button", name="Import a Discord server").click()
+        self.page.get_by_label("Discord template link or code").fill("https://discord.new/Friends")
+        self.page.get_by_label("I have permission").check()
+        return self.page.get_by_role("button", name="Preview template")
+
+    def test_import_selection_and_retry(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        preview = self.open_importer()
+        importer, = [url for url in self.loaded if url.path == "/discord-import.js"]
+        self.assertEqual(parse_qs(importer.query)["v"], [VERSION["version"]])
+        preview.click()
+        expect(self.page.get_by_text("Template loaded.", exact=False)).to_be_visible()
+        self.assertEqual(self.invocations, [("/fixture/functions/rapid-responder", {"template": "Friends"})])
+        self.page.get_by_label("Import channel lounge").uncheck()
+        self.page.get_by_label("New Nexus server name").fill("Nexus Friends")
+        commit = self.page.get_by_role("button", name="Import private server")
+        expect(commit).to_be_disabled()
+        self.page.get_by_label("I understand the permission differences").check()
+        self.commit_result = {"error": {"message": "Temporary commit failure"}}
+        commit.click()
+        expect(self.page.locator("#dialogError")).to_have_text("Temporary commit failure")
+        self.commit_result = {"data": "test-server"}
+        commit.click()
+        self.page.wait_for_function("window.openedServer === 'test-server'")
+        expected = ("/fixture/rpc/nx_import_commit", {
+            "p_attempt": "test-attempt",
+            "p_plan": {"name": "Nexus Friends", "description": "",
+                       "channels": [{"name": "welcome", "kind": "text", "category": "Club"}],
+                       "roles": [{"name": "Team", "color": "#abcdef"}]},
+        })
+        self.assertEqual(self.invocations[1:], [expected, expected])
+        self.assertEqual(self.errors, [])
+
+    def test_preview_errors_and_recovery(self):
+        preview = self.open_importer()
+        messages = [
+            (401, {}, "HTTP 401"),
+            (404, {"message": "Requested function was not found"}, "could not find rapid-responder"),
+            (404, {"error": "Template not found"}, "HTTP 404: Template not found"),
+            (200, {"message": "Hello"}, "did not return a Discord import preview"),
+            (200, {"error": "Template unavailable"}, "Template unavailable"),
+            (200, {**TEMPLATE, "skipped": {}}, "did not return a Discord import preview"),
+        ]
+        for status, body, expected in messages:
+            self.preview_status, self.preview = status, body
+            preview.click()
+            expect(self.page.locator("#dialogError")).to_contain_text(expected)
+            expect(self.page.get_by_role("button", name="Import private server")).to_have_count(0)
+        self.preview = TEMPLATE
+        preview.click()
+        expect(self.page.get_by_label("New Nexus server name")).to_have_value("Friends")
+        self.page.get_by_label("Discord template link or code").fill("https://discord.gg/Friends")
+        preview.click()
+        expect(self.page.locator("#dialogError")).to_contain_text("not a normal invite")
+        self.assertEqual(len(self.invocations), len(messages) + 1)
+        self.assertEqual(self.errors, [])
+
+    def test_session_change_during_refresh(self):
+        preview = self.open_importer()
+        preview.click()
+        self.page.get_by_label("I understand the permission differences").check()
+        self.page.evaluate("""() => {
+            refresh = async () => { user = null; epoch++; };
+        }""")
+        self.page.get_by_role("button", name="Import private server").click()
+        self.page.wait_for_function("user === null")
+        self.assertIsNone(self.page.evaluate("window.openedServer"))
+        self.assertEqual(self.errors, [])
+
+    def test_local_webrtc_delivery(self):
+        self.load()
+        # A loopback TURN/TCP fixture also supports browsers managed to disable direct UDP.
+        port = int(os.environ["NEXUS_TEST_TURN_PORT"]) if "NEXUS_TEST_TURN_PORT" in os.environ else None
+        result = self.page.evaluate((ROOT / "tests/webrtc-loopback.js").read_text(), port)
+        self.assertIn("Sending screen 320×180", result["sending"])
+        self.assertIn("Receiving screen 320×180", result["receiving"])
+        self.assertIn("Mbps", result["receiving"])
+        self.assertIn("packet loss", result["receiving"])
+        self.assertIn("ms jitter", result["receiving"])
+        self.assertEqual(result["preference"], "maintain-resolution")
+        self.assertGreater(result["maxBitrate"], 0)
+        self.assertEqual(self.errors, [])

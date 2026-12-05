@@ -1,9 +1,14 @@
-NEXUS V14.0 — COMBINED FREE-TIER UPDATE
-Baseline GitHub main: baaf3fecd01309ecb14201c6dd57d39ee02be557 (V13.0).
+Nexus 14.1 — Discord imports and stream quality
 
-1. Save a copy of the existing repository or record the commit above for rollback.
-2. Extract ZIP. Upload only the eight files inside WEBSITE to the existing repository root, together in one commit. Do not delete existing files (especially security-center.js). Do not upload this ZIP itself.
-3. DATABASE contains instructions only: no new SQL. TESTING is for development, not website deployment.
-4. Check GitHub Pages deployment and reopen Nexus. Test with a separate test account before using sensitive information. If login breaks, revert the upload commit instead of disabling security or deleting accounts.
+Merge the release pull request into main for the existing GitHub Pages deployment.
+The page, version manifest and local assets need to come from the same release.
+Existing clients check version.json and wait for an active call or draft before updating.
 
-Free-tier architecture retained: GitHub Pages, existing Supabase, WebRTC mesh. No new services, subscriptions or keys. Existing provider quotas apply.
+This update uses the current Supabase configuration. The importer relies on the
+existing rapid-responder Edge Function and the V11 import database functions.
+There is no new SQL migration for 14.1.
+
+After Pages deploys, open Nexus and check the version in Update history.
+From Create server, preview a Discord server template with a signed-in test
+account. Review the selections before creating a test server. Verify its private
+visibility and channel permissions before inviting members.

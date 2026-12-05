@@ -190,3 +190,10 @@ Source files were matched by Git blob SHA to the V10.9.9 main branch before modi
 
 ## V13 candidate checks
 Node syntax checks of packaged JS and media target/budget tests passed. Existing repository security-center.js not included or executed; live MFA, database, captions, browser UI, notes, presets and actual media delivery untested.
+
+## 14.1 — Importer and streaming
+
+- `node media-tests.cjs` runs from the repository checkout. It checks existing capture targets and shared bitrate limits, received jitter, packet loss over a sampling interval, reset counters, and encoder fallback when the browser rejects a screen-sharing preference.
+- `python -B -m unittest discover -s tests -v` uses Python Playwright and Chromium. It loads the release page and scripts and drives the desktop and mobile Create server dialogs. Supabase responses are fixtures. Coverage includes the cache version, template-link validation, authentication and missing-function errors, invalid previews, channel selection, required confirmation, retry with the same attempt and payload, and a session ending during refresh.
+- Two Chromium peer connections exchanged a generated 320×180 video over a temporary local TURN/TCP relay. The browser applied the detail preference and returned sending and receiving screen statistics, including bitrate, jitter and packet loss. The test uses direct local peers by default. When direct UDP is restricted, it accepts a loopback-only test relay via `NEXUS_TEST_TURN_PORT` (test credentials `fixture` / `fixture`).
+- Before release, the Pages site served the 14.0 importer pointing at rapid-responder. Discord returned the example template, and rapid-responder accepted the Pages origin on its CORS preflight. Authenticated production preview, database commit and permission enforcement remain unverified. The loopback test does not measure physical capture, gaming load, 4K performance or calls across independent networks.

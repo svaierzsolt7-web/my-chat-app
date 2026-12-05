@@ -3027,8 +3027,52 @@ function nxAudioConstraints(){return {...nxAudioProfile(nxVP.audioMode,nxVP.echo
 async function joinVoice(s=nxVoiceScope()){if(voiceStarting)return;if(!s)throw Error('Voice room unavailable');if(s.kind==='server'&&s.server===server&&nxCurrentTimeout())throw Error('You are timed out in this server');if(nxVoiceMatches(voice,s)){nxOpenCall();return;}if(voice&&!confirm('Leave your current call and join this one?'))return;if(voice)leaveVoice();if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Voice is not supported in this browser.');const token=++voiceGeneration;voiceStarting=true;drawVoice();let stream,id,ctx;try{try{ctx=new AudioContext();ctx.resume().catch(()=>{});}catch{}stream=await navigator.mediaDevices.getUserMedia({audio:nxAudioConstraints(),video:false});if(token!==voiceGeneration)throw Error('Call cancelled');id=await rpc('nx_voice_join_scope',{p_kind:s.kind,p_scope:s.scope});if(token!==voiceGeneration)throw Error('Call cancelled');const ice=await voiceIceConfig(id);if(token!==voiceGeneration)throw Error('Call cancelled');const v={...s,id,channel:s.kind==='server'?s.scope:null,stream,peers:new Map(),muted:false,deafened:false,warning:'',polling:false,camera:null,screen:null,audioCtx:ctx,...ice};voice=v;stream=null;id=null;ctx=null;nxRosterRefresh(true);nxMicState(v);v.timer=setInterval(()=>voicePoll(v),1800);v.statsTimer=setInterval(()=>nxVoiceStats(v),1000);await voicePoll(v);drawVoice();if(voice===v&&s.kind!=='server'&&!$('dialog').open)nxOpenCall();}finally{stream?.getTracks().forEach(t=>t.stop());if(id)rpc('nx_voice_leave',{p_session:id}).catch(()=>{});ctx?.close().catch(()=>{});if(token===voiceGeneration){voiceStarting=false;drawVoice();}}}
 function nxVideoConstraints(kind='camera'){const q=nxMediaProfile(kind);return {width:{ideal:q.w,max:q.w},height:{ideal:q.h,max:q.h},frameRate:{ideal:q.fps,max:q.fps}};}
 function nxVideoSlots(p){return p.pc.getTransceivers().filter(t=>t.receiver.track.kind==='video');}
-async function nxTuneSender(v,p,tx,kind){if(!tx?.sender?.track)return;const q=nxMediaProfile(kind);const active=['camera','screen'].filter(k=>v[k]?.readyState==='live');try{const params=tx.sender.getParameters();if(!params.encodings?.length)return;for(const e of params.encodings){e.maxBitrate=nxMediaCap(kind,v.peers.size,active);e.maxFramerate=q.fps;}await tx.sender.setParameters(params);p.mediaTuneError=false;}catch{p.mediaTuneError=true;}}
-async function nxApplyVideo(v,p){const slots=nxVideoSlots(p);for(const [i,t] of [v.camera,v.screen].entries()){if(!slots[i])continue;slots[i].direction='sendrecv';try{if(slots[i].sender.track!==(t||null))await slots[i].sender.replaceTrack(t||null);await nxTuneSender(v,p,slots[i],i===0?'camera':'screen');}catch{v.warning='Video track could not be attached. Try reconnecting.';}}}
+async function nxTuneSender(v, p, tx, kind) {
+    const sender = tx?.sender;
+    if (!sender?.track) return;
+    const active = ['camera', 'screen'].filter(key => v[key]?.readyState === 'live');
+    const maxBitrate = nxMediaCap(kind, v.peers.size, active);
+    const maxFramerate = nxMediaProfile(kind).fps;
+    const preference = nxVP.screenHint === 'detail'
+        ? 'maintain-resolution' : 'maintain-framerate';
+
+    // Some browsers support encoder limits but reject a degradation preference.
+    // getParameters() supplies a fresh transaction for each attempt.
+    for (const includePreference of (kind === 'screen' ? [true, false] : [false])) {
+        try {
+            const params = sender.getParameters();
+            if (!params.encodings?.length) return;
+            for (const encoding of params.encodings) {
+                encoding.maxBitrate = maxBitrate;
+                encoding.maxFramerate = maxFramerate;
+            }
+            if (includePreference) params.degradationPreference = preference;
+            await sender.setParameters(params);
+            p.mediaTuneErrors?.delete(kind);
+            return;
+        } catch {
+            if (!includePreference) {
+                (p.mediaTuneErrors ??= new Set()).add(kind);
+            }
+        }
+    }
+}
+async function nxApplyVideo(v, p) {
+    const slots = nxVideoSlots(p);
+    for (const [index, kind] of ['camera', 'screen'].entries()) {
+        const slot = slots[index];
+        if (!slot) continue;
+        slot.direction = 'sendrecv';
+        const track = v[kind] || null;
+        try {
+            if (slot.sender.track !== track) await slot.sender.replaceTrack(track);
+            if (track) await nxTuneSender(v, p, slot, kind);
+            else p.mediaTuneErrors?.delete(kind);
+        } catch {
+            v.warning = 'Video track could not be attached. Try reconnecting.';
+        }
+    }
+}
 async function nxRetuneVideo(v){await Promise.allSettled([...v.peers.values()].map(p=>nxApplyVideo(v,p)));}
 async function nxSetVideo(v,kind){const key=kind==='camera'?'camera':'screen',busy=key+'Busy';if(voice!==v||v[busy])return;v[busy]=true;let stream;try{if(v[key]){v[key].stop();v[key]=null;}else{if(kind==='screen'){if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Screen sharing is unavailable in this browser. Use desktop Chrome or Edge.');stream=await navigator.mediaDevices.getDisplayMedia({video:nxVideoConstraints('screen'),audio:false});}else stream=await navigator.mediaDevices.getUserMedia({video:{...nxVideoConstraints(),...(nxVP.cam?{deviceId:{exact:nxVP.cam}}:{})},audio:false});if(voice!==v)return;const t=stream.getVideoTracks()[0];if(!t)throw Error('No video track');v[key]=t;stream=null;try{t.contentHint=kind==='screen'?nxVP.screenHint:'motion';}catch{}t.onended=()=>{if(voice===v&&v[key]===t){v[key]=null;Promise.allSettled([...v.peers.values()].map(p=>nxApplyVideo(v,p))).then(()=>nxRefreshCall(v));}};}await Promise.all([...v.peers.values()].map(p=>nxApplyVideo(v,p)));}finally{stream?.getTracks().forEach(t=>t.stop());v[busy]=false;if(voice===v)nxRefreshCall(v);}}
 async function toggleCamera(v){return nxSetVideo(v,'camera')}
@@ -3038,15 +3082,53 @@ async function voiceSignal(v,peer,payload){if(voice!==v)return false;try{await r
 function voicePeer(v,remote){if(v.peers.has(remote.id))return v.peers.get(remote.id);const pc=new RTCPeerConnection({iceServers:v.iceServers,iceTransportPolicy:'all'}),p={pc,uid:remote.user_id,profile:{id:remote.user_id,username:remote.username||'Member'},candidates:[],volume:1,relayCandidates:0,iceErrors:new Set(),lastOffer:0,offerPending:false};v.peers.set(remote.id,p);if(v.mixTrack)pc.addTrack(v.mixTrack,v.mixDestination.stream);else for(const t of v.stream.getAudioTracks())pc.addTrack(t,v.stream);if(v.id.localeCompare(remote.id)<0){pc.addTransceiver('video',{direction:'sendrecv'});pc.addTransceiver('video',{direction:'sendrecv'});}pc.onicecandidate=e=>{if(e.candidate){if(e.candidate.type==='relay')p.relayCandidates++;voiceSignal(v,remote.id,{type:'ice',candidate:e.candidate.toJSON()})}};pc.onicecandidateerror=e=>{if(e.errorCode)p.iceErrors.add(e.errorCode)};pc.onicegatheringstatechange=()=>{if(voice===v&&pc.iceGatheringState==='complete')nxRefreshCall(v)};pc.onconnectionstatechange=()=>{if(voice===v)nxRefreshCall(v)};pc.ontrack=e=>{if(voice!==v)return;if(e.track.kind==='video'){const slots=nxVideoSlots(p),key=slots.indexOf(e.transceiver)===1?'screenVideo':'video';const a=p[key]||document.createElement('video');a.autoplay=true;a.playsInline=true;a.muted=true;a.srcObject=new MediaStream([e.track]);p[key]=a;e.track.onunmute=e.track.onmute=e.track.onended=()=>nxRefreshCall(v);nxRefreshCall(v);return;}const a=p.audio||document.createElement('audio');a.autoplay=true;a.playsInline=true;a.muted=!!v.deafened;a.volume=p.volume??1;a.srcObject=new MediaStream([e.track]);if(!p.audio){p.audio=a;document.body.append(a);}if(nxVP.speaker&&a.setSinkId)a.setSinkId(nxVP.speaker).catch(()=>{});a.play().then(()=>nxVoiceDock()).catch(()=>{v.warning='Tap Enable audio to hear other members.';nxRefreshCall(v)});try{if(v.audioCtx){const source=v.audioCtx.createMediaStreamSource(a.srcObject),analyser=v.audioCtx.createAnalyser();analyser.fftSize=256;source.connect(analyser);p.meter={source,analyser,buf:new Uint8Array(256)};}}catch{}};return p;}
 async function nxOffer(v,remote,p,restart=false){if(p.offerPending||p.pc.signalingState!=='stable')return;p.offerPending=true;p.lastOffer=Date.now();try{await nxApplyVideo(v,p);await p.pc.setLocalDescription(await p.pc.createOffer(restart?{iceRestart:true}:undefined));if(!await voiceSignal(v,remote.id,{type:'offer',sdp:p.pc.localDescription.sdp})){try{await p.pc.setLocalDescription({type:'rollback'})}catch{}}}finally{p.offerPending=false;}}
 async function voicePoll(v){if(voice!==v||v.polling)return;v.polling=true;try{const result=await rpc('nx_voice_poll_media',{p_session:v.id,p_camera:v.camera?.readyState==='live',p_screen:v.screen?.readyState==='live'});if(voice!==v)return;v.pollFailures=0;const list=result.peers||[],active=new Set(list.map(p=>p.id));let changed=false;for(const [id,p] of v.peers)if(!active.has(id)){closeVoicePeer(p);v.peers.delete(id);changed=true;}for(const remote of list){const exists=v.peers.has(remote.id),p=voicePeer(v,remote);if(!exists||p.cameraOn!==remote.camera_on||p.screenOn!==remote.screen_on){p.cameraOn=remote.camera_on===true;p.screenOn=remote.screen_on===true;changed=true;}if(v.id.localeCompare(remote.id)<0){const now=Date.now(),failed=['failed','disconnected','new'].includes(p.pc.connectionState);try{if(!p.lastOffer||(failed&&now-p.lastOffer>10000&&p.pc.signalingState==='stable'))await nxOffer(v,remote,p,!!p.lastOffer);else if(p.pc.signalingState==='have-local-offer'&&now-p.lastOffer>20000){await p.pc.setLocalDescription({type:'rollback'});await nxOffer(v,remote,p,true);}}catch{v.warning='Could not negotiate a connection; retrying.';changed=true;}}}for(const signal of result.signals||[]){if(voice!==v)return;const remote=list.find(x=>x.id===signal.sender);if(!remote)continue;const p=voicePeer(v,remote),m=signal.payload;try{if(m.type==='offer'&&p.pc.signalingState==='stable'){await p.pc.setRemoteDescription({type:'offer',sdp:m.sdp});await nxApplyVideo(v,p);for(const ice of p.candidates.splice(0))await p.pc.addIceCandidate(ice).catch(()=>{});await p.pc.setLocalDescription(await p.pc.createAnswer());await voiceSignal(v,remote.id,{type:'answer',sdp:p.pc.localDescription.sdp});}else if(m.type==='answer'&&p.pc.signalingState==='have-local-offer'){await p.pc.setRemoteDescription({type:'answer',sdp:m.sdp});for(const ice of p.candidates.splice(0))await p.pc.addIceCandidate(ice).catch(()=>{});await nxApplyVideo(v,p);}else if(m.type==='ice'&&m.candidate){if(p.pc.remoteDescription)await p.pc.addIceCandidate(m.candidate).catch(()=>{if(p.candidates.length<100)p.candidates.push(m.candidate)});else if(p.candidates.length<100)p.candidates.push(m.candidate);}}catch{v.warning='Peer negotiation interrupted. Use retry if needed.';changed=true;}}if(changed){await nxRetuneVideo(v);nxRefreshCall(v);}}catch(e){if(voice!==v)return;v.pollFailures=(v.pollFailures||0)+1;if(/expired|access removed|unavailable|permission/i.test(e.message)||v.pollFailures>=3){leaveVoice();drawVoice();notice(e);}else{v.warning='Connection interrupted; reconnecting…';nxRefreshCall(v);}}finally{v.polling=false;}}
-function nxPaintMediaStats(v,root){const lines=[];for(const p of v.peers.values()){for(const row of p.mediaStats||[])lines.push(voiceProfile(p.uid).username+' · '+row);if(p.mediaTuneError)lines.push(voiceProfile(p.uid).username+' · browser did not accept manual encoder limits');}root.replaceChildren(el('p','muted','Measured video RTP · per peer · refreshes every second'),...lines.map(t=>el('p','muted',t)));}
-function nxReadMediaStats(p,reports){const old=p.mediaSamples||new Map(),next=new Map(),rows=[];reports.forEach(r=>{if(!['outbound-rtp','inbound-rtp'].includes(r.type)||(r.kind||r.mediaType)!=='video')return;const out=r.type==='outbound-rtp',bytes=out?r.bytesSent:r.bytesReceived,prev=old.get(r.id);if(!Number.isFinite(bytes))return;next.set(r.id,{bytes,time:r.timestamp});if(!r.frameWidth&&!r.frameHeight)return;const rate=prev&&r.timestamp>prev.time&&bytes>=prev.bytes?(bytes-prev.bytes)*8/(r.timestamp-prev.time)/1000:null;const codec=reports.get(r.codecId)?.mimeType?.split('/')[1]||'codec unknown';rows.push((out?'Sending':'Receiving')+' '+(r.frameWidth||'?')+'×'+(r.frameHeight||'?')+(Number.isFinite(r.framesPerSecond)?' · '+Math.round(r.framesPerSecond)+' FPS':'')+(rate!==null?' · '+rate.toFixed(2)+' Mbps':'')+' · '+codec+(out&&r.qualityLimitationReason&&r.qualityLimitationReason!=='none'?' · limited by '+r.qualityLimitationReason:''));});p.mediaSamples=next;p.mediaStats=rows;}
+function nxPaintMediaStats(v,root){const lines=[];for(const p of v.peers.values()){for(const row of p.mediaStats||[])lines.push(voiceProfile(p.uid).username+' · '+row);if(p.mediaTuneErrors?.size)lines.push(voiceProfile(p.uid).username+' · browser did not accept manual encoder limits');}root.replaceChildren(el('p','muted','Measured video RTP · per peer · refreshes every second'),...lines.map(t=>el('p','muted',t)));}
+function nxReadMediaStats(p, reports) {
+    const previous = p.mediaSamples || new Map(), samples = new Map(), rows = [];
+    const slots = p.pc ? nxVideoSlots(p) : [];
+    for (const report of reports.values()) {
+        const outgoing = report.type === 'outbound-rtp';
+        if ((!outgoing && report.type !== 'inbound-rtp') || (report.kind || report.mediaType) !== 'video') continue;
+        const bytes = outgoing ? report.bytesSent : report.bytesReceived;
+        if (!Number.isFinite(bytes)) continue;
+        const last = previous.get(report.id);
+        samples.set(report.id, {
+            bytes, time: report.timestamp, received: report.packetsReceived, lost: report.packetsLost
+        });
+        if (!report.frameWidth && !report.frameHeight) continue;
+        const slot = slots.findIndex(tx => tx.mid != null && tx.mid === report.mid);
+        const stream = ['camera', 'screen'][slot];
+        const direction = outgoing ? 'Sending' : 'Receiving';
+        const details = [(stream ? direction + ' ' + stream : direction) + ' ' +
+            (report.frameWidth || '?') + '×' + (report.frameHeight || '?')];
+        if (Number.isFinite(report.framesPerSecond)) details.push(Math.round(report.framesPerSecond) + ' FPS');
+        if (last && report.timestamp > last.time && bytes >= last.bytes) {
+            const mbps = (bytes - last.bytes) * 8 / (report.timestamp - last.time) / 1000;
+            details.push(mbps.toFixed(2) + ' Mbps');
+            if (!outgoing) {
+                const lost = report.packetsLost - last.lost, received = report.packetsReceived - last.received;
+                if (lost >= 0 && received >= 0 && lost + received > 0) {
+                    details.push((100 * lost / (lost + received)).toFixed(1) + '% packet loss');
+                }
+            }
+        }
+        details.push(reports.get(report.codecId)?.mimeType?.split('/')[1] || 'codec unknown');
+        if (!outgoing && Number.isFinite(report.jitter)) details.push(Math.round(report.jitter * 1000) + ' ms jitter');
+        if (outgoing && report.qualityLimitationReason && report.qualityLimitationReason !== 'none') {
+            details.push('limited by ' + report.qualityLimitationReason);
+        }
+        rows.push(details.join(' · '));
+    }
+    p.mediaSamples = samples;
+    p.mediaStats = rows;
+}
 async function nxVoiceStats(v){if(voice!==v||v.statsBusy)return;v.statsBusy=true;try{for(const p of v.peers.values()){try{const reports=await p.pc.getStats();nxReadMediaStats(p,reports);let pair;reports.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=reports.get(r.selectedCandidatePairId)});if(pair){p.rtt=pair.currentRoundTripTime;const local=reports.get(pair.localCandidateId),remote=reports.get(pair.remoteCandidateId);p.route=local?.candidateType==='relay'||remote?.candidateType==='relay'?'TURN relay':'Direct P2P';}if(p.meter){const {analyser,buf}=p.meter;analyser.getByteTimeDomainData(buf);p.speaking=!v.deafened&&Math.sqrt(buf.reduce((a,x)=>a+((x-128)/128)**2,0)/buf.length)>.025;}for(const card of document.querySelectorAll('[data-voice-user]'))if(card.dataset.voiceUser===p.uid)card.classList.toggle('nx-speaking',!!p.speaking);}catch{}}if(voice===v)for(const root of document.querySelectorAll('[data-nx-media-stats]'))nxPaintMediaStats(v,root);}finally{v.statsBusy=false;}}
 async function nxVoiceSettings(){const d=modal('Voice & video settings');d.classList.remove('nx-call-dialog');const makeSelect=(label,values,value)=>{const s=document.createElement('select');s.setAttribute('aria-label',label);for(const [id,name] of values){const o=el('option','',name);o.value=id;s.append(o)}s.value=String(value);d.append(el('label','',label),s);return s};const qualities=[[360,'360p · low bandwidth'],[720,'720p HD'],[1080,'1080p Full HD'],[1440,'1440p QHD'],[2160,'2160p 4K UHD']],rates=[[15,'15 FPS'],[30,'30 FPS'],[60,'60 FPS']];const q=makeSelect('Camera resolution',qualities,nxVP.quality),fps=makeSelect('Camera frame rate',rates,nxVP.fps),sq=makeSelect('Screen sharing resolution',qualities,nxVP.screenQuality),sf=makeSelect('Screen sharing frame rate',[...rates,[120,'120 FPS · compatible sources only']],nxVP.screenFps),hint=makeSelect('Screen content', [['motion','Games · smoother motion'],['detail','Text · sharper detail']],nxVP.screenHint),budget=makeSelect('Total outgoing video bitrate ceiling',[[6,'6 Mbps · limited connection'],[12,'12 Mbps · balanced'],[24,'24 Mbps · high quality'],[48,'48 Mbps · high upload speed']],nxVP.uploadBudget);d.append(el('p','muted','4K and optional 120 FPS screen capture targets are available to everyone. Actual 120 FPS delivery is unverified. Actual quality depends on the source, device and connection. Each peer receives its own copy, so the video budget is shared across viewers and active streams. WebRTC can lower quality automatically. Screen audio is not captured.'));const am=makeSelect('Microphone profile',[['voice','Voice · speech processing'],['music','Music · stereo capture request, no processing']],nxVP.audioMode);d.append(el('small','muted','Music mode requests stereo capture without echo cancellation, noise suppression or automatic gain. Use headphones. Codec and delivery depend on negotiation; rejoin to apply.'));const ptt=check(d,'Push-to-talk (hold V or touch control)',nxVP.ptt),noise=check(d,'Noise suppression',nxVP.noise),echo=check(d,'Echo cancellation',nxVP.echo),relay=check(d,'Use configured TURN relay when needed (may incur provider costs)',nxVP.relay);let devices=[];try{devices=await navigator.mediaDevices.enumerateDevices()}catch{}if(!$('dialog').open||$('dialogBody')!==d)return;const dev=(kind,label,value)=>makeSelect(label,[['','System default'],...devices.filter(x=>x.kind===kind&&x.deviceId).map((x,i)=>[x.deviceId,x.label||label+' '+(i+1)])],value);const mic=dev('audioinput','Microphone',nxVP.mic),cam=dev('videoinput','Camera',nxVP.cam),speaker=dev('audiooutput','Speaker',nxVP.speaker);if(!HTMLMediaElement.prototype.setSinkId){speaker.disabled=true;d.append(el('small','muted','Speaker selection uses your operating system on this browser.'));}d.append(el('p','muted','Quality is a target, not a guaranteed resolution. Device changes apply when rejoining; video quality applies to active tracks where supported.'));action(d,'Save settings',async()=>{nxVP={...nxVP,quality:Number(q.value),fps:Number(fps.value),screenQuality:Number(sq.value),screenFps:Number(sf.value),screenHint:hint.value,uploadBudget:Number(budget.value),audioMode:am.value,ptt:ptt.checked,noise:noise.checked,echo:echo.checked,relay:relay.checked,mic:mic.value,cam:cam.value,speaker:speaker.value};nxSaveVP();if(voice){voice.pttHeld=false;nxMicState();const v=voice;for(const kind of ['camera','screen']){const t=v[kind];if(t){try{await t.applyConstraints(nxVideoConstraints(kind));t.contentHint=kind==='screen'?nxVP.screenHint:'motion';}catch{v.warning='Some capture settings require restarting your camera or screen share.';}}}if(voice===v)await nxRetuneVideo(v);}d.classList.remove('nx-call-dialog');$('dialog').close();drawVoice();});}
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 140000;
-const NX_VERSION = "14.0";
+const NX_BUILD = 140100;
+const NX_VERSION = "14.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

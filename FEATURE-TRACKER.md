@@ -185,3 +185,9 @@ Revised sequence: (1) finish design system and screen-by-screen UI polish; (2) w
 
 ## V13.0 candidate
 Restored security integration using security-center.js already present in repository; retained 4K, optional 120 FPS screen target, local notes, appearance preset copy/import. Requires V12.4 security migration and live tests. Not a complete V13 feature set.
+
+## 14.1 — Discord imports and stream quality
+
+- Versioned assets deliver the revised template importer to upgrading clients. Preview errors distinguish a missing Edge Function, a missing template, and a reply with the wrong format. Selections are submitted through the existing private-server import RPC.
+- Screen sharing applies the motion/detail setting to the outgoing encoder where supported. Connection details label camera and screen streams when the browser reports their media IDs, and show receiving video jitter and interval packet loss.
+- The current Pages release, public example template and production function preflight were checked. A signed-in production preview, private-server creation, permission checks and cross-network call quality still need live verification.

@@ -2,6 +2,7 @@
 // Summaries describe shipped source, not a claim of live testing or public-beta readiness.
 'use strict';
 const NX_CHANGELOG = [
+ ['14.1','Discord imports and stream quality',['Updated clients load the revised Discord template importer. An invalid preview explains which Supabase function to check.','Screen sharing asks the encoder to preserve text detail or smooth motion according to your setting.','Connection details identify camera and screen streams and show received video jitter and recent packet loss when available.']],
  ['14.0','Combined free-tier tools',['Device-local bookmark folders and search, personal reminders and a configuration-only server export.','Microphone voice/music capture profiles, picture-in-picture when supported and browser capability diagnostics.','No SQL changes or paid services; live integration testing remains required.']],
  ['13.0','Combined review candidate',['Restored security controls, captions, slow mode and expanded export; retained 4K options.','Added optional 120 FPS screen capture target, local personal notes and shareable appearance presets. Live validation required.']],
 
