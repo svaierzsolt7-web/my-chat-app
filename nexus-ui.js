@@ -2,7 +2,9 @@
 'use strict';
 let nxUiReturn = null;
 let nxUiSettingsState = null;
+function nxUiCanLeaveEditor(){const panel=$('dialogBody').querySelector('.nx-cosmetics-editor');return !panel?true:panel._nxCanLeave?.()!==false;}
 function nxUiOpenSetting(title, sections, index, item) {
+    if(!nxUiCanLeaveEditor())return;
     if(item.overlay)return guarded(item.run, dialogError);
     nxUiSettingsState = {title, sections, index, item};
     nxUiReturn = () => nxUiSettingsHub(title, sections, index);
@@ -14,13 +16,15 @@ function nxUiDetailNavigation() {
     const state = nxUiSettingsState;
     if (!state) return;
     nav.append(el('div','nx-settings-nav-caption',state.title));
+    const search=el('input','nx-settings-search');search.type='search';search.placeholder='Find a setting';search.setAttribute('aria-label','Find a setting');nav.append(search);
+    const entries=[];search.addEventListener('input',()=>{for(const e of entries)e.button.hidden=!nxSettingsMatches(e.section,e.item,search.value);});
     state.sections.forEach((section,i) => {
         const h=el('h3','nx-settings-nav-caption',section.name); nav.append(h);
         section.items.forEach(item => {
             const b=nxIconButton(btn(item.name,()=>nxUiOpenSetting(state.title,state.sections,i,item),'nx-settings-tab'+(item===state.item?' active':'')),item.icon,item.name);
             if(item===state.item)b.setAttribute('aria-current','page');
             if(item.danger)b.classList.add('nx-settings-danger');
-            nav.append(b);
+            nav.append(b);entries.push({button:b,section,item});
         });
     });
 }
@@ -41,38 +45,33 @@ function nxUiArrangeMessageMenu(d) {
     if(danger.length){const section=el('div','nx-menu-section nx-menu-danger');section.setAttribute('role','group');section.setAttribute('aria-label','Moderation and removal');danger.forEach(b=>section.append(b));d.append(section);}
 }
 
+function nxSettingsMatches(section,item,query){const words=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const hay=[section.name,section.description,item.name,item.description].join(' ').toLowerCase();return words.every(word=>hay.includes(word));}
 function nxUiSettingsHub(title, sections, active = 0) {
-    nxUiReturn = null;
-    nxUiSettingsState = null;
-    const d = modal(title);
-    $('dialog').classList.add('nx-settings-dialog','nx-full-settings');
-    const shell = el('div', 'nx-settings-shell'), nav = el('nav', 'nx-settings-nav'), content = el('section', 'nx-settings-content');
-    nav.setAttribute('aria-label', title + ' categories');
-    const buttons = [];
-    const render = index => {
-        active = index;
-        const s = sections[index];
-        for (const [i, b] of buttons.entries()) {
-            b.classList.toggle('active', i === index);
-            if (i === index) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    nxUiReturn=null;nxUiSettingsState=null;
+    const d=modal(title),dialog=$('dialog');dialog.classList.add('nx-settings-dialog','nx-full-settings','nx-settings-home');
+    const shell=el('div','nx-settings-shell'),nav=el('nav','nx-settings-nav'),content=el('section','nx-settings-content');
+    nav.setAttribute('aria-label',title+' categories');
+    const lead=el('div','nx-settings-sidebar-head');lead.append(el('strong','',title),el('small','muted',title==='Server settings'?'Community management':'Your Nexus experience'));
+    const search=el('input','nx-settings-search');search.type='search';search.placeholder='Search settings';search.setAttribute('aria-label','Search settings');lead.append(search);nav.append(lead);
+    const buttons=[],links=el('div','nx-settings-category-list');nav.append(links);
+    function render(index){
+        active=index;
+        const query=search.value.trim(),searching=!!query;
+        buttons.forEach((b,i)=>{b.classList.toggle('active',!searching&&i===index);if(!searching&&i===index)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+        content.replaceChildren(el('h3','nx-settings-heading',searching?'Search results':sections[index].name),el('p','muted nx-settings-description',searching?'Find a setting across all categories.':sections[index].description));
+        const visible=searching?sections.map((s,i)=>({s,i,items:s.items.filter(item=>nxSettingsMatches(s,item,query))})).filter(x=>x.items.length):[{s:sections[index],i:index,items:sections[index].items}];
+        if(!visible.length)content.append(el('p','nx-settings-empty','No matching settings. Try another search.'));
+        for(const {s,i,items} of visible){
+            const group=el('section','nx-settings-page-group');if(searching)group.append(el('h4','nx-setting-section-title',s.name));
+            for(const item of items){
+                const b=btn('',()=>nxUiOpenSetting(title,sections,i,item),'nx-settings-link'+(item.danger?' nx-settings-danger':''));
+                const copy=el('span','nx-settings-link-text');copy.append(el('strong','',item.name),el('small','muted',item.description));b.append(nxUiIcon(item.icon),copy,nxUiIcon('arrow'));b.setAttribute('aria-label',item.name);group.append(b);
+            }content.append(group);
         }
-        content.replaceChildren(el('h3', 'nx-settings-heading', s.name), el('p', 'muted nx-settings-description', s.description));
-        for (const item of s.items) {
-            const b = btn('', () => {
-                return nxUiOpenSetting(title, sections, active, item);
-            }, 'nx-settings-link' + (item.danger ? ' nx-settings-danger' : ''));
-            const text = el('span', 'nx-settings-link-text');
-            text.append(el('strong', '', item.name), el('small', 'muted', item.description));
-            b.append(nxUiIcon(item.icon), text, nxUiIcon('arrow'));
-            b.setAttribute('aria-label', item.name);
-            content.append(b);
-        }
-    };
-    for (const [i,s] of sections.entries()) {
-        const b = nxIconButton(btn(s.name, () => render(i), 'nx-settings-tab'), s.icon, s.name);
-        buttons.push(b); nav.append(b);
     }
-    shell.append(nav, content); d.append(shell); render(Math.min(active, sections.length - 1));
+    sections.forEach((s,i)=>{const b=nxIconButton(btn(s.name,()=>{search.value='';render(i);},'nx-settings-tab'),s.icon,s.name);buttons.push(b);links.append(b);});
+    search.addEventListener('input',()=>render(active));
+    shell.append(nav,content);d.append(shell);render(Math.max(0,Math.min(active,sections.length-1)));
 }
 function nxUiServerHub() {
     if (view !== 'server' || role() !== 'owner') return;
@@ -165,12 +164,14 @@ function nxUiInstall() {
     dialog.setAttribute('aria-labelledby','dialogTitle');
     const detailNav=el('nav','nx-settings-detail-nav');detailNav.id='nxSettingsDetailNav';detailNav.setAttribute('aria-label','Settings pages');detailNav.hidden=true;
     $('dialogBody').before(detailNav);
-    const back = nxIconButton(btn('Back to settings',()=>{const f=nxUiReturn;if(f)f();},'ghost'),'arrow','Back to settings',true);
+    const back = nxIconButton(btn('Back to settings',()=>{const f=nxUiReturn;if(f&&nxUiCanLeaveEditor())f();},'ghost'),'arrow','Back to settings',true);
     back.id='nxSettingsBack'; back.hidden=true;header.prepend(back);
+    $('closeDialog').onclick=()=>{if(nxUiCanLeaveEditor())dialog.close();};
+    dialog.addEventListener('cancel',e=>{if(!nxUiCanLeaveEditor())e.preventDefault();});
     const oldModal = modal;
     modal = function(title) {
         if(!dialog.open){nxUiReturn=null;nxUiSettingsState=null;}
-        dialog.classList.remove('nx-settings-dialog','nx-full-settings','nx-settings-detail','nx-profile-dialog','nx-admin-dialog','nx-notification-dialog');
+        dialog.classList.remove('nx-settings-dialog','nx-full-settings','nx-settings-detail','nx-profile-dialog','nx-admin-dialog','nx-notification-dialog','nx-settings-home');
         detailNav.hidden=true;detailNav.replaceChildren();
         const d = oldModal(title);
         d.classList.remove('profile-editor');

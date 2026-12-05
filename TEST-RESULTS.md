@@ -216,3 +216,8 @@ Additional 8 asynchronous mixer fixture assertions executed against the exact mi
 18 isolated assertions executed for restore-plan filtering, role validation, reserved names, bounds, privacy flags, gain clamp, preset selection, date filtering. Changed JS syntax parsed. Supabase catalog inspection confirmed existing import RPCs with active-account checks, limits, private creation and staff-only imported channels; no production writes during this change. Full repository suites and live browser/restore/call tests not executed here.
 
 Long-message preflight: six live message length constraints found (five current tables plus one unused legacy table); four current RPC definitions contain explicit message limits. Candidate SQL changes five current constraints and exactly four RPC definitions, guards the original definitions, preserves grants, and leaves legacy table and attachment byte quotas unchanged. Syntax parsed for modified JS; SQL not executed. Browser falls back to 2,000 without capability RPC.
+
+## Combined UI candidate validation
+8 isolated helper assertions passed for case-insensitive multiword settings search and profile-motion preference/OS precedence. Modified JavaScript parsed; browser regression cases added, not executed here. Real device layout, keyboard controls, CSS motion rendering, profile save RPC, and full browser suite remain unverified.
+
+Follow-up inspection replaced the generic action wrapper for profile saving so its disabled state follows dirty/busy state, and added discard confirmation on settings navigation and close/Escape. Added polish for existing friend rows, composer, reply preview and call tiles. No browser execution performed.

@@ -4,7 +4,7 @@ function nxThemeLuminance(hex){const rgb=hex.slice(1).match(/../g).map(x=>parseI
 function nxThemeContrast(a,b){const x=nxThemeLuminance(a),y=nxThemeLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
 function nxThemePalette(value){if(!value||typeof value!=='object'||Array.isArray(value))return null;const keys=['bg','panel','card','text','muted','line'];const p={};for(const k of keys){if(typeof value[k]!=='string'||!/^#[0-9a-f]{6}$/i.test(value[k]))return null;p[k]=value[k].toLowerCase();}for(const surface of ['bg','panel','card'])for(const ink of ['text','muted'])if(nxThemeContrast(p[surface],p[ink])<4.5)return null;return p;}
 function installWorkspace() {
-    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null };
+    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true };
     let prefs = { ...defaults };
     try {
         prefs = { ...defaults, ...JSON.parse(localStorage.getItem('nexus.workspace.v10') || '{}') };
@@ -29,6 +29,8 @@ function installWorkspace() {
         if(palette){for(const [k,value] of Object.entries(palette))root.style.setProperty('--'+k,value);for(const [k,source] of Object.entries({rail:'bg',input:'bg',top:'panel',account:'panel'}))root.style.setProperty('--'+k,palette[source]);}
         root.dataset.density = prefs.density;
         root.dataset.reduceMotion = String(!!prefs.reduce);
+        root.dataset.profileMotion = String(prefs.profileMotion!==false);
+        nxRefreshProfileMotion();
         root.style.setProperty('--ui-size', font + 'px');
         root.style.setProperty('--accent', prefs.accent);
         const parts = prefs.accent.slice(1).match(/../g).map(x => parseInt(x, 16) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
@@ -205,6 +207,9 @@ function installWorkspace() {
             prefs.reduce = reduce.checked;
             save();
         };
+        const animations=check(d,'Animate profile decorations, effects and GIF avatars',prefs.profileMotion!==false);
+        animations.onchange=()=>{prefs.profileMotion=animations.checked;save();};
+        d.append(el('small','muted','Profile animations are shown only when motion is allowed. Your system reduced-motion setting always takes priority. Changes apply on this device.'));
         const custom=el('details');custom.append(el('summary','','Custom colour palette'));
         custom.open=!!prefs.palette;
         custom.append(el('p','muted','Choose colours for the application surfaces and text. Text and secondary text must have at least 4.5:1 contrast against all three surfaces. Applies to theme-aware components; some branded accents remain fixed.'));
@@ -220,8 +225,8 @@ function installWorkspace() {
         action(custom,'Remove custom colours',()=>{prefs.palette=null;save();appearance();});
         d.append(custom);
         action(d, 'Copy appearance preset', async () => {
-            const {theme,density,font,reduce,accent,palette}=prefs;
-            const preset=JSON.stringify({theme,density,font,reduce,accent,palette});
+            const {theme,density,font,reduce,accent,palette,profileMotion}=prefs;
+            const preset=JSON.stringify({theme,density,font,reduce,accent,palette,profileMotion});
             try { await navigator.clipboard.writeText(preset); dialogError('Appearance preset copied.'); }
             catch { const out=el('textarea');out.value=preset;out.readOnly=true;d.append(out);out.select(); }
         });
@@ -230,7 +235,7 @@ function installWorkspace() {
             let p;try{p=JSON.parse(importInput.value);}catch{dialogError('Invalid preset JSON.');return;}
             if(!p||!['dark','light','ash','onyx'].includes(p.theme)||!['compact','default','spacious'].includes(p.density)||!Number.isInteger(p.font)||p.font<13||p.font>20||typeof p.reduce!=='boolean'||typeof p.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(p.accent)){dialogError('Invalid preset settings.');return;}
             const palette=p.palette==null?null:nxThemePalette(p.palette);if(p.palette!=null&&!palette){dialogError('Custom colours are invalid or have insufficient contrast.');return;}
-            prefs={...prefs,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent,palette};save();appearance();dialogError('Appearance preset applied.');
+            prefs={...prefs,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent,palette,profileMotion:p.profileMotion!==false};save();appearance();dialogError('Appearance preset applied.');
         });
         action(d, 'Reset appearance', () => {
             prefs = { ...defaults };
@@ -253,10 +258,10 @@ function installWorkspace() {
                 {name:'Account deletion request',icon:'report',description:'Request manual account deletion review.',run:()=>guarded(nxOpenDeletion,dialogError)},
                 {name:'Account data download',icon:'download',description:'Export a bounded snapshot of your account, own server/DM/group messages and community activity.',run:nxAccountSnapshot},
                 {name:'Log out',icon:'close',description:'Sign out of Nexus on this device.',danger:true,run:async()=>{await nxBeforeLogout();await unwrap(db.auth.signOut({scope:'local'}));await start(null);}}]},
-            {name:'Personalization',icon:'gear',description:'Make Nexus comfortable to use.',items:[
+            {name:'App settings',icon:'gear',description:'Make Nexus comfortable to use.',items:[
                 {name:'Appearance & accessibility',icon:'gear',description:'Theme, accent, density, text size and reduced motion.',run:appearance},
                 {name:'Notifications',icon:'report',description:'Manage mention alerts on this device.',run:nxNotificationSettings}]},
-            {name:'Communication',icon:'headphones',description:'Set up calling and streaming.',items:[
+            {name:'Voice & media',icon:'headphones',description:'Set up calling and streaming.',items:[
                 {name:'Voice & video',icon:'headphones',description:'Device permissions and microphone or camera tests.',run:mediaSettings},
                 {name:'Call & streaming settings',icon:'gear',description:'Select devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
             {name:'Application',icon:'eye',description:'Installation and system information.',items:[
