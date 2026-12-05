@@ -82,7 +82,7 @@ async function nxLoadGroup(force=false) {
         const oldTop=history.scrollTop;history.replaceChildren();
         if(!nxGroupRows.length)history.append(el('p','muted','No messages yet. Say hello!'));
         for(const r of nxGroupRows){
-            const row=el('article','nx-group-message');row.id='nx-message-'+r.id;
+            const row=el('article','nx-group-message');row.id='nx-message-'+r.id;row.classList.toggle('nx-message-own',r.sender_id===user.id);
             const head=el('div','nx-group-message-head');head.append(el('strong','',r.username),el('small','muted',new Date(r.created_at).toLocaleString()+(r.edited_at?' · edited':'')),nxIconButton(btn('⋯',()=>nxGroupMenu(r),'ghost'),'more','Group message actions',true));
             if(r.forwarded)row.append(el('small','nx-forward-label','↪ Forwarded message'));
             if(r.reply_body)row.append(el('small','nx-group-quote',(r.reply_author||'Member')+': '+r.reply_body.slice(0,180)));

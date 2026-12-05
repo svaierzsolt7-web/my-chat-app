@@ -3,8 +3,23 @@
 function nxThemeLuminance(hex){const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];}
 function nxThemeContrast(a,b){const x=nxThemeLuminance(a),y=nxThemeLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
 function nxThemePalette(value){if(!value||typeof value!=='object'||Array.isArray(value))return null;const keys=['bg','panel','card','text','muted','line'];const p={};for(const k of keys){if(typeof value[k]!=='string'||!/^#[0-9a-f]{6}$/i.test(value[k]))return null;p[k]=value[k].toLowerCase();}for(const surface of ['bg','panel','card'])for(const ink of ['text','muted'])if(nxThemeContrast(p[surface],p[ink])<4.5)return null;return p;}
+
+// Validated, shareable appearance options; no external media or tracking.
+function nxDesignPrefs(p={}){
+ const choose=(key,allowed,fallback)=>allowed.includes(p?.[key])?p[key]:fallback;
+ return {chatStyle:choose('chatStyle',['classic','bubbles','cards'],'classic'),chatBackdrop:choose('chatBackdrop',['plain','dots','grid','glow'],'plain'),cornerStyle:choose('cornerStyle',['sharp','soft','round'],'soft'),sidebarWidth:Number.isFinite(Number(p?.sidebarWidth))?Math.min(320,Math.max(200,Math.round(Number(p.sidebarWidth)/10)*10)):254,messageAvatars:p?.messageAvatars!==false};
+}
+const NX_DESIGN_PALETTES=[
+ ['Midnight',{bg:'#11151f',panel:'#181e2b',card:'#222b3c',text:'#f0f4ff',muted:'#b8c3db',line:'#374458'},'#8b92ff'],
+ ['Forest',{bg:'#10201c',panel:'#172b25',card:'#213b32',text:'#edf9f1',muted:'#b5d2c1',line:'#3d5c4e'},'#69d7ad'],
+ ['Rose dusk',{bg:'#241923',panel:'#302231',card:'#402c3e',text:'#fff0f7',muted:'#e2b9d1',line:'#65465e'},'#e594c3'],
+ ['Paper',{bg:'#faf8f2',panel:'#f1eee5',card:'#e5e0d5',text:'#252923',muted:'#4b5046',line:'#bcb8ab'},'#2b786b'],
+ ['Ocean',{bg:'#10202f',panel:'#162d40',card:'#204057',text:'#ecf8ff',muted:'#b6d5e8',line:'#3c6076'},'#63bdeb'],
+ ['Graphite',{bg:'#121212',panel:'#1d1d1d',card:'#292929',text:'#f3f3f3',muted:'#c0c0c0',line:'#444444'},'#d4ad70']
+];
+
 function installWorkspace() {
-    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true };
+    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
     let prefs = { ...defaults };
     try {
         prefs = { ...defaults, ...JSON.parse(localStorage.getItem('nexus.workspace.v10') || '{}') };
@@ -28,6 +43,12 @@ function installWorkspace() {
         for(const k of ['bg','panel','card','text','muted','line','rail','input','top','account'])root.style.removeProperty('--'+k);
         if(palette){for(const [k,value] of Object.entries(palette))root.style.setProperty('--'+k,value);for(const [k,source] of Object.entries({rail:'bg',input:'bg',top:'panel',account:'panel'}))root.style.setProperty('--'+k,palette[source]);}
         root.dataset.density = prefs.density;
+        Object.assign(prefs,nxDesignPrefs(prefs));
+        root.dataset.nxChatStyle=prefs.chatStyle;
+        root.dataset.nxBackdrop=prefs.chatBackdrop;
+        root.dataset.nxCorners=prefs.cornerStyle;
+        root.dataset.nxMessageAvatars=String(prefs.messageAvatars);
+        root.style.setProperty('--nx-sidebar-width',prefs.sidebarWidth+'px');
         root.dataset.reduceMotion = String(!!prefs.reduce);
         root.dataset.profileMotion = String(prefs.profileMotion!==false);
         nxRefreshProfileMotion();
@@ -179,6 +200,26 @@ function installWorkspace() {
             prefs.density = v;
             save();
         });
+        const studio=el('section','nx-design-studio');
+        studio.append(el('h3','','Make it yours'),el('p','muted','Mix and match a layout, background and shape. Your choices stay on this device.'));
+        const looks=el('div','nx-look-grid');
+        for(const [id,label,description] of [['classic','Classic','Open conversation rows'],['bubbles','Messenger','Rounded conversation bubbles'],['cards','Studio','Individual message cards']]){
+            const b=btn('',()=>{prefs.chatStyle=id;save();paintLooks();},'nx-look-choice');
+            b.dataset.look=id;const art=el('span','nx-look-demo');art.dataset.look=id;art.append(el('i'),el('i'),el('i'));b.append(art,el('strong','',label),el('small','muted',description));looks.append(b);
+        }
+        const paintLooks=()=>{for(const b of looks.children)b.setAttribute('aria-pressed',String(b.dataset.look===prefs.chatStyle));};
+        studio.append(looks);d.append(studio);paintLooks();
+        selector('Chat background',[['plain','Plain'],['dots','Soft dots'],['grid','Fine grid'],['glow','Ambient glow']],prefs.chatBackdrop,v=>{prefs.chatBackdrop=v;save();});
+        selector('Corner shape',[['sharp','Angular'],['soft','Soft'],['round','Rounded']],prefs.cornerStyle,v=>{prefs.cornerStyle=v;save();});
+        const sidebar=el('input');sidebar.type='range';sidebar.min=200;sidebar.max=320;sidebar.step=10;sidebar.value=prefs.sidebarWidth;
+        const sl=el('label','','Desktop sidebar width · '+sidebar.value+' px');sl.append(sidebar);d.append(sl);
+        sidebar.oninput=()=>{prefs.sidebarWidth=Number(sidebar.value);sl.firstChild.textContent='Desktop sidebar width · '+sidebar.value+' px';save();};
+        const avatars=check(d,'Show avatars beside messages',prefs.messageAvatars);avatars.onchange=()=>{prefs.messageAvatars=avatars.checked;save();};
+        const collections=el('div','nx-look-grid');d.append(el('h3','','Colour collections'),collections);
+        for(const [name,palette,accent] of NX_DESIGN_PALETTES){
+            const b=btn('',()=>{if(!nxThemePalette(palette))return;prefs.palette={...palette};prefs.accent=accent;save();appearance();},'nx-look-choice');
+            const swatches=el('span','nx-theme-swatches');for(const k of ['bg','panel','card']){const s=el('i');s.style.background=palette[k];swatches.append(s);}const a=el('i');a.style.background=accent;swatches.append(a);b.append(swatches,el('strong','',name));collections.append(b);
+        }
         const c = el('input');
         c.type = 'color';
         c.value = prefs.accent;
@@ -226,7 +267,7 @@ function installWorkspace() {
         d.append(custom);
         action(d, 'Copy appearance preset', async () => {
             const {theme,density,font,reduce,accent,palette,profileMotion}=prefs;
-            const preset=JSON.stringify({theme,density,font,reduce,accent,palette,profileMotion});
+            const preset=JSON.stringify({theme,density,font,reduce,accent,palette,profileMotion,...nxDesignPrefs(prefs)});
             try { await navigator.clipboard.writeText(preset); dialogError('Appearance preset copied.'); }
             catch { const out=el('textarea');out.value=preset;out.readOnly=true;d.append(out);out.select(); }
         });
@@ -235,7 +276,7 @@ function installWorkspace() {
             let p;try{p=JSON.parse(importInput.value);}catch{dialogError('Invalid preset JSON.');return;}
             if(!p||!['dark','light','ash','onyx'].includes(p.theme)||!['compact','default','spacious'].includes(p.density)||!Number.isInteger(p.font)||p.font<13||p.font>20||typeof p.reduce!=='boolean'||typeof p.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(p.accent)){dialogError('Invalid preset settings.');return;}
             const palette=p.palette==null?null:nxThemePalette(p.palette);if(p.palette!=null&&!palette){dialogError('Custom colours are invalid or have insufficient contrast.');return;}
-            prefs={...prefs,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent,palette,profileMotion:p.profileMotion!==false};save();appearance();dialogError('Appearance preset applied.');
+            prefs={...prefs,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent,palette,profileMotion:p.profileMotion!==false,...nxDesignPrefs(p)};save();appearance();dialogError('Appearance preset applied.');
         });
         action(d, 'Reset appearance', () => {
             prefs = { ...defaults };

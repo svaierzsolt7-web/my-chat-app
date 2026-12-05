@@ -1,0 +1,36 @@
+
+/* Original Nexus design collection. Theme variables remain authoritative. */
+html[data-nx-corners=sharp]{--nx-radius-sm:3px;--nx-radius:5px;--nx-radius-lg:8px}
+html[data-nx-corners=round]{--nx-radius-sm:14px;--nx-radius:20px;--nx-radius-lg:26px}
+html[data-nx-backdrop=dots] :is(#history,.nx-group-history){background-image:radial-gradient(color-mix(in srgb,var(--accent) 15%,transparent) 1px,transparent 1px);background-size:22px 22px}
+html[data-nx-backdrop=grid] :is(#history,.nx-group-history){background-image:linear-gradient(to right,color-mix(in srgb,var(--line) 40%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--line) 40%,transparent) 1px,transparent 1px);background-size:28px 28px}
+html[data-nx-backdrop=glow] :is(#history,.nx-group-history){background-image:radial-gradient(ellipse at 15% 15%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 60%),radial-gradient(ellipse at 85% 85%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 55%)}
+html[data-nx-chat-style=bubbles] .message .body{flex:0 1 auto;min-width:0;max-width:min(82%,760px);background:var(--card);padding:10px 14px;border:1px solid var(--line);border-radius:var(--nx-radius-lg);overflow-wrap:anywhere}
+html[data-nx-chat-style=bubbles] .message.nx-message-own{justify-content:flex-end}
+html[data-nx-chat-style=bubbles] .message.nx-message-own .body{background:color-mix(in srgb,var(--accent) 16%,var(--card))}
+html[data-nx-chat-style=bubbles] .message.nx-message-own>.avatar{order:2}
+html[data-nx-chat-style=bubbles] .message .message-menu{flex:none;align-self:flex-start}
+html[data-nx-chat-style=bubbles] .nx-group-message{width:fit-content;max-width:90%;background:var(--card);border:1px solid var(--line);border-radius:var(--nx-radius-lg);padding:10px 14px}
+html[data-nx-chat-style=bubbles] .nx-group-message.nx-message-own{margin-inline-start:auto;background:color-mix(in srgb,var(--accent) 16%,var(--card))}
+html[data-nx-chat-style=cards] :is(.message,.nx-group-message){margin:5px 10px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--nx-radius)}
+html[data-nx-message-avatars=false] .message>.avatar{display:none}
+.nx-design-studio{display:grid;gap:10px;margin-top:18px}
+.nx-look-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,116px),1fr));gap:10px;margin:8px 0 14px}
+#dialog .nx-look-choice{display:grid;gap:6px;min-width:0;text-align:left;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--nx-radius)}
+#dialog .nx-look-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.nx-look-demo{display:grid;gap:6px;min-height:64px;padding:10px;background:var(--bg);border-radius:var(--nx-radius-sm)}
+.nx-look-demo i{height:9px;background:var(--muted);opacity:.8;width:70%;border-radius:3px}
+.nx-look-demo i:nth-child(2){width:90%}
+.nx-look-demo[data-look=bubbles] i{height:15px;border-radius:20px;background:var(--accent)}
+.nx-look-demo[data-look=bubbles] i:nth-child(2){justify-self:end;width:64%}
+.nx-look-demo[data-look=cards] i{height:15px;width:100%;background:var(--card);border:1px solid var(--line)}
+.nx-theme-swatches{display:flex;gap:3px;height:34px}
+.nx-theme-swatches i{flex:1;border:1px solid var(--line);border-radius:5px}
+#nxQuickSwitch{flex:none}
+.nx-switch-list{display:grid;gap:6px;margin-top:10px}
+.nx-switch-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;align-items:center}
+#dialog .nx-switch-target{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;background:var(--panel);padding:11px;border:1px solid var(--line)}
+.nx-switch-target span{min-width:0;overflow-wrap:anywhere}
+#dialog .nx-switch-star{width:44px;min-height:44px;padding:0;font-size:20px}
+.nx-switch-star[aria-pressed=true]{color:var(--accent)}
+@media(max-width:480px){.nx-look-grid{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-nx-chat-style=bubbles] .message .body{max-width:calc(100% - 78px);padding:9px 10px}.nx-switch-target{min-height:48px}}

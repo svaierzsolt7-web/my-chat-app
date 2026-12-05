@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["16.0","Make Nexus your space",[
+    "Choose classic conversation rows, message bubbles or individual cards, and mix them with four backgrounds and three corner styles.",
+    "Explore six colour collections and customize desktop sidebar width, message avatars and existing appearance options. Share your look using appearance presets.",
+    "Use Quick switch to find friends, groups and joined servers, and star favourites on this device. Ctrl or Command + K opens it on desktop.",
+    "Nexus AI is paused until self-hosting is available. No AI requests are sent."
+  ]],
   [
     "15.5",
     "Nexus Lab and smarter conversations",
