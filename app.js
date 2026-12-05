@@ -137,7 +137,9 @@ function nxInstallPolish(){
 let db, user, me, servers = [], memberships = [], channels = [], people = [], view = 'home', server = null, channel = null, realtime = null, reportSub = null, poll = null, epoch = 0, loadSeq = 0, mode = 'login', busy = false, refreshJob = null, pendingImageData = '', pendingImageName = '', uploadVersion = 0, uploadProcessing = false, reportRequest = 0;
 let replyDraft = null;
 // Attachments are sent atomically with the message; only metadata is loaded in history.
-const NX_FILE_MAX = 4 * 1024 * 1024;
+const NX_FILE_READ_MAX = 8 * 1024 * 1024;
+let NX_FILE_MAX = 4 * 1024 * 1024;
+function nxFileLimitLabel(){return (NX_FILE_MAX/1048576)+' MiB';}
 const NX_FILE_TYPES = Object.freeze({
     'image/jpeg':['jpg','jpeg'],'image/png':['png'],'image/webp':['webp'],'image/gif':['gif'],
     'audio/webm': ['webm'], 'audio/ogg': ['ogg','oga','opus'], 'audio/mp4': ['m4a','mp4'],
@@ -178,7 +180,7 @@ function nxWritableChat() {
 }
 function nxStageFile(file, voiceNote=false) {
     if (!nxWritableChat() || nxFileSending) throw Error('Open a writable conversation first.');
-    if (!file || !file.size || file.size > NX_FILE_MAX) throw Error('Choose a non-empty file up to 4 MiB.');
+    if (!file || !file.size || file.size > NX_FILE_MAX) throw Error('Choose a non-empty file up to '+nxFileLimitLabel()+'.');
     const mime = nxFileMime(file);
     if (!mime) throw Error('Unsupported file type. Choose audio, video, PDF, Office document, text, CSV or ZIP.');
     if (voiceNote && !['audio/webm','audio/ogg','audio/mp4'].includes(mime)) throw Error('Unsupported recording format.');
@@ -216,7 +218,7 @@ function nxDownloadBlob(blob,name) {
     setTimeout(()=>URL.revokeObjectURL(href),60000);
 }
 function nxFileBlob(data) {
-    if(!data || !Object.hasOwn(NX_FILE_TYPES,data.mime) || !Number.isInteger(data.size) || data.size<1 || data.size>NX_FILE_MAX || typeof data.base64!=='string' || data.base64.length>5592408)throw Error('Invalid attachment response.');
+    if(!data || !Object.hasOwn(NX_FILE_TYPES,data.mime) || !Number.isInteger(data.size) || data.size<1 || data.size>NX_FILE_READ_MAX || typeof data.base64!=='string' || data.base64.length>Math.ceil(NX_FILE_READ_MAX/3)*4)throw Error('Invalid attachment response.');
     const raw=atob(data.base64);
     if(raw.length!==data.size)throw Error('Incomplete attachment. Try again.');
     return new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:data.mime});
@@ -260,7 +262,7 @@ function nxPreviewDraft(){
     nxDisplayFile(d,draft,new Blob([draft.file],{type:draft.mime}));
 }
 function nxAppendFile(parent,row,dm,scope) {
-    const m=row.attachment;if(!m||!Object.hasOwn(NX_FILE_TYPES,m.mime)||!Number.isInteger(m.size)||m.size<1||m.size>NX_FILE_MAX)return;
+    const m=row.attachment;if(!m||!Object.hasOwn(NX_FILE_TYPES,m.mime)||!Number.isInteger(m.size)||m.size<1||m.size>NX_FILE_READ_MAX)return;
     const card=el('div','nx-file-card'), info=el('div','nx-file-info');
     const kind=m.voice?'Voice message':m.mime.startsWith('audio/')?'Audio':m.mime.startsWith('video/')?'Video':'File';
     info.append(el('strong','nx-file-name',String(m.name||kind)),el('small','muted',kind+' · '+nxFileLabel(m.size)));
@@ -311,7 +313,7 @@ async function nxRecordVoice(){
 function nxAttachmentMenu(){
     if(!nxWritableChat()||nxFileSending)return;
     const d=modal('Add attachment');
-    d.append(el('p','muted','Images and GIFs use the existing media system. Audio, video and documents: up to 4 MiB per file.'));
+    d.append(el('p','muted','Images and GIFs use the existing media system. Audio, video and documents: up to '+nxFileLimitLabel()+' per file.'));
     action(d,'Choose image or file',()=>{$('dialog').close();$('uploadInput').click();});
     action(d,'Record voice message',nxRecordVoice);
 }
@@ -855,9 +857,9 @@ function stop() {
 }
 let nxMessageMax=2000;
 function nxMessageLimit(){return nxMessageMax===10000?10000:2000;}
-async function nxLoadMessageLimit(token){let limit=2000;try{if(Number(await rpc('nx_message_limit',{}))===10000)limit=10000;}catch{}if(token!==epoch||!user)return;nxMessageMax=limit;$('message').maxLength=limit;}
+async function nxLoadMessageLimit(token){const [msg,file]=await Promise.allSettled([rpc('nx_message_limit',{}),rpc('nx_file_limit',{})]);if(token!==epoch||!user)return;nxMessageMax=msg.status==='fulfilled'&&Number(msg.value)===10000?10000:2000;NX_FILE_MAX=file.status==='fulfilled'&&Number(file.value)===8388608?8388608:4194304;$('message').maxLength=nxMessageMax;}
 function clear() {
-    nxMessageMax=2000;$('message').maxLength=2000;
+    nxMessageMax=2000;NX_FILE_MAX=4194304;$('message').maxLength=2000;
     nxCancelMfaGate(); nxStopCaptions();
     nxDiscoverFilter='all';nxDiscoverSort='default';nxInboxUnreadOnly=false;
     nxResetServerExtras();
