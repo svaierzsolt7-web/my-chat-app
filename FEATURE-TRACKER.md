@@ -197,3 +197,6 @@ Added an optional per-peer audio bitrate ceiling (automatic by default), measure
 
 ## 14.3 — Custom themes and codec preferences
 Added optional six-colour palette with 4.5:1 text and secondary text contrast validation against main, panel and card backgrounds; shares through existing appearance presets. Fixed branded colours remain. Added selectable video codec preference for new calls, preserves alternative codecs and browser fallback. Added ten-minute snooze for delivered local reminders. No SQL changes or paid services; no claim of verified AV1 encoding or live delivery.
+
+## V15.0 — Full Experience development candidate (draft)
+Audio ceiling through 510 kbps per peer, Opus preference with fallback; actual bitrate/stereo/quality not demonstrated. Common original-media picker with local search, favourites and recent selections; optional KLIPY search/link sharing and consent-based external previews gated on configuration. Provider function, quota migration and activation instructions included; not deployed. No paid infrastructure added. Native clients, system audio, encryption, passkeys, larger files/messages, full bots and community automation, gaming integrations and production audit remain outstanding. Do not advertise full parity or measured superior audio.

@@ -203,3 +203,6 @@ Eight isolated assertions executed against the exact audio limit/encoding helper
 
 ## 14.3 focused validation
 Twelve isolated assertions ran against exact helper definitions for codec normalization, preference ordering, unsupported/automatic fallback, preserving source and alternative codecs, palette normalization, rejecting CSS injection/arrays/low contrast and contrast calculation. Expanded repository tests below; full Node and browser suites and live calls not executed here. Theme applies only to existing CSS-variable-aware components.
+
+## V15 candidate checks
+18 isolated helper assertions passed during preparation: high audio ceiling normalization, URL validation, media history/search and provider-response normalization. Added repository fixtures. No real call, full browser or database execution, provider key, or live Edge Function deployment. Keep draft until tests and outstanding review complete.

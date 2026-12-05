@@ -24,7 +24,7 @@ function nxLocalPrivacy(){
  if(!user?.id)return;const uid=user.id,token=epoch,d=modal('Device-local privacy');
  const valid=()=>user?.id===uid&&epoch===token&&$('dialog').open&&$('dialogTitle').textContent==='Device-local privacy';
  d.append(el('p','muted','These tools store data in this browser, not in your Nexus account on the server. Clearing them is permanent on this device. Your account, server messages and synced bookmarks will not be deleted.'));
- const entries=[['Personal notes','nx-personal-notes:'+uid],['Personal reminders',nxLocalKey('reminders',uid)],['Bookmark folder metadata',nxLocalKey('bookmarks',uid)]];
+ const entries=[['Personal notes','nx-personal-notes:'+uid],['Personal reminders',nxLocalKey('reminders',uid)],['Bookmark folder metadata',nxLocalKey('bookmarks',uid)],['Media favourites',nxLocalKey('media-favourites',uid)],['Media recent history',nxLocalKey('media-recent',uid)]];
  const status=el('p','muted');status.setAttribute('role','status');
  for(const [label,key] of entries)action(d,'Clear '+label.toLowerCase(),()=>{if(!valid()||!confirm('Permanently clear '+label.toLowerCase()+' for your account on this device?'))return;try{localStorage.removeItem(key);status.textContent=label+' cleared on this device.';}catch{status.textContent='Browser storage could not be changed.';}});
  d.append(status);
