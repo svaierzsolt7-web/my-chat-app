@@ -143,7 +143,7 @@ function nxMGroupMedia(c,kind='gif'){
  const uid=user?.id,token=epoch,active=()=>uid===user?.id&&token===epoch&&nxMWritable(c);
  nxMediaHub(kind,active,item=>{if(!active())return false;const raw=atob(item.data.split(',')[1]);nxMGroupFile(c,new File([Uint8Array.from(raw,x=>x.charCodeAt(0))],item.name+'.'+item.kind,{type:item.kind==='gif'?'image/gif':'image/png'}));return true;},()=>{if(active())nxMGroupFile(c);});
 }
-function nxMTools(){const c=nxMContext(),d=modal('Messaging tools');action(d,'Saved messages',nxMBookmarks);action(d,'Scheduled messages',()=>nxMScheduled(c));if(c&&nxMWritable(c)){action(d,'Create poll',()=>nxMNewPoll(c));action(d,'Save or restore text draft',()=>nxConversationDraft(c));}if(c?.kind==='group'){action(d,'Search group',()=>nxMGSearch(c));action(d,'Group pinned messages',()=>nxMGroupPins(c));action(d,'Add attachment',()=>nxMGroupFile(c));action(d,'Record voice message',()=>nxMGroupRecord(c));action(d,'GIFs and stickers',()=>nxMGroupMedia(c));}if(c?.kind==='server')action(d,'Server emojis & stickers',()=>nxMAssets(c));if(c){action(d,'Formatting help',()=>{const b=modal('Message formatting');b.append(el('p','', '**bold** · *italic* · __underline__ · ~~strike~~ · `code` · ```code block``` · ||spoiler||'));b.append(el('p','muted','Formatting is applied when the message is displayed.'));});}}
+function nxMTools(){const c=nxMContext(),d=modal('Messaging tools');action(d,'Saved messages',nxMBookmarks);action(d,'Scheduled messages',()=>nxMScheduled(c));if(c)action(d,'Conversation topics',nxMTopicDirectory);if(c&&nxMWritable(c)){action(d,'Create poll',()=>nxMNewPoll(c));action(d,'Save or restore text draft',()=>nxConversationDraft(c));}if(c?.kind==='group'){action(d,'Search group',()=>nxMGSearch(c));action(d,'Group pinned messages',()=>nxMGroupPins(c));action(d,'Add attachment',()=>nxMGroupFile(c));action(d,'Record voice message',()=>nxMGroupRecord(c));action(d,'GIFs and stickers',()=>nxMGroupMedia(c));}if(c?.kind==='server')action(d,'Server emojis & stickers',()=>nxMAssets(c));if(c){action(d,'Formatting help',()=>{const b=modal('Message formatting');b.append(el('p','', '**bold** · *italic* · __underline__ · ~~strike~~ · `code` · ```code block``` · ||spoiler||'));b.append(el('p','muted','Formatting is applied when the message is displayed.'));});}}
 function nxMInstall(){
     const b=nxMButton('Messaging tools','more',nxMTools,true);b.id='nxMessagingTools';b.classList.add('nx-tool');$('nxInbox').before(b);const input=$('message');input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('composer').requestSubmit();}});
 }
@@ -158,3 +158,25 @@ async function nxMForward(c,row){
     const load=async()=>{const n=++seq;choices.replaceChildren();send.disabled=true;details.textContent='Loading…';try{if(dest.value==='dm'){for(const f of friends.filter(x=>x.state==='accepted'))option(choices,f.id,friendProfile(f).username);}else if(dest.value==='group'){for(const g of nxGroups.filter(x=>x.state==='joined'))option(choices,g.id,g.name);}else{const sid=dest.value,baseRole=memberships.find(m=>m.server_id===sid)?.role,[rows,roles]=await Promise.all([unwrap(db.from('nx_channels').select('id,name,kind,archived,nx_read_only,nx_post_roles').eq('server_id',sid).order('position')),getCustomRoles(sid)]);if(n!==seq||token!==epoch||!choices.isConnected)return;const assigned=roles.assignments.filter(a=>a.user_id===user.id).map(a=>a.role_id);for(const ch of rows.filter(x=>nxCanPostFor(x,baseRole,assigned)))option(choices,ch.id,'# '+ch.name);}if(n===seq){send.disabled=!choices.value;details.textContent=choices.options.length?'':'No accessible destinations.';}}catch(e){if(n===seq)details.textContent=e.message;}};
     dest.onchange=load;await load();
 }
+
+/* Character counts follow the database capability, including old clients and groups. */
+function nxMCountText(value,limit){
+    const n=String(value||'').length;
+    const max=Number.isInteger(limit)&&limit>0?limit:2000;
+    return {used:n,max,remaining:max-n,near:n>=max*.85};
+}
+function nxMUpdateComposerCounts(){
+    for(const id of ['message','nxGroupInput']){
+        const input=$(id);
+        if(!input||!input.isConnected)continue;
+        const container=id==='message'?input.closest('.composerbox'):input.closest('.nx-group-composer');
+        if(!container)continue;
+        let meter=container.querySelector('.nx-composer-count');
+        if(!meter){meter=el('small','nx-composer-count muted');meter.style.cssText='display:block;text-align:right;font-size:11px;grid-column:1/-1;flex-basis:100%;';container.append(meter);}
+        const n=nxMCountText(input.value,input.maxLength),label=n.used.toLocaleString()+' / '+n.max.toLocaleString();
+        if(meter.textContent!==label)meter.textContent=label;
+        meter.classList.toggle('error',n.remaining<0);meter.hidden=!n.used;
+    }
+}
+document.addEventListener('input',e=>{if(['message','nxGroupInput'].includes(e.target?.id))nxMUpdateComposerCounts();});
+setInterval(()=>{if(!document.hidden&&user)nxMUpdateComposerCounts();},1000);
