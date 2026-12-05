@@ -2,7 +2,9 @@
 'use strict';
 let nxUiReturn = null;
 let nxUiSettingsState = null;
+function nxUiCanLeaveEditor(){const panel=$('dialogBody').querySelector('.nx-cosmetics-editor');return !panel?true:panel._nxCanLeave?.()!==false;}
 function nxUiOpenSetting(title, sections, index, item) {
+    if(!nxUiCanLeaveEditor())return;
     if(item.overlay)return guarded(item.run, dialogError);
     nxUiSettingsState = {title, sections, index, item};
     nxUiReturn = () => nxUiSettingsHub(title, sections, index);
@@ -162,8 +164,10 @@ function nxUiInstall() {
     dialog.setAttribute('aria-labelledby','dialogTitle');
     const detailNav=el('nav','nx-settings-detail-nav');detailNav.id='nxSettingsDetailNav';detailNav.setAttribute('aria-label','Settings pages');detailNav.hidden=true;
     $('dialogBody').before(detailNav);
-    const back = nxIconButton(btn('Back to settings',()=>{const f=nxUiReturn;if(f)f();},'ghost'),'arrow','Back to settings',true);
+    const back = nxIconButton(btn('Back to settings',()=>{const f=nxUiReturn;if(f&&nxUiCanLeaveEditor())f();},'ghost'),'arrow','Back to settings',true);
     back.id='nxSettingsBack'; back.hidden=true;header.prepend(back);
+    $('closeDialog').onclick=()=>{if(nxUiCanLeaveEditor())dialog.close();};
+    dialog.addEventListener('cancel',e=>{if(!nxUiCanLeaveEditor())e.preventDefault();});
     const oldModal = modal;
     modal = function(title) {
         if(!dialog.open){nxUiReturn=null;nxUiSettingsState=null;}

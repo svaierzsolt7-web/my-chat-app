@@ -219,3 +219,5 @@ Long-message preflight: six live message length constraints found (five current 
 
 ## Combined UI candidate validation
 8 isolated helper assertions passed for case-insensitive multiword settings search and profile-motion preference/OS precedence. Modified JavaScript parsed; browser regression cases added, not executed here. Real device layout, keyboard controls, CSS motion rendering, profile save RPC, and full browser suite remain unverified.
+
+Follow-up inspection replaced the generic action wrapper for profile saving so its disabled state follows dirty/busy state, and added discard confirmation on settings navigation and close/Escape. Added polish for existing friend rows, composer, reply preview and call tiles. No browser execution performed.

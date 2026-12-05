@@ -591,3 +591,20 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
  #dialog.nx-full-settings .nx-settings-link{min-height:64px}
  .nx-profile-savebar{bottom:0;padding:10px}
 }
+
+/* Polish existing surfaces without changing message actions or media transport. */
+.friend-row,.nx-member,.nx-settings-link,.nx-cosmetic-choice{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.friend-row:hover,.nx-member:hover{background:var(--nx-hover,var(--card))}
+.friend-row:focus-within,.nx-member:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+.composerbox{border-radius:13px;padding:7px}
+.composerbox:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent)}
+#nxReplyPreview:not([hidden]){border-radius:8px;padding:10px 12px}
+.nx-media-grid{gap:10px}
+.nx-media-item{border-radius:10px}
+.voice-person{border:1px solid var(--line);padding:12px}
+.voice-person.nx-speaking{border-color:#55cfa0;box-shadow:0 0 0 1px #55cfa0}
+.nx-call-grid .nx-video-tile{border:1px solid var(--line)}
+.nx-discovery-hero{border-radius:16px}
+.nx-profile-savebar button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:560px){.nx-profile-savebar{flex-wrap:wrap}.nx-profile-savebar>button{flex:1}.composerbox{padding:5px}.nx-cosmetics-options{gap:8px}}
+@media(prefers-reduced-motion:reduce){.friend-row,.nx-member,.nx-settings-link,.nx-cosmetic-choice{transition:none}}
