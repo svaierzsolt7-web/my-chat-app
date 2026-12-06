@@ -61,6 +61,7 @@ class NexusBrowserTests(unittest.TestCase):
         self.preview = TEMPLATE
         self.preview_status = 200
         self.commit_result = {"data": "test-server"}
+        self.cosmetics = {"gradient": "ocean", "frame": "orbit"}
 
     def serve(self, route):
         url = urlparse(route.request.url)
@@ -74,6 +75,16 @@ class NexusBrowserTests(unittest.TestCase):
                 return route.fulfill(status=self.preview_status, json=self.preview)
             if url.path == "/fixture/rpc/nx_import_commit":
                 return route.fulfill(json=self.commit_result)
+            if url.path == "/fixture/rpc/nx_cosmetics_get":
+                return route.fulfill(json={"data": self.cosmetics})
+            if url.path == "/fixture/rpc/nx_badges_get":
+                return route.fulfill(json={"data": []})
+            if url.path == "/fixture/rpc/nx_cosmetics_save_v2":
+                self.cosmetics = {
+                    key.removeprefix("p_"): value
+                    for key, value in route.request.post_data_json.items()
+                }
+                return route.fulfill(json={"data": None})
             return route.fulfill(status=404, json={"error": "Unexpected API call"})
         self.loaded.append(url)
         path = ROOT / (url.path.strip("/") or "index.html")
@@ -123,6 +134,68 @@ class NexusBrowserTests(unittest.TestCase):
         motion = self.page.get_by_role("switch", name="Animate profile decorations, effects and GIF avatars")
         motion.uncheck()
         self.assertEqual(self.page.evaluate("document.documentElement.dataset.profileMotion"), "false")
+        self.assertEqual(self.errors, [])
+
+    def test_store_previews_and_equips_profile_cosmetics(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id: 'test-user'};
+            me = {id: user.id, username: 'Luna', bio: 'Here for the art.'};
+            $('auth').hidden = true;
+            $('app').hidden = false;
+            $('myProfileBtn').click();
+        }""")
+        self.page.get_by_role("button", name="Store", exact=True).click()
+        bundle = self.page.get_by_role("button", name="Preview Ocean Bloom Bundle")
+        bundle.click()
+        self.assertEqual(self.page.locator("#dialogBody").evaluate("(body) => body.scrollTop"), 0)
+        preview = self.page.locator(".nx-store-live-preview")
+        intro = preview.locator(".profile-banner > .nx-profile-intro-effect")
+        expect(intro).to_have_attribute("data-theme", "ocean_bloom")
+        expect(intro.locator(".nx-illustrated-fx")).to_have_count(1)
+        expect(intro.locator(".nx-illustrated-fx")).to_have_css("animation-name", "nxArtOcean")
+        expect(intro).to_have_css("animation-duration", "4s")
+        expect(preview.get_by_text("Here for the art.")).to_be_visible()
+
+        replay = self.page.get_by_role("button", name="Replay effect · 4 seconds")
+        intro.evaluate("(layer) => { window.previousIntro = layer; }")
+        replay.click()
+        self.assertTrue(intro.evaluate("(layer) => layer !== window.previousIntro"))
+        expect(intro).to_have_count(0, timeout=5000)
+
+        frame = self.page.get_by_role("button", name="Profile Frame", exact=True)
+        frame.click()
+        expect(frame).to_have_attribute("aria-pressed", "true")
+        expect(preview.locator(".nx-illustrated-trim")).to_have_count(1)
+        expect(replay).to_be_hidden()
+        self.page.get_by_role("button", name="Equip for free", exact=True).click()
+        expect(self.page.get_by_role("button", name="Equipped", exact=True)).to_be_disabled()
+        self.assertEqual(self.cosmetics["profile_frame"], "ocean_bloom")
+        self.assertEqual(self.cosmetics["frame"], "orbit")
+        self.assertEqual(self.cosmetics["gradient"], "ocean")
+        self.assertEqual(self.cosmetics["effect"], "none")
+
+        self.page.emulate_media(reduced_motion="reduce")
+        self.page.get_by_role("button", name="Full bundle", exact=True).click()
+        expect(replay).to_be_visible()
+        replay.click()
+        expect(self.page.get_by_text("Your device has reduced motion enabled.")).to_be_visible()
+        expect(intro).to_have_count(0)
+        self.page.get_by_role("button", name="Equip bundle", exact=True).click()
+        expect(self.page.get_by_role("button", name="Equipped", exact=True)).to_be_disabled()
+        self.page.get_by_role("button", name="Back to store").click()
+        expect(bundle).to_be_focused()
+
+        self.page.get_by_role("button", name="Close dialog").click()
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.page.locator("#myProfileBtn").click()
+        actual_profile = self.page.locator(".nx-profile-v2")
+        expect(actual_profile.locator(".profile-banner > .nx-profile-intro-effect")).to_have_attribute(
+            "data-theme", "ocean_bloom"
+        )
+        expect(actual_profile.get_by_role("button", name="Edit profile")).to_be_visible()
         self.assertEqual(self.errors, [])
 
     def test_visual_release_history(self):

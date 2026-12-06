@@ -716,7 +716,7 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
 .nx-store{display:grid;gap:16px;max-width:1040px;margin:auto;min-width:0}
 .nx-store h2,.nx-store h3,.nx-store p{margin:0}
 .nx-store-hero{position:relative;min-height:170px;isolation:isolate;overflow:hidden;border-radius:16px;padding:24px;display:flex;flex-direction:column;justify-content:center;gap:7px;background:linear-gradient(120deg,#17162d,#44356f 65%,#22556b);color:#fff}
-.nx-store-hero>h2,.nx-store-hero>small,.nx-store-hero>p{z-index:1;max-width:70%;text-shadow:0 1px 5px #0008}.nx-store-hero>small{letter-spacing:.18em;font-weight:750}.nx-store-hero h2{font-size:clamp(24px,5vw,44px);line-height:1}
+.nx-store-hero>h2,.nx-store-hero>p{z-index:1;max-width:70%;text-shadow:0 1px 5px #0008}.nx-store-hero h2{font-size:clamp(24px,5vw,44px);line-height:1}
 .nx-store-hero>.nx-store-art{position:absolute;right:0;top:0;bottom:0;width:44%;height:100%;opacity:.8;background:none}
 .nx-store-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
 #dialog .nx-store-tabs button{white-space:nowrap;flex:none;min-height:42px}
@@ -737,7 +737,7 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
 .nx-store-shimmer{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffff16 50%,transparent 65%);background-size:250% 100%;animation:nxStoreShine 5s ease-in-out infinite}
 .nx-store-art[data-kind=nameplate] .nx-store-core{width:80px;border-radius:12px;height:38px}.nx-store-art[data-kind=gradient] .nx-store-core{border-radius:14px;width:80px;height:58px;background:linear-gradient(135deg,var(--store-b),var(--store-a))}
 .nx-store-art[data-kind=effect] .nx-store-orbit{border-style:dashed;animation-duration:6s}.nx-store-art[data-kind=frame] .nx-store-orbit{border-width:3px}
-.nx-store-detail-top{position:relative}.nx-store-art-large{height:220px;border-radius:16px}.nx-store-art-large .nx-store-core{width:110px;height:110px}.nx-store-art-large .nx-store-core svg{width:52px;height:52px}.nx-store-art-large .nx-store-orbit{width:158px;height:158px}.nx-store-art-large .nx-store-gem{transform:rotate(var(--angle)) translateX(78px) rotate(45deg)}
+.nx-store-detail-top{position:relative}
 .nx-store-preview{max-width:460px;width:100%;margin:auto}.nx-store-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px}
 #dialog .nx-store-pick{display:grid;gap:5px;white-space:normal;overflow-wrap:anywhere;padding:5px;font-size:11px;min-width:0}
 .nx-store-pick .nx-store-art{height:58px;border-radius:6px}.nx-store-pick .nx-store-core{width:28px;height:28px}.nx-store-pick .nx-store-core svg{width:14px;height:14px}.nx-store-pick .nx-store-orbit{width:42px;height:42px}.nx-store-pick .nx-store-gem{width:5px;height:5px;transform:rotate(var(--angle)) translateX(20px) rotate(45deg)}
@@ -747,7 +747,7 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
 .nx-cosmetic-profile .avatar[data-nx-frame=orbit]::after{background:radial-gradient(circle at 50% 0,#f4ddff 0 3px,transparent 5px),radial-gradient(circle at 0 50%,#a9b6ff 0 3px,transparent 5px),radial-gradient(circle at 90% 80%,#e4c4ff 0 2px,transparent 4px)}
 .nx-cosmetic-profile .avatar[data-nx-frame=prism]::after{background:radial-gradient(circle at 20% 10%,#9dffef 0 3px,transparent 5px),radial-gradient(circle at 90% 30%,#91c9ff 0 3px,transparent 5px),radial-gradient(circle at 40% 100%,#d4b3ff 0 3px,transparent 5px)}
 .nx-cosmetic-profile .avatar[data-nx-frame=halo]::after{background:radial-gradient(circle at 15% 20%,#fff0bd 0 3px,transparent 5px),radial-gradient(circle at 85% 20%,#ffdc85 0 3px,transparent 5px),radial-gradient(circle at 50% 100%,#ffd38a 0 3px,transparent 5px)}
-@media(max-width:500px){.nx-store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.nx-store-hero{padding:18px;min-height:145px}.nx-store-art{height:110px}.nx-store-art-large{height:210px}.nx-store-picks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:500px){.nx-store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.nx-store-hero{padding:18px;min-height:145px}.nx-store-art{height:110px}.nx-store-picks{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.nx-store-art *{animation:none!important}}
 html[data-reduce-motion=true] .nx-store-art *,html[data-profile-motion=false] .nx-store-art *{animation:none!important}
 
@@ -1006,7 +1006,6 @@ html[data-reduce-motion=true] .nx-profile-intro-effect,html[data-profile-motion=
 .nx-safe-trim[data-theme=midnight_hare] .nx-trim-corner{border-radius:45% 15%;border-color:#d7c1df;background:radial-gradient(circle,#e6cbff,#463055 65%,#21182e)}
 .nx-hare-lace{position:absolute;width:5px;top:30px;bottom:20px;background:repeating-radial-gradient(ellipse at 50% 50%,transparent 0 2px,#dac9e3 2.5px 3px,transparent 3.5px 6px);opacity:.9}
 .nx-hare-lace-left{left:14px}.nx-hare-lace-right{right:14px}
-.nx-store-detail-top[data-theme=midnight_hare]{background:radial-gradient(ellipse at 50% 20%,#4b365e80,transparent 70%),linear-gradient(145deg,#201829,#13111e);border:1px solid #b9a2d22c}
 .nx-store-art[data-premium=midnight_hare]{background:radial-gradient(ellipse at 50% 25%,#574567,#191524 65%,#0e0c15)}
 .nx-store-art[data-premium=midnight_hare]>.nx-premium-art{filter:drop-shadow(0 0 5px #cfb8e277)}
 .nx-cosmetic-profile h2[data-nx-nameplate=midnight_hare]{font-family:Georgia,serif;font-weight:600;letter-spacing:.01em}
@@ -1014,22 +1013,43 @@ html[data-reduce-motion=true] .nx-profile-intro-effect,html[data-profile-motion=
 
 /* Illustrated collection product screen and safely composited artwork. */
 .nx-store-detail{--collection-accent:#a78cf4;gap:13px;padding:0 2px 18px}
-.nx-store-detail[data-theme=snow_bloom]{--collection-accent:#9fcaff}
 .nx-store-detail .nx-store-back{justify-self:start}
 .nx-store-detail .nx-store-detail-top{padding:18px 12px 12px;border-radius:22px;border:1px solid color-mix(in srgb,var(--collection-accent) 30%,transparent);background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--collection-accent) 24%,#13121f),#14131e 78%)}
 .nx-store-detail .nx-store-detail-title{font-family:Georgia,serif;font-size:clamp(24px,5vw,36px);font-weight:600;text-align:center;line-height:1.16;text-shadow:0 0 16px color-mix(in srgb,var(--collection-accent) 45%,transparent)}
-.nx-store-detail>h3{text-align:center;color:var(--muted);font-size:14px;font-weight:400}
+.nx-store-options{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.nx-store-options h3{font-size:14px}
+.nx-store-options .nx-store-picks{grid-column:1/-1}
+#dialog .nx-store-all[aria-pressed=true]{border-color:var(--collection-accent);background:color-mix(in srgb,var(--collection-accent) 20%,#202031)}
 .nx-store-detail .nx-store-picks{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #dialog .nx-store-detail .nx-store-pick{padding:5px;gap:7px;background:#202031;border-radius:12px;line-height:1.25;min-width:0}
 #dialog .nx-store-detail .nx-store-pick[aria-pressed=true]{outline:1px solid var(--collection-accent);box-shadow:0 0 12px color-mix(in srgb,var(--collection-accent) 50%,transparent)}
 .nx-store-detail .nx-store-pick .nx-store-art{height:auto;aspect-ratio:1;min-height:48px}
 .nx-store-detail .nx-store-pick>span{min-height:2.5em}
-.nx-store-detail-actions{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;padding-top:13px;border-top:1px solid #aca0db44}
+.nx-store-detail-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.nx-store-detail-actions:has(button.ghost:not([hidden])){grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
 #dialog .nx-store-detail-actions button{width:100%;min-height:50px;border-radius:15px;white-space:normal}
 #dialog .nx-store-detail-actions button:first-child{background:linear-gradient(145deg,#403176,#8e6add 54%,#523a96);color:white;border:1px solid #cbb8ff;box-shadow:inset 0 1px 5px #e6d8ff66,0 0 13px #9b75ff44;font-weight:700}
 #dialog .nx-store-detail-actions button.ghost{background:#242638;border:1px solid #9992c066;color:var(--text)}
-.nx-store-detail .nx-store-description,.nx-store-detail .nx-store-terms{text-align:center;line-height:1.5}
-.nx-store-detail .nx-store-terms{font-size:12px}
+.nx-store-description,.nx-store-status{text-align:center;line-height:1.5}
+.nx-store-status:empty{display:none}
+.nx-store-detail .nx-store-live-preview{margin-bottom:0}
+.nx-store-hero>.nx-store-art{mask-image:linear-gradient(to right,transparent,#000 42%)}
+@media(min-width:760px){
+ .nx-store.nx-store-detail{
+  grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);
+  grid-template-areas:"back back" "preview title" "preview description" "preview actions" "preview status" "preview options" "preview .";
+  grid-template-rows:repeat(6,auto) 1fr;
+  align-items:start;
+  gap:14px 28px;
+ }
+ .nx-store-back{grid-area:back}
+ .nx-store-detail-top{grid-area:preview}
+ .nx-store-detail .nx-store-detail-title{grid-area:title;text-align:start}
+ .nx-store-description{grid-area:description;text-align:start}
+ .nx-store-detail-actions{grid-area:actions}
+ .nx-store-status{grid-area:status;text-align:start}
+ .nx-store-options{grid-area:options}
+}
 .nx-store-illustrated{background:radial-gradient(ellipse,#322844,#111321 85%)}
 .nx-store-artwork{width:100%;height:100%;object-fit:contain;display:block}
 .nx-store-art[data-kind=bundle]>.nx-store-artwork{object-fit:cover;object-position:center}
@@ -1043,21 +1063,18 @@ html[data-reduce-motion=true] .nx-profile-intro-effect,html[data-profile-motion=
 .nx-cosmetic-profile h2:has(>.nx-illustrated-layer){font-family:Georgia,serif;padding-inline:32px!important}
 .nx-premium-card:has(>.nx-illustrated-trim){--nx-frame-side:32px;--nx-frame-top:48px;--nx-frame-bottom:32px}
 .nx-illustrated-trim{border:solid transparent;border-width:48px 32px 32px;border-image-source:var(--nx-trim-art);border-image-slice:28% 27% 25% 27%;border-image-repeat:stretch;box-sizing:border-box;filter:drop-shadow(0 0 4px #b5a8f655)}
-.nx-profile-intro-effect.nx-illustrated-intro{mix-blend-mode:screen}
-.nx-illustrated-fx{width:100%;height:100%;object-fit:cover;display:block;animation:nxIllustratedMist 4s ease-in-out both;opacity:.9}
+.nx-store-live-preview[data-nx-effect]:not([data-nx-effect=none]) .profile-banner{height:clamp(148px,42vw,210px)!important}
+.nx-illustrated-fx{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:nxIllustratedMist 4s ease-in-out both}
 .nx-illustrated-intro[data-theme=snow_bloom] .nx-illustrated-fx{animation-name:nxIllustratedAurora}
 @keyframes nxIllustratedAvatar{from{filter:brightness(.95);transform:translateY(0)}to{filter:brightness(1.18);transform:translateY(-2px)}}
 @keyframes nxIllustratedMist{0%{transform:translate(-15%,18%) scale(1.25);opacity:0}30%,68%{opacity:.88}100%{transform:translate(12%,-18%) scale(1.4);opacity:0}}
 @keyframes nxIllustratedAurora{0%{transform:translateY(20%) scale(1.25);opacity:0}25%,65%{opacity:.9}100%{transform:translateY(-22%) scale(1.4);opacity:0}}
-@media(max-width:380px){.nx-premium-card:has(>.nx-illustrated-trim){--nx-frame-side:24px;--nx-frame-top:42px;--nx-frame-bottom:25px}.nx-illustrated-trim{border-width:42px 24px 25px}}
+@media(max-width:380px){.nx-premium-card:has(>.nx-illustrated-trim){--nx-frame-side:24px;--nx-frame-top:42px;--nx-frame-bottom:25px}}
 @media(prefers-reduced-motion:reduce){.nx-illustrated-image,.nx-illustrated-fx{animation:none!important}}
 html[data-reduce-motion=true] .nx-illustrated-image,html[data-profile-motion=false] .nx-illustrated-image{animation:none!important}
 
-/* Separate artwork and timed foreground motion. */
-.nx-multilayer-intro .nx-illustrated-fx{position:absolute;inset:0;opacity:.85;object-fit:cover}
-.nx-multilayer-intro>svg{position:absolute;inset:0;z-index:1}
-.nx-multilayer-intro .nx-fx-backdrop{opacity:.2;mix-blend-mode:screen}
-.nx-multilayer-intro .nx-fx-actor{opacity:.8}
+/* Keep the illustrated scene in the banner and composite moving details over it. */
+.nx-multilayer-intro>svg{position:absolute;inset:0;z-index:3}
 .nx-multilayer-intro .nx-fx-particle{filter:drop-shadow(0 0 4px #d6c4ff)}
 
 /* Illustrated production artwork: safe frame geometry and individual movement. */
@@ -1068,13 +1085,11 @@ html[data-reduce-motion=true] .nx-illustrated-image,html[data-profile-motion=fal
 .nx-cosmetic-profile h2:has(>.nx-illustrated-layer){min-height:42px;display:inline-flex;align-items:center;max-width:100%;margin-block:20px 12px;overflow-wrap:anywhere}
 .nx-illustrated-trim{border-width:var(--nx-frame-top,48px) var(--nx-frame-side,32px) var(--nx-frame-bottom,32px);border-image-slice:30% 28% 27% 28%;animation:nxFrameArtGlow 5s ease-in-out infinite alternate}
 .nx-multilayer-intro .nx-fx-actor,.nx-multilayer-intro .nx-fx-backdrop{display:none}
-.nx-multilayer-intro{mix-blend-mode:normal!important}
-.nx-multilayer-intro .nx-illustrated-fx{opacity:1}
 .nx-multilayer-intro[data-theme=solar_crown] .nx-illustrated-fx{animation-name:nxArtSolar}
 .nx-multilayer-intro[data-theme=neon_phantom] .nx-illustrated-fx{animation-name:nxArtNeon}
 .nx-multilayer-intro[data-theme=ocean_bloom] .nx-illustrated-fx{animation-name:nxArtOcean}
 .nx-multilayer-intro[data-theme=royal_cathedral] .nx-illustrated-fx{animation-name:nxArtRoyal}
-.nx-multilayer-intro[data-theme=outlaw_heat] .nx-illustrated-fx{animation-name:nxArtOutlaw}
+.nx-multilayer-intro[data-theme=outlaw_heat] .nx-illustrated-fx{animation-name:nxArtOutlaw;object-position:center 36%}
 .nx-multilayer-intro::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(112deg,transparent 20%,#e8ccff33 48%,transparent 72%);animation:nxArtLightSweep 4s ease-out both}
 .nx-multilayer-intro[data-theme=solar_crown]::after{background:radial-gradient(circle at 50% 35%,#fff2ad66,transparent 55%)}
 .nx-multilayer-intro[data-theme=neon_phantom]::after{background:linear-gradient(0deg,transparent 40%,#6ffaff55 48%,#f5a5ff44 52%,transparent 58%)}
@@ -1092,10 +1107,7 @@ html[data-reduce-motion=true] .nx-illustrated-image,html[data-profile-motion=fal
 @media(prefers-reduced-motion:reduce){.nx-illustrated-trim,.nx-multilayer-intro::after{animation:none!important}}
 html[data-reduce-motion=true] .nx-illustrated-trim,html[data-profile-motion=false] .nx-illustrated-trim{animation:none!important}
 
-/* Original illustrated scenes: independently animated focal area and environmental details. */
-.nx-multilayer-intro .nx-illustrated-fx{animation:nxArtBackground 4s ease-out both!important;filter:saturate(1.08)}
-.nx-art-focal{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none;mask-image:radial-gradient(ellipse at 50% 49%,#000 0 31%,#000d 42%,transparent 64%);animation:nxArtFocal 4s cubic-bezier(.18,.75,.25,1) both}
-.nx-multilayer-intro>svg{z-index:3}
+/* Independently timed environmental details. */
 .nx-art-environment{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
 .nx-art-object{position:absolute;display:block;pointer-events:none;opacity:0}
 .nx-art-object-ribbon{width:145%;height:26%;top:calc(20% + var(--fx-index)*25%);left:-20%;border-radius:50%;border-top:4px solid #d6b7ff;box-shadow:0 -7px 20px #a471ee99,inset 0 7px 17px #d1baff55;transform:rotate(-25deg);animation:nxArtRibbonFlight 4s ease-in-out both}
@@ -1112,16 +1124,6 @@ html[data-reduce-motion=true] .nx-illustrated-trim,html[data-profile-motion=fals
 .nx-art-object-arch{inset:12% 12% 8%;border:2px solid #ffe0a5;border-radius:50% 50% 0 0;box-shadow:0 0 14px #e3b6ff;animation:nxArtArchTrace 4s ease both}
 .nx-art-object-comic{width:65%;height:20%;top:calc(15% + var(--fx-index)*34%);left:-8%;background:repeating-linear-gradient(170deg,transparent 0 8px,#ff958855 9px 11px,transparent 12px 20px);clip-path:polygon(0 0,100% 45%,100% 55%,0 100%);animation:nxArtComicDash 4s ease both}
 .nx-art-object-heart{width:55px;height:55px;right:12%;top:26%;background:#ff7e78;clip-path:polygon(50% 95%,5% 49%,0 30%,8% 12%,25% 3%,41% 10%,50% 24%,59% 10%,75% 3%,92% 12%,100% 30%,95% 49%);animation:nxArtHeartPop 4s ease both}
-.nx-multilayer-intro[data-theme=neon_phantom] .nx-art-focal{animation-name:nxArtFocalNeon}
-.nx-multilayer-intro[data-theme=outlaw_heat] .nx-art-focal{animation-name:nxArtFocalOutlaw;mask-image:radial-gradient(ellipse at 48% 53%,#000 0 37%,transparent 68%)}
-.nx-multilayer-intro[data-theme=ocean_bloom] .nx-art-focal{animation-name:nxArtFocalOcean;mask-image:radial-gradient(ellipse at 48% 70%,#000 0 30%,transparent 65%)}
-.nx-multilayer-intro[data-theme=solar_crown] .nx-art-focal{animation-name:nxArtFocalSolar;mask-image:radial-gradient(ellipse at 45% 30%,#000 0 22%,transparent 50%)}
-@keyframes nxArtBackground{0%{opacity:0;transform:scale(1.03)}20%,74%{opacity:.9}100%{opacity:0;transform:scale(1.09)}}
-@keyframes nxArtFocal{0%{opacity:0;transform:translateY(13%) scale(.88)}30%{opacity:1;transform:translateY(-2%) scale(1.06)}65%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8%) scale(1.08)}}
-@keyframes nxArtFocalNeon{0%{opacity:0;transform:translateX(35%);clip-path:inset(0 0 100%)}30%{opacity:1;transform:translateX(0);clip-path:inset(0)}74%{opacity:1;transform:translateX(-3%)}100%{opacity:0;transform:translateX(-30%);clip-path:inset(100% 0 0)}}
-@keyframes nxArtFocalOutlaw{0%{opacity:0;transform:translateX(-55%) rotate(-8deg)}30%{opacity:1;transform:translateX(2%) rotate(1deg)}72%{opacity:1;transform:none}100%{opacity:0;transform:translateX(45%) rotate(5deg)}}
-@keyframes nxArtFocalOcean{0%{opacity:0;transform:translateY(35%)}32%{opacity:1;transform:translateY(-4%)}70%{opacity:1;transform:translateY(1%)}100%{opacity:0;transform:translateY(-25%)}}
-@keyframes nxArtFocalSolar{0%{opacity:0;scale:.5}30%{opacity:1;scale:1.18}70%{opacity:1;scale:1}100%{opacity:0;scale:1.45}}
 @keyframes nxArtRibbonFlight{0%{opacity:0;transform:translate(-65%,65%) rotate(-38deg)}30%,70%{opacity:.8}100%{opacity:0;transform:translate(65%,-50%) rotate(-10deg)}}
 @keyframes nxArtMoonGlow{0%,100%{opacity:0;scale:.7}40%,65%{opacity:.9;scale:1.1}}
 @keyframes nxArtIceGrow{0%{opacity:0;transform:translateY(100%)}34%,72%{opacity:.85;transform:translateY(0)}100%{opacity:0;transform:translateY(100%)}}

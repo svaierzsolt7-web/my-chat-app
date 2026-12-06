@@ -237,57 +237,51 @@ function nxIntroArt(id,uid='nxfx'){
 }
 function nxClearIntro(card){card.querySelectorAll('.nx-profile-intro-effect').forEach(n=>{clearTimeout(n._nxIntroTimer);n.remove();});}
 function nxPlayIntroEffect(card,id){
- if(!card?.isConnected)return false;
+ const banner=card?.querySelector('.profile-banner');
+ if(!banner?.isConnected)return false;
  nxClearIntro(card);
  if(typeof nxArtTheme==='function')id=nxArtTheme(id,'effect')||id;
  if(nxCosmeticReduced()||!NX_INTRO_SCENES[id])return false;
  const layer=el('div','nx-profile-intro-effect');layer.dataset.theme=id;layer.setAttribute('aria-hidden','true');
  const template=document.createElement('template');template.innerHTML=nxIntroArt(id,'nxintro'+(++nxPremiumSerial));layer.append(template.content.firstElementChild);
  const picture=typeof nxIllustratedAsset==='function'?nxIllustratedAsset(id,'effect'):'';
- if(picture){layer.prepend(nxIllustratedImage(picture,'nx-illustrated-fx'));layer.classList.add('nx-illustrated-intro','nx-multilayer-intro');nxArtMotionLayers(layer,id,picture);}
+ if(picture){
+  layer.prepend(nxIllustratedImage(picture,'nx-illustrated-fx'));
+  layer.classList.add('nx-illustrated-intro','nx-multilayer-intro');
+  nxArtMotionLayers(layer,id);
+ }
  const cleanup=()=>{clearTimeout(layer._nxIntroTimer);layer.remove();};
  layer.addEventListener('animationend',e=>{if(e.target===layer&&e.animationName==='nxIntroLifetime')cleanup();});
- card.append(layer);layer._nxIntroTimer=setTimeout(cleanup,NX_INTRO_DURATION+80);return true;
+ banner.append(layer);layer._nxIntroTimer=setTimeout(cleanup,NX_INTRO_DURATION+80);return true;
 }
 
 
 /* Independent foreground and environmental layers, using original local artwork. */
 const NX_ART_MOTION={
- midnight_hare:{objects:['ribbon','moon','ribbon'],accent:'#c6a1ff',foreground:true},
- snow_bloom:{objects:['ice','aurora','ice'],accent:'#c0eaff',foreground:true},
- solar_crown:{objects:['sunray','sunring','sunray'],accent:'#ffbc66',foreground:true},
- neon_phantom:{objects:['scan','circuit','scan'],accent:'#6bf5ff',foreground:true},
- ocean_bloom:{objects:['wave','caustic','wave'],accent:'#8affea',foreground:true},
- royal_cathedral:{objects:['glass','arch','glass'],accent:'#c8a2ff',foreground:false},
- outlaw_heat:{objects:['comic','heart','comic'],accent:'#ff7168',foreground:true}
+ midnight_hare:{objects:['ribbon','moon','ribbon']},
+ snow_bloom:{objects:['ice','aurora','ice']},
+ solar_crown:{objects:['sunray','sunring','sunray']},
+ neon_phantom:{objects:['scan','circuit','scan']},
+ ocean_bloom:{objects:['wave','caustic','wave']},
+ royal_cathedral:{objects:['glass','arch','glass']},
+ outlaw_heat:{objects:['comic','heart','comic']}
 };
-function nxArtMotionLayers(layer,id,picture){
+function nxArtMotionLayers(layer,id){
  const spec=NX_ART_MOTION[id];if(!spec)return;
- layer.style.setProperty('--fx-accent',spec.accent);
- if(spec.foreground){
-  const cut=nxIllustratedImage(picture,'nx-art-focal');layer.append(cut);
- }
  const environment=el('span','nx-art-environment');environment.setAttribute('aria-hidden','true');
  spec.objects.forEach((kind,i)=>{const node=el('i','nx-art-object nx-art-object-'+kind);node.style.setProperty('--fx-index',String(i));environment.append(node);});
  layer.append(environment);
 }
 
 function nxPremiumReplay(card){
- if(!card?.isConnected)return false;
- if(nxCosmeticReduced())return false;
- nxPlayProfileReveal(card);
- nxPlayIntroEffect(card,card._nxCosmeticSnapshot?.data.effect);
- for(const layer of card.querySelectorAll('.nx-motion-layer,.nx-safe-trim')){
-  layer.classList.remove('nx-motion-start');void layer.offsetWidth;layer.classList.add('nx-motion-start');
- }
- return true;
+ return nxPlayIntroEffect(card,card?._nxCosmeticSnapshot?.data.effect);
 }
 function nxPremiumMotionMessage(){
  const root=document.documentElement;
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return 'Your device has reduced motion enabled.';
  if(root.dataset.reduceMotion==='true')return 'Reduced motion is enabled in Nexus Appearance.';
  if(root.dataset.profileMotion==='false')return 'Profile animations are turned off in Nexus Appearance.';
- return 'Profile animation replayed.';
+ return 'No profile effect selected.';
 }
 
 function nxPaintPremium(card,c){
@@ -402,7 +396,9 @@ async function nxOpenCosmetics() {
  let busy=false,saving=false,save,saveStatus;
  const dirty=()=>JSON.stringify(draft)!==JSON.stringify(original);
  const updateSave=()=>{if(save)save.disabled=busy||saving||!dirty();if(saveStatus)saveStatus.textContent=busy?'Processing image…':saving?'Saving…':dirty()?'You have unsaved changes':'All changes saved';};
- const paint=()=>{nxPaintCosmetics(card,me,draft);updateSave();};paint();
+ const play=btn('Replay profile effect',()=>{if(!nxPremiumReplay(card))notice(nxPremiumMotionMessage());},'ghost');
+ preview.append(play);
+ const paint=()=>{nxPaintCosmetics(card,me,draft);play.hidden=!nxArtTheme(draft.effect,'effect');updateSave();};paint();
  if(viewer===PLATFORM_OWNER)fields.append(el('p','nx-ceo-banner','CEO collection · Exclusive animated frames, effects, banner colors and nameplates.'));
  fields.append(el('p','muted','All styles are free. Choose a banner, animated avatar, frame, nameplate or profile effect. Your normal avatar remains visible in compact chat lists.'));
  save=nxIconButton(btn('Save appearance',async()=>{
@@ -431,7 +427,7 @@ async function nxOpenCosmetics() {
   const section=el('section','nx-cosmetic-section'),grid=el('div','nx-cosmetic-options');
   section.append(el('h3','',label),grid);
   for(const [value,title] of nxCosmeticChoices(key,viewer)){
-   const b=btn('',()=>{if(busy||saving)return;draft[key]=value;for(const item of grid.children)item.setAttribute('aria-pressed',String(item.dataset.value===value));paint();},'nx-cosmetic-choice');
+   const b=btn('',()=>{if(busy||saving)return;draft[key]=value;for(const item of grid.children)item.setAttribute('aria-pressed',String(item.dataset.value===value));paint();if(key==='effect')nxPremiumReplay(card);},'nx-cosmetic-choice');
    b.dataset.value=value;b.setAttribute('aria-pressed',String(draft[key]===value));b.setAttribute('aria-label',label+': '+title);
    const swatch=el('span','nx-cosmetic-swatch');swatch.dataset.kind=key;swatch.dataset.value=value;
    if(NX_PREMIUM_THEMES[value])swatch.append(nxPremiumNode(value,key));b.append(swatch,el('span','',title));grid.append(b);
@@ -468,11 +464,18 @@ function nxStorePatch(current,item,uid){
 function nxStoreMatches(item,filter,q,favorites){
  return (filter==='all'||filter==='favorites'&&favorites.includes(item.id)||item.kind===filter)&&(!q||(item.name+' '+item.desc).toLowerCase().includes(q.toLowerCase().trim()));
 }
-function nxStoreArt(item,large=false){
- const art=el('div','nx-store-art'+(large?' nx-store-art-large':''));art.dataset.tone=item.tone;art.dataset.kind=item.kind;art.setAttribute('aria-hidden','true');
+function nxStoreArt(item){
+ const art=el('div','nx-store-art');art.dataset.tone=item.tone;art.dataset.kind=item.kind;art.setAttribute('aria-hidden','true');
  const theme=item.theme||nxArtTheme(Object.values(item.patch||{})[0],item.kind);
- const picture=nxIllustratedAsset(theme,item.kind==='bundle'?'effect':item.kind);
- if(picture){art.classList.add('nx-store-illustrated');art.append(nxIllustratedImage(picture,'nx-store-artwork'));if(item.kind==='bundle')art.append(nxPremiumNode(theme,'profile_frame'));return art;}
+ const isBundle=item.kind==='bundle';
+ const hero=isBundle&&nxIllustratedAsset(theme,'hero');
+ const picture=hero||nxIllustratedAsset(theme,isBundle?'effect':item.kind);
+ if(picture){
+  const image=nxIllustratedImage(picture,'nx-store-artwork');image.loading='lazy';
+  art.classList.add('nx-store-illustrated');art.append(image);
+  if(isBundle&&!hero)art.append(nxPremiumNode(theme,'profile_frame'));
+  return art;
+ }
  if(item.theme&&NX_PREMIUM_THEMES[item.theme]){art.dataset.premium=item.theme;art.append(nxPremiumNode(item.theme,item.kind==='bundle'?'profile_frame':item.kind));if(item.kind==='bundle')art.append(nxPremiumNode(item.theme,'frame'));return art;}
  const core=el('span','nx-store-core');core.append(nxUiIcon(item.kind==='nameplate'?'edit':item.kind==='gradient'?'image':'people'));
  const orbit=el('span','nx-store-orbit');for(let i=0;i<6;i++){const gem=el('i','nx-store-gem');gem.style.setProperty('--angle',(i*60)+'deg');orbit.append(gem);}
@@ -485,8 +488,8 @@ function nxStyleGallery(){
  const favorites=()=>{const a=nxReadLocal('store-favorites',uid,[]);return Array.isArray(a)?a.filter(x=>catalogue.some(c=>c.id===x)):[];};
  function toggle(id){const a=favorites();nxWriteLocal('store-favorites',uid,a.includes(id)?a.filter(x=>x!==id):[...a,id]);}
  function heart(item,update){const b=btn('♥',()=>guarded(()=>{if(!valid())return;toggle(item.id);sync();update?.();},dialogError),'nx-store-heart ghost');function sync(){const on=favorites().includes(item.id);b.textContent=on?'♥':'♡';b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',(on?'Remove from favourites: ':'Add to favourites: ')+item.name);}sync();return b;}
- function browse(){
-  if(!valid())return;root.classList.remove('nx-store-detail');delete root.dataset.theme;root.replaceChildren();const hero=el('div','nx-store-hero');hero.append(el('small','','NEXUS ORIGINALS'),el('h2','','Express yourself'),el('p','','Animated styles. Always free.'),nxStoreArt(catalogue[0]));root.append(hero);
+ function browse(returnTo){
+  if(!valid())return;root.classList.remove('nx-store-detail');root.style.removeProperty('--collection-accent');root.replaceChildren();const hero=el('div','nx-store-hero');hero.append(el('h2','','Profile cosmetics'),el('p','','Explore animated styles you can equip for free.'),nxStoreArt(catalogue[0]));root.append(hero);
   const search=el('input','nx-store-search');search.type='search';search.placeholder='Search the store';search.setAttribute('aria-label','Search store');search.value=query;root.append(search);
   const tabs=el('div','nx-store-tabs'),list=el('div','nx-store-list');root.append(tabs,list);
   const choices=[['all','Discover'],['bundle','Bundles'],['frame','Decorations'],['effect','Effects'],['nameplate','Nameplates'],['profile_frame','Profile frames'],['favorites','Favourites'],...(uid===PLATFORM_OWNER?[['gradient','CEO colours']]:[])];
@@ -495,29 +498,118 @@ function nxStyleGallery(){
    const selected=catalogue.filter(x=>nxStoreMatches(x,filter,query,favorites()));
    if(!selected.length){list.append(el('p','muted',filter==='favorites'?'Save a style using its heart button.':'No matching styles.'));return;}
    const groups=filter==='all'?[['Featured bundles',selected.filter(x=>x.kind==='bundle')],['Avatar decorations',selected.filter(x=>x.kind==='frame')],['Profile effects',selected.filter(x=>x.kind==='effect')],['Nameplates',selected.filter(x=>x.kind==='nameplate')],['Profile frames',selected.filter(x=>x.kind==='profile_frame')],['CEO colours',selected.filter(x=>x.kind==='gradient')]]:[[choices.find(x=>x[0]===filter)?.[1]||'Styles',selected]];
-   for(const [label,items] of groups){if(!items.length)continue;const section=el('section','nx-store-section'),grid=el('div','nx-store-grid');section.append(el('h3','',label),grid);for(const item of items){const card=el('article','nx-store-card'),open=btn('',()=>detail(item),'nx-store-product');open.append(nxStoreArt(item),el('strong','',item.name),el('small','muted',item.exclusive?'CEO exclusive':item.kind==='bundle'?'4 items · Free':'Free'));open.setAttribute('aria-label','Preview '+item.name);card.append(open,heart(item,filter==='favorites'?render:null));grid.append(card);}list.append(section);}
+   for(const [label,items] of groups){if(!items.length)continue;const section=el('section','nx-store-section'),grid=el('div','nx-store-grid');section.append(el('h3','',label),grid);for(const item of items){const card=el('article','nx-store-card'),open=btn('',()=>detail(item),'nx-store-product');open.dataset.itemId=item.id;open.append(nxStoreArt(item),el('strong','',item.name),el('small','muted',item.exclusive?'CEO exclusive':item.kind==='bundle'?'4 items · Free':'Free'));open.setAttribute('aria-label','Preview '+item.name);card.append(open,heart(item,filter==='favorites'?render:null));grid.append(card);}list.append(section);}
   }
   for(const [key,label] of choices){const b=btn(label,()=>{if(valid()){filter=key;render();}},'ghost');b.dataset.filter=key;tabs.append(b);}
   search.oninput=()=>{query=search.value;render();};render();
+  if(returnTo)(Array.from(list.querySelectorAll('.nx-store-product')).find(b=>b.dataset.itemId===returnTo)||search).focus();
  }
  async function detail(item){
-  if(!valid()||busy)return;root.classList.add('nx-store-detail');root.dataset.theme=item.theme||'';root.replaceChildren();const back=btn('‹ Back to store',browse,'ghost nx-store-back');root.append(back);
-  const top=el('div','nx-store-detail-top');top.dataset.theme=item.theme||'';top.append(heart(item));root.append(top);
-  const panel=el('section','nx-store-preview'),status=el('p','muted','Loading your profile…');status.setAttribute('role','status');top.prepend(panel);const title=el('h2','nx-store-detail-title',item.name);root.append(title);
-  const keys=Object.keys(item.patch);root.append(el('h3','',keys.length>1?'Bundle includes '+keys.length+' items':'Included style'));const picks=el('div','nx-store-picks');root.append(picks);
-  let current=null,chosen=keys[0],mode=keys.length>1?'all':keys[0];const preview=profileCard(me,null,false);preview.classList.add('nx-store-live-preview');panel.append(preview);const replay=btn('Preview effect · 4 seconds',()=>{if(valid()&&current){if(!nxPremiumReplay(preview))status.textContent=nxPremiumMotionMessage();else status.textContent='Previewing your selected style.';}},'ghost');replay.disabled=true;const actions=el('div','nx-store-detail-actions');root.append(actions);
-  const equip=action(actions,keys.length>1?'Equip bundle':'Equip for free',async()=>{
-   if(!valid()||busy||!current)return;busy=true;equip.disabled=true;back.disabled=true;status.textContent='Applying style…';
-   try{const fresh=await nxCosmeticsGet(uid);if(!valid()||!panel.isConnected)return;const selectedItem=mode==='all'||keys.length===1?item:catalogue.find(x=>x.id===mode+':'+item.patch[mode]);const next=nxStorePatch(fresh,selectedItem,uid);
+  if(!valid()||busy)return;
+  root.classList.add('nx-store-detail');
+  if(item.theme)root.style.setProperty('--collection-accent',NX_PREMIUM_THEMES[item.theme].accent);
+  root.replaceChildren();
+  const back=btn('‹ Back to store',()=>browse(item.id),'ghost nx-store-back');
+  const title=el('h2','nx-store-detail-title',item.name);
+  title.tabIndex=-1;
+  const top=el('div','nx-store-detail-top');
+  const panel=el('div','nx-store-preview');
+  const preview=profileCard(me,null,false);
+  preview.classList.add('nx-store-live-preview');
+  panel.append(preview);
+  top.append(panel,heart(item));
+
+  const keys=Object.keys(item.patch);
+  const isBundle=keys.length>1;
+  let current=null,mode=isBundle?'all':keys[0];
+  const active=()=>valid()&&panel.isConnected;
+  const selectedItem=()=>mode==='all'||!isBundle?item:catalogue.find(x=>x.id===mode+':'+item.patch[mode]);
+  const status=el('p','muted nx-store-status','Loading your profile…');
+  status.setAttribute('role','status');
+  const actions=el('div','nx-store-detail-actions');
+  const picks=el('div','nx-store-picks');
+  const all=btn('Full bundle',()=>select('all'),'ghost nx-store-all');
+  const replay=btn('Replay effect · 4 seconds',()=>{
+   if(!active()||!current||busy)return;
+   status.textContent=nxPremiumReplay(preview)?'Playing the 4-second effect.':nxPremiumMotionMessage();
+  },'ghost');
+  const equip=btn('Equip for free',async()=>{
+   if(!active()||busy||!current||isEquipped())return;
+   const selection=selectedItem();
+   busy=true;
+   syncControls();
+   status.textContent='Applying style…';
+   try{
+    const fresh=await nxCosmeticsGet(uid);
+    if(!active())return;
+    const next=nxStorePatch(fresh,selection,uid);
     await nxSaveCosmeticSelection(next);
-    if(valid()&&panel.isConnected){current=next;paint();nxPremiumReplay(preview);status.textContent='Equipped successfully.';equip.textContent='Equipped';notice('Profile style equipped.');}
-   }catch(e){if(valid())status.textContent='Could not equip this style. Try again.';}finally{busy=false;if(valid()){back.disabled=false;equip.disabled=!current;}}
-  });equip.disabled=true;actions.append(replay);replay.textContent='▷ Preview';root.append(status,el('p','nx-store-description muted',item.desc));
-  function paint(){if(!current||!valid())return;const base={...current};if(mode!=='all'){for(const key of NX_PREMIUM_KEYS)base[key]='none';}const patch=mode==='all'?item.patch:{[mode]:item.patch[mode]};const next=nxCosmeticClean({...base,...patch},uid);nxPaintCosmetics(preview,me,next);for(const b of picks.children)b.setAttribute('aria-pressed',String(b.dataset.key===mode));}
-  function pick(key,label){const b=btn('',()=>{if(valid()&&!busy){mode=key;paint();equip.textContent=key==='all'?'Equip bundle':'Equip this item';nxPremiumReplay(preview);}},'nx-store-pick ghost');b.dataset.key=key;b.append(nxStoreArt({...item,kind:key==='all'?'bundle':key}),el('span','',label));b.setAttribute('aria-pressed',String(mode===key));picks.append(b);}
-  for(const k of keys)pick(k,NX_STORE_TYPES[k]||k);if(keys.length>1){const all=btn('Preview all four items',()=>{if(valid()&&!busy){mode='all';paint();equip.textContent='Equip bundle';nxPremiumReplay(preview);}},'ghost nx-store-all');root.insertBefore(all,actions);}
-  root.append(el('p','muted nx-store-terms','Animated · Free to equip. Your uploaded avatar and banner stay intact.'));
-  try{const value=await nxCosmeticsGet(uid);if(!valid()||!panel.isConnected)return;current=value;paint();nxPremiumReplay(preview);replay.disabled=false;equip.disabled=false;status.textContent='Preview on your profile. Equip to save.';}catch{if(valid()&&panel.isConnected)status.textContent='Could not load your profile. Go back and try again.';}
+    if(active()){
+     current=next;
+     paint();
+     status.textContent='Equipped on your profile.';
+    }
+   }catch{
+    if(active())status.textContent='Could not equip this style. Try again.';
+   }finally{
+    busy=false;
+    if(active())syncControls();
+   }
+  },'primary');
+  function isEquipped(){
+   return !!current&&Object.entries(selectedItem().patch).every(([key,value])=>current[key]===value);
+  }
+  function syncControls(){
+   const equipped=isEquipped();
+   equip.textContent=equipped?'Equipped':mode==='all'?'Equip bundle':'Equip for free';
+   equip.disabled=!current||busy||equipped;
+   replay.hidden=!selectedItem().patch.effect;
+   replay.disabled=!current||busy;
+   back.disabled=busy;
+   all.disabled=!current||busy;
+   all.setAttribute('aria-pressed',String(mode==='all'));
+   for(const b of picks.children){
+    b.disabled=!current||busy;
+    b.setAttribute('aria-pressed',String(b.dataset.key===mode));
+   }
+  }
+  function paint(){
+   const base={...current};
+   if(isBundle&&mode!=='all')for(const key of NX_PREMIUM_KEYS)base[key]='none';
+   nxPaintCosmetics(preview,me,{...base,...selectedItem().patch});
+  }
+  function select(key){
+   if(!active()||!current||busy)return;
+   mode=key;
+   paint();
+   syncControls();
+   status.textContent='';
+   if(!replay.hidden)nxPremiumReplay(preview);
+  }
+  actions.append(equip,replay);
+  root.append(back,title,el('p','nx-store-description muted',item.desc),top,actions,status);
+  if(isBundle){
+   const options=el('div','nx-store-options');
+   options.append(el('h3','','Bundle items'),all,picks);
+   for(const key of keys){
+    const pick=btn('',()=>select(key),'nx-store-pick ghost');
+    pick.dataset.key=key;
+    pick.append(nxStoreArt({...item,kind:key}),el('span','',NX_STORE_TYPES[key]));
+    picks.append(pick);
+   }
+   root.append(options);
+  }
+  syncControls();
+  d.scrollTop=0;
+  title.focus({preventScroll:true});
+  try{
+   const value=await nxCosmeticsGet(uid);
+   if(!active())return;
+   current=value;
+   select(mode);
+  }catch{
+   if(active())status.textContent='Could not load your profile. Go back and try again.';
+  }
  }
  browse();
 }
