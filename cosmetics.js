@@ -474,7 +474,9 @@ function nxPaintBundleEnvironment(card,id){
  layer.setAttribute('aria-hidden','true');layer.style.setProperty('--nx-scene-accent',theme.accent);layer.style.setProperty('--nx-scene-ink',theme.ink);
  const art=nxIllustratedImage(source,'nx-bundle-backdrop');art.style.objectPosition=NX_BUNDLE_SCENES[id].position;
  layer.append(art,el('span','nx-bundle-atmosphere'));
- card.prepend(layer);
+ const particles=el('span','nx-bundle-particles');particles.dataset.theme=id;
+ for(let i=0;i<10;i++){const mote=el('i','nx-bundle-mote');mote.style.setProperty('--mx',((i*73+13)%92+4)+'%');mote.style.setProperty('--my',((i*41+17)%86+7)+'%');mote.style.setProperty('--mz',((i%3-1)*26)+'px');mote.style.setProperty('--md',(-i*.91)+'s');mote.style.setProperty('--ms',(2+i%4)+'px');particles.append(mote);}
+ layer.append(particles);card.prepend(layer);
 }
 
 const NX_COVER_PALETTES={
@@ -678,6 +680,7 @@ function nxOpenProfileEditor(initialPage) {
     const image=await process(selected);
     if(active()){
      (cosmetic?style:draft)[key]=image;
+     if(key==='banner')style.gradient='default';
      if(key==='avatar_data'&&savedStyle)style.animated_avatar='';
      render();
     }
@@ -701,7 +704,7 @@ function nxOpenProfileEditor(initialPage) {
 
  const styleTitle=el('div','nx-studio-section-head');
  styleTitle.append(el('h2','','Styles'),btn('Browse Store',()=>{if(studio._nxCanLeave())nxStyleGallery();},'ghost'));
- const sections={frame:'Avatar decorations',nameplate:'Nameplates',profile_frame:'Frames',effect:'Effects',gradient:'Banner colours'};
+ const sections={frame:'Avatar decorations',nameplate:'Nameplates',profile_frame:'Frames',effect:'Effects',gradient:'Backgrounds'};
  const group=el('div','nx-studio-style-tabs');group.setAttribute('role','group');group.setAttribute('aria-label','Cosmetic type');
  for(const [key,label] of Object.entries(sections)){
   const b=btn(label,()=>{category=key;renderStyles();},'ghost');
@@ -736,8 +739,8 @@ function nxOpenProfileEditor(initialPage) {
    const artwork=nxArtTheme(value,category);
    const swatch=el('span','nx-cosmetic-swatch');
    swatch.dataset.value=value;swatch.dataset.kind=category;swatch.setAttribute('aria-hidden','true');
-   if(artwork)swatch.append(nxPremiumNode(artwork,category));
-   else if(category==='gradient'&&nxCoverArtwork(value))swatch.append(nxIllustratedImage(nxCoverArtwork(value),'nx-cover-swatch'));
+   if(category==='gradient'&&nxCoverArtwork(value))swatch.append(nxIllustratedImage(nxCoverArtwork(value),'nx-cover-swatch'));
+   else if(artwork)swatch.append(nxPremiumNode(artwork,category));
    else if(value==='none')swatch.append(nxUiIcon('close'));
    b.append(swatch,el('span','',title));
    choices.append(b);
@@ -939,7 +942,7 @@ function nxStyleGallery(){
     if(active()){
      current=next;
      paint();
-     status.textContent='Equipped on your profile. Matching backgrounds appear on your profile; your uploaded banner is kept for later use.';
+     status.textContent=selection.patch.gradient?'Equipped, including the selected profile background. Uploaded banners are kept and can be restored by selecting Profile color.':'Equipped on your profile.';
     }
    }catch{
     if(active())status.textContent='Could not equip this style. Try again.';
