@@ -1,0 +1,71 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const social=read('nexus-social.js'),games=read('nexus-tournaments.js'),app=read('app.js'),hub=read('nexus-community-hub.js');
+for(const s of [social,games,app,hub])new Function(s);
+const filter=new Function(social.slice(0,social.indexOf('function nxSocialOpen'))+';return nxSocialFilter;')();
+const entries=[{id:'a',title:'Forest',rating:4,votes:2,created_at:'2026-01-01'},{id:'b',title:'Forest dusk',rating:5,votes:1,created_at:'2025-01-01'},{id:'c',title:'Ocean',rating:3,votes:1,created_at:'2026-02-01'}];
+assert.deepEqual(filter(entries,'forest','rating').map(x=>x.id),['b','a']);
+assert.equal(filter(entries,'','new')[0].id,'c');
+assert.equal(filter(null,'','new').length,0);
+const {nxBracketSeed,nxBracketChoose}=new Function(games.slice(0,games.indexOf('function nxTournamentPlanner'))+';return {nxBracketSeed,nxBracketChoose};')();
+for(let n=2;n<=32;n++){const names=Array.from({length:n},(_,i)=>'Team '+(i+1));const b=nxBracketSeed(names);assert.equal(b[0].flatMap(x=>[x.a,x.b]).filter(Boolean).length,n);assert.equal(b[0].filter(x=>x.winner).length,2**Math.ceil(Math.log2(n))-n);}
+assert.throws(()=>nxBracketSeed(['A','a']));
+let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
+b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
+b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
+assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
+assert.match(read('index.html'),/nexus-social\.js\?v=combined-dev/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=combined-dev/);
+console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
+
+const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
+for(const code of ['founder','staff','developer']){
+ assert.equal(allowed(code,true,false),false);
+ assert.equal(allowed(code,true,true),true);
+ assert.equal(allowed(code,false,false),true);
+}
+for(const code of ['new','member','launch','early_supporter','bug_hunter','custom_avatar','server_owner','server_admin'])assert.equal(allowed(code,true,false),true);
+assert.match(app,/nxCompactBadges\(profile.id,server\)/);
+assert.match(app,/nxCompactBadges\(r.sender_id,null\)/);
+assert.match(read('groups.js'),/nxCompactBadges\(r.sender_id,null\)/);
+assert.match(read('nexus-ui.css'),/nx-official-marker\[hidden\]/);
+console.log('Official badge visibility and compact badge wiring checks passed.');
+
+const drafts=new Function(games.slice(0,games.indexOf('function nxTournamentPlanner'))+';return {nxBracketSeed,nxBracketChoose,nxBracketSnapshot,nxBracketRestore};')();
+for(let n=2;n<=32;n++){
+ const names=Array.from({length:n},(_,i)=>'Team '+(i+1));
+ let bracket=drafts.nxBracketSeed(names);
+ for(let i=0;i<bracket.length;i++)for(let j=0;j<bracket[i].length;j++){
+  const m=bracket[i][j];if(m.a&&m.b)bracket=drafts.nxBracketChoose(bracket,i,j,m.a);
+ }
+ assert.deepEqual(drafts.nxBracketRestore(JSON.stringify(drafts.nxBracketSnapshot(names,bracket))),{names,rounds:bracket});
+}
+assert.throws(()=>drafts.nxBracketRestore({version:2}));
+assert.throws(()=>drafts.nxBracketRestore({version:1,names:['A','B'],winners:[['C']]}));
+assert.throws(()=>drafts.nxBracketRestore({version:1,names:['A','B','C'],winners:[[null,null],[null]]}));
+console.log('Tournament draft round-trip and malformed data checks passed.');
+
+const directory=read('nexus-community-hub.js');
+new Function(directory);
+assert.match(app,/btn\('Explore Nexus',nxExploreHub/);
+assert.match(app,/btn\('Server tools',nxServerTools/);
+assert.doesNotMatch(app,/const hub=el\('div','nx-home-shortcuts'\)/);
+const side=app.slice(app.indexOf('function drawSidebar()'),app.indexOf('const groups = new Map()',app.indexOf('function drawSidebar()')));
+for(const label of ['Find teammates','Community events','Support tickets','Community feed','Gaming & live rooms','Manage roles','Audit log','Active timeouts','Welcome','Leaderboard','Server ownership','Create voice channel','Invite members'])assert(!side.includes(label));
+const nxNoteRows=new Function(directory+';return nxNoteRows;')();
+assert.deepEqual(nxNoteRows([null,{id:'1',title:'Title',body:'Content',updated:1},{id:'2',title:'',body:'',updated:2}]).map(x=>x.id),['1']);
+assert.equal(nxNoteRows([{id:'x',title:'A',body:'x'.repeat(12001),updated:1}]).length,0);
+assert.equal(nxNoteRows(Array.from({length:55},(_,i)=>({id:String(i),title:'A',body:'B',updated:i}))).length,50);
+const menu=new Function('let view="server",server="s", current="member", captured;const role=()=>current,manager=()=>["owner","admin"].includes(current),openInvite=()=>{},nxTournamentPlanner=()=>{};'+directory+';nxHubDirectory=(title,groups,scope)=>{captured={groups,scope};};return {run(r){current=r;nxServerTools();return captured.groups.flatMap(x=>x[1].map(e=>e[0]));},scope(){return captured.scope();},leave(){server="different";}};')();
+for(const role of ['member','admin','owner']){const labels=menu.run(role);assert(labels.includes('Community feed'));assert.equal(labels.includes('Create text channel'),role!=='member');assert.equal(labels.includes('Manage roles'),role==='owner');}
+assert(menu.scope());menu.leave();assert(!menu.scope());
+assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
+console.log('Navigation separation, role visibility and personal note validation checks passed.');
+
+assert.match(app,/const NX_BUILD = 170103;/);
+assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
+assert.match(directory,/function nxWorkspaceNotes\(/);
+assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
+console.log('Main release reconciliation and existing notes compatibility checks passed.');

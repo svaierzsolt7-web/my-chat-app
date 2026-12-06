@@ -1,0 +1,44 @@
+# Combined Nexus development (unreleased)
+
+One branch and one eventual release; no artificial version sequence. Current production build remains unchanged. AI remains paused. No new paid providers.
+
+## Changes in this branch
+- Friends-only text Moments: 24-hour feed expiry, post deletion, report flow. Photo/video not supported yet. The candidate database prunes expired posts on publishing, not on a timer; reported text survives in a separate evidence record.
+- Global Design Store: data-only presets, client contrast checks, server schema validation, ratings, search, deletion, report moderation. Not a third-party plugin marketplace. Up to 100 latest accessible listings returned per load; sorting is over those listings.
+- CEO social reports: review reported text, hide posts, resolve reports, audit events.
+- Single-elimination tournament planner, 2–32 entrants, automatic byes and downstream correction. Explicit account-keyed draft save, resume and clear in browser storage; copy bracket text to share. No cloud synchronization or automatic saving. Shared-device users should clear saved drafts before handing over the device; account keys are not encryption.
+- Responsive home shortcuts and newest-first discovery sorting.
+
+![Social features illustration](../release-combined-social.svg)
+
+![Tournament illustration](../release-combined-tournament.svg)
+
+## Release blockers
+Install candidate SQL only on isolated test environment initially. Verify role and MFA checks, friendship/block boundaries, expiry, quota concurrency, rating and moderation, account export/deletion and report retention, real-browser and multi-device behavior. Integrate account deletion/export before public use. Confirm SQL parsing and migration against a test database. Add final changelog entry and version bump only when actually releasing. Existing 10k message and 8 MiB file candidates need independent verification before activation. Native apps, E2EE, passkeys, production relay/SFU, full forums and stages, bots, soundboard, multiplayer activities, collaborative documents and provider gaming integrations are not implemented by these commits. No production data changed.
+
+## CEO moderation mode candidate
+Explicit per-server duty mode through the CEO directory (including existing memberships). A recorded reason and verified account are required. Entry clears a server ban and timeout and preserves the underlying role; exit removes elevated access and protection, without reinstating cleared sanctions. Database checks protect against membership removal, bans, timeouts, base/custom role reassignment and nickname changes by other staff. Server nicknames are local to that community, not global usernames. CEO on duty can moderate administrators, and rename or timeout owners; owner kick/ban/ownership transfer are not added. Existing message reporting and content moderation remain available. Active mode is visible in the sidebar, member list and message labels. Revisit privacy, escalation, session-security and multi-account browser tests before release. SQL tested inside a rollback fixture for entry/exit, authorization and basic protection; final custom-role guard still needs testing. No production migration installed.
+
+![CEO moderation mode illustration](../release-combined-ceo.svg)
+
+## Compact badge and official identity presentation
+- Official CEO tag and founder/staff/developer badges are visible only in a server where the CEO is actively on moderation duty. This is a display preference, not an anonymity or security guarantee: public project information, existing badge RPC results and audit records can still identify the account.
+- Ordinary membership and earned achievement badges are retained in both modes. Existing CEO-exclusive cosmetics, avatar ring, colours, banners, nameplates and effects are unchanged; none grant permission.
+- Compact 16px badge artwork next to names in server messages, member lists, direct messages and group messages where existing badge access permits. Profiles use 22px artwork. Each badge uses its own silhouette rather than a common medallion. Native hover labels and tap/keyboard explanations replace the large inline details card.
+- Inline badge requests are coalesced, briefly cached per signed-in session, limited to four in flight and a bounded queue. Failed or inaccessible badge requests omit the strip. Award-management remains available to the CEO regardless of duty status.
+- JavaScript parsing and pure visibility checks passed. Browser appearance, actual touch interaction, refresh transitions, and multi-account rendering need live tests before release. No production change or new database migration for these presentation changes.
+
+![Compact badges and CEO duty label illustration](../release-combined-badges.svg)
+
+## Tournament draft verification
+31 completed bracket round-trip cases (2–32 entrants) and three malformed snapshot rejection cases passed in isolated JavaScript. Browser storage, touch UI and account switching remain unverified. Production remains unchanged.
+
+## Navigation and workspace expansion
+- Friends page remains focused on friends and requests. One Explore Nexus sidebar entry opens a compact secondary directory with Social, Appearance, Workspace and Gaming sections.
+- Server channel sidebar keeps the members shortcut and one Server tools entry. Existing invitations, welcome, feed, events, tickets, LFG, live rooms, leaderboard, channel creation, roles, audit log, timeouts and ownership functions are routed through grouped lists. Visibility follows the existing member/admin/owner role; permission checks remain in existing operations and database. No placeholders for unimplemented features.
+- Personal notes: explicit save, edit, search, copy and delete, with 50 notes of up to 12,000 characters each. Stored per account on this browser, not encrypted, not synced, not collaborative; users should avoid sensitive notes on shared devices. Unsaved changes may be lost when closing the dialog.
+- Full existing pure-helper checks plus new navigation and note validation checks executed against fetched branch files in an isolated JavaScript harness. Actual browser rendering, screen reader, storage quota, touch navigation and multi-account tests remain outstanding.
+- Main and production untouched; keep this work on combined-experience-work until integration and release verification. New voice media infrastructure, E2EE, native apps and collaborative features need separate implementation and tests, not just more menu buttons.
+
+## Main branch reconciliation
+Merged the V17.1.3 source baseline into this development branch, retaining the live build number and changelog without publishing the candidate. Kept server IDs (not channel IDs) as the scope for CEO identity and compact badges in server messages. Renamed the new multi-note editor to avoid overriding the original quick-notes function; both remain accessible and existing quick notes are preserved. Browser and database verification still required.

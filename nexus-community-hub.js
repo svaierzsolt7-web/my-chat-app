@@ -14,6 +14,7 @@ function nxDesignLibrary(){
  const ctx=nxHubPanel('Design collection');if(!ctx)return;const {uid,root,valid}=ctx;
  const read=()=>nxHubRows('design-library',uid,r=>r&&typeof r.name==='string'&&typeof r.id==='string'&&nxValidateDesignPreset(r.preset),30);
  root.append(el('p','muted','Save your own designs, import safe presets, and share designs through server channels. No third-party scripts or remote stylesheets.'));
+ action(root,'Browse Nexus Design Store',()=>nxSocialOpen('design'));
  const name=field(root,'Name your current design','',40),list=el('div','nx-hub-grid');
  action(root,'Save current design',()=>{if(!valid())return;const n=name.value.trim(),rows=read();if(!n||rows.length>=30)throw Error('Enter a name; maximum 30 saved designs.');rows.unshift({id:crypto.randomUUID(),name:n,preset:nxGetDesignPreset()});nxWriteLocal('design-library',uid,rows);name.value='';render();});
  const input=el('textarea');input.rows=3;input.maxLength=1600;input.placeholder='Paste appearance preset JSON';input.setAttribute('aria-label','Import design');root.append(input);
@@ -125,8 +126,66 @@ function nxGamingLive(){
  if(view!=='server')return;const ctx=nxHubPanel('Gaming & live rooms');if(!ctx)return;const {root,valid}=ctx,sid=server,alive=()=>valid()&&view==='server'&&server===sid;
  root.append(el('p','muted','Find teammates, plan events and see active voice rooms in this community. Participants in voice are not necessarily streaming.'));
  if(typeof nxOpenLfg==='function')action(root,'Find teammates',()=>nxOpenLfg(sid));
+ action(root,'Tournament planner',nxTournamentPlanner);
  if(typeof nxOpenEvents==='function')action(root,'Community events',()=>nxOpenEvents(sid));
  const list=el('div','nx-hub-grid');let seq=0;
  async function load(){const n=++seq;const rows=await rpc('nx_voice_roster',{p_server:sid});if(!alive()||seq!==n)return;list.replaceChildren();for(const c of channels.filter(x=>x.kind==='voice'&&!x.archived)){const participants=(Array.isArray(rows)?rows:[]).filter(r=>r.channel_id===c.id);if(!participants.length)continue;const card=el('article','nx-hub-card');card.append(el('h3','',c.name),el('p','muted',participants.length+' in voice'),el('p','',participants.map(r=>r.username).join(', ')));action(card,'Open voice room',async()=>{if(!alive())return;if(nxHubHasDraft())throw Error('Finish your draft first.');$('dialog').close();await activateChannel(c.id);});list.append(card);}if(!list.children.length)list.append(el('p','muted','No active accessible voice rooms right now.'));}
  action(root,'Refresh active rooms',load);root.append(list);guarded(load,dialogError);
+}
+
+/* Dedicated navigation: keep chat and channel lists free of feature shortcuts. */
+function nxHubDirectory(title,groups,scope=()=>true){
+ const ctx=nxHubPanel(title);if(!ctx)return;const {root,valid}=ctx;
+ root.classList.add('nx-feature-directory');
+ for(const [heading,entries] of groups){
+  if(!entries.length)continue;
+  const section=el('section','nx-feature-section');section.append(el('h3','',heading));
+  for(const [label,detail,icon,open] of entries){
+   const b=btn('',()=>guarded(()=>{if(valid()&&scope())return open();},dialogError),'nx-feature-link');
+   const copy=el('span','nx-feature-copy');copy.append(el('strong','',label),el('small','muted',detail));
+   b.append(nxUiIcon(icon),copy,nxUiIcon('arrow'));section.append(b);
+  }
+  root.append(section);
+ }
+}
+function nxExploreHub(){
+ nxHubDirectory('Explore Nexus',[
+  ['Social',[['Moments','Updates shared with friends','image',()=>nxSocialOpen('moment')]]],
+  ['Appearance',[['Design Store','Browse community appearance presets','gear',()=>nxSocialOpen('design')],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
+  ['Workspace',[['Task board','Personal tasks on this device','check',nxPersonalBoard],['Note collection','Organize multiple notes on this device','edit',nxWorkspaceNotes],['Quick notes','Open your original saved notes','edit',()=>nxPersonalNotes()]]],
+  ['Gaming',[['Tournament planner','Create and resume local brackets','people',nxTournamentPlanner]]]
+ ]);
+}
+function nxServerTools(){
+ if(view!=='server'||!role())return;const sid=server,scope=()=>view==='server'&&server===sid&&!!role();
+ const owner=role()==='owner',manage=manager();
+ nxHubDirectory('Server tools',[
+  ['Community',[['Invite members','Share an invitation','plus',openInvite],['Welcome','Community welcome information','people',()=>nxOpenWelcome(sid)],['Community feed','Discussion posts, designs and task cards','chat',nxCommunityFeed],['Community events','Organise upcoming events','clock',()=>nxOpenEvents(sid)],['Support tickets','Request community support','chat',()=>nxOpenTickets(sid)]]],
+  ['Gaming',[['Find teammates','Community looking-for-group listings','people',()=>nxOpenLfg(sid)],['Gaming & live rooms','Active voice rooms and tournament planning','headphones',nxGamingLive],['Leaderboard','Community activity rankings','people',()=>nxOpenLeaderboard(sid)]]],
+  ['Management',[
+   ...(manage?[['Create text channel','Add a channel','plus',()=>{if(manager())return openChannel();}],['Create voice channel','Add a voice room','headphones',()=>{if(manager())return openChannel(null,'voice');}],['Audit log','Review moderation activity','report',()=>{if(manager())return nxOpenServerAudit(sid);}],['Active timeouts','Manage restricted members','clock',()=>{if(manager())return nxOpenTimeoutList(sid);}]]:[]),
+   ...(owner?[['Manage roles','Edit server roles and permissions','gear',()=>{if(role()==='owner')return openCustomRoles(sid);}]]:[]),
+   ['Server ownership','View ownership information','gear',()=>nxOpenOwnership(sid)]
+  ]]
+ ],scope);
+}
+function nxNoteRows(value){
+ return (Array.isArray(value)?value:[]).filter(n=>n&&typeof n.id==='string'&&typeof n.title==='string'&&n.title.trim()&&n.title.length<=100&&typeof n.body==='string'&&n.body.length<=12000&&Number.isFinite(n.updated)).slice(0,50);
+}
+function nxWorkspaceNotes(){
+ const ctx=nxHubPanel('Personal notes');if(!ctx)return;const {uid,root,valid}=ctx;
+ const read=()=>nxNoteRows(nxReadLocal('personal-notes',uid,[]));let selected=null;
+ root.append(el('p','muted','Notes are saved only on this browser for your Nexus account. They are not encrypted or shared, and do not sync between devices.'));
+ const search=el('input');search.type='search';search.placeholder='Find a saved note';search.setAttribute('aria-label','Search notes');
+ const list=el('div','nx-notes-list'),editor=el('section','nx-hub-card'),title=field(editor,'Title','',100),body=el('textarea');
+ body.rows=9;body.maxLength=12000;body.placeholder='Write a note';body.setAttribute('aria-label','Note content');editor.append(body);
+ const status=el('p','muted');status.setAttribute('role','status');
+ let initial={title:'',body:''};const dirty=()=>title.value!==initial.title||body.value!==initial.body;
+ function choose(n){if(!valid())return;if(dirty()&&!confirm('Discard unsaved note changes?'))return;selected=n?.id||null;title.value=n?.title||'';body.value=n?.body||'';initial={title:title.value,body:body.value};status.textContent=n?'Editing saved note.':'New note.';render();}
+ function render(){if(!valid())return;const q=search.value.trim().toLowerCase();list.replaceChildren();for(const n of read().sort((a,b)=>b.updated-a.updated).filter(n=>(n.title+' '+n.body).toLowerCase().includes(q))){const b=btn(n.title,()=>choose(n),'ghost nx-note-link');b.setAttribute('aria-pressed',String(n.id===selected));list.append(b);}if(!list.children.length)list.append(el('p','muted','No matching saved notes.'));}
+ action(root,'New note',()=>choose(null));root.append(search,list,editor,status);
+ action(editor,'Save note',()=>{if(!valid())return;const t=title.value.trim(),b=body.value;if(!t||t.length>100||b.length>12000)throw Error('Enter a title and keep the note within 12,000 characters.');const rows=read();if(!selected&&rows.length>=50)throw Error('Maximum 50 notes.');const id=selected||crypto.randomUUID();const next={id,title:t,body:b,updated:Date.now()};nxWriteLocal('personal-notes',uid,[next,...rows.filter(x=>x.id!==id)]);if(!read().some(x=>x.id===id&&x.title===t&&x.body===b))throw Error('Could not save note on this browser.');selected=id;title.value=t;initial={title:t,body:b};status.textContent='Note saved on this device.';render();});
+ action(editor,'Copy note',async()=>{if(!valid())return;await navigator.clipboard.writeText(title.value+'\n\n'+body.value);if(valid())status.textContent='Note copied.';});
+ action(editor,'Delete saved note',()=>{if(!valid()||!selected||!confirm('Delete this saved note and any unsaved edits?'))return;nxWriteLocal('personal-notes',uid,read().filter(n=>n.id!==selected));if(read().some(n=>n.id===selected))throw Error('Could not delete the note.');selected=null;title.value='';body.value='';initial={title:'',body:''};status.textContent='Note deleted.';render();});
+ search.oninput=render;render();
 }

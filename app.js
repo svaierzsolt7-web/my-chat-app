@@ -1303,17 +1303,8 @@ function drawSidebar() {
     if(nxCeoMode()){const duty=el('section','nx-ceo-duty');duty.append(el('strong','','CEO · Moderation mode'),el('small','muted','Server-scoped authority · actions audited'),btn('End moderation mode',()=>nxCeoDutyDialog(server,false),'ghost'));b.append(duty);}
     const artServer=selectedServer();
     if(artServer?.nx_brand_rev){const cover=el('div','nx-side-art nx-art-cover'),mark=el('div','nx-art-mark',artServer.name.slice(0,2).toUpperCase());cover.append(mark);b.append(cover);nxPaintServerArt(artServer,mark,cover);}
-    if (manager())
-        b.append(btn('+  Create channel', () => openChannel(), 'nav'), btn('Create voice channel', () => openChannel(null, 'voice'), 'nav'), btn('↗  Invite members', openInvite, 'nav'));
+    if(role()) b.append(nxIconButton(btn('Server tools',nxServerTools,'nav'),'gear','Server tools'));
     b.append(btn('◎  Members · ' + people.length, openMembers, 'nav'));
-    if (role() === 'owner') b.append(btn('Manage roles', () => openCustomRoles(server), 'nav'));
-    if(manager()) {
-        const id=server;
-        b.append(nxIconButton(btn('Audit log',()=>guarded(()=>nxOpenServerAudit(id)),'nav'),'report','Audit log'),nxIconButton(btn('Active timeouts',()=>guarded(()=>nxOpenTimeoutList(id)),'nav'),'clock','Active timeouts'));
-    }
-    if (role()) { const id=server; b.append(nxIconButton(btn('Find teammates',()=>guarded(()=>nxOpenLfg(id)),'nav'),'people','Find teammates'),nxIconButton(btn('Community events',()=>guarded(()=>nxOpenEvents(id)),'nav'),'clock','Community events'),nxIconButton(btn('Support tickets',()=>guarded(()=>nxOpenTickets(id)),'nav'),'chat','Support tickets')); }
-    if(role()){b.append(nxIconButton(btn('Community feed',nxCommunityFeed,'nav'),'chat','Community feed'),nxIconButton(btn('Gaming & live rooms',nxGamingLive,'nav'),'headphones','Gaming & live rooms'));}
-    if (role()) { const id=server; b.append(nxIconButton(btn('Welcome',()=>guarded(()=>nxOpenWelcome(id)),'nav'),'people','Welcome'),nxIconButton(btn('Leaderboard',()=>guarded(()=>nxOpenLeaderboard(id)),'nav'),'people','Leaderboard'),nxIconButton(btn('Server ownership',()=>guarded(()=>nxOpenOwnership(id)),'nav'),'gear','Server ownership')); }
     if(nxCurrentTimeout()) b.append(el('p','nx-timeout-note','Timed out until '+new Date(nxCurrentTimeout().until_at).toLocaleString()));
     const groups = new Map();
     for (const c of channels) {
@@ -1419,7 +1410,7 @@ async function drawMain() {
     if (view === 'platform' && isPlatform()) {
         const title = el('div','nx-admin-heading');
         title.append(el('div','nx-admin-kicker','NEXUS / TRUST & SAFETY'),el('h1','','CEO dashboard'),el('p','muted','Manage accounts, communities and reported content. Moderation joins are visible to server members.'));
-        const ceo=el('div','nx-ceo-console');ceo.append(avatarNode(me,true),el('strong','',me.username || 'Member'),el('span','nx-ceo-badge','CEO'),btn('Exclusive styles',nxOpenCosmetics,'ghost'),btn('Account security',nxAccountSecurity,'ghost'),btn('Deletion requests',()=>guarded(nxOpenDeletionQueue),'ghost'));title.append(ceo);
+        const ceo=el('div','nx-ceo-console');ceo.append(avatarNode(me,true),el('strong','',me.username || 'Member'),el('span','nx-ceo-badge','CEO'),btn('Exclusive styles',nxOpenCosmetics,'ghost'),btn('Account security',nxAccountSecurity,'ghost'),btn('Deletion requests',()=>guarded(nxOpenDeletionQueue),'ghost'),btn('Social reports',nxSocialReports,'ghost'));title.append(ceo);
         const head = el('div', 'platform-head');
         const chip = el('span', 'live-chip', 'Connecting report feed'); chip.id = 'reportConnection';
         head.append(chip);
@@ -2602,6 +2593,7 @@ function openProfile(p, serverRole) {
 function drawFriendsSidebar(b) {
     $('sideTitle').textContent = 'Messages';
     b.append(btn('◎  Friends', () => guarded(() => setView('home')), 'nav ' + (view === 'home' ? 'active' : '')));
+    b.append(nxIconButton(btn('Explore Nexus',nxExploreHub,'nav'),'people','Explore Nexus'));
     const cap = el('div', 'category', 'DIRECT MESSAGES');
     cap.append(btn('+', openAddFriend, 'ghost'));
     b.append(cap);
@@ -2623,7 +2615,6 @@ function drawFriendsHome(m) {
     const heading = el('div', 'sectiontop');
     heading.append(el('h2', '', 'Friends'), nxIconButton(btn('Add friend',openAddFriend,'primary'),'plus','Add friend'));
     m.append(heading);
-    const hub=el('div','nx-home-shortcuts');hub.append(nxIconButton(btn('Designs',nxDesignLibrary,'ghost'),'gear','Designs'),nxIconButton(btn('Workspace',nxPersonalBoard,'ghost'),'edit','Workspace'));m.append(hub);
     const tabs = el('div', 'subtabs'), pending = friends.filter(f => f.state === 'pending' && f.recipient === user.id).length;
     for (const [key, label] of [['all', 'All'], ['online', 'Online'], ['pending', 'Pending' + (pending ? ' · ' + pending : '')], ['outgoing', 'Sent']])
         tabs.append(btn(label, () => {
