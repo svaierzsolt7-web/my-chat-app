@@ -1011,3 +1011,44 @@ html[data-reduce-motion=true] .nx-profile-intro-effect,html[data-profile-motion=
 .nx-store-art[data-premium=midnight_hare]>.nx-premium-art{filter:drop-shadow(0 0 5px #cfb8e277)}
 .nx-cosmetic-profile h2[data-nx-nameplate=midnight_hare]{font-family:Georgia,serif;font-weight:600;letter-spacing:.01em}
 @media(max-width:380px){.nx-hare-lace-left{left:11px}.nx-hare-lace-right{right:11px}}
+
+/* Illustrated collection product screen and safely composited artwork. */
+.nx-store-detail{--collection-accent:#a78cf4;gap:13px;padding:0 2px 18px}
+.nx-store-detail[data-theme=snow_bloom]{--collection-accent:#9fcaff}
+.nx-store-detail .nx-store-back{justify-self:start}
+.nx-store-detail .nx-store-detail-top{padding:18px 12px 12px;border-radius:22px;border:1px solid color-mix(in srgb,var(--collection-accent) 30%,transparent);background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--collection-accent) 24%,#13121f),#14131e 78%)}
+.nx-store-detail .nx-store-detail-title{font-family:Georgia,serif;font-size:clamp(24px,5vw,36px);font-weight:600;text-align:center;line-height:1.16;text-shadow:0 0 16px color-mix(in srgb,var(--collection-accent) 45%,transparent)}
+.nx-store-detail>h3{text-align:center;color:var(--muted);font-size:14px;font-weight:400}
+.nx-store-detail .nx-store-picks{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#dialog .nx-store-detail .nx-store-pick{padding:5px;gap:7px;background:#202031;border-radius:12px;line-height:1.25;min-width:0}
+#dialog .nx-store-detail .nx-store-pick[aria-pressed=true]{outline:1px solid var(--collection-accent);box-shadow:0 0 12px color-mix(in srgb,var(--collection-accent) 50%,transparent)}
+.nx-store-detail .nx-store-pick .nx-store-art{height:auto;aspect-ratio:1;min-height:48px}
+.nx-store-detail .nx-store-pick>span{min-height:2.5em}
+.nx-store-detail-actions{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;padding-top:13px;border-top:1px solid #aca0db44}
+#dialog .nx-store-detail-actions button{width:100%;min-height:50px;border-radius:15px;white-space:normal}
+#dialog .nx-store-detail-actions button:first-child{background:linear-gradient(145deg,#403176,#8e6add 54%,#523a96);color:white;border:1px solid #cbb8ff;box-shadow:inset 0 1px 5px #e6d8ff66,0 0 13px #9b75ff44;font-weight:700}
+#dialog .nx-store-detail-actions button.ghost{background:#242638;border:1px solid #9992c066;color:var(--text)}
+.nx-store-detail .nx-store-description,.nx-store-detail .nx-store-terms{text-align:center;line-height:1.5}
+.nx-store-detail .nx-store-terms{font-size:12px}
+.nx-store-illustrated{background:radial-gradient(ellipse,#322844,#111321 85%)}
+.nx-store-artwork{width:100%;height:100%;object-fit:contain;display:block}
+.nx-store-art[data-kind=bundle]>.nx-store-artwork{object-fit:cover;object-position:center}
+.nx-store-section .nx-store-art[data-kind=bundle]{height:clamp(130px,40vw,230px)}
+.nx-store-pick .nx-store-artwork{object-fit:contain}
+.nx-illustrated-layer .nx-illustrated-image{width:100%;height:100%;object-fit:contain;display:block}
+.nx-cosmetic-profile .avatar>.nx-illustrated-layer{inset:-35%;z-index:3;filter:drop-shadow(0 0 5px #bcacff66)}
+.nx-cosmetic-profile .avatar>.nx-illustrated-layer .nx-illustrated-image{animation:nxIllustratedAvatar 4.8s ease-in-out infinite alternate}
+.nx-cosmetic-profile h2>.nx-illustrated-layer{inset:-8px -5px}
+.nx-cosmetic-profile h2>.nx-illustrated-layer .nx-illustrated-image{object-fit:fill}
+.nx-cosmetic-profile h2:has(>.nx-illustrated-layer){font-family:Georgia,serif;padding-inline:32px!important}
+.nx-premium-card:has(>.nx-illustrated-trim){--nx-frame-side:32px;--nx-frame-top:48px;--nx-frame-bottom:32px}
+.nx-illustrated-trim{border:solid transparent;border-width:48px 32px 32px;border-image-source:var(--nx-trim-art);border-image-slice:28% 27% 25% 27%;border-image-repeat:stretch;box-sizing:border-box;filter:drop-shadow(0 0 4px #b5a8f655)}
+.nx-profile-intro-effect.nx-illustrated-intro{mix-blend-mode:screen}
+.nx-illustrated-fx{width:100%;height:100%;object-fit:cover;display:block;animation:nxIllustratedMist 4s ease-in-out both;opacity:.9}
+.nx-illustrated-intro[data-theme=snow_bloom] .nx-illustrated-fx{animation-name:nxIllustratedAurora}
+@keyframes nxIllustratedAvatar{from{filter:brightness(.95);transform:translateY(0)}to{filter:brightness(1.18);transform:translateY(-2px)}}
+@keyframes nxIllustratedMist{0%{transform:translate(-15%,18%) scale(1.25);opacity:0}30%,68%{opacity:.88}100%{transform:translate(12%,-18%) scale(1.4);opacity:0}}
+@keyframes nxIllustratedAurora{0%{transform:translateY(20%) scale(1.25);opacity:0}25%,65%{opacity:.9}100%{transform:translateY(-22%) scale(1.4);opacity:0}}
+@media(max-width:380px){.nx-premium-card:has(>.nx-illustrated-trim){--nx-frame-side:24px;--nx-frame-top:42px;--nx-frame-bottom:25px}.nx-illustrated-trim{border-width:42px 24px 25px}}
+@media(prefers-reduced-motion:reduce){.nx-illustrated-image,.nx-illustrated-fx{animation:none!important}}
+html[data-reduce-motion=true] .nx-illustrated-image,html[data-profile-motion=false] .nx-illustrated-image{animation:none!important}

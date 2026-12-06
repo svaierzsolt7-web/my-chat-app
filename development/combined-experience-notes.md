@@ -63,3 +63,6 @@ Auth logs and aggregate signup query showed one recent unconfirmed account with 
 
 ## 17.4.2 email callback repair
 Main entry previously ignored callback session data; early routing now forwards supported email/recovery links to isolated pages with query/fragment token hash support and explicit code forms. Tokens remain in memory only, and no arbitrary redirects are followed. Signup/recovery templates in repository contain direct user-initiated verification links and OTP alternatives. Hosted templates and redirect allowlist must be configured in dashboard; no SMTP or account changes. URL handling tests run using a substitute for URLSearchParams in isolated JavaScript; real browser and delivery not yet verified.
+
+## 17.4.3 store artwork integration
+Working bundle layout and optional WebP asset renderer added. Artwork pack is delivered separately as nexus-artwork.js, because binary workspace files cannot be directly passed to the repository connector. Until it replaces the empty placeholder, existing SVG art stays visible. Artwork extracted from approved concept thumbnails; alpha masks are approximate, effects are image transforms rather than frame-by-frame character animation. No browser test. Auth and database unchanged.
