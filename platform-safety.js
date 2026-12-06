@@ -18,7 +18,7 @@ function nxOpenSafetyAccount(row){
  action(d,'Back to accounts',()=>openPlatformUsers(row.id));
 }
 
-const nxCanRevokeCase=r=>!!r&&!r.revoked_at&&!['case_revoked','appeal_upheld','platform_restore','server_unban','server_timeout_end','support_reply','ticket_received','report_reviewed'].includes(r.action);
+const nxCanRevokeCase=r=>!!r&&!r.revoked_at&&!['case_revoked','appeal_upheld','platform_restore','server_unban','server_timeout_end','support_reply','ticket_received','report_reviewed','server_removed'].includes(r.action);
 function nxSafetyCaseCard(r,staff,back){
  const card=el('article','nx-mod-card nx-safety-case-card');
  const heading=el('div','nx-safety-case-heading');heading.append(el('strong','',typeof nxNoticeInfo==='function'?nxNoticeInfo(r)[0]:nxSafetyLabel(r.action)),el('span','nx-case-status '+(r.revoked_at?'nx-case-revoked':nxCanRevokeCase(r)?'nx-case-recorded':'nx-case-information'),r.revoked_at?'Revoked':nxCanRevokeCase(r)?'Recorded':'Decision notice'));
@@ -83,13 +83,14 @@ function nxOpenSupportFollowup(r,restricted=false){
  else{action(d,'Submit follow-up',submit);action(d,'Cancel',back);}
 }
 async function nxOpenSupport(staff=false){
- if(!user||(staff&&!isPlatform()))return;
+ if(!user)return;
+ if(staff&&!isPlatform()){const uid=user.id,access=await rpc('nx_staff_access',{});if(uid!==user?.id||!access.support)throw Error('Support access unavailable');}
  const d=modal(staff?'Trust & Safety · Support queue':'Help & support'),uid=user.id,scope=epoch;
  d.append(el('p','muted',staff?'Review submitted support requests and safety appeals. Only submitted ticket content is visible here.':'Submit a request and view the response here. Do not send passwords or authentication codes.'));
- if(!staff)action(d,'Create support ticket',()=>nxOpenSupportCreate());
+ if(!staff){action(d,'Create support ticket',()=>nxOpenSupportCreate());try{const access=await rpc('nx_staff_access',{});if(access.support&&uid===user?.id&&d.isConnected&&$('dialog').open)action(d,'Open staff support desk',()=>nxOpenSupport(true));}catch(_){}}
  const rows=await rpc('nx_support_list',{p_staff:staff});if(!d.isConnected||!$('dialog').open||uid!==user?.id||scope!==epoch)return;
  const filter=nxSafetySelect(d,'Ticket status',[['all','All tickets'],['open','Open'],['closed','Closed']]),search=field(d,'Search tickets','',100),list=el('div');d.append(list);if(staff)filter.value='open';
- function render(){list.replaceChildren();const filtered=rows.filter(r=>(filter.value==='all'||filter.value===r.state)&&[r.subject,r.id,r.kind].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())).sort((a,b)=>Number(b.state==='open')-Number(a.state==='open'));for(const r of filtered){const card=el('article','nx-mod-card');card.append(el('strong','',r.subject),el('small','muted',r.kind+' · '+r.state+' · '+new Date(r.created_at).toLocaleString()),el('p','',r.message));if(r.case_id)card.append(el('small','muted','Safety case: '+r.case_id));if(r.parent_ticket_id)card.append(el('small','muted','Follow-up to: '+r.parent_ticket_id));if(!staff&&r.state==='closed')action(card,'Continue conversation',()=>nxOpenSupportFollowup(r));if(staff)card.append(el('small','muted','Account: '+r.user_id));if(r.response)card.append(el('strong','','Staff response'),el('p','',r.response));if(staff&&r.state==='open'){const reply=nxSafetyText(card,'Staff response',2000);if(r.kind==='appeal'&&r.case_id){reply.maxLength=300;for(const [label,overturn] of [['Approve appeal & revoke action',true],['Deny appeal & uphold action',false]])action(card,label,async()=>{if(!confirm(label+'?'))return;const result=await rpc('nx_safety_review_appeal',{p_ticket:r.id,p_overturn:overturn,p_reason:reply.value.trim()});notice(result.outcome);await nxOpenSupport(true);});action(card,'Review account cases',()=>nxOpenSafetyStanding(r.user_id,true));}else action(card,'Respond and close',async()=>{if(!confirm('Send this response and close the ticket?'))return;await rpc('nx_support_resolve',{p_ticket:r.id,p_response:reply.value.trim()});await nxOpenSupport(true);});}list.append(card);}if(!filtered.length)list.append(el('p','muted','No matching tickets.'));}
+ function render(){list.replaceChildren();const filtered=rows.filter(r=>(filter.value==='all'||filter.value===r.state)&&[r.subject,r.id,r.kind].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())).sort((a,b)=>Number(b.state==='open')-Number(a.state==='open'));for(const r of filtered){const card=el('article','nx-mod-card');card.append(el('strong','',r.subject),el('small','muted',r.kind+' · '+r.state+' · '+new Date(r.created_at).toLocaleString()),el('p','',r.message));if(r.case_id)card.append(el('small','muted','Safety case: '+r.case_id));if(r.parent_ticket_id)card.append(el('small','muted','Follow-up to: '+r.parent_ticket_id));if(!staff&&r.state==='closed')action(card,'Continue conversation',()=>nxOpenSupportFollowup(r));if(staff)card.append(el('small','muted','Account: '+r.user_id));if(r.response)card.append(el('strong','','Staff response'),el('p','',r.response));if(staff&&r.state==='open'&&(isPlatform()||r.user_id!==user.id)){const reply=nxSafetyText(card,'Staff response',2000);if(r.kind==='appeal'&&r.case_id){reply.maxLength=300;for(const [label,overturn] of [['Approve appeal & revoke action',true],['Deny appeal & uphold action',false]])action(card,label,async()=>{if(!confirm(label+'?'))return;const result=await rpc('nx_safety_review_appeal',{p_ticket:r.id,p_overturn:overturn,p_reason:reply.value.trim()});notice(result.outcome);await nxOpenSupport(true);});action(card,'Review account cases',()=>nxOpenSafetyStanding(r.user_id,true));}else action(card,'Respond and close',async()=>{if(!confirm('Send this response and close the ticket?'))return;await rpc('nx_support_resolve',{p_ticket:r.id,p_response:reply.value.trim()});await nxOpenSupport(true);});}list.append(card);}if(!filtered.length)list.append(el('p','muted','No matching tickets.'));}
  filter.onchange=render;search.oninput=render;render();
 }
 async function nxOpenPlatformAudit(offset=0){
@@ -99,4 +100,29 @@ async function nxOpenPlatformAudit(offset=0){
  if(!rows.length)d.append(el('p','muted','No audit entries.'));
  if(offset>0)action(d,'Previous page',()=>nxOpenPlatformAudit(Math.max(0,offset-40)));
  if(rows.length===40)action(d,'Next page',()=>nxOpenPlatformAudit(offset+40));
+}
+
+async function nxOpenStaffManagement(){
+ if(!isPlatform())return;const uid=user.id,d=modal('Platform staff'),heading=el('h2','','Support team');d.append(heading,el('p','muted','Support agents can read ordinary platform support tickets and respond to other users. They cannot read safety appeals, grant roles, ban users or access private conversations. CEO-only permissions remain unchanged.'));
+ const rows=await rpc('nx_staff_list',{});if(user?.id!==uid||!d.contains(heading)||!$('dialog').open)return;
+ action(d,'Find an account to appoint',()=>openPlatformUsers());
+ for(const r of rows){const card=el('article','nx-mod-card');card.append(el('strong','',r.username),el('small','muted','Support agent · '+r.id));action(card,'Manage access',()=>nxOpenStaffGrant(r,true));d.append(card);}if(!rows.length)d.append(el('p','muted','No delegated support agents.'));
+}
+function nxOpenStaffGrant(row,current=false){
+ if(!isPlatform()||row.id===user.id)return;const d=modal('Support staff · '+row.username);
+ d.append(el('p','muted','Grant or revoke access to ordinary support tickets only. Existing cosmetic badges do not grant permissions.'));
+ const choice=nxSafetySelect(d,'Access',[['grant','Grant support access'],['revoke','Revoke support access']]);choice.value=current?'revoke':'grant';
+ const reason=nxSafetyText(d,'Reason',300);
+ action(d,'Apply staff access',async()=>{if(!confirm('Change support access for '+row.username+'?'))return;await rpc('nx_staff_set',{p_user:row.id,p_enabled:choice.value==='grant',p_reason:reason.value.trim()});notice('Staff access updated.');await nxOpenStaffManagement();});
+ action(d,'Cancel',nxOpenStaffManagement);
+}
+async function nxOpenServerSafety(id=server){
+ if(view!=='server'||server!==id||!manager())return;
+ const d=modal('Server safety setup'),heading=el('h2','','Security actions');d.append(heading,el('p','muted','Pause new joins while investigating raids, set a minimum account age, and limit mention spam. Existing members and invite codes remain intact.'));
+ const data=await rpc('nx_server_safety_get',{p_server:id});if(view!=='server'||server!==id||!d.contains(heading)||!$('dialog').open)return;
+ const until=data.pause_until,paused=until==='infinity'||(until&&new Date(until)>new Date());d.append(el('p','muted',paused?'New joins paused '+(until==='infinity'?'indefinitely':'until '+new Date(until).toLocaleString()):'New joins are open.'));
+ const pause=nxSafetySelect(d,'Pause new joins',[['-2','Keep current setting'],['0','Resume joins'],['15','15 minutes'],['60','1 hour'],['360','6 hours'],['1440','24 hours'],['-1','Indefinitely']]);
+ const age=nxSafetySelect(d,'Minimum account age',[['0','No minimum'],['1','1 hour'],['24','24 hours'],['168','7 days']]);age.value=String(data.min_age_hours||0);
+ const mentions=nxSafetySelect(d,'Distinct mentions per message',[['0','No limit'],['3','3 mentions'],['5','5 mentions'],['10','10 mentions'],['20','20 mentions']]);mentions.value=String(data.mention_limit||0);
+ action(d,'Save security actions',async()=>{if(view!=='server'||server!==id||!manager())throw Error('Server access changed');await rpc('nx_server_safety_set',{p_server:id,p_pause_minutes:Number(pause.value),p_min_age:Number(age.value),p_mentions:Number(mentions.value)});notice('Server safety updated.');await nxOpenServerSafety(id);});
 }
