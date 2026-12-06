@@ -1534,7 +1534,7 @@ async function drawMain() {
         const list=el('div');list.id='platformReports';reports.append(el('h2','','Message and user reports'),list);
         const show=(key)=>{directory.hidden=key!=='servers';reports.hidden=key!=='reports';for(const b of tabs.querySelectorAll('[data-pane]')){const on=b.dataset.pane===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}};
         for(const [key,label,icon] of [['servers','Servers','people'],['reports','Reports','report']]){const b=nxIconButton(btn(label,()=>show(key),'nx-admin-tab'),icon,label);b.dataset.pane=key;tabs.append(b);}
-        tabs.append(nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'));
+        tabs.append(nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'),nxIconButton(btn('Support queue',()=>guarded(()=>nxOpenSupport(true),dialogError),'nx-admin-tab'),'report','Support queue'),nxIconButton(btn('Platform audit',()=>guarded(()=>nxOpenPlatformAudit(),dialogError),'nx-admin-tab'),'clock','Platform audit'));
         m.append(title,head,overview,tabs,directory,reports);show('servers');renderPlatformDirectory();
         bindPlatformReports();
         await renderPlatformReports(list);
@@ -2240,7 +2240,7 @@ async function openServerBans(id) {
 function openPlatformUsers(initial = '') {
     if (!isPlatform()) return;
     const d = modal('CEO · Platform accounts');
-    d.append(el('p', 'muted', 'Ban or restore access to Nexus. This does not delete messages, accounts or server memberships.'));
+    d.append(el('p', 'muted', 'Manage platform accounts, profile policy violations, warnings, bans and access restoration.'));
     const search = field(d, 'Search username or account ID', initial, 80);
     const result = el('div'); let offset = 0, request = 0;
     const load = async () => {
@@ -2254,7 +2254,7 @@ function openPlatformUsers(initial = '') {
             for (const row of rows) {
                 const card = el('div', 'nx-mod-card');
                 card.append(el('strong', '', row.username), el('small', 'muted', row.id), el('p', 'muted', row.banned ? 'Banned: ' + row.reason : 'Active account'));
-                if (row.id !== user.id) action(card, row.banned ? 'Restore account' : 'Ban from Nexus', () => openPlatformBan(row));
+                if (row.id !== user.id) {action(card, row.banned ? 'Restore account' : 'Ban from Nexus', () => openPlatformBan(row));action(card,'Trust & Safety actions',()=>nxOpenSafetyAccount(row));}
                 else card.append(el('small', 'muted', 'CEO · Protected account'));
                 action(card, 'Manage badges', () => openBadgeAwards(row));
                 result.append(card);
@@ -3456,8 +3456,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170702;
-const NX_VERSION = "17.7.2";
+const NX_BUILD = 170800;
+const NX_VERSION = "17.8.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
