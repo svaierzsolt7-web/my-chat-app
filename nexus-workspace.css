@@ -1,0 +1,108 @@
+/* Nexus community workspace — original branding, familiar chat ergonomics.
+   This layer deliberately leaves event handlers, database and saved preferences intact. */
+:root {
+  --nx-rail-width:72px;
+  --nx-sidebar-width:248px;
+  --nx-members-width:240px;
+  --nx-radius-sm:6px;
+}
+html[data-theme=dark] {
+  --bg:#282930; --rail:#191a20; --panel:#222329; --card:#30323a;
+  --line:#383a44; --text:#f0f1f5; --muted:#a9abb8; --input:#343640;
+  --top:#282930; --account:#1d1e24; --subtle:#ffffff08;
+  --nx-hover:#32343c; --nx-selected:#393b46;
+}
+html[data-theme=dark] #app .middle {background:var(--bg);}
+#app .rail {align-items:center;padding:12px 8px;gap:8px;border-right:0;scrollbar-width:thin;}
+#app .rail :is(.nx-rail-home,.nx-rail-personal,.nx-rail-community,.nx-rail-admin) {width:100%;align-items:center;gap:8px;}
+#app .rail .nx-rail-home {padding-bottom:8px;border-bottom:1px solid var(--line);}
+#app .rail .nx-brand-mark {display:none;}
+#app .rail .nx-rail-caption {font-size:9px;text-align:center;letter-spacing:.025em;}
+#app .rail #servers {width:100%;align-items:center;gap:8px;}
+#app .rail :is(#homeBtn,#createBtn,#discoverBtn,#joinBtn,#platformBtn,#settingsBtn,.server-nav) {
+  width:48px;min-width:48px;height:48px;min-height:48px;max-width:48px;
+  padding:0;display:flex;align-items:center;justify-content:center;border:0;
+  border-radius:50%;background:var(--card);box-shadow:none;position:relative;
+  transition:background .15s,color .15s,border-radius .15s;
+}
+#app .rail [hidden] {display:none!important;}
+#app .rail .server-nav {background:transparent;}
+#app .rail .server-nav .server-mark {width:48px;height:48px;max-width:48px;border-radius:50%;font-size:17px;transition:border-radius .15s,background .15s;box-shadow:none;}
+#app .rail :is(#homeBtn,#createBtn,#discoverBtn,#joinBtn,#platformBtn,#settingsBtn):hover,
+#app .rail :is(#homeBtn,#discoverBtn,#joinBtn,#platformBtn,#settingsBtn).active {border-radius:15px;background:var(--accent);color:var(--on-accent,#fff);}
+#app .rail .server-nav:is(:hover,.active) .server-mark {border-radius:15px;}
+#app .rail .server-nav.active {background:transparent;}
+#app .rail :is(.server-nav,#homeBtn)::before {content:"";position:absolute;left:-10px;top:50%;width:4px;height:0;transform:translateY(-50%);border-radius:0 4px 4px 0;background:var(--text);transition:height .15s;}
+#app .rail :is(.server-nav,#homeBtn):hover::before {height:18px;}
+#app .rail :is(.server-nav,#homeBtn).active::before {height:36px;}
+#app .rail :is(.nav-label,.server-label) {display:none!important;}
+#app .rail :is(#createBtn,#discoverBtn,#joinBtn) {color:#51bc87;}
+#app .rail :is(#createBtn,#discoverBtn,#joinBtn):hover {background:#258554;color:white;}
+#app .rail .nx-rail-community {border-top:1px solid var(--line);padding-top:10px;}
+#app .rail .nav-icon {width:23px;height:23px;}
+#app .rail .nx-unread-count {top:auto;bottom:0;right:0;border-radius:10px;}
+#app .side,#app .nx-context {background:var(--panel);border-color:var(--line);}
+#app :is(.top,.sidehead,.nx-context-head) {height:48px;min-height:48px;border-bottom:1px solid var(--line);box-shadow:0 1px 2px #0002;}
+#app .sidehead {padding:0 12px;gap:4px;}
+#app #sideTitle,#app #title {font-weight:700;font-size:16px;letter-spacing:-.02em;}
+#app .sidebody {padding:10px 8px 16px;}
+#app .sidebody :is(.channel,.nav,.dm-nav) {border-radius:5px;margin-block:1px;}
+#app .sidebody .channel {gap:0;}
+#app .sidebody :is(.channel,.nav,.dm-nav):hover {background:var(--nx-hover);}
+#app .sidebody :is(.channel,.nav,.dm-nav).active {background:var(--nx-selected);box-shadow:none;color:var(--text);}
+#app .sidebody .channel button:first-child {min-height:34px;padding:5px 8px;gap:7px;font-size:14px;}
+#app .sidebody .channel button:last-child:not(:first-child) {min-height:30px;min-width:28px;}
+#app .sidebody .channel button:last-child:not(:first-child) .nav-label {display:none;}
+#app .sidebody .category,#app .sidebody .nx-category-toggle {font-size:11px;letter-spacing:.025em;font-weight:750;}
+#app .sidebody .nx-channel-category {margin-top:13px;}
+#app .sidebody .nx-category-toggle {min-height:25px;padding:4px;}
+#app .top {padding-inline:14px;gap:5px;background:var(--top);}
+#app .top :is(button,.nx-tool) {background:transparent;border:0;box-shadow:none;}
+#app .top :is(button,.nx-tool):hover {background:var(--nx-hover);}
+#app .top .nav-icon {width:21px;height:21px;}
+#app .history {padding:14px 0 8px;}
+html:not([data-nx-chat-style=bubbles]):not([data-nx-chat-style=cards]) #app .message {margin:0;padding:5px 16px 7px;gap:12px;border-radius:0;}
+html:not([data-nx-chat-style=bubbles]):not([data-nx-chat-style=cards]) #app .message:hover {background:var(--subtle);}
+#app .message>.avatar {width:40px;height:40px;flex-shrink:0;border-radius:50%;}
+#app .message .profile-link {font-size:15px;font-weight:700;}
+#app .message .body {font-size:15px;line-height:1.48;}
+#app .message small {font-size:11px;color:var(--muted);}
+#app .message .message-menu {border:1px solid var(--line);background:var(--panel);border-radius:6px;box-shadow:0 3px 9px #0002;}
+#app .composer {background:var(--bg);padding:8px 16px 20px;}
+#app .composerbox {border:1px solid transparent;border-radius:9px;background:var(--input);box-shadow:none;padding:5px 8px;}
+#app .composerbox:focus-within {border-color:var(--line);box-shadow:none;}
+#app .composerrow {gap:4px;}
+#app .composerrow #message {font-size:15px;min-height:42px;}
+#app .composerrow :is(#attachBtn,.nx-tool) {border-radius:50%;}
+#app .composerrow #sendBtn {border-radius:7px;}
+#app .nx-context #nxContextBody {padding:12px 8px;}
+#app .nx-member {min-height:42px;padding:5px 7px;border-radius:5px;}
+#app .nx-member:hover {background:var(--nx-hover);}
+#app .account {background:var(--account);border-top:1px solid var(--line);min-height:55px;padding:5px 7px;gap:2px;}
+#app .account .identity {gap:7px;}
+#app .account .identity .avatar {width:34px;height:34px;}
+#app .account .version-mark {font-size:9px;}
+#app .account :is(#accountBtn,#presenceBtn,.nx-call-button) {min-width:30px;min-height:32px;padding:4px;}
+#app .friend-row {min-height:54px;border-radius:6px;}
+#app .subtabs button {border-radius:5px;box-shadow:none;}
+#app .subtabs button.active {background:var(--nx-selected);}
+#dialog.nx-settings-dialog {border-radius:12px;}
+#dialog .nx-settings-tab {border-radius:5px;}
+#dialog .nx-settings-tab.active {box-shadow:none;}
+@media(max-width:760px) {
+  :root {--nx-rail-width:64px;}
+  #app .rail {padding:10px 5px;}
+  #app .rail :is(#homeBtn,#createBtn,#discoverBtn,#joinBtn,#platformBtn,#settingsBtn,.server-nav),#app .rail .server-nav .server-mark {width:44px;min-width:44px;max-width:44px;height:44px;min-height:44px;}
+  #app .top {padding-inline:6px;gap:2px;height:52px;min-height:52px;}
+  #app .top #title {font-size:14px;}
+  #app .composer {padding:5px 8px max(8px,env(safe-area-inset-bottom));}
+  #app .composerbox {padding:4px;border-radius:12px;}
+  #app .composerrow {gap:1px;}
+  #app .composerrow :is(#attachBtn,#nxEmoji,#nxMention,#sendBtn) {width:32px;min-width:32px;}
+  html:not([data-nx-chat-style=bubbles]):not([data-nx-chat-style=cards]) #app .message {padding:6px 10px;gap:9px;}
+  #app .message>.avatar {width:34px;height:34px;}
+  #app .message .body {font-size:14px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  #app .rail :is(button,.server-mark)::before,#app .rail :is(button,.server-mark) {transition:none;}
+}
