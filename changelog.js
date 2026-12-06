@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.9.1","Official inbox and continuing support",[
+ "Moderation and support emails have been retired. Official in-app messages remain available, and account verification and password recovery emails are unchanged.",
+ "The official message inbox now has All, Unread, Support and Safety filters, search, unread counts and open support request totals.",
+ "Closed support requests can be continued through linked follow-up tickets, preserving original decisions. Support staff can search and filter tickets."
+ ]],
  ["17.9.0","Official messages and cleaner settings",[
  "Support replies and report review outcomes automatically create private official messages; earlier closed support replies are included.",
  "A new email outbox and mail worker prepare account and support notification emails when a verified sender and provider are configured.",
@@ -600,6 +605,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.9.1":[["generated:history","Your official inbox","Find support replies, moderation decisions and unread messages in one place."],["generated:review","Continue a support request","Linked follow-up tickets keep the original conversation and decision intact."]],
  "17.9.0":[["generated:settings","A cleaner settings experience","Focused settings categories and relocated app tools."],["generated:review","Official messages","Support replies and case outcomes appear in a private message inbox."]],
  "17.8.2":[["generated:review","Review, reverse and explain","Case review, appeal decisions, and transparent enforcement history."]],
  "17.8.1":[["generated:settings","A clear explanation for every action","Illustrated safety notices, reasons, acknowledgement, and review options."]],
