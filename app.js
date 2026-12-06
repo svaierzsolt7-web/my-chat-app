@@ -930,6 +930,7 @@ let nxMessageMax=2000;
 function nxMessageLimit(){return nxMessageMax===10000?10000:2000;}
 async function nxLoadMessageLimit(token){const [msg,file]=await Promise.allSettled([rpc('nx_message_limit',{}),rpc('nx_file_limit',{})]);if(token!==epoch||!user)return;nxMessageMax=msg.status==='fulfilled'&&Number(msg.value)===10000?10000:2000;NX_FILE_MAX=file.status==='fulfilled'&&Number(file.value)===8388608?8388608:4194304;$('message').maxLength=nxMessageMax;}
 function clear() {
+    nxNoticeReset();
     nxMessageMax=2000;NX_FILE_MAX=4194304;$('message').maxLength=2000;
     nxCancelMfaGate(); nxStopCaptions();
     nxDiscoverQuery='';nxDiscoverFilter='all';nxDiscoverSort='default';nxInboxUnreadOnly=false;
@@ -966,14 +967,8 @@ function clear() {
         $('dialog').close();
     closeSidebar();
 }
-async function showAccountBan(reason) {
-    await nxBeforeLogout();
-    clear();
-    $('app').hidden = true;
-    $('auth').hidden = false;
-    setMode('login');
-    try { await db.auth.signOut({ scope: 'local' }); } catch (_) {}
-    authError('Your Nexus account is banned. Reason: ' + (reason || 'Platform moderation'));
+async function showAccountBan(status) {
+    await nxEnterRestricted(status);
 }
 async function start(session) {
     clear();
@@ -989,7 +984,7 @@ async function start(session) {
         user = session.user;
         const status = await rpc("nx_account_status", {});
         if (token !== epoch) return;
-        if (status?.banned) { await showAccountBan(status.reason); return; }
+        if (status?.banned) { await showAccountBan(status); return; }
         me = await unwrap(db.from('profiles').select(PROFILE_FIELDS).eq('id', user.id).single());
         if (token !== epoch)
             return;
@@ -1006,6 +1001,7 @@ async function start(session) {
             return;
         poll = setInterval(() => { if (!document.hidden) guarded(() => refresh(false)); }, 5000);
         nxStartPresence();
+        nxNoticePoll();
         nxOfferInviteLink();
     }
     catch (e) {
@@ -1032,7 +1028,7 @@ async function refresh(force = false) {
     const job = (async () => {
         const status = await rpc("nx_account_status", {});
         if (token !== epoch) return;
-        if (status?.banned) { await showAccountBan(status.reason); return; }
+        if (status?.banned) { await showAccountBan(status); return; }
         const [s, m, friendsChanged, groupsChanged, modes] = await Promise.all([unwrap(db.from('nx_servers').select('*').order('created_at').order('id')), unwrap(db.from('nx_members').select('server_id,role').eq('user_id', user.id).order('server_id')), refreshFriends(token), nxRefreshGroups(token),isPlatform()?rpc('nx_ceo_modes_list',{}).catch(()=>[]):Promise.resolve([])]);
         // Counters need not delay navigation or conversation rendering.
         if(token===epoch) Promise.all([refreshChatCounts(token),refreshMentionCount(token)]).catch(()=>{});
@@ -2272,10 +2268,12 @@ function openPlatformBan(row) {
     const d = modal((row.banned ? 'Restore ' : 'Ban ') + row.username);
     d.append(el('p', 'muted', row.banned ? 'Restore access without deleting the ban audit record.' : 'This blocks Nexus access on every server, including DMs and voice. Existing history is preserved.'));
     const reason = field(d, 'Reason', '', 300);
-    const b = action(d, row.banned ? 'Restore access' : 'Confirm platform ban', async () => {
+    const duration=row.banned?null:nxSafetySelect(d,'Restriction duration',[['60','1 hour'],['1440','24 hours'],['10080','7 days'],['43200','30 days'],['-1','Indefinite']]);
+    if(duration)duration.value='-1';
+    const b = action(d, row.banned ? 'Restore access' : 'Apply platform restriction', async () => {
         if (reason.value.trim().length < 3) throw Error('Enter a reason first.');
-        if (!confirm(row.banned ? 'Restore this account?' : 'Ban this account from the entire platform?')) return;
-        await rpc('nx_platform_ban', { p_user: row.id, p_ban: !row.banned, p_reason: reason.value.trim() });
+        if (!confirm(row.banned ? 'Restore this account?' : 'Restrict this account across Nexus for the selected duration?')) return;
+        await rpc('nx_platform_restrict', { p_user: row.id, p_minutes:row.banned?0:Number(duration.value), p_reason: reason.value.trim() });
         openPlatformUsers(row.id);
     });
     b.classList.add('danger');
@@ -3514,7 +3512,7 @@ async function nxNotificationSettings(){
     action(d,'Disable notifications on this device',async()=>{await nxDisablePush();await update();});
     const uid=user?.id,token=epoch;const quiet=check(d,'Silence in-app mention popups on this device',nxReadLocal('quiet-foreground',uid,false)===true);quiet.onchange=()=>{if(uid===user?.id&&token===epoch){try{nxWriteLocal('quiet-foreground',uid,quiet.checked);if(quiet.checked)$('nxMentionToast').hidden=true;}catch(e){dialogError(e);}}};d.append(el('small','muted','Unread counts and the mentions inbox remain available. This does not change system push notifications.'));action(d,'Open mentions inbox',openMentionInbox);await update();
 }
-function nxCanUpdate(manual=false){return !nxMfaDialog&&!nxRecoveryInFlight&&!verificationBusy&&!nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('nxReleaseDialog')?.open&&!$('message').value.trim()&&(!!user||(!$('password').value&&mode==='login'&&$('verifyWaiting').hidden&&(manual||!['email','password'].includes(document.activeElement?.id))))&&!refreshJob;}
+function nxCanUpdate(manual=false){return !nxRestrictedUid&&!nxNoticeDialog?.open&&!nxMfaDialog&&!nxRecoveryInFlight&&!verificationBusy&&!nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('nxReleaseDialog')?.open&&!$('message').value.trim()&&(!!user||(!$('password').value&&mode==='login'&&$('verifyWaiting').hidden&&(manual||!['email','password'].includes(document.activeElement?.id))))&&!refreshJob;}
 let nxPendingVersion=null,nxUpdateReadyAt=0,nxUpdateNavigating=false;
 function nxApplyUpdate(manual=false){
  if(!nxPendingVersion||nxUpdateNavigating||!nxCanUpdate(manual))return;
@@ -3566,6 +3564,7 @@ const nxHubOldClear=clear;clear=function(){nxHubOldClear();nxRefreshConversation
 try{const e=sessionStorage.getItem('nx-update-login-email');sessionStorage.removeItem('nx-update-login-email');if(e&&!$('email').value)$('email').value=e;}catch(_){}
 nxInstallAccountRecovery();
 nxInstallReleaseNotes();
+nxInstallNoticeDelivery();
 (async () => {
     try {
         new window.URL(SUPABASE_URL);
