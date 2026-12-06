@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.7.2","Living cosmetics",[
+ "All seven original collections now include independently animated SVG ornaments, including moving moons, snow crystals, sunbursts, holograms, bubbles, jewels and hearts.",
+ "Avatar decorations, full profile frames, profile banners and nameplates animate in their supported profile, store and conversation surfaces.",
+ "Profile opening effects now play across the full profile card and can be replayed. Accessibility settings and device reduced motion still disable cosmetic animations."
+ ]],
  ["17.7.1","Your identity follows you",[
  "Equipped nameplates now decorate server member rows, the friends list, joined group member lists, voice rosters and your account bar. Direct message plates appear on hover or when selected.",
  "Avatar decorations now appear on regular profile avatars in conversations and member lists, with compact overlays that leave presence indicators visible.",
@@ -574,6 +579,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.7.2":[["generated:living","Living profile cosmetics","Independent ornament movement, animated borders, moving banners and full-profile cinematic effects."]],
  "17.7.1":[["generated:identity","Your nameplate, beyond the profile","See equipped cosmetics on member rows, the account bar and selected direct messages."]],
  "17.7.0":[
   ["generated:workspace","A more familiar workspace","Compact servers, channel categories and a clearer conversation layout."],
@@ -706,7 +712,11 @@ function nxReleaseIllustration(version,label,kind){
  const rect=(x,y,w,h,fill='#ffffff',op=.12,rx=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+fill+'" opacity="'+op+'"/>';
  const circle=(x,y,r,fill,op=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" opacity="'+op+'"/>';
  let scene='';
- if(type==='identity'){
+ if(type==='living'){
+  scene=rect(245,21,230,258,'#101522',1,16)+rect(255,32,210,93,accent,.85,8)+circle(292,121,30,light)+circle(292,121,25,dark)+rect(263,166,184,27,accent,.75,6)+rect(275,176,100,6,light,.9)+rect(263,211,182,6,light,.45)+rect(263,230,141,6,light,.25);
+  scene+='<rect x="246" y="22" width="228" height="255" rx="15" fill="none" stroke="'+light+'" stroke-width="3" stroke-dasharray="24 7"/><path d="M86 180Q170 35 260 95M462 225Q540 90 635 53" fill="none" stroke="'+light+'" stroke-opacity=".65" stroke-width="2" stroke-dasharray="7 8"/>';
+  for(let i=0;i<12;i++){const x=105+(i*103)%515,y=22+(i*67)%255;scene+='<path d="M'+x+' '+(y-10)+'l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="'+light+'" opacity=".8"/>';}
+ }else if(type==='identity'){
   scene=rect(99,24,522,251,'#101522',1,16)+rect(112,36,154,224,dark,1,9)+rect(275,36,331,224,'#202636',1,9);
   scene+=rect(124,53,128,9,light,.55)+rect(124,72,111,6,light,.25);
   for(let i=0;i<4;i++){const y=91+i*36;scene+=circle(136,y+13,10,accent)+rect(152,y+9,84,7,light,.65);}
