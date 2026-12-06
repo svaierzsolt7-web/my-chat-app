@@ -1,5 +1,8 @@
 /* Moderation notices are private, durable safety cases. No client-side enforcement authority. */
 const NX_NOTICE_META={
+ support_reply:['You have a support response','Nexus Support has replied to your request.','restore','Read the response below. You can view the full ticket in Help & Support.'],
+ ticket_received:['Support request received','Your request is now in the support queue.','profile','You will receive another official message when staff reply.'],
+ report_reviewed:['Report reviewed','Your safety report has been reviewed.','restore','For privacy, we do not disclose another account’s enforcement details.'],
  case_revoked:['Moderation action revoked','Nexus Trust & Safety has overturned a previous decision.','restore','The original case no longer counts toward recorded enforcement totals. See the outcome for any changes to your account.'],
  appeal_upheld:['Appeal decision','Nexus Trust & Safety has reviewed your appeal and upheld the original action.','warning','The original action remains on your account history.'], 
  rename:['Display name changed','Your display name has been updated by Nexus Trust & Safety.','profile','Your account remains accessible.'],
@@ -33,7 +36,7 @@ function nxNoticeArt(kind,action=''){
  const img=el('img','nx-notice-art');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);img.alt='';return img;
 }
 function nxNoticeReset(){nxNoticeGeneration++;nxNoticeBusy=false;nxNoticeUid='';nxNoticeRows=[];nxNoticeShown='';nxRestrictedUid='';if(nxNoticeDialog?.open)nxNoticeDialog.close();nxNoticeBadge();}
-function nxNoticeBadge(){const badge=$('nxSafetyNoticeCount');if(!badge)return;const n=nxNoticeRows.filter(r=>!r.acknowledged_at&&!r.revoked_at).length;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n+' unread safety notices';}
+function nxNoticeBadge(){const badge=$('nxSafetyNoticeCount');if(!badge)return;const n=nxNoticeRows.filter(r=>!r.acknowledged_at&&!r.revoked_at).length;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n+' unread official messages';const official=$('nxOfficialMessageCount');if(official){official.hidden=!n;official.textContent=n>99?'99+':String(n);}}
 function nxNoticeHost(){
  if(nxNoticeDialog)return nxNoticeDialog;
  const d=el('dialog','nx-notice-dialog');d.id='nxSafetyNoticeDialog';d.setAttribute('aria-labelledby','nxSafetyNoticeTitle');d.addEventListener('cancel',e=>e.preventDefault());document.body.append(d);nxNoticeDialog=d;return d;
@@ -44,7 +47,7 @@ function nxNoticeDetails(d,r){
  d.append(nxNoticeArt(kind,r.action),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h,el('p','nx-notice-summary',summary));
  nxNoticeSection(d,'Reason for this action',r.reason);
  nxNoticeSection(d,'What this means',impact);if(r.revoked_at){nxNoticeSection(d,'Revoked on',new Date(r.revoked_at).toLocaleString());nxNoticeSection(d,'Reason for revocation',r.revocation_reason);}
- const a=r.details||{};nxNoticeSection(d,'Review outcome',a.outcome);nxNoticeSection(d,'Original case reference',a.original_case);if(a.old_name!==undefined)nxNoticeSection(d,'Previous display name',a.old_name);if(a.new_name!==undefined)nxNoticeSection(d,'New name',a.new_name||'Default name restored');
+ const a=r.details||{};nxNoticeSection(d,'Ticket subject',a.ticket_subject);nxNoticeSection(d,'Support response',a.response);nxNoticeSection(d,'Ticket reference',a.ticket_id);nxNoticeSection(d,'Report reference',a.report_id);nxNoticeSection(d,'Review outcome',a.outcome);nxNoticeSection(d,'Original case reference',a.original_case);if(a.old_name!==undefined)nxNoticeSection(d,'Previous display name',a.old_name);if(a.new_name!==undefined)nxNoticeSection(d,'New name',a.new_name||'Default name restored');
  nxNoticeSection(d,'Community',a.server_name);if(a.until_at)nxNoticeSection(d,'Restriction ends',new Date(a.until_at).toLocaleString());
  nxNoticeSection(d,'Issued',new Date(r.created_at).toLocaleString());nxNoticeSection(d,'Issued by','Nexus Trust & Safety');nxNoticeSection(d,'Case reference',r.id);
 }
@@ -61,6 +64,7 @@ function nxNoticeShow(r,history=false){
  const footer=el('div','nx-notice-footer');footer.append(el('p','nx-notice-error'));d.append(footer);
  const ack=async()=>{if(!r.acknowledged_at){await rpc('nx_notice_ack',{p_case:r.id});r.acknowledged_at=new Date().toISOString();nxNoticeBadge();}};
  nxNoticeButton(footer,'Community safety rules',()=>nxNoticeGuidelines(()=>nxNoticeShow(r,history)));
+ if(r.details?.ticket_id)nxNoticeButton(footer,'View support tickets',async()=>{await ack();if(nxRestrictedUid){await nxRestrictedSupport(null);return;}d.close();nxNoticeShown='';await nxOpenSupport(false);});
  if(nxCanRevokeCase(r))nxNoticeButton(footer,'Request a review',async()=>{await ack();if(nxRestrictedUid){nxRestrictedSupport(r.id);return;}d.close();nxNoticeShown='';nxOpenSupportCreate('appeal',r.id);});
  nxNoticeButton(footer,history?'Back to notices':'Acknowledge',async()=>{await ack();d.close();nxNoticeShown='';if(nxRestrictedUid){nxRestrictedHome();return;}if(history){nxOpenNoticeHistory();return;}nxNoticePresent();},true);
  if(!d.open)d.showModal();
@@ -75,14 +79,14 @@ async function nxNoticePoll(){
   nxNoticeUid=uid;nxNoticeRows=rows;nxNoticeBadge();
   if(user&&!nxRestrictedUid&&rows.some(r=>!known.has(r.id)&&!r.acknowledged_at)&&!nxNoticeDialog?.open)notice('New Trust & Safety notice');
   if(newProfile&&user&&!nxRestrictedUid){try{const p=await unwrap(db.from('profiles').select(PROFILE_FIELDS).eq('id',uid).single());if(generation===nxNoticeGeneration&&user?.id===uid){me=p;updateIdentity();if(typeof nxWearCache!=='undefined')nxWearCache.delete(uid);}}catch(_){}}
-  if(nxRestrictedUid){const status=await rpc('nx_account_status',{});if(generation!==nxNoticeGeneration||nxRestrictedUid!==uid)return;if(!status.banned){const s=await unwrap(db.auth.getSession());await start(s.session);return;}if(!nxNoticeDialog?.open)nxRestrictedHome(status);return;}
+  if(nxRestrictedUid){const status=await rpc('nx_account_status',{});if(generation!==nxNoticeGeneration||nxRestrictedUid!==uid)return;if(!status.banned){const s=await unwrap(db.auth.getSession());await start(s.session);return;}if(!nxNoticeDialog?.open)nxRestrictedHome(status);else if(!nxNoticeShown&&nxNoticeDialog.querySelector('.nx-notice-kicker')&&rows.some(r=>!known.has(r.id)&&!r.acknowledged_at&&r.action==='support_reply'))nxRestrictedHome(status);return;}
   nxNoticePresent();
  }catch(_){}finally{if(generation===nxNoticeGeneration)nxNoticeBusy=false;}
 }
 async function nxOpenNoticeHistory(){
  if(!user)return;const uid=user.id,d=modal('Trust & Safety notices');const rows=await rpc('nx_notice_list',{p_unread:false});if(user?.id!==uid||!d.isConnected||!$('dialog').open)return;
  nxNoticeUid=uid;nxNoticeRows=rows;nxNoticeBadge();
- d.append(el('p','muted','Review notices, reasons and case references. You can request a review from each notice.'));
+ d.append(el('p','muted','Official Nexus messages: support replies, report updates, moderation decisions and case references. These are generated by Nexus, not ordinary users.'));
  for(const r of rows){const card=el('article','nx-mod-card');card.append(el('strong','',nxNoticeInfo(r)[0]),el('p','',r.reason),el('small','muted',new Date(r.created_at).toLocaleString()+' · '+(r.revoked_at?'Revoked':r.acknowledged_at?'Read':'Unread')));action(card,'View notice',()=>nxNoticeShow(r,true));d.append(card);}if(!rows.length)d.append(el('p','muted','No safety notices.'));
 }
 function nxRestrictedHome(status){
@@ -112,6 +116,6 @@ async function nxEnterRestricted(status){
  const uid=user?.id;if(!uid)return;clear();$('app').hidden=true;$('auth').hidden=false;nxRestrictedUid=uid;nxNoticeUid=uid;nxRestrictedHome(status);await nxNoticePoll();if(nxRestrictedUid===uid)nxRestrictedHome(status);
 }
 function nxInstallNoticeDelivery(){
- const button=el('button','nx-notice-bell');button.type='button';button.title='Trust & Safety notices';button.setAttribute('aria-label','Trust & Safety notices');button.append(nxUiIcon('report'));const count=el('span','nx-notice-count');count.id='nxSafetyNoticeCount';count.hidden=true;button.append(count);button.onclick=()=>guarded(nxOpenNoticeHistory,dialogError);$('title').parentNode.append(button);
+ const button=el('button','nx-notice-bell');button.type='button';button.title='Official messages';button.setAttribute('aria-label','Official messages');button.append(nxUiIcon('report'));const count=el('span','nx-notice-count');count.id='nxSafetyNoticeCount';count.hidden=true;button.append(count);button.onclick=()=>guarded(nxOpenNoticeHistory,dialogError);$('title').parentNode.append(button);
  setInterval(nxNoticePoll,5000);window.addEventListener('focus',nxNoticePoll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nxNoticePoll();});document.addEventListener('close',()=>{setTimeout(nxNoticePresent,0);},true);
 }
