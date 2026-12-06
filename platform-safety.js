@@ -18,7 +18,9 @@ function nxOpenSafetyAccount(row){
  action(d,'Back to accounts',()=>openPlatformUsers(row.id));
 }
 
-const nxCanRevokeCase=r=>!!r&&!r.revoked_at&&!['case_revoked','appeal_upheld','platform_restore','server_unban','server_timeout_end'].includes(r.action);
+let nxMailBusy=false;
+async function nxDispatchNoticeMail(){if(!isPlatform()||nxMailBusy)return;nxMailBusy=true;try{const {data,error}=await db.functions.invoke('nexus-notice-mail',{body:{}});if(error)return;return data;}catch(_){}finally{nxMailBusy=false;}}
+const nxCanRevokeCase=r=>!!r&&!r.revoked_at&&!['case_revoked','appeal_upheld','platform_restore','server_unban','server_timeout_end','support_reply','ticket_received','report_reviewed'].includes(r.action);
 function nxSafetyCaseCard(r,staff,back){
  const card=el('article','nx-mod-card nx-safety-case-card');
  const heading=el('div','nx-safety-case-heading');heading.append(el('strong','',typeof nxNoticeInfo==='function'?nxNoticeInfo(r)[0]:nxSafetyLabel(r.action)),el('span','nx-case-status '+(r.revoked_at?'nx-case-revoked':nxCanRevokeCase(r)?'nx-case-recorded':'nx-case-information'),r.revoked_at?'Revoked':nxCanRevokeCase(r)?'Recorded':'Decision notice'));
