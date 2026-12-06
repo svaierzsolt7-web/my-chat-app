@@ -16,8 +16,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert.match(read('index.html'),/nexus-social\.js\?v=17\.3\.0/);
-assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.3\.0/);
+assert.match(read('index.html'),/nexus-social\.js\?v=17\.3\.1/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.3\.1/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -64,13 +64,13 @@ assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
 console.log('Navigation separation, role visibility and personal note validation checks passed.');
 
-assert.match(app,/const NX_BUILD = 170300;/);
+assert.match(app,/const NX_BUILD = 170301;/);
 assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
 assert.match(directory,/function nxWorkspaceNotes\(/);
 assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
 console.log('Main release reconciliation and existing notes compatibility checks passed.');
 
-assert.equal(JSON.parse(read('version.json')).build,170300);
+assert.equal(JSON.parse(read('version.json')).build,170301);
 assert.match(social,/const NX_SOCIAL_ENABLED = false/);
 console.log('Production version and social backend release gate checks passed.');
 
@@ -124,3 +124,11 @@ assert.equal(drawArt('unknown','frame','test'),'');
 assert.match(cosmetics,/p_profile_frame:c.profile_frame/);
 assert.match(cosmetics,/nxPaintPremium\(card,c\)/);
 console.log('All six premium bundles, 24 separate art layers and save wiring passed.');
+
+assert.match(cosmetics,/card\.append\(nxPremiumTrim\(c.profile_frame\)\)/);
+assert.doesNotMatch(cosmetics,/card\.append\(nxPremiumNode\(c.profile_frame,'profile_frame'\)\)/);
+assert.match(cosmetics,/banner\.append\(nxPremiumMotion\(c.effect,'banner'\)\)/);
+assert.match(cosmetics,/function nxPremiumReplay/);
+assert.match(read('nexus-ui.css'),/padding:var\(--nx-frame-top\) var\(--nx-frame-side\) var\(--nx-frame-bottom\)!important/);
+assert.match(app,/Replay profile effects/);
+console.log('Independent trim layout, banner animation and replay wiring passed.');

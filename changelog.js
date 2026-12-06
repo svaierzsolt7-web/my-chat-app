@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.3.1","Profile frame and animation refinement",[
+ "Frames now reserve their own border space instead of stretching across your profile information.",
+ "More visible themed banner animations, moving avatar details and illuminated frame trim. Replay profile effects from any opened profile or store preview.",
+ "Profile motion respects your device and Nexus accessibility preferences."
+ ]],
  ["17.3.0","Nexus Originals: premium cosmetic collections",[
  "Six illustrated collections: Midnight Hare, Snow Bloom Frost, Solar Crown, Neon Phantom, Ocean Bloom and Royal Cathedral.",
  "Four independently equipped cosmetic types: Avatar Decoration, Nameplate, Profile Effect and full Profile Frame. Preview and equip individual items or complete bundles for free.",

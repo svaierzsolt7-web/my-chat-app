@@ -51,3 +51,6 @@ Uses existing persisted cosmetics, not new database enums: scene family is deriv
 
 ## 17.3.0 premium cosmetics
 Six original SVG collections, 24 separately selectable cosmetic items, plus nine legacy CEO exclusives. Full-card profile_frame is a distinct database field. Supabase migration applied; old save function remains compatible, new authenticated v2 calls old quota/active checks and updates only auth.uid(). Checked column, four constraints and anon/authenticated grants. Existing uploaded images and older choices retained in editor, removed from public catalogue. Art is original vector artwork, not pixel-identical to generated concept renders. Browser/device and authenticated save round-trip remain to be tested.
+
+## 17.3.1 visual repair
+User screenshot showed stretched profile frame ornaments obscuring text and weak motion. Real profiles and store live previews now use fixed-width HTML trim rails, bounded crest and reserved gutters, not the stretched SVG frame thumbnail. New banner effects use distinct transform/opacity paths and explicit replay; motion preferences and OS reduced-motion remain respected. Existing database cosmetic selections unchanged. No live browser/device test or direct Discord video playback inspection performed; reference behavior from Discord profile effects and frames FAQs.
