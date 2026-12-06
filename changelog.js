@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.5.0","Easier navigation, chat and discovery",[
+   "Find public communities faster. Discover and Friends remember your search and filters as you move around Nexus.",
+   "Jump back to the latest messages in channels, direct messages and groups. The mobile navigation drawer supports Escape and returns focus to its toggle.",
+   "Show or hide your password before signing in, and get clearer guidance when sign-in or a server import fails.",
+   "Preview individual cosmetics or complete bundles in the redesigned Store. All seven illustrated profile reveals stay inside the banner, keeping profile text and controls visible."
+ ]],
  ["17.4.6","Illustrated cinematic effects",["All seven collections use original illustrated artwork with independent foreground and environmental motion. Four-second effects, animated nameplate glints and frame highlights."]],
 
  ["17.4.5","Complete illustrated collection refresh",["All seven collections now include original illustrated artwork for avatar decorations, nameplates, profile frames and profile effects. Older saved styles use matching new illustrations. Four-second effects feature collection-specific motion and layered scenery."]],

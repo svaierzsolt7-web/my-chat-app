@@ -213,7 +213,7 @@ html[data-theme=light] .nx-settings-link.nx-settings-danger,html[data-theme=ligh
   .account .identity {flex:1;min-width:0;}
   .rail {position:fixed;top:0;left:0;bottom:0;width:var(--nx-rail-width);height:100dvh;z-index:8;transform:translateX(-110%);visibility:hidden;transition:transform .18s,visibility .18s;}
   .side {position:fixed;top:0;left:var(--nx-rail-width);right:auto;bottom:0;width:min(285px,calc(100vw - var(--nx-rail-width) - 20px));height:100dvh;z-index:8;border-left:0;border-right:1px solid var(--line);transform:translateX(calc(-100% - var(--nx-rail-width)));visibility:hidden;transition:transform .18s,visibility .18s;box-shadow:12px 0 50px #0003;}
-  .layout.nx-nav-open>.rail,.layout.nx-nav-open>.side.open {transform:translateX(0);visibility:visible;}
+  .layout.nx-nav-open>.rail,.layout.nx-nav-open>.side.open {transform:translateX(0);visibility:visible;transition:transform .18s;}
   .layout.nx-nav-open .overlay.open {z-index:7;}
   .rail .nx-rail-personal {flex:1 0 auto;}
   .rail #servers {max-height:none;overflow:visible;}
@@ -333,7 +333,7 @@ html[data-reduce-motion=true] *,html[data-reduce-motion=true] *::before,html[dat
 #dialog.nx-admin-dialog .nx-mod-card small {overflow-wrap:anywhere;}
 #dialog.nx-admin-dialog .nx-mod-card>p {grid-column:1/-1;}
 .nx-discovery-hero {padding:clamp(20px,4vw,36px);border:1px solid var(--line);border-radius:var(--nx-radius-lg);margin:0 0 18px;background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 17%,var(--panel)),var(--panel));}
-.nx-discovery-hero h1 {font-size:clamp(22px,4vw,32px);margin:8px 0;}
+.nx-discovery-hero h1 {font-size:clamp(26px,5vw,42px);margin:0 0 6px;letter-spacing:-.035em;}
 .nx-discovery-hero p {margin:0;line-height:1.5;}
 @media(max-width:1000px){
  #dialog.nx-full-settings[open] {grid-template-columns:minmax(0,1fr);}
@@ -365,11 +365,12 @@ html[data-reduce-motion=true] *,html[data-reduce-motion=true] *::before,html[dat
 /* Discovery, inbox, stream layout and local server organization */
 .nx-discover-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,170px) minmax(120px,160px);gap:10px;align-items:center;}
 .nx-discover-controls input,.nx-discover-controls select {width:100%;min-width:0;}
-.nx-discover-count {margin:16px 0 10px;font-size:13px;}
+.nx-discover-summary {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;}
+.nx-discover-count {margin:0;font-size:13px;}
 .nx-discover-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;}
 .nx-discover-empty {grid-column:1/-1;display:grid;justify-items:center;gap:8px;text-align:center;padding:36px 16px;border:1px dashed var(--line);border-radius:12px;}
 .nx-discover-empty>.nx-ui-icon {width:30px;height:30px;color:var(--muted);}
-.nx-discover-empty h3,.nx-discover-empty p {margin:0;}
+.nx-discover-empty h2,.nx-discover-empty h3,.nx-discover-empty p {margin:0;}
 #dialog.nx-notification-dialog[open] {width:min(580px,calc(100% - 24px));max-height:85dvh;}
 .nx-notification-bar,.nx-notification-tabs,.nx-notification-heading {display:flex;align-items:center;gap:8px;}
 .nx-notification-bar {justify-content:space-between;flex-wrap:wrap;padding:8px 0;}
@@ -790,12 +791,13 @@ html[data-reduce-motion=true] .nx-store-art *,html[data-profile-motion=false] .n
 @media(prefers-reduced-motion:reduce){.nx-scene-reveal,.nx-scene-reveal *,.nx-scene-layer,.nx-scene-layer *,.nx-scene-layer::before,.nx-scene-layer::after{animation:none!important}}
 html[data-reduce-motion=true] :is(.nx-scene-reveal,.nx-scene-reveal *,.nx-scene-layer,.nx-scene-layer *, .nx-scene-layer::before,.nx-scene-layer::after),html[data-profile-motion=false] :is(.nx-scene-reveal,.nx-scene-reveal *,.nx-scene-layer,.nx-scene-layer *, .nx-scene-layer::before,.nx-scene-layer::after){animation:none!important}
 #dialog .nx-store-live-preview{width:100%;max-width:460px;margin-inline:auto}
-.nx-discover-create{display:grid;gap:12px;margin:20px 0 26px}.nx-discover-create h2,.nx-discover-create p{margin:0}
+.nx-discover-create{display:grid;gap:12px;margin:28px 0 20px;padding-top:20px;border-top:1px solid var(--line)}.nx-discover-create h2{margin:0}
 .nx-discover-create-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .nx-discover-create-card{display:grid;justify-items:start;text-align:left;gap:9px;min-width:0;min-height:130px;padding:16px;border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 16%,var(--panel)),var(--panel));border:1px solid var(--line);white-space:normal}
 .nx-discover-create-card svg{width:34px;height:34px;color:var(--accent);margin-bottom:9px}.nx-discover-create-card small{overflow-wrap:anywhere}
-.nx-discover-create-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.nx-discover-create-actions button{min-height:44px}
-.nx-discover-heading{margin:22px 0 12px}
+.tile.nx-community-card{padding:0}
+.nx-community-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;width:100%}
+.nx-community-actions button{min-height:43px;margin:0}
 .nx-discover-grid .nx-community-card{border-radius:16px;background:var(--panel);border:1px solid var(--line)}
 .nx-discover-grid .nx-community-cover{min-height:142px;padding:12px 16px;overflow:visible}
 .nx-discover-grid .nx-community-cover .logo{width:62px;height:62px;border:4px solid var(--panel);border-radius:18px;transform:translateY(31px)}
@@ -808,7 +810,13 @@ html[data-reduce-motion=true] :is(.nx-scene-reveal,.nx-scene-reveal *,.nx-scene-
 html[data-nx-chat-view=dm] .top #title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 html[data-nx-chat-style=classic] .message .body{min-width:0;overflow-wrap:anywhere}
 .composerbox{border-radius:19px;padding:7px}
-@media(max-width:720px){.nx-discover-create-cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.nx-discover-create-card{flex:0 0 75%;scroll-snap-align:start}.nx-discover-create-actions{grid-template-columns:1fr}.nx-discover-grid{grid-template-columns:1fr}.nx-discover-grid .nx-community-cover{min-height:150px}.message{padding:7px 11px;gap:10px}.message .avatar{width:38px;height:38px}.message .body{font-size:15px;line-height:1.55}.composerbox{padding:5px;border-radius:16px}.top #nxContextToggle{min-width:30px;width:30px}}
+@media(max-width:720px){.nx-discover-create-cards{grid-template-columns:1fr}.nx-discover-create-card{grid-template-columns:auto 1fr;align-items:center;min-height:0}.nx-discover-create-card svg{grid-row:span 2;margin:0}.nx-discover-grid{grid-template-columns:1fr}.nx-discover-grid .nx-community-cover{min-height:108px}.message{padding:7px 11px;gap:10px}.message .avatar{width:38px;height:38px}.message .body{font-size:15px;line-height:1.55}.composerbox{padding:5px;border-radius:16px}.top #nxContextToggle{min-width:30px;width:30px}}
+
+.nx-chat-jump-slot{position:relative;flex:0 0 0;z-index:4}
+#chat .nx-chat-jump{position:absolute;inset:auto 16px 12px auto;min-height:44px;border:1px solid var(--line);border-radius:22px;padding:8px 14px;background:var(--panel);color:var(--text);box-shadow:0 4px 14px #0005}
+#authForm .nx-auth-password-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+#authForm .nx-auth-password-row input,#authForm .nx-auth-password-row button{width:100%;min-width:0;margin:0}
+#authForm .nx-auth-password-row button{min-width:56px;min-height:44px}
 
 /* Illustrated premium cosmetic layers; independently equipped, never intercept clicks. */
 .nx-premium-art{display:block;pointer-events:none;position:absolute;inset:0;isolation:isolate}

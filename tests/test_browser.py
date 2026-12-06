@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = json.loads((ROOT / "version.json").read_text())
 ORIGIN = "https://nexus.test"
 TEMPLATE = {
-    "attempt": "test-attempt",
+    "attempt": "5371c0a0-6a3c-4158-b149-02292c5729a4",
     "plan": {
         "name": "Friends", "description": "",
         "channels": [
@@ -136,6 +136,138 @@ class NexusBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("document.documentElement.dataset.profileMotion"), "false")
         self.assertEqual(self.errors, [])
 
+    def test_sign_in_password_visibility(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.load()
+        password = self.page.locator("#password")
+        password.fill("local-fixture-password")
+        show = self.page.get_by_role("button", name="Show password")
+        show.click()
+        expect(password).to_have_attribute("type", "text")
+        expect(self.page.get_by_role("button", name="Hide password")).to_have_attribute("aria-pressed", "true")
+        self.page.get_by_role("button", name="Register", exact=True).click()
+        expect(password).to_have_attribute("type", "password")
+        expect(show).to_have_attribute("aria-pressed", "false")
+        expect(self.page.get_by_role("button", name="Register", exact=True)).to_have_attribute("aria-pressed", "true")
+        self.assertEqual(self.errors, [])
+
+    def test_mobile_navigation_and_discovery_filters(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id: 'test-user'};
+            $('auth').hidden = true; $('app').hidden = false;
+            servers = [
+                {id: 'ocean', name: 'Ocean Artists', is_public: true, description: 'Paint together'},
+                {id: 'forest', name: 'Forest Friends', is_public: true},
+                {id: 'private', name: 'Private Artists', is_public: false},
+            ];
+            memberships = [{server_id:'ocean', role:'member'}];
+        }""")
+        opener = self.page.locator("#sidebarBtn")
+        opener.click()
+        expect(self.page.locator("#closeSide")).to_be_focused()
+        self.page.keyboard.press("Escape")
+        expect(opener).to_be_focused()
+        expect(opener).to_have_attribute("aria-expanded", "false")
+        opener.click()
+        self.page.get_by_role("button", name="Discover servers").click()
+
+        search = self.page.get_by_role("searchbox", name="Search public servers")
+        search.fill("paint ocean")
+        choose = self.page.get_by_label("Filter communities")
+        choose.select_option("joined")
+        expect(self.page.get_by_role("heading", name="Ocean Artists")).to_be_visible()
+        expect(self.page.get_by_role("heading", name="Private Artists")).to_have_count(0)
+        choose.select_option("new")
+        expect(self.page.get_by_role("heading", name="No matching communities")).to_be_visible()
+        self.page.evaluate("async () => { await setView('home'); await setView('discover'); }")
+        expect(search).to_have_value("paint ocean")
+        expect(choose).to_have_value("new")
+        self.page.get_by_role("button", name="Clear filters").click()
+        expect(search).to_be_focused()
+        expect(choose).to_have_value("all")
+        expect(self.page.get_by_role("heading", name="Forest Friends")).to_be_visible()
+        self.page.evaluate("""async () => {
+            friends = [{id:'friendship', requester:user.id, recipient:'alex', state:'pending'}];
+            friendProfiles = new Map([['alex',{id:'alex', username:'Alex'}]]);
+            await setView('home');
+        }""")
+        friend_search = self.page.get_by_role("searchbox", name="Search friends")
+        friend_search.fill("Alex")
+        outgoing = self.page.get_by_role("button", name="Sent", exact=True)
+        outgoing.click()
+        expect(outgoing).to_be_focused()
+        expect(outgoing).to_have_attribute("aria-pressed", "true")
+        expect(friend_search).to_have_value("Alex")
+        expect(self.page.get_by_role("button", name="Cancel request to Alex")).to_be_visible()
+        self.assertEqual(self.errors, [])
+
+    def test_chat_jump_to_latest(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id:'test-user'};
+            view = 'dm'; dmId = 'fixture-dm';
+            $('auth').hidden = true; $('app').hidden = false;
+            $('main').hidden = true; $('chat').hidden = false;
+            const history = $('history');
+            for (let i = 0; i < 45; i++) history.append(el('p','message','Fixture message '+i));
+            nxUpdateChatJump();
+        }""")
+        jump = self.page.get_by_role("button", name="Jump to latest")
+        expect(jump).to_be_visible()
+        jump.focus()
+        self.page.keyboard.press("Enter")
+        expect(jump).to_be_hidden()
+        expect(self.page.locator("#history")).to_be_focused()
+        self.assertTrue(self.page.locator("#history").evaluate(
+            "(h) => h.scrollHeight - h.clientHeight - h.scrollTop < 1"
+        ))
+        self.page.evaluate("""() => {
+            nxHistoryPages = [null, {created_at:'2026-01-01T00:00:00Z', id:'fixture'}];
+            loadDM = async () => { window.loadedLatest = nxHistoryPages.length === 1; };
+            nxUpdateChatJump();
+        }""")
+        expect(jump).to_be_visible()
+        jump.click()
+        self.assertTrue(self.page.evaluate("window.loadedLatest"))
+        expect(jump).to_be_hidden()
+        self.assertEqual(self.errors, [])
+
+    def test_group_jump_to_latest(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.load()
+        self.page.evaluate("""async () => {
+            user = {id:'test-user'};
+            $('auth').hidden = true; $('app').hidden = false;
+            nxGroups = [{id:'fixture-group',state:'joined',name:'Friends'}];
+            nxMEnhanceRows = async () => {};
+            nxMGTyping = async () => {};
+            rpc = async (name,args) => {
+                if(name!=='nx_group_history')return null;
+                return Array.from({length:100},(_,i)=>({
+                    id:String(i),username:'Alex',sender_id:'alex',created_at:new Date().toISOString(),
+                    body:(args.p_before?'Earlier':'Recent')+' message '+i
+                }));
+            };
+            await nxOpenGroup('fixture-group');
+        }""")
+        history = self.page.locator("#nxGroupHistory")
+        jump = self.page.get_by_role("button", name="Jump to latest")
+        expect(jump).to_be_disabled()
+        history.evaluate("(h) => { h.scrollTop = 0; }")
+        expect(jump).to_be_enabled()
+        jump.click()
+        expect(jump).to_be_disabled()
+        self.page.get_by_role("button", name="Older messages").click()
+        expect(history.get_by_text("Earlier message 0", exact=True)).to_be_visible()
+        expect(jump).to_be_enabled()
+        jump.click()
+        expect(history.get_by_text("Recent message 99", exact=True)).to_be_in_viewport()
+        expect(jump).to_be_disabled()
+        self.assertEqual(self.errors, [])
+
     def test_store_previews_and_equips_profile_cosmetics(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.emulate_media(reduced_motion="no-preference")
@@ -219,7 +351,8 @@ class NexusBrowserTests(unittest.TestCase):
         preview = self.open_importer()
         importer, = [url for url in self.loaded if url.path == "/discord-import.js"]
         self.assertEqual(parse_qs(importer.query)["v"], [VERSION["version"]])
-        preview.click()
+        expect(preview).to_be_enabled()
+        self.page.get_by_label("Discord template link or code").press("Enter")
         expect(self.page.get_by_text("Template loaded.", exact=False)).to_be_visible()
         self.assertEqual(self.invocations, [("/fixture/functions/rapid-responder", {"template": "Friends"})])
         self.page.get_by_label("Import channel lounge").uncheck()
@@ -234,7 +367,7 @@ class NexusBrowserTests(unittest.TestCase):
         commit.click()
         self.page.wait_for_function("window.openedServer === 'test-server'")
         expected = ("/fixture/rpc/nx_import_commit", {
-            "p_attempt": "test-attempt",
+            "p_attempt": TEMPLATE["attempt"],
             "p_plan": {"name": "Nexus Friends", "description": "",
                        "channels": [{"name": "welcome", "kind": "text", "category": "Club"}],
                        "roles": [{"name": "Team", "color": "#abcdef"}]},
@@ -245,12 +378,12 @@ class NexusBrowserTests(unittest.TestCase):
     def test_preview_errors_and_recovery(self):
         preview = self.open_importer()
         messages = [
-            (401, {}, "HTTP 401"),
-            (404, {"message": "Requested function was not found"}, "could not find rapid-responder"),
-            (404, {"error": "Template not found"}, "HTTP 404: Template not found"),
-            (200, {"message": "Hello"}, "did not return a Discord import preview"),
+            (401, {}, "Your session could not be verified"),
+            (404, {"message": "Requested function was not found"}, "temporarily unavailable"),
+            (404, {"error": "Template not found"}, "Template not found"),
+            (200, {"message": "Hello"}, "did not receive a valid template preview"),
             (200, {"error": "Template unavailable"}, "Template unavailable"),
-            (200, {**TEMPLATE, "skipped": {}}, "did not return a Discord import preview"),
+            (200, {**TEMPLATE, "skipped": {}}, "did not receive a valid template preview"),
         ]
         for status, body, expected in messages:
             self.preview_status, self.preview = status, body
