@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.7.0","A familiar workspace, original Nexus style",[
+ "A compact circular server rail, clearer channel navigation, tighter chat spacing and improved member and account panels.",
+ "Friends, settings, action menus and existing voice/video controls receive a consistent visual refresh.",
+ "Six illustrated banner colour presets, metallic avatar details, nameplate material finishes and additional cinematic light layers; your uploaded artwork and saved cosmetic selections remain intact.",
+ "Release history now uses feature-specific illustrations, including distinct artwork for older entries without dedicated pictures."
+ ]],
  ["17.6.0","A new profile editor",[
    "Edit your name, bio, availability, avatar, banner, and cosmetics in one place. Save your draft together or discard it.",
    "Preview your profile as other members will see it. Browse the seven illustrated collections, and replay your selected effect before saving."
@@ -563,6 +569,12 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.7.0":[
+  ["generated:workspace","A more familiar workspace","Compact servers, channel categories and a clearer conversation layout."],
+  ["generated:cosmetics","Make your profile yours","Illustrated covers, avatar details, nameplates and cinematic effects."],
+  ["generated:settings","A consistent settings experience","Refined menus, controls and settings navigation."],
+  ["generated:calls","Stay connected","Refreshed existing voice and video controls and call tiles."]
+ ],
   "17.1.3":[["release-combined-badges.svg","Smaller badges, same style","Illustrative preview of compact badges and the CEO label in moderation mode."],["release-combined-ceo.svg","Switch moderation on or off","Normal membership and visible, audited CEO moderation are separate."]],
   "17.1.2":[["release-template-transfer.svg","Bring your server structure across","Paste a synced Discord template, review its channels and cosmetic roles, and create a new private Nexus server."]],
   "17.1.1":[["release-owner-delete.svg","Delete your own server","Open Server settings, find Danger zone and confirm the exact server ID. This permanently removes the eligible server."]],
@@ -679,9 +691,47 @@ function nxReleaseEntries(){
  if(!rows.some(r=>nxCompareReleaseVersions(r[0],NX_VERSION)===0))rows.push([NX_VERSION,'Release notes unavailable',['This version has been installed, but detailed notes have not been published yet.']]);
  return rows.sort((a,b)=>nxCompareReleaseVersions(b[0],a[0]));
 }
-function nxReleaseFeature(file,label,detail){
+function nxReleaseIllustration(version,label,kind){
+ const s=(version+' '+label).split('').reduce((n,x)=>(n*31+x.charCodeAt(0))>>>0,7);
+ const palettes=[['#151b38','#7458c7','#b5a5ff'],['#112b32','#278c89','#a0eadb'],['#292037','#a24f75','#ffc6d4'],['#28241b','#a87538','#ffdf9d'],['#152536','#4375b1','#9ad8ff']];
+ const [dark,accent,light]=palettes[s%palettes.length];
+ const words=label.toLowerCase();
+ const type=kind||(/profile|avatar|effect|cosmetic|banner|nameplate|style/.test(words)?'cosmetics':/voice|video|call|stream|screen share/.test(words)?'calls':/setting|security|moderation|role|permission|account|admin/.test(words)?'settings':/discover|community|server|channel|chat|message|friend|navigation/.test(words)?'workspace':'history');
+ const rect=(x,y,w,h,fill='#ffffff',op=.12,rx=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+fill+'" opacity="'+op+'"/>';
+ const circle=(x,y,r,fill,op=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" opacity="'+op+'"/>';
+ let scene='';
+ if(type==='cosmetics'){
+  scene=rect(232,28,255,244,'#111522',1,18)+rect(244,40,231,86,accent,1,11)+'<path d="M244 108L300 65 337 104 389 59 475 100V126H244Z" fill="'+dark+'" opacity=".65"/>'+circle(420,63,21,light,.84)+circle(286,126,36,dark)+circle(286,126,31,light,.9)+circle(286,126,24,accent)+rect(252,170,180,30,accent,.58,8)+rect(265,180,118,7,light,.95,3)+rect(254,216,198,6,light,.4)+rect(254,234,145,6,light,.25);
+  for(let i=0;i<9;i++){const x=188+(i*89+s)%345,y=15+(i*63+s)%269;scene+='<path d="M'+x+' '+(y-8)+'l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="'+light+'" opacity=".75"/>';}
+ }else if(type==='calls'){
+  scene=rect(93,39,534,222,'#101522',1,15);
+  for(let i=0;i<4;i++){let x=109+(i%2)*253,y=54+Math.floor(i/2)*79;scene+=rect(x,y,245,72,i%2?accent:dark,1,9)+circle(x+122,y+32,20,light,.9)+circle(x+122,y+27,8,dark)+ '<path d="M'+(x+108)+' '+(y+46)+'q14 -19 28 0" fill="'+dark+'"/>';}
+  for(let i=0;i<5;i++)scene+=circle(298+i*32,239,12,i===4?'#e75e70':accent)+rect(292+i*32,236,12,5,'#fff',.88,2);
+ }else if(type==='settings'){
+  scene=rect(112,30,496,240,'#111522',1,13)+rect(112,30,145,240,dark,1,13);
+  for(let i=0;i<6;i++)scene+=rect(128,54+i*29,111,19,i===2?accent:light,i===2?.9:.17);
+  scene+=rect(278,52,140,12,light,.9);
+  for(let i=0;i<4;i++)scene+=rect(278,84+i*38,306,27,'#fff',.08)+rect(292,94+i*38,112,6,light,.48)+rect(540,90+i*38,32,15,i%2?accent:'#55596b',1,8)+circle(548+(i%2)*15,97+i*38,6,'#fff');
+ }else if(type==='workspace'){
+  scene=rect(71,29,578,241,'#111522',1,12)+rect(71,29,56,241,dark,1,12)+rect(127,29,147,241,'#202636',1,2)+rect(274,29,375,34,accent,.35,2);
+  for(let i=0;i<5;i++)scene+=circle(99,56+i*41,16,i===1?accent:light,i===1?1:.25);
+  for(let i=0;i<6;i++)scene+=rect(138,73+i*28,124,18,i===2?accent:light,i===2?.65:.12);
+  for(let i=0;i<4;i++)scene+=circle(296,83+i*37,10,accent,.85)+rect(315,76+i*37,76+(i%2)*35,7,light,.78)+rect(315,88+i*37,220-(i%3)*40,5,light,.27);
+  scene+=rect(285,232,352,25,'#fff',.09,8);
+ }else{
+  scene=rect(190,35,340,230,'#101522',1,15)+rect(211,54,298,27,accent,.8);
+  for(let i=0;i<4;i++)scene+=circle(232,108+i*38,10,accent)+rect(254,102+i*38,230-(i%3)*30,8,light,.68)+rect(254,115+i*38,130+i*17,5,light,.25);
+ }
+ const dots=Array.from({length:20},(_,i)=>circle((i*71+s)%720,(i*53+s)%300,1+i%3,light,.15)).join('');
+ const v=String(version).replace(/[^0-9.]/g,'');
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="'+dark+'"/><stop offset="1" stop-color="'+accent+'"/></linearGradient></defs><rect width="720" height="300" fill="url(#bg)"/>'+dots+scene+'<text x="17" y="284" font-family="system-ui,sans-serif" font-size="11" font-weight="bold" letter-spacing="2" fill="'+light+'">NEXUS / V'+v+'</text></svg>';
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+
+function nxReleaseFeature(file,label,detail,version){
  const feature=el('figure','nx-release-feature'),img=el('img','nx-release-art');
- img.src='./'+file;img.alt=label+' (illustration)';img.loading='lazy';img.decoding='async';img.width=720;img.height=300;img.onerror=()=>{img.hidden=true;};
+ const reused=Object.values(NX_RELEASE_ART).flat().filter(item=>item[0]===file).length>1;
+ img.src=file.startsWith('generated:')||reused||file==='release-illustrated.svg'?nxReleaseIllustration(version,label,file.startsWith('generated:')?file.slice(10):''):'./'+file;img.alt=label+' (illustration)';img.loading='lazy';img.decoding='async';img.width=720;img.height=300;img.onerror=()=>{img.onerror=null;img.src=nxReleaseIllustration(version,label,'');};
  const copy=el('figcaption','nx-release-feature-copy');copy.append(el('h4','',label),el('p','',detail));feature.append(img,copy);return feature;
 }
 function nxOpenReleaseNotes(automatic=false){
@@ -699,12 +749,12 @@ function nxOpenReleaseNotes(automatic=false){
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
    const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Your version'));
    section.append(head,el('h3','nx-release-title',title));
-   for(const item of NX_RELEASE_ART[version]||[['release-illustrated.svg','Nexus release history','Release illustration — read the notes below for the actual changes.']])section.append(nxReleaseFeature(...item));
+   for(const item of NX_RELEASE_ART[version]||[['generated:',title,notes[0]||'Release illustration']])section.append(nxReleaseFeature(...item,version));
    const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);list.append(section);
   }
   if(!showHistory&&visible[0]?.[0]==='15.4'){
    const recent=el('section','nx-release-recent');recent.append(el('h3','','In case you missed it'));
-   for(const item of NX_RELEASE_ART['15.3'])recent.append(nxReleaseFeature(...item));list.append(recent);
+   for(const item of NX_RELEASE_ART['15.3'])recent.append(nxReleaseFeature(...item,'15.3'));list.append(recent);
   }
   if(!list.childElementCount)list.append(el('p','muted nx-release-empty','No updates match your search. Try a different word.'));
  }
