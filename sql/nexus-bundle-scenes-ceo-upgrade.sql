@@ -1,0 +1,1 @@
+update nexus_private.nx_cosmetics set gradient=profile_frame,updated_at=now() where banner='' and frame=profile_frame and nameplate=profile_frame and effect=profile_frame and profile_frame in ('midnight_hare','snow_bloom','solar_crown','neon_phantom','ocean_bloom','royal_cathedral','outlaw_heat') and gradient in ('ceo_nebula','ceo_gold');
