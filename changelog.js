@@ -595,7 +595,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
- "17.8.2":[["generated:settings","Review, reverse and explain","Case review, appeal decisions, and transparent enforcement history."]],
+ "17.8.2":[["generated:review","Review, reverse and explain","Case review, appeal decisions, and transparent enforcement history."]],
  "17.8.1":[["generated:settings","A clear explanation for every action","Illustrated safety notices, reasons, acknowledgement, and review options."]],
  "17.8.0":[["generated:settings","Trust & Safety","Platform profile moderation, account history and audited enforcement."],["generated:history","Help & support","Submit tickets and review staff responses."]],
  "17.7.2":[["generated:living","Living profile cosmetics","Independent ornament movement, animated borders, moving banners and full-profile cinematic effects."]],
@@ -731,7 +731,11 @@ function nxReleaseIllustration(version,label,kind){
  const rect=(x,y,w,h,fill='#ffffff',op=.12,rx=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+fill+'" opacity="'+op+'"/>';
  const circle=(x,y,r,fill,op=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" opacity="'+op+'"/>';
  let scene='';
- if(type==='living'){
+ if(type==='review'){
+  scene=rect(125,32,470,235,'#111525',1,15)+rect(139,45,442,35,accent,.7,8)+rect(153,58,143,8,light,.9);
+  for(let i=0;i<3;i++){let y=93+i*51;scene+=rect(139,y,442,43,'#ffffff',.08,7)+circle(163,y+21,11,i===1?'#7bdcb1':light,.9)+rect(183,y+11,180-i*20,8,light,.8)+rect(183,y+25,120,5,light,.35)+rect(466,y+11,98,21,i===1?'#327e63':accent,.95,6);}
+  scene+='<path d="M510 165l7 7 15-16" fill="none" stroke="#d9ffec" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M100 170q-44-36 0-72m-18 0h18v18" stroke="'+light+'" fill="none" stroke-width="4" stroke-linecap="round"/>';
+ }else if(type==='living'){
   scene=rect(245,21,230,258,'#101522',1,16)+rect(255,32,210,93,accent,.85,8)+circle(292,121,30,light)+circle(292,121,25,dark)+rect(263,166,184,27,accent,.75,6)+rect(275,176,100,6,light,.9)+rect(263,211,182,6,light,.45)+rect(263,230,141,6,light,.25);
   scene+='<rect x="246" y="22" width="228" height="255" rx="15" fill="none" stroke="'+light+'" stroke-width="3" stroke-dasharray="24 7"/><path d="M86 180Q170 35 260 95M462 225Q540 90 635 53" fill="none" stroke="'+light+'" stroke-opacity=".65" stroke-width="2" stroke-dasharray="7 8"/>';
   for(let i=0;i<12;i++){const x=105+(i*103)%515,y=22+(i*67)%255;scene+='<path d="M'+x+' '+(y-10)+'l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="'+light+'" opacity=".8"/>';}
