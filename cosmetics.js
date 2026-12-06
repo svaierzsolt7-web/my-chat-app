@@ -160,8 +160,8 @@ function nxLivingOrnaments(id,kind){
   else if(kind==='frame'){[x,y]=[[18,12],[88,25],[75,90]][i];}
   else if(kind==='nameplate'){x=68+i*13;y=25+(i%2)*50;}
   else{x=8+(i*37)%86;y=12+(i*29)%74;}
-  piece.style.setProperty('--nx-x',x+'%');piece.style.setProperty('--nx-y',y+'%');
-  const template=document.createElement('template');template.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" focusable="false">'+shape+'</svg>';piece.append(template.content.firstElementChild);host.append(piece);
+  piece.style.setProperty('--nx-x',x+'%');piece.style.setProperty('--nx-y',y+'%');piece.style.setProperty('--nx-depth',((i%3-1)*12)+'px');piece.style.setProperty('--nx-tilt',(i%2?22:-22)+'deg');
+  const template=document.createElement('template');template.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" focusable="false">'+shape+'</svg>';const depth=el('span','nx-spatial-ornament');depth.append(template.content.firstElementChild);piece.append(depth);host.append(piece);
  }
  return host;
 }
