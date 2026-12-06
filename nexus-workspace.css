@@ -106,3 +106,48 @@ html:not([data-nx-chat-style=bubbles]):not([data-nx-chat-style=cards]) #app .mes
 @media(prefers-reduced-motion:reduce) {
   #app .rail :is(button,.server-mark)::before,#app .rail :is(button,.server-mark) {transition:none;}
 }
+
+/* Nexus 17.7: profile materials and unified workspace refinement */
+.nx-cosmetic-profile .profile-banner {overflow:hidden;isolation:isolate;}
+.nx-original-cover {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0;animation:nxCoverDrift 16s ease-in-out infinite alternate;}
+.nx-cover-swatch {width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit;}
+@keyframes nxCoverDrift {from{transform:scale(1.015)}to{transform:scale(1.12) translateX(-2%)}}
+.nx-cosmetic-profile .avatar>.nx-jewelled-ring {inset:-4px;z-index:2;border:2px solid var(--nx-metal);border-top-color:var(--nx-gem);border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff33,0 0 7px var(--nx-metal);pointer-events:none;}
+.nx-jewelled-ring::after {content:"";position:absolute;width:7px;height:7px;top:-4px;left:calc(50% - 3px);border-radius:2px;transform:rotate(45deg);background:linear-gradient(135deg,#fff,var(--nx-gem) 36%,var(--nx-metal) 70%,#181727);box-shadow:0 0 6px var(--nx-gem);}
+.nx-cosmetic-profile .avatar>.nx-illustrated-layer {inset:-23%;}
+.nx-cosmetic-profile .nx-profile-nameplate:has(>.nx-premium-art) {background:linear-gradient(110deg,color-mix(in srgb,var(--nx-plate-metal,#8b79c0) 25%,#161720),#171822 48%,color-mix(in srgb,var(--nx-plate-metal,#8b79c0) 28%,#161720));box-shadow:inset 0 1px 0 #ffffff21,0 2px 6px #0003;border-radius:8px;}
+.nx-cosmetic-profile .nx-profile-nameplate:has(>.nx-premium-art) bdi {color:#fff;text-shadow:0 1px 3px #000;}
+.nx-fx-lens {position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at 75% 25%,color-mix(in srgb,var(--nx-fx-color) 55%,transparent),transparent 55%),linear-gradient(112deg,transparent 38%,#ffffff25 50%,transparent 62%);mix-blend-mode:screen;animation:nxLensPass 4s ease-out both;}
+@keyframes nxLensPass {0%{opacity:0;transform:translateX(-20%)}28%{opacity:.8}72%{opacity:.45}100%{opacity:0;transform:translateX(20%)}}
+.nx-cosmetic-profile .profile-content {line-height:1.45;}
+.nx-cosmetic-profile .nx-profile-heading {gap:6px;align-items:center;}
+#app .nx-call-dock {border:0;border-bottom:1px solid var(--line);padding:10px 14px;background:var(--panel);}
+#app .nx-call-grid {gap:8px;padding:8px;}
+#app .nx-call-grid .nx-video-tile {border-radius:9px;outline:1px solid var(--line);outline-offset:-1px;}
+#app :is(.voice-actions,.nx-call-controls) {border-radius:12px;background:var(--account);border:1px solid var(--line);}
+#dialog .nx-settings-heading {font-weight:750;letter-spacing:-.025em;}
+#dialog .nx-settings-link {border-radius:7px;}
+#dialog .nx-settings-tab {font-weight:650;}
+#dialog.nx-action-dialog {border-radius:8px;padding:10px;}
+#dialog.nx-action-dialog #dialogBody .nx-dialog-action {min-height:34px;border-radius:5px;}
+#app .nx-member-label {font-size:14px;}
+#app .friend-row:hover {background:var(--nx-hover);}
+#app .friend-row .friend-name strong {font-size:15px;}
+#app .subtabs {gap:6px;}
+#app .subtabs button {min-height:32px;font-size:14px;}
+#app .sidebody .nx-server-tools {border-radius:6px;}
+#app .sidebody .nx-category-toggle {letter-spacing:.035em;}
+#app .composerrow #message {scrollbar-width:thin;}
+@media(min-width:1000px) {
+ #dialog.nx-settings-dialog .nx-settings-shell {grid-template-columns:220px minmax(0,1fr);}
+ #dialog.nx-settings-dialog .nx-settings-nav {gap:3px;}
+ #dialog .nx-settings-tab {min-height:34px;}
+}
+@media(max-width:760px) {
+ #app .nx-call-dock {padding:8px;}
+ #app .nx-call-grid {gap:5px;padding:5px;}
+ #app .friend-row {min-height:52px;}
+ .nx-cosmetic-profile .avatar>.nx-jewelled-ring {inset:-3px;}
+}
+html[data-profile-motion=false] .nx-original-cover,html[data-reduce-motion=true] .nx-original-cover,html[data-profile-motion=false] .nx-fx-lens,html[data-reduce-motion=true] .nx-fx-lens {animation:none!important;}
+@media(prefers-reduced-motion:reduce){.nx-original-cover,.nx-fx-lens{animation:none!important;}}
