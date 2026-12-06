@@ -1,0 +1,103 @@
+/* Moderation notices are private, durable safety cases. No client-side enforcement authority. */
+const NX_NOTICE_META={
+ rename:['Display name changed','Your display name has been updated by Nexus Trust & Safety.','profile','Your account remains accessible.'],
+ clear_avatar:['Avatar removed','Your profile picture and animated avatar have been removed.','profile','You may upload an appropriate replacement.'],
+ clear_banner:['Banner removed','Your uploaded profile banner has been removed.','profile','You may choose an appropriate replacement.'],
+ clear_bio:['Biography removed','Your profile biography has been cleared.','profile','You may add an appropriate biography.'],
+ clear_status:['Custom status removed','Your custom status has been cleared.','profile','You may set an appropriate status.'],
+ warning:['Official account warning','Nexus Trust & Safety has issued a warning.','warning','Your account is not restricted by this warning. Further violations may lead to action.'],
+ violation:['Policy violation recorded','A violation has been recorded on your account.','warning','This action records a violation; further enforcement may follow.'],
+ platform_ban:['Account suspended indefinitely','Your access to Nexus has been blocked.','restriction','No expiry is set. You can still request a review and contact support.'],
+ platform_suspend:['Account temporarily suspended','Your access to Nexus has been restricted.','restriction','Access resumes when the suspension expires, unless another restriction applies.'],
+ platform_restore:['Account access restored','Nexus Trust & Safety has restored your access.','restore','You can use Nexus again if no other restriction applies.'],
+ server_rename:['Server nickname changed','Your nickname in a community has been updated.','profile','This does not change your platform display name.'],
+ server_kick:['Removed from a server','You have been removed from a community.','restriction','This does not suspend your Nexus account.'],
+ server_ban:['Banned from a server','You cannot access this community while its ban is active.','restriction','Other Nexus communities remain accessible.'],
+ server_unban:['Server ban removed','Your server ban has been lifted.','restore','You may rejoin if eligible.'],
+ server_timeout:['Server timeout applied','Your participation in a community has been temporarily restricted.','warning','This is a server-specific restriction.'],
+ server_timeout_end:['Server timeout removed','Your community timeout has been lifted.','restore','Other restrictions may still apply.'],
+ server_admin:['Server role updated','Your community role was changed to administrator.','profile','This affects that server only.'],
+ server_member:['Server role updated','Your community role was changed to member.','profile','This affects that server only.']
+};
+let nxNoticeDialog=null,nxNoticeBusy=false,nxNoticeUid='',nxNoticeRows=[],nxNoticeShown='',nxRestrictedUid='',nxNoticeGeneration=0;
+function nxNoticeInfo(r){return NX_NOTICE_META[r.action]||['Moderation notice','Nexus Trust & Safety has recorded an action.','warning','Review the details below.'];}
+function nxNoticeArt(kind){
+ const palettes={profile:['#5548b7','#b9abff'],warning:['#8b5728','#ffce80'],restriction:['#94374e','#ff9aa9'],restore:['#246e68','#92ebca']};
+ const [base,light]=palettes[kind]||palettes.warning;
+ const symbols={profile:'<rect x="117" y="48" width="126" height="83" rx="12" fill="#24213b" stroke="L" stroke-width="2"/><circle cx="149" cy="77" r="15" fill="L"/><path d="M132 112q17-26 34 0" fill="L"/><path d="M178 73h45m-45 13h32m-45 14h19" stroke="L" stroke-width="4" stroke-linecap="round"/><path d="m218 111 15-16 9 9-15 16-13 4z" fill="#fff"/>',warning:'<path d="M180 38 232 127H128Z" fill="#392a25" stroke="L" stroke-width="4" stroke-linejoin="round"/><path d="M180 67v28" stroke="L" stroke-width="8" stroke-linecap="round"/><circle cx="180" cy="111" r="5" fill="L"/>',restriction:'<path d="M180 34 227 51v35q0 34-47 53-47-19-47-53V51Z" fill="#332036" stroke="L" stroke-width="3"/><rect x="158" y="79" width="44" height="36" rx="7" fill="L"/><path d="M168 79V68a12 12 0 0 1 24 0v11" fill="none" stroke="L" stroke-width="5"/><circle cx="180" cy="94" r="4" fill="#332036"/><path d="M180 96v8" stroke="#332036" stroke-width="3"/>',restore:'<path d="M180 34 227 51v35q0 34-47 53-47-19-47-53V51Z" fill="#19332f" stroke="L" stroke-width="3"/><path d="m156 84 16 17 31-34" stroke="L" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'};
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 165"><defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#181c2c"/><stop offset="1" stop-color="'+base+'"/></linearGradient><radialGradient id="g"><stop stop-color="'+light+'" stop-opacity=".35"/><stop offset="1" stop-color="'+light+'" stop-opacity="0"/></radialGradient></defs><rect width="360" height="165" rx="15" fill="url(#b)"/><circle cx="180" cy="83" r="95" fill="url(#g)"/><circle cx="180" cy="83" r="67" fill="none" stroke="'+light+'" stroke-opacity=".17" stroke-dasharray="5 9"/><path d="M32 43h46m-23-23v46M285 123h32m-16-16v32" stroke="'+light+'" stroke-opacity=".32" stroke-width="2"/>'+symbols[kind].replaceAll('"L"','"'+light+'"')+'</svg>';
+ const img=el('img','nx-notice-art');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);img.alt='';return img;
+}
+function nxNoticeReset(){nxNoticeGeneration++;nxNoticeBusy=false;nxNoticeUid='';nxNoticeRows=[];nxNoticeShown='';nxRestrictedUid='';if(nxNoticeDialog?.open)nxNoticeDialog.close();nxNoticeBadge();}
+function nxNoticeBadge(){const badge=$('nxSafetyNoticeCount');if(!badge)return;const n=nxNoticeRows.filter(r=>!r.acknowledged_at).length;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n+' unread safety notices';}
+function nxNoticeHost(){
+ if(nxNoticeDialog)return nxNoticeDialog;
+ const d=el('dialog','nx-notice-dialog');d.id='nxSafetyNoticeDialog';d.setAttribute('aria-labelledby','nxSafetyNoticeTitle');d.addEventListener('cancel',e=>e.preventDefault());document.body.append(d);nxNoticeDialog=d;return d;
+}
+function nxNoticeSection(parent,label,value){if(value===null||value===undefined||value==='')return;const b=el('section','nx-notice-detail');b.append(el('small','',label),el('p','',String(value)));parent.append(b);}
+function nxNoticeDetails(d,r){
+ const [title,summary,kind,impact]=nxNoticeInfo(r);d.dataset.kind=kind;const h=el('h2','',title);h.id='nxSafetyNoticeTitle';
+ d.append(nxNoticeArt(kind),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h,el('p','nx-notice-summary',summary));
+ nxNoticeSection(d,'Reason for this action',r.reason);
+ nxNoticeSection(d,'What this means',impact);
+ const a=r.details||{};if(a.old_name!==undefined)nxNoticeSection(d,'Previous display name',a.old_name);if(a.new_name!==undefined)nxNoticeSection(d,'New name',a.new_name||'Default name restored');
+ nxNoticeSection(d,'Community',a.server_name);if(a.until_at)nxNoticeSection(d,'Restriction ends',new Date(a.until_at).toLocaleString());
+ nxNoticeSection(d,'Issued',new Date(r.created_at).toLocaleString());nxNoticeSection(d,'Issued by','Nexus Trust & Safety');nxNoticeSection(d,'Case reference',r.id);
+}
+function nxNoticeButton(parent,label,fn,primary=false){const b=btn(label,async()=>{b.disabled=true;try{await fn();}catch(e){const err=parent.querySelector('.nx-notice-error');if(err)err.textContent=e?.message||String(e);else notice(e);}finally{b.disabled=false;}},primary?'primary':'ghost');parent.append(b);return b;}
+function nxNoticeShow(r,history=false){
+ const uid=nxNoticeUid||nxRestrictedUid;if(!uid||uid!==(user?.id||nxRestrictedUid))return;
+ const d=nxNoticeHost();d.replaceChildren();nxNoticeShown=r.id;nxNoticeDetails(d,r);
+ const footer=el('div','nx-notice-footer');footer.append(el('p','nx-notice-error'));d.append(footer);
+ const ack=async()=>{if(!r.acknowledged_at){await rpc('nx_notice_ack',{p_case:r.id});r.acknowledged_at=new Date().toISOString();nxNoticeBadge();}};
+ nxNoticeButton(footer,'Request a review',async()=>{await ack();if(nxRestrictedUid){nxRestrictedSupport(r.id);return;}d.close();nxNoticeShown='';nxOpenSupportCreate('appeal',r.id);});
+ nxNoticeButton(footer,history?'Back to notices':'Acknowledge',async()=>{await ack();d.close();nxNoticeShown='';if(nxRestrictedUid){nxRestrictedHome();return;}if(history){nxOpenNoticeHistory();return;}nxNoticePresent();},true);
+ if(!d.open)d.showModal();
+}
+function nxNoticePresent(){if(nxNoticeDialog?.open||document.hidden||!user||nxRestrictedUid||$('nxReleaseDialog')?.open)return;const next=nxNoticeRows.filter(r=>!r.acknowledged_at).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))[0];if(next)nxNoticeShow(next);}
+async function nxNoticePoll(){
+ const uid=user?.id||nxRestrictedUid;if(!uid||!db||document.hidden||nxNoticeBusy)return;
+ nxNoticeBusy=true;const generation=nxNoticeGeneration;
+ try{
+  const rows=await rpc('nx_notice_list',{p_unread:false});if(generation!==nxNoticeGeneration||uid!==(user?.id||nxRestrictedUid))return;
+  const known=new Set(nxNoticeRows.map(r=>r.id));const newProfile=rows.some(r=>!known.has(r.id)&&!r.acknowledged_at&&['rename','clear_avatar','clear_banner','clear_bio','clear_status'].includes(r.action));
+  nxNoticeUid=uid;nxNoticeRows=rows;nxNoticeBadge();
+  if(newProfile&&user&&!nxRestrictedUid){try{const p=await unwrap(db.from('profiles').select(PROFILE_FIELDS).eq('id',uid).single());if(generation===nxNoticeGeneration&&user?.id===uid){me=p;updateIdentity();if(typeof nxWearCache!=='undefined')nxWearCache.delete(uid);}}catch(_){}}
+  if(nxRestrictedUid){const status=await rpc('nx_account_status',{});if(generation!==nxNoticeGeneration||nxRestrictedUid!==uid)return;if(!status.banned){const s=await unwrap(db.auth.getSession());await start(s.session);return;}if(!nxNoticeDialog?.open)nxRestrictedHome(status);return;}
+  nxNoticePresent();
+ }catch(_){}finally{if(generation===nxNoticeGeneration)nxNoticeBusy=false;}
+}
+async function nxOpenNoticeHistory(){
+ if(!user)return;const uid=user.id,d=modal('Trust & Safety notices');const rows=await rpc('nx_notice_list',{p_unread:false});if(user?.id!==uid||!d.isConnected||!$('dialog').open)return;
+ nxNoticeUid=uid;nxNoticeRows=rows;nxNoticeBadge();
+ d.append(el('p','muted','Review notices, reasons and case references. You can request a review from each notice.'));
+ for(const r of rows){const card=el('article','nx-mod-card');card.append(el('strong','',nxNoticeInfo(r)[0]),el('p','',r.reason),el('small','muted',new Date(r.created_at).toLocaleString()+' · '+(r.acknowledged_at?'Read':'Unread')));action(card,'View notice',()=>nxNoticeShow(r,true));d.append(card);}if(!rows.length)d.append(el('p','muted','No safety notices.'));
+}
+function nxRestrictedHome(status){
+ if(!nxRestrictedUid)return;const d=nxNoticeHost();d.replaceChildren();d.dataset.kind='restriction';nxNoticeShown='';
+ const r=nxNoticeRows.find(r=>['platform_ban','platform_suspend'].includes(r.action));
+ if(r)nxNoticeDetails(d,r);else{const h=el('h2','','Account access restricted');h.id='nxSafetyNoticeTitle';d.append(nxNoticeArt('restriction'),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h);nxNoticeSection(d,'Reason',status?.reason||'Platform moderation');if(status?.until_at)nxNoticeSection(d,'Restriction ends',new Date(status.until_at).toLocaleString());}
+ const f=el('div','nx-notice-footer');f.append(el('p','nx-notice-error'));d.append(f);
+ if(r&&!r.acknowledged_at)nxNoticeButton(f,'Acknowledge notice',async()=>{await rpc('nx_notice_ack',{p_case:r.id});r.acknowledged_at=new Date().toISOString();nxRestrictedHome(status);},true);
+ nxNoticeButton(f,'Request a review / contact support',()=>nxRestrictedSupport(r?.id||null),true);
+ nxNoticeButton(f,'Check account access',nxNoticePoll);
+ nxNoticeButton(f,'Sign out',async()=>{await unwrap(db.auth.signOut({scope:'local'}));await start(null);});
+ if(!d.open)d.showModal();
+}
+async function nxRestrictedSupport(caseId=null){
+ if(!nxRestrictedUid)return;const uid=nxRestrictedUid,d=nxNoticeHost();d.replaceChildren();d.dataset.kind='profile';
+ const h=el('h2','','Help & support');h.id='nxSafetyNoticeTitle';d.append(h,el('p','nx-notice-summary','Your account stays restricted while you submit or view a request.'));
+ const subject=field(d,'Subject',caseId?'Review of account restriction':'',100),msg=nxSafetyText(d,'Explain why you are contacting support',2000);
+ const f=el('div','nx-notice-footer');f.append(el('p','nx-notice-error'));d.append(f);
+ nxNoticeButton(f,'Submit '+(caseId?'appeal':'ticket'),async()=>{await rpc('nx_support_create',{p_kind:caseId?'appeal':'support',p_subject:subject.value.trim(),p_message:msg.value.trim(),p_case:caseId});await nxRestrictedSupport(caseId);},true);
+ nxNoticeButton(f,'Back to account notice',()=>nxRestrictedHome());
+ const rows=await rpc('nx_support_list',{p_staff:false});if(uid!==nxRestrictedUid||!d.contains(h))return;
+ for(const r of rows){const c=el('section','nx-notice-detail');c.append(el('strong','',r.subject),el('p','',r.state+' · '+new Date(r.created_at).toLocaleString()),el('p','',r.response||'Awaiting a response'));d.append(c);}
+}
+async function nxEnterRestricted(status){
+ const uid=user?.id;if(!uid)return;clear();$('app').hidden=true;$('auth').hidden=false;nxRestrictedUid=uid;nxNoticeUid=uid;nxRestrictedHome(status);await nxNoticePoll();if(nxRestrictedUid===uid)nxRestrictedHome(status);
+}
+function nxInstallNoticeDelivery(){
+ const button=el('button','nx-notice-bell');button.type='button';button.title='Trust & Safety notices';button.setAttribute('aria-label','Trust & Safety notices');button.append(nxUiIcon('report'));const count=el('span','nx-notice-count');count.id='nxSafetyNoticeCount';count.hidden=true;button.append(count);button.onclick=()=>guarded(nxOpenNoticeHistory,dialogError);$('title').parentNode.append(button);
+ setInterval(nxNoticePoll,5000);window.addEventListener('focus',nxNoticePoll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nxNoticePoll();});document.addEventListener('close',()=>{setTimeout(nxNoticePresent,0);},true);
+}
