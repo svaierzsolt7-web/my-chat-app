@@ -152,7 +152,8 @@ function nxExploreHub(){
  nxHubDirectory('Explore Nexus',[
   ['Social',[['Moments','Updates shared with friends','image',()=>nxSocialOpen('moment')]]],
   ['Appearance',[['Nexus Store','Free animated profile styles','image',nxStyleGallery],['Design Store','Browse community appearance presets','gear',()=>nxSocialOpen('design')],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
-  ['Workspace',[['Task board','Personal tasks on this device','check',nxPersonalBoard],['Note collection','Organize multiple notes on this device','edit',nxWorkspaceNotes],['Quick notes','Open your original saved notes','edit',()=>nxPersonalNotes()]]],
+  ['Help & safety',[['Official messages','Read support replies and account notices','report',nxOpenNoticeHistory],['Help & support','Submit tickets and read responses','chat',()=>nxOpenSupport(false)],['Safety Center','Account standing and community safety','report',nxOpenSafetyCenter],['Update history','See new releases','clock',()=>nxOpenReleaseNotes()]]],
+  ['Workspace',[['Reminders','Device-local reminders','clock',nxOpenReminders],['Task board','Personal tasks on this device','check',nxPersonalBoard],['Note collection','Organize multiple notes on this device','edit',nxWorkspaceNotes],['Quick notes','Open your original saved notes','edit',()=>nxPersonalNotes()]]],
   ['Gaming',[['Tournament planner','Create and resume local brackets','people',nxTournamentPlanner]]]
  ]);
 }
