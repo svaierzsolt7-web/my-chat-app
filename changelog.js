@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.10.0","Complete animated bundle environments",[
+ "All seven bundles now equip five matching items, including a persistent profile background.",
+ "Midnight Hare and Snow Bloom use the scenic region of their original concept artwork, and the other collections use their matching illustrated art. Backgrounds extend behind the profile with readable shading, cinematic drift, light and spatial particles.",
+ "The store and profile editor include a background picker. Uploaded banners are retained, and complete previously equipped bundles with generic backgrounds are upgraded."
+ ]],
  ["17.9.2","Spatial depth",[
  "Optional spatial interface styling adds raised controls, layered panels, and subtle depth to profiles and official messages.",
  "Existing cosmetic ornaments gain perspective rotation and depth motion, including decorations, frames, banners, nameplates and profile effects.",
@@ -610,6 +615,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.10.0":[["generated:living","Complete collection environments","Matching illustrated backgrounds, atmospheric depth and five-piece bundle previews."]],
  "17.9.2":[["generated:living","Spatial cosmetics","Layered profile art, perspective motion and dimensional surfaces."]],
  "17.9.1":[["generated:history","Your official inbox","Find support replies, moderation decisions and unread messages in one place."],["generated:review","Continue a support request","Linked follow-up tickets keep the original conversation and decision intact."]],
  "17.9.0":[["generated:settings","A cleaner settings experience","Focused settings categories and relocated app tools."],["generated:review","Official messages","Support replies and case outcomes appear in a private message inbox."]],
