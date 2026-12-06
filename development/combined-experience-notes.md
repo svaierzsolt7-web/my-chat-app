@@ -32,3 +32,10 @@ Explicit per-server duty mode through the CEO directory (including existing memb
 
 ## Tournament draft verification
 31 completed bracket round-trip cases (2–32 entrants) and three malformed snapshot rejection cases passed in isolated JavaScript. Browser storage, touch UI and account switching remain unverified. Production remains unchanged.
+
+## Navigation and workspace expansion
+- Friends page remains focused on friends and requests. One Explore Nexus sidebar entry opens a compact secondary directory with Social, Appearance, Workspace and Gaming sections.
+- Server channel sidebar keeps the members shortcut and one Server tools entry. Existing invitations, welcome, feed, events, tickets, LFG, live rooms, leaderboard, channel creation, roles, audit log, timeouts and ownership functions are routed through grouped lists. Visibility follows the existing member/admin/owner role; permission checks remain in existing operations and database. No placeholders for unimplemented features.
+- Personal notes: explicit save, edit, search, copy and delete, with 50 notes of up to 12,000 characters each. Stored per account on this browser, not encrypted, not synced, not collaborative; users should avoid sensitive notes on shared devices. Unsaved changes may be lost when closing the dialog.
+- Full existing pure-helper checks plus new navigation and note validation checks executed against fetched branch files in an isolated JavaScript harness. Actual browser rendering, screen reader, storage quota, touch navigation and multi-account tests remain outstanding.
+- Main and production untouched; keep this work on combined-experience-work until integration and release verification. New voice media infrastructure, E2EE, native apps and collaborative features need separate implementation and tests, not just more menu buttons.
