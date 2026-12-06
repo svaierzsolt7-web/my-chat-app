@@ -397,7 +397,6 @@ async function unwrap(q) {
 }
 async function rpc(name, args) {
     const result=await unwrap(db.rpc(name, args));
-    if(typeof nxDispatchNoticeMail==='function'&&isPlatform()&&['nx_safety_enforce','nx_safety_revoke','nx_safety_review_appeal','nx_platform_restrict','nx_platform_ban','nx_ceo_member_action','nx_server_nickname_set','nx_support_resolve','nx_resolve_report','nx_resolve_user_report'].includes(name))void nxDispatchNoticeMail();
     return result;
 }
 async function guarded(fn, target = notice) {
@@ -1003,7 +1002,6 @@ async function start(session) {
             return;
         poll = setInterval(() => { if (!document.hidden) guarded(() => refresh(false)); }, 5000);
         nxStartPresence();
-        if(isPlatform())void nxDispatchNoticeMail();
         nxNoticePoll();
         nxOfferInviteLink();
     }
@@ -1533,7 +1531,7 @@ async function drawMain() {
         const list=el('div');list.id='platformReports';reports.append(el('h2','','Message and user reports'),list);
         const show=(key)=>{directory.hidden=key!=='servers';reports.hidden=key!=='reports';for(const b of tabs.querySelectorAll('[data-pane]')){const on=b.dataset.pane===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}};
         for(const [key,label,icon] of [['servers','Servers','people'],['reports','Reports','report']]){const b=nxIconButton(btn(label,()=>show(key),'nx-admin-tab'),icon,label);b.dataset.pane=key;tabs.append(b);}
-        tabs.append(nxIconButton(btn('Email delivery',()=>guarded(async()=>{const result=await nxDispatchNoticeMail();notice(result?.configured?'Email queue processed: '+result.sent+' accepted by provider.':'Email delivery unavailable or sender/provider not configured.');},dialogError),'nx-admin-tab'),'report','Process email delivery queue'),nxIconButton(btn('Case review',()=>guarded(()=>nxOpenSafetyQueue(),dialogError),'nx-admin-tab'),'report','Review and revoke moderation cases'),nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'),nxIconButton(btn('Support queue',()=>guarded(()=>nxOpenSupport(true),dialogError),'nx-admin-tab'),'report','Support queue'),nxIconButton(btn('Platform audit',()=>guarded(()=>nxOpenPlatformAudit(),dialogError),'nx-admin-tab'),'clock','Platform audit'));
+        tabs.append(nxIconButton(btn('Case review',()=>guarded(()=>nxOpenSafetyQueue(),dialogError),'nx-admin-tab'),'report','Review and revoke moderation cases'),nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'),nxIconButton(btn('Support queue',()=>guarded(()=>nxOpenSupport(true),dialogError),'nx-admin-tab'),'report','Support queue'),nxIconButton(btn('Platform audit',()=>guarded(()=>nxOpenPlatformAudit(),dialogError),'nx-admin-tab'),'clock','Platform audit'));
         m.append(title,head,overview,tabs,directory,reports);show('servers');renderPlatformDirectory();
         bindPlatformReports();
         await renderPlatformReports(list);
