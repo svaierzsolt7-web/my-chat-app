@@ -297,34 +297,30 @@ function installWorkspace() {
     const profileSettings = openAccount;
     function settings() {
         nxUiSettingsHub('Nexus settings', [
-            {name:'Account settings',icon:'people',description:'Manage your profile and account.',items:[
-                {name:'My profile',icon:'edit',description:'Edit your identity, images and styles with a live preview.',run:profileSettings},
-                ...(isPlatform()?[{name:'CEO dashboard',icon:'people',description:'Platform account, server and report controls.',run:async()=>{$('dialog').close();await setView('platform');}}]:[]),
-                {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
-                {name:'Device-local privacy',icon:'report',description:'Clear local notes, reminders, media history, bookmark folders or drafts.',run:nxLocalPrivacy},
-                {name:'Account security',icon:'report',description:'Change password and revoke other sessions.',run:nxAccountSecurity},
-                {name:'Safety Center',icon:'report',description:'Access safety tools, notices, support and privacy from one place.',run:nxOpenSafetyCenter},
-                {name:'Account standing',icon:'report',description:'Review recorded moderation actions and request an appeal.',run:()=>nxOpenSafetyStanding()},
-                {name:'Trust & Safety notices',icon:'report',description:'Read moderation notices, reasons and request a review.',run:nxOpenNoticeHistory},
-                {name:'Authenticator security',icon:'report',description:'Configure an authenticator app and verify sign-ins.',run:()=>guarded(nxOpenMfa,dialogError)},
-                {name:'Account deletion request',icon:'report',description:'Request manual account deletion review.',run:()=>guarded(nxOpenDeletion,dialogError)},
-                {name:'Account data download',icon:'download',description:'Export a bounded snapshot of your account, own server/DM/group messages and community activity.',run:nxAccountSnapshot},
-                {name:'Log out',icon:'close',description:'Sign out of Nexus on this device.',danger:true,run:async()=>{await nxBeforeLogout();await unwrap(db.auth.signOut({scope:'local'}));await start(null);}}]},
-            {name:'App settings',icon:'gear',description:'Make Nexus comfortable to use.',items:[
-                {name:'Appearance & accessibility',icon:'gear',description:'Theme, accent, density, text size and reduced motion.',run:appearance},
-                {name:'Nexus Store',icon:'image',description:'Browse and equip free Nexus decorations and effects.',run:nxStyleGallery},{name:'Design collection',icon:'gear',description:'Save and exchange safe appearance presets.',run:nxDesignLibrary},{name:'Personal workspace',icon:'edit',description:'Local task board and checklists.',run:nxPersonalBoard},{name:'Notifications',icon:'report',description:'Manage mention alerts on this device.',run:nxNotificationSettings}]},
-            {name:'Voice & media',icon:'headphones',description:'Set up calling and streaming.',items:[
-                {name:'Voice & video',icon:'headphones',description:'Device permissions and microphone or camera tests.',run:mediaSettings},
-                {name:'Call & streaming settings',icon:'gear',description:'Select devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
-            {name:'Application & support',icon:'eye',description:'Installation and system information.',items:[
-                {name:'Help & support',icon:'report',description:'Create tickets, submit safety concerns and read staff responses.',run:()=>nxOpenSupport(false)},
-                {name:'Personal reminders',icon:'clock',description:'Device-local reminders while Nexus is open.',run:nxOpenReminders},
-                {name:'Personal notes',icon:'edit',description:'Device-local notes, not encrypted or synchronized.',run:nxPersonalNotes},
-                {name:'Automatic drafts',icon:'edit',description:'Opt in to locally saving unsent text per conversation.',run:nxAutoDraftSettings},
-                {name:'Install Nexus',icon:'download',description:'Install from a supported browser.',run:installNexus},
-                {name:'Update history',icon:'clock',description:'What’s new and notes from previous versions.',overlay:true,run:()=>nxOpenReleaseNotes()},
-                {name:'Device compatibility',icon:'eye',description:'Check local browser media capabilities and storage.',run:nxDeviceDiagnostics},
-                {name:'About & diagnostics',icon:'eye',description:'Version, browser support and connection.',run:aboutSettings}]}
+            {name:'Account',icon:'people',description:'Manage your identity and sign-in.',items:[
+                {name:'My account',icon:'people',description:'Password and account security.',run:nxAccountSecurity},
+                {name:'Profiles',icon:'edit',description:'Display name, avatar, biography and profile appearance.',run:profileSettings},
+                {name:'Authenticator',icon:'report',description:'Two-factor authentication.',run:()=>guarded(nxOpenMfa,dialogError)},
+                {name:'Account standing',icon:'report',description:'Review moderation decisions and appeal an action.',run:()=>nxOpenSafetyStanding()}]},
+            {name:'Privacy & safety',icon:'report',description:'Choose how you interact with other people.',items:[
+                {name:'Privacy & safety',icon:'report',description:'Contact requests, blocking and privacy information.',run:privacySettings},
+                {name:'Device privacy',icon:'report',description:'Manage locally stored information.',run:nxLocalPrivacy},
+                {name:'Download account data',icon:'download',description:'Export your account information.',run:nxAccountSnapshot},
+                {name:'Delete account',icon:'close',description:'Request account deletion.',danger:true,run:()=>guarded(nxOpenDeletion,dialogError)}]},
+            {name:'Appearance',icon:'image',description:'Make Nexus look and feel right for you.',items:[
+                {name:'Appearance & accessibility',icon:'gear',description:'Themes, text size, density and motion.',run:appearance},
+                {name:'Design presets',icon:'image',description:'Manage saved appearance presets.',run:nxDesignLibrary}]},
+            {name:'Notifications & chat',icon:'report',description:'Control your messages and alerts.',items:[
+                {name:'Notifications',icon:'report',description:'Manage device alerts.',run:nxNotificationSettings},
+                {name:'Message drafts',icon:'edit',description:'Configure local draft saving.',run:nxAutoDraftSettings}]},
+            {name:'Voice & video',icon:'headphones',description:'Configure your media devices and calls.',items:[
+                {name:'Voice & video',icon:'headphones',description:'Microphone, camera and device tests.',run:mediaSettings},
+                {name:'Call & streaming',icon:'gear',description:'Devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
+            {name:'Advanced',icon:'gear',description:'Application information and device controls.',items:[
+                {name:'Install Nexus',icon:'download',description:'Install from your browser.',run:installNexus},
+                {name:'Device compatibility',icon:'eye',description:'Check browser capabilities.',run:nxDeviceDiagnostics},
+                {name:'About Nexus',icon:'eye',description:'Version and connection diagnostics.',run:aboutSettings},
+                {name:'Log out',icon:'close',description:'Sign out on this device.',danger:true,run:async()=>{await nxBeforeLogout();await unwrap(db.auth.signOut({scope:'local'}));await start(null);}}]}
         ]);
     }
     function privacySettings() {
