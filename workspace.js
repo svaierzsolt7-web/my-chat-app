@@ -110,6 +110,7 @@ function installWorkspace() {
         const custom = r ? customRolesFor(p.id) : [];
         if (custom.length) body.append(roleChips(custom));
         b.append(avatarNode(p, true), body);
+        nxWearIdentity(b,p.id);
         return b;
     }
     function renderContext() {
