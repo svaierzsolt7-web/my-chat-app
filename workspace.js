@@ -303,6 +303,7 @@ function installWorkspace() {
                 {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
                 {name:'Device-local privacy',icon:'report',description:'Clear local notes, reminders, media history, bookmark folders or drafts.',run:nxLocalPrivacy},
                 {name:'Account security',icon:'report',description:'Change password and revoke other sessions.',run:nxAccountSecurity},
+                {name:'Account standing',icon:'report',description:'Review recorded moderation actions and request an appeal.',run:()=>nxOpenSafetyStanding()},
                 {name:'Authenticator security',icon:'report',description:'Configure an authenticator app and verify sign-ins.',run:()=>guarded(nxOpenMfa,dialogError)},
                 {name:'Account deletion request',icon:'report',description:'Request manual account deletion review.',run:()=>guarded(nxOpenDeletion,dialogError)},
                 {name:'Account data download',icon:'download',description:'Export a bounded snapshot of your account, own server/DM/group messages and community activity.',run:nxAccountSnapshot},
@@ -314,6 +315,7 @@ function installWorkspace() {
                 {name:'Voice & video',icon:'headphones',description:'Device permissions and microphone or camera tests.',run:mediaSettings},
                 {name:'Call & streaming settings',icon:'gear',description:'Select devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
             {name:'Application & support',icon:'eye',description:'Installation and system information.',items:[
+                {name:'Help & support',icon:'report',description:'Create tickets, submit safety concerns and read staff responses.',run:()=>nxOpenSupport(false)},
                 {name:'Personal reminders',icon:'clock',description:'Device-local reminders while Nexus is open.',run:nxOpenReminders},
                 {name:'Personal notes',icon:'edit',description:'Device-local notes, not encrypted or synchronized.',run:nxPersonalNotes},
                 {name:'Automatic drafts',icon:'edit',description:'Opt in to locally saving unsent text per conversation.',run:nxAutoDraftSettings},
