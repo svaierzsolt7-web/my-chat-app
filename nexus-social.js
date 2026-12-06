@@ -5,8 +5,10 @@ function nxSocialFilter(rows,query,sort){
  const q=String(query||'').trim().toLowerCase();
  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.id==='string'&&(!q||[r.title,r.body,r.username].some(v=>String(v||'').toLowerCase().includes(q)))).sort((a,b)=>sort==='rating'?(Number(b.rating)||0)-(Number(a.rating)||0)||(Number(b.votes)||0)-(Number(a.votes)||0)||String(b.created_at).localeCompare(String(a.created_at)):String(b.created_at).localeCompare(String(a.created_at)));
 }
+const NX_SOCIAL_ENABLED = false; // Enable only after backend migration and access checks.
 function nxSocialOpen(kind){
  if(!['moment','design'].includes(kind))return;
+ if(!NX_SOCIAL_ENABLED){const c=nxHubPanel(kind==='moment'?'Nexus Moments':'Nexus Design Store');if(c)c.root.append(el('p','muted','This feature is awaiting database and privacy verification. Existing chat and design sharing remain available.'));return;}
  const ctx=nxHubPanel(kind==='moment'?'Nexus Moments':'Nexus Design Store');if(!ctx)return;
  const {uid,root,valid}=ctx,isDesign=kind==='design';let rows=[],generation=0,busy=false;
  root.classList.add('nx-social-hub');
@@ -41,6 +43,7 @@ function nxSocialOpen(kind){
  load();
 }
 function nxSocialReports(){
+ if(!NX_SOCIAL_ENABLED){if(isPlatform()){const c=nxHubPanel('Social content reports');if(c)c.root.append(el('p','muted','Social reporting is not active until the database has been verified.'));}return;}
  if(!isPlatform())return;const ctx=nxHubPanel('Social content reports');if(!ctx)return;const {root,valid}=ctx;
  const list=el('div','nx-social-list');root.append(el('p','muted','Review reports of Moments and design listings. Hiding a post removes it from the feed; report evidence remains retained.'),list);
  async function load(){const rows=await rpc('nx_social_moderate',{p_report:null,p_hide:false});if(!valid())return;list.replaceChildren();for(const r of rows||[]){const c=el('article','nx-social-card');c.append(el('small','muted',r.kind+' · '+new Date(r.created_at).toLocaleString()),el('strong','',r.title),el('p','nx-social-body',r.body),el('p','','Reason: '+r.reason));for(const [label,hide] of [['Resolve report',false],['Hide post & resolve',true]])action(c,label,async()=>{if(valid()&&confirm(label+'?')){await rpc('nx_social_moderate',{p_report:r.id,p_hide:hide});await load();}});list.append(c);}if(!list.children.length)list.append(el('p','muted','No open social reports.'));}

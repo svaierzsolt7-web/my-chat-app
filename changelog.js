@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["17.2.0","A cleaner Nexus experience",[
+    "Explore Nexus groups appearance, workspaces and gaming tools outside the Friends page. Server tools replaces the long list of shortcuts in the channel sidebar.",
+    "Save and resume local tournament brackets for 2–32 entrants. Create, search, edit, copy and delete personal notes on this browser; original quick notes remain available.",
+    "Moments and the global Design Store are included in the client but require backend privacy and permission verification before activation. Existing channel-based design sharing remains available."
+  ]],
   ["17.1.3","Compact badges and CEO moderation mode",[
     "Enter or end audited CEO moderation mode from the admin directory. Ordinary membership remains unchanged. Existing server bans and timeouts are cleared on entry, and local staff cannot kick, ban, timeout or change the CEO's roles while on duty.",
     "Official CEO, founder, staff and developer identifiers appear only during server moderation. Exclusive cosmetics and ordinary achievement badges are preserved. This is a presentation setting, not anonymity.",
