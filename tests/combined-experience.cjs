@@ -32,3 +32,17 @@ assert.match(app,/nxCompactBadges\(r.sender_id,null\)/);
 assert.match(read('groups.js'),/nxCompactBadges\(r.sender_id,null\)/);
 assert.match(read('nexus-ui.css'),/nx-official-marker\[hidden\]/);
 console.log('Official badge visibility and compact badge wiring checks passed.');
+
+const drafts=new Function(games.slice(0,games.indexOf('function nxTournamentPlanner'))+';return {nxBracketSeed,nxBracketChoose,nxBracketSnapshot,nxBracketRestore};')();
+for(let n=2;n<=32;n++){
+ const names=Array.from({length:n},(_,i)=>'Team '+(i+1));
+ let bracket=drafts.nxBracketSeed(names);
+ for(let i=0;i<bracket.length;i++)for(let j=0;j<bracket[i].length;j++){
+  const m=bracket[i][j];if(m.a&&m.b)bracket=drafts.nxBracketChoose(bracket,i,j,m.a);
+ }
+ assert.deepEqual(drafts.nxBracketRestore(JSON.stringify(drafts.nxBracketSnapshot(names,bracket))),{names,rounds:bracket});
+}
+assert.throws(()=>drafts.nxBracketRestore({version:2}));
+assert.throws(()=>drafts.nxBracketRestore({version:1,names:['A','B'],winners:[['C']]}));
+assert.throws(()=>drafts.nxBracketRestore({version:1,names:['A','B','C'],winners:[[null,null],[null]]}));
+console.log('Tournament draft round-trip and malformed data checks passed.');
