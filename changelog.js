@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.7.1","Your identity follows you",[
+ "Equipped nameplates now decorate server member rows, the friends list, joined group member lists, voice rosters and your account bar. Direct message plates appear on hover or when selected.",
+ "Avatar decorations now appear on regular profile avatars in conversations and member lists, with compact overlays that leave presence indicators visible.",
+ "Appearance updates use the existing authorized profile service, with a session cache and bounded background loading. Saving or equipping your own cosmetic refreshes your visible identity immediately."
+ ]],
  ["17.7.0","A familiar workspace, original Nexus style",[
  "A compact circular server rail, clearer channel navigation, tighter chat spacing and improved member and account panels.",
  "Friends, settings, action menus and existing voice/video controls receive a consistent visual refresh.",
@@ -569,6 +574,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.7.1":[["generated:identity","Your nameplate, beyond the profile","See equipped cosmetics on member rows, the account bar and selected direct messages."]],
  "17.7.0":[
   ["generated:workspace","A more familiar workspace","Compact servers, channel categories and a clearer conversation layout."],
   ["generated:cosmetics","Make your profile yours","Illustrated covers, avatar details, nameplates and cinematic effects."],
@@ -700,7 +706,13 @@ function nxReleaseIllustration(version,label,kind){
  const rect=(x,y,w,h,fill='#ffffff',op=.12,rx=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+fill+'" opacity="'+op+'"/>';
  const circle=(x,y,r,fill,op=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" opacity="'+op+'"/>';
  let scene='';
- if(type==='cosmetics'){
+ if(type==='identity'){
+  scene=rect(99,24,522,251,'#101522',1,16)+rect(112,36,154,224,dark,1,9)+rect(275,36,331,224,'#202636',1,9);
+  scene+=rect(124,53,128,9,light,.55)+rect(124,72,111,6,light,.25);
+  for(let i=0;i<4;i++){const y=91+i*36;scene+=circle(136,y+13,10,accent)+rect(152,y+9,84,7,light,.65);}
+  for(let i=0;i<4;i++){const y=52+i*48;scene+=rect(288,y,305,40,i%2?dark:accent,.85,8)+circle(311,y+20,15,light)+circle(311,y+20,12,dark)+rect(335,y+13,106-i*8,8,light,.95)+rect(335,y+25,65+i*12,4,light,.45)+'<path d="M560 '+(y+5)+'l5 10 12 5-12 5-5 10-5-10-12-5 12-5Z" fill="'+light+'" opacity=".8"/>';}
+  scene+=rect(121,235,136,22,accent,.9,6);
+ }else if(type==='cosmetics'){
   scene=rect(232,28,255,244,'#111522',1,18)+rect(244,40,231,86,accent,1,11)+'<path d="M244 108L300 65 337 104 389 59 475 100V126H244Z" fill="'+dark+'" opacity=".65"/>'+circle(420,63,21,light,.84)+circle(286,126,36,dark)+circle(286,126,31,light,.9)+circle(286,126,24,accent)+rect(252,170,180,30,accent,.58,8)+rect(265,180,118,7,light,.95,3)+rect(254,216,198,6,light,.4)+rect(254,234,145,6,light,.25);
   for(let i=0;i<9;i++){const x=188+(i*89+s)%345,y=15+(i*63+s)%269;scene+='<path d="M'+x+' '+(y-8)+'l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="'+light+'" opacity=".75"/>';}
  }else if(type==='calls'){
