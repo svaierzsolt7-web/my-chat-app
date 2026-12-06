@@ -48,3 +48,6 @@ The combined client branch is on main. Local notes and tournaments and separated
 
 ## 17.2.3 Visual experience
 Uses existing persisted cosmetics, not new database enums: scene family is derived from equipped frame/gradient/effect. CSS particles and reveal layers only mount on opened profiles and store previews. Public server previews expose existing public metadata only; no speculative counts. Existing desktop and appearance preferences retained. Full browser/mobile interaction, live cosmetic saves and deployment not verified.
+
+## 17.3.0 premium cosmetics
+Six original SVG collections, 24 separately selectable cosmetic items, plus nine legacy CEO exclusives. Full-card profile_frame is a distinct database field. Supabase migration applied; old save function remains compatible, new authenticated v2 calls old quota/active checks and updates only auth.uid(). Checked column, four constraints and anon/authenticated grants. Existing uploaded images and older choices retained in editor, removed from public catalogue. Art is original vector artwork, not pixel-identical to generated concept renders. Browser/device and authenticated save round-trip remain to be tested.

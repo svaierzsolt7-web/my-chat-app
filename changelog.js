@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.3.0","Nexus Originals: premium cosmetic collections",[
+ "Six illustrated collections: Midnight Hare, Snow Bloom Frost, Solar Crown, Neon Phantom, Ocean Bloom and Royal Cathedral.",
+ "Four independently equipped cosmetic types: Avatar Decoration, Nameplate, Profile Effect and full Profile Frame. Preview and equip individual items or complete bundles for free.",
+ "Original layered vector artwork, animated ribbons, drifting ornaments and themed reveals. Existing custom images and CEO styles are retained."
+ ]],
  ["17.2.3","Nexus visual experience",[
  "Discover communities with larger banners, previews and quick create, invite and import controls.",
  "Open profiles with layered reveal scenes, drifting crystals, bubbles, embers and stars. Existing equipped styles determine the scene. Replay the reveal in the store.",

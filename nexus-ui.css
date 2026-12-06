@@ -809,3 +809,62 @@ html[data-nx-chat-view=dm] .top #title{overflow:hidden;text-overflow:ellipsis;wh
 html[data-nx-chat-style=classic] .message .body{min-width:0;overflow-wrap:anywhere}
 .composerbox{border-radius:19px;padding:7px}
 @media(max-width:720px){.nx-discover-create-cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.nx-discover-create-card{flex:0 0 75%;scroll-snap-align:start}.nx-discover-create-actions{grid-template-columns:1fr}.nx-discover-grid{grid-template-columns:1fr}.nx-discover-grid .nx-community-cover{min-height:150px}.message{padding:7px 11px;gap:10px}.message .avatar{width:38px;height:38px}.message .body{font-size:15px;line-height:1.55}.composerbox{padding:5px;border-radius:16px}.top #nxContextToggle{min-width:30px;width:30px}}
+
+/* Illustrated premium cosmetic layers; independently equipped, never intercept clicks. */
+.nx-premium-art{display:block;pointer-events:none;position:absolute;inset:0;isolation:isolate}
+.nx-premium-art svg{display:block;width:100%;height:100%;overflow:visible}
+.nx-premium-card{position:relative;isolation:isolate;padding:12px!important;overflow:hidden!important}
+.nx-premium-card .profile-banner{border-radius:10px}
+.nx-cosmetic-profile .profile-content{z-index:3;position:relative}
+.nx-cosmetic-profile>.nx-premium-profile_frame{z-index:4;inset:0;filter:drop-shadow(0 0 5px #bba5eb55)}
+.nx-cosmetic-profile>.nx-premium-effect{z-index:1;overflow:hidden;border-radius:inherit;opacity:.7}
+.nx-cosmetic-profile .avatar:has(>.nx-premium-frame){overflow:visible;position:relative}
+.nx-cosmetic-profile .avatar>.nx-premium-frame{inset:-26%;z-index:2;filter:drop-shadow(0 0 5px #e0cfff75)}
+.nx-cosmetic-profile .avatar:has(>.nx-premium-frame)::after{display:none}
+.nx-cosmetic-profile h2:has(>.nx-premium-nameplate){position:relative;isolation:isolate;color:#fff!important;text-shadow:0 1px 4px #000;padding:11px 32px!important;min-width:130px;max-width:100%;background:none!important}
+.nx-cosmetic-profile h2>.nx-premium-nameplate{inset:-6px -4px;z-index:-1}
+.nx-premium-nameplate svg{preserve-aspect-ratio:none}
+.nx-premium-art[data-theme=midnight_hare] .nx-art-crest{animation:nxHareSway 4.8s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.nx-premium-art[data-theme=snow_bloom] .nx-art-crest{animation:nxFrostShimmer 4s ease-in-out infinite}
+.nx-premium-art[data-theme=solar_crown] .nx-art-crest,.nx-premium-art[data-theme=royal_cathedral] .nx-art-crest{animation:nxCrestRadiance 4s ease-in-out infinite alternate}
+.nx-premium-art[data-theme=neon_phantom] .nx-art-crest{animation:nxCyberGlint 5s ease-in-out infinite}
+.nx-premium-art[data-theme=ocean_bloom] .nx-art-crest{animation:nxPearlDrift 5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.nx-art-ribbon{animation:nxArtRibbon 7s ease-in-out infinite alternate}
+.nx-art-familiar{animation:nxFamiliarFloat 4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.nx-art-spark{animation:nxArtSpark 5s calc(var(--i)*-.45s) ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.nx-premium-effect[data-theme=snow_bloom] .nx-art-spark{animation-name:nxSnowFall}
+.nx-premium-effect[data-theme=ocean_bloom] .nx-art-spark{animation-name:nxOceanRise}
+.nx-premium-effect[data-theme=neon_phantom] .nx-art-ribbon{animation-name:nxNeonSweep}
+.nx-scene-reveal>.nx-premium-profile_frame{animation:nxFrameEntrance .8s ease-out both}
+.nx-scene-reveal>.nx-premium-effect{animation:nxEffectEntrance 1.1s ease-out both}
+.nx-scene-reveal .nx-premium-frame{animation:nxDecorationEntrance .85s .1s cubic-bezier(.18,.8,.25,1) both}
+@keyframes nxHareSway{from{rotate:-7deg;filter:drop-shadow(0 0 1px #d9b7ff)}to{rotate:6deg;filter:drop-shadow(0 0 6px #bd86ff)}}
+@keyframes nxFrostShimmer{0%,100%{filter:brightness(.9)}50%{filter:brightness(1.55) drop-shadow(0 0 6px #b9f7ff)}}
+@keyframes nxCrestRadiance{from{filter:brightness(.95)}to{filter:brightness(1.3) drop-shadow(0 0 5px #ffd889)}}
+@keyframes nxCyberGlint{0%,100%{filter:brightness(1)}42%{filter:brightness(1.5) drop-shadow(0 0 7px #e881ff)}60%{filter:brightness(1.15)}}
+@keyframes nxPearlDrift{from{rotate:-6deg;translate:0 2px}to{rotate:7deg;translate:0 -3px}}
+@keyframes nxArtRibbon{from{translate:-8px 8px;opacity:.45}to{translate:9px -10px;opacity:1}}
+@keyframes nxFamiliarFloat{from{translate:0 2px;rotate:-4deg}to{translate:0 -12px;rotate:4deg}}
+@keyframes nxArtSpark{0%,100%{opacity:.15;scale:.5}50%{opacity:.9;scale:1.2;translate:4px -8px}}
+@keyframes nxSnowFall{0%{opacity:0;translate:-5px -20px}40%{opacity:.9}100%{opacity:0;translate:12px 30px}}
+@keyframes nxOceanRise{0%{opacity:0;translate:0 20px;scale:.5}40%{opacity:.8}100%{opacity:0;translate:8px -35px;scale:1.15}}
+@keyframes nxNeonSweep{from{translate:-22px 14px;opacity:.35}to{translate:20px -17px;opacity:1}}
+@keyframes nxFrameEntrance{from{opacity:0;clip-path:inset(50% 0 50% 0)}to{opacity:1;clip-path:inset(0)}}
+@keyframes nxEffectEntrance{from{opacity:0;scale:1.12}to{opacity:.7;scale:1}}
+@keyframes nxDecorationEntrance{from{opacity:0;scale:.75;filter:brightness(1.4)}to{opacity:1;scale:1}}
+.nx-store-art[data-premium]{background:radial-gradient(ellipse at 50% 50%,var(--store-b),#10101b 85%)}
+.nx-store-art[data-premium]>.nx-premium-art{inset:8px;filter:drop-shadow(0 0 6px #d9c9ff44)}
+.nx-store-art[data-kind=bundle]>.nx-premium-frame{inset:25% 25% 12%}
+.nx-store-art[data-kind=nameplate]>.nx-premium-art{inset:23px 7px}
+.nx-store-art[data-kind=profile_frame]>.nx-premium-art{inset:6px 18%}
+.nx-store-art[data-kind=effect]>.nx-premium-art{inset:0}
+.nx-store-art[data-kind=frame]>.nx-premium-art{inset:7px 8%}
+.nx-store-detail-top:has(.nx-store-preview){padding:22px 7px 6px;background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--accent) 15%,var(--bg)),var(--bg));border-radius:18px}
+.nx-store-preview .profile-hero{max-width:440px;margin:auto;min-height:255px}
+.nx-store-preview .profile-banner{height:clamp(110px,35vw,180px)!important}
+.nx-store-picks{grid-template-columns:repeat(auto-fit,minmax(65px,1fr))}
+.nx-store-pick .nx-store-art[data-premium]>.nx-premium-art{inset:3px}
+.nx-cosmetic-swatch:has(.nx-premium-art){position:relative;overflow:hidden;background:#212133}
+.nx-cosmetic-swatch>.nx-premium-art{inset:1px}
+@media(prefers-reduced-motion:reduce){.nx-premium-art,.nx-premium-art *{animation:none!important}}
+html[data-reduce-motion=true] .nx-premium-art,html[data-reduce-motion=true] .nx-premium-art *,html[data-profile-motion=false] .nx-premium-art,html[data-profile-motion=false] .nx-premium-art *{animation:none!important}
