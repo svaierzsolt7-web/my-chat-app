@@ -348,3 +348,38 @@ html[data-nx-spatial-depth=true] .nx-spatial-ornament svg{backface-visibility:vi
 html[data-nx-spatial-depth=true][data-profile-motion=false] .nx-spatial-ornament,
 html[data-nx-spatial-depth=true][data-reduce-motion=true] .nx-spatial-ornament{animation:none!important;transform:none;}
 @media(prefers-reduced-motion:reduce){html[data-nx-spatial-depth=true] .nx-spatial-ornament{animation:none!important;transform:none;}}
+
+/* 17.10.0: illustrated, animated environments, without replacing profile text or controls. */
+.profile-hero.nx-bundle-scene{position:relative;isolation:isolate;background:var(--panel);}
+.nx-bundle-environment{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:0;background:var(--nx-scene-ink);}
+.nx-bundle-backdrop{position:absolute;inset:-6%;width:112%;height:112%;max-width:none;object-fit:cover;filter:saturate(1.1);opacity:.65;animation:nxBundleEnvironmentDrift 22s ease-in-out infinite alternate;}
+.nx-bundle-environment:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 0%,#09091244 29%,#090912cc 51%,#090912e8 100%);pointer-events:none;}
+.nx-bundle-atmosphere{position:absolute;inset:-20%;background:radial-gradient(ellipse at 72% 22%,var(--nx-scene-accent),transparent 38%),radial-gradient(ellipse at 20% 80%,var(--nx-scene-accent),transparent 26%);opacity:.2;mix-blend-mode:screen;animation:nxBundleFog 12s ease-in-out infinite alternate;}
+.nx-bundle-scene .profile-content{color:#f5f2ff;background:transparent;position:relative;z-index:3;}
+.nx-bundle-scene .profile-content :is(.muted,.profile-label,.nx-profile-status){color:#ddd7ed;}
+.nx-bundle-scene .profile-content h2{text-shadow:0 2px 8px #000b;}
+.nx-bundle-scene .profile-banner{isolation:isolate;position:relative;z-index:1;background:var(--nx-scene-ink,var(--panel));}
+.nx-original-cover.nx-bundle-cover{inset:-5%;width:110%;height:110%;max-width:none;object-fit:cover;animation:nxBundleCoverDrift 16s ease-in-out infinite alternate;}
+.nx-bundle-scene .profile-banner:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(110deg,transparent 18%,#ffffff18 42%,transparent 62%);background-size:250% 100%;mix-blend-mode:screen;animation:nxBundleLight 9s ease-in-out infinite;opacity:.55;}
+.nx-bundle-scene .nx-cover-motion{z-index:2;--nx-piece-size:9px;}
+.nx-bundle-scene .nx-cover-motion .nx-living-piece{filter:drop-shadow(0 0 5px var(--nx-live-light));opacity:.65;}
+.nx-bundle-scene .nx-cover-motion .nx-living-piece svg{opacity:.6;}
+.nx-bundle-scene .nx-cover-motion:before{opacity:.17;}
+.nx-bundle-scene .nx-profile-nameplate{filter:drop-shadow(0 2px 4px #0008);}
+.nx-bundle-scene .nx-profile-edit-main{background:color-mix(in srgb,var(--accent) 28%,#171626);color:#fff;}
+.nx-store-detail .nx-store-picks{grid-template-columns:repeat(5,minmax(0,1fr));}
+.nx-store-detail .nx-store-pick{min-width:0;white-space:normal;overflow-wrap:anywhere;}
+.nx-store-detail .nx-store-pick[data-key=gradient] .nx-store-art{border-radius:10px;}
+.nx-store-art[data-kind=gradient] .nx-store-artwork{object-fit:cover;animation:nxBundleCoverDrift 16s ease-in-out infinite alternate;}
+@keyframes nxBundleEnvironmentDrift{0%{transform:translate(-1%,0) scale(1.02);}100%{transform:translate(1.5%,-2%) scale(1.09);}}
+@keyframes nxBundleCoverDrift{0%{transform:translate(-1%,1%) scale(1.01);}100%{transform:translate(2%,-1%) scale(1.09);}}
+@keyframes nxBundleFog{0%{transform:translate(-6%,4%) rotate(-5deg);opacity:.12;}100%{transform:translate(8%,-6%) rotate(6deg);opacity:.3;}}
+@keyframes nxBundleLight{0%,10%{background-position:150% 0;opacity:0;}40%{opacity:.55;}80%,100%{background-position:-60% 0;opacity:0;}}
+html[data-nx-spatial-depth=true] .nx-bundle-cover{transform-origin:60% 45%;animation-name:nxBundleCinematic;}
+@keyframes nxBundleCinematic{0%{transform:perspective(600px) rotateY(-2deg) rotateX(1deg) translate(-1%,1%) scale(1.04);}100%{transform:perspective(600px) rotateY(2deg) rotateX(-1deg) translate(2%,-1%) scale(1.1);}}
+html[data-nx-spatial-depth=true] .nx-bundle-scene .nx-bundle-backdrop{filter:saturate(1.16) contrast(1.04);}
+html[data-nx-spatial-depth=true] .nx-bundle-scene .nx-jewelled-ring{filter:drop-shadow(0 1px 2px #0008) drop-shadow(0 0 4px var(--nx-gem));}
+html[data-nx-spatial-depth=true] .nx-bundle-scene .nx-nameplate-trim{filter:drop-shadow(0 2px 2px #0008);}
+html[data-profile-motion=false] :is(.nx-bundle-backdrop,.nx-bundle-cover,.nx-bundle-atmosphere,.nx-store-art[data-kind=gradient] .nx-store-artwork),html[data-reduce-motion=true] :is(.nx-bundle-backdrop,.nx-bundle-cover,.nx-bundle-atmosphere,.nx-store-art[data-kind=gradient] .nx-store-artwork),html[data-profile-motion=false] .nx-bundle-scene .profile-banner:after,html[data-reduce-motion=true] .nx-bundle-scene .profile-banner:after{animation:none!important;transform:none!important;}
+@media(prefers-reduced-motion:reduce){.nx-bundle-backdrop,.nx-bundle-cover,.nx-bundle-atmosphere,.nx-store-art[data-kind=gradient] .nx-store-artwork,.nx-bundle-scene .profile-banner:after{animation:none!important;transform:none!important;}}
+@media(max-width:550px){.nx-store-detail .nx-store-picks{grid-template-columns:repeat(3,minmax(0,1fr));}.nx-bundle-backdrop{opacity:.56;}}
