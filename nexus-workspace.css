@@ -263,3 +263,29 @@ html[data-reduce-motion=true] .nx-living-art,html[data-reduce-motion=true] .nx-l
 @media(max-width:560px){#nxSafetyNoticeDialog{padding:16px;width:calc(100vw - 20px);max-height:calc(100dvh - 20px);border-radius:16px;}}
 @media(prefers-reduced-motion:reduce){#nxSafetyNoticeDialog[open]{animation:none;}}
 html[data-reduce-motion=true] #nxSafetyNoticeDialog[open]{animation:none;}
+
+/* 17.9.0 — compact settings directory, one category at a time. */
+#dialog .nx-clean-settings{gap:24px;align-items:start;}
+#dialog .nx-clean-settings .nx-settings-nav{border:0;background:transparent;padding:4px 8px 4px 0;}
+#dialog .nx-clean-settings .nx-settings-sidebar-head{padding:0 6px 14px;}
+#dialog .nx-clean-settings .nx-settings-tab{min-height:42px;justify-content:flex-start;border:0;font-weight:550;}
+#dialog .nx-clean-settings .nx-settings-tab.active{background:var(--nx-selected,var(--card));color:var(--text);}
+#dialog .nx-clean-settings .nx-settings-content{min-width:0;}
+#dialog .nx-clean-settings .nx-settings-heading{font-size:24px;letter-spacing:-.03em;margin:0 0 5px;}
+#dialog .nx-clean-settings .nx-settings-description{margin:0 0 20px;line-height:1.5;}
+#dialog .nx-clean-settings .nx-settings-page-group{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);}
+#dialog .nx-clean-settings .nx-settings-link{min-height:57px;padding:10px 14px;gap:12px;border-radius:0;}
+#dialog .nx-clean-settings .nx-settings-link-text{gap:3px;}
+#dialog .nx-clean-settings .nx-settings-link-text small{font-size:12px;}
+@media(max-width:720px){
+ #dialog .nx-clean-settings .nx-settings-category-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px;}
+ #dialog .nx-clean-settings .nx-settings-tab{min-height:40px;font-size:12px;padding:7px 8px;background:var(--panel);border:1px solid var(--line);border-radius:7px;white-space:normal;}
+ #dialog .nx-clean-settings .nx-settings-tab.active{border-color:var(--accent);}
+ #dialog .nx-clean-settings .nx-settings-nav{margin:0 0 18px;padding:0;}
+ #dialog .nx-clean-settings .nx-settings-sidebar-head{padding:0;}
+ #dialog .nx-clean-settings .nx-settings-heading{font-size:21px;}
+ #dialog .nx-clean-settings .nx-settings-description{font-size:13px;margin-bottom:12px;}
+ #dialog .nx-clean-settings .nx-settings-link{min-height:52px;padding:9px 12px;}
+ #dialog .nx-clean-settings .nx-settings-link-text strong{font-size:14px;}
+ #dialog .nx-clean-settings .nx-settings-link-text small{display:block!important;font-size:11px;line-height:1.35;}
+}
