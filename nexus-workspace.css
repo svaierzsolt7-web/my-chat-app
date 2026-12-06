@@ -383,3 +383,13 @@ html[data-nx-spatial-depth=true] .nx-bundle-scene .nx-nameplate-trim{filter:drop
 html[data-profile-motion=false] :is(.nx-bundle-backdrop,.nx-bundle-cover,.nx-bundle-atmosphere,.nx-store-art[data-kind=gradient] .nx-store-artwork),html[data-reduce-motion=true] :is(.nx-bundle-backdrop,.nx-bundle-cover,.nx-bundle-atmosphere,.nx-store-art[data-kind=gradient] .nx-store-artwork),html[data-profile-motion=false] .nx-bundle-scene .profile-banner:after,html[data-reduce-motion=true] .nx-bundle-scene .profile-banner:after{animation:none!important;transform:none!important;}
 @media(prefers-reduced-motion:reduce){.nx-bundle-backdrop,.nx-bundle-cover,.nx-bundle-atmosphere,.nx-store-art[data-kind=gradient] .nx-store-artwork,.nx-bundle-scene .profile-banner:after{animation:none!important;transform:none!important;}}
 @media(max-width:550px){.nx-store-detail .nx-store-picks{grid-template-columns:repeat(3,minmax(0,1fr));}.nx-bundle-backdrop{opacity:.56;}}
+
+.nx-bundle-particles{position:absolute;inset:0;pointer-events:none;perspective:320px;overflow:hidden;z-index:1;}
+.nx-bundle-mote{position:absolute;left:var(--mx);top:var(--my);width:var(--ms);height:var(--ms);border-radius:50%;background:#fff;box-shadow:0 0 7px var(--nx-scene-accent);opacity:.65;animation:nxBundleMote 6s var(--md) ease-in-out infinite alternate;}
+.nx-bundle-particles[data-theme=snow_bloom] .nx-bundle-mote{border-radius:1px;background:#c6edff;animation-duration:9s;}
+.nx-bundle-particles[data-theme=solar_crown] .nx-bundle-mote,.nx-bundle-particles[data-theme=outlaw_heat] .nx-bundle-mote{background:#ffb966;box-shadow:0 0 8px #ff7355;}
+.nx-bundle-particles[data-theme=ocean_bloom] .nx-bundle-mote{background:#b2f8ff88;border:1px solid #c6faff;}
+.nx-bundle-particles[data-theme=neon_phantom] .nx-bundle-mote{background:#8df9ff;border-radius:1px;box-shadow:0 0 7px #a878ff;}
+@keyframes nxBundleMote{0%{transform:translate3d(-8px,15px,var(--mz)) scale(.7);opacity:.2;}100%{transform:translate3d(12px,-30px,calc(var(--mz) + 34px)) scale(1.3);opacity:.88;}}
+html[data-profile-motion=false] .nx-bundle-mote,html[data-reduce-motion=true] .nx-bundle-mote{animation:none!important;transform:none!important;}
+@media(prefers-reduced-motion:reduce){.nx-bundle-mote{animation:none!important;transform:none!important;}}
