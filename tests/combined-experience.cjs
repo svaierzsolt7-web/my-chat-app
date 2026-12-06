@@ -16,8 +16,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert.match(read('index.html'),/nexus-social\.js\?v=17\.2\.0/);
-assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.2\.0/);
+assert.match(read('index.html'),/nexus-social\.js\?v=17\.2\.1/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.2\.1/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -64,12 +64,24 @@ assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
 console.log('Navigation separation, role visibility and personal note validation checks passed.');
 
-assert.match(app,/const NX_BUILD = 170200;/);
+assert.match(app,/const NX_BUILD = 170201;/);
 assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
 assert.match(directory,/function nxWorkspaceNotes\(/);
 assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
 console.log('Main release reconciliation and existing notes compatibility checks passed.');
 
-assert.equal(JSON.parse(read('version.json')).build,170200);
+assert.equal(JSON.parse(read('version.json')).build,170201);
 assert.match(social,/const NX_SOCIAL_ENABLED = false/);
 console.log('Production version and social backend release gate checks passed.');
+
+const ui=read('nexus-ui.js'),workspace=read('workspace.js'),cosmetics=read('cosmetics.js');
+for(const source of [ui,workspace,cosmetics])new Function(source);
+const matches=new Function(ui.slice(ui.indexOf('function nxSettingsMatches'),ui.indexOf('function nxUiSettingsHub'))+';return nxSettingsMatches;')();
+assert(matches({name:'App settings',description:'Customize Nexus'},{name:'Voice & video',description:'Microphone access'},'voice microphone'));
+assert(!matches({name:'App settings',description:'Customize Nexus'},{name:'Voice & video',description:'Microphone access'},'password'));
+assert.match(ui,/\(searching\|\|stacked\)\?sections\.map/);
+assert.match(ui,/nx-profile-v2-dialog/);
+assert.match(app,/classList\.add\('nx-profile-v2-dialog'\)/);
+assert.match(workspace,/run:nxStyleGallery/);
+assert.match(cosmetics,/function nxStyleGallery\(/);
+console.log('Mobile settings, profile and gallery wiring checks passed.');
