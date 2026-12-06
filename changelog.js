@@ -1,6 +1,8 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.4.4","Illustrated cosmetics",["Midnight Hare and Snow Bloom Frost now include their illustrated artwork in the app release. Profile effects combine the artwork with independently animated scene layers."]],
+
  ["17.4.3","Collection store layout",["Redesigned bundle details with four separate cosmetic tiles, a live profile preview, and side-by-side equip and preview controls."]],
 
  ["17.4.2","Account verification and recovery",["Improved email link routing, signup verification and password reset. Added one-time email code entry."]],

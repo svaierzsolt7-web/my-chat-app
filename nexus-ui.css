@@ -1052,3 +1052,10 @@ html[data-reduce-motion=true] .nx-profile-intro-effect,html[data-profile-motion=
 @media(max-width:380px){.nx-premium-card:has(>.nx-illustrated-trim){--nx-frame-side:24px;--nx-frame-top:42px;--nx-frame-bottom:25px}.nx-illustrated-trim{border-width:42px 24px 25px}}
 @media(prefers-reduced-motion:reduce){.nx-illustrated-image,.nx-illustrated-fx{animation:none!important}}
 html[data-reduce-motion=true] .nx-illustrated-image,html[data-profile-motion=false] .nx-illustrated-image{animation:none!important}
+
+/* Separate artwork and timed foreground motion. */
+.nx-multilayer-intro .nx-illustrated-fx{position:absolute;inset:0;opacity:.85;object-fit:cover}
+.nx-multilayer-intro>svg{position:absolute;inset:0;z-index:1}
+.nx-multilayer-intro .nx-fx-backdrop{opacity:.2;mix-blend-mode:screen}
+.nx-multilayer-intro .nx-fx-actor{opacity:.8}
+.nx-multilayer-intro .nx-fx-particle{filter:drop-shadow(0 0 4px #d6c4ff)}
