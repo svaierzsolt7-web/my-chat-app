@@ -16,8 +16,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert.match(read('index.html'),/nexus-social\.js\?v=17\.4\.1/);
-assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.4\.1/);
+assert.match(read('index.html'),/nexus-social\.js\?v=17\.4\.2/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.4\.2/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -64,13 +64,13 @@ assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
 console.log('Navigation separation, role visibility and personal note validation checks passed.');
 
-assert.match(app,/const NX_BUILD = 170401;/);
+assert.match(app,/const NX_BUILD = 170402;/);
 assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
 assert.match(directory,/function nxWorkspaceNotes\(/);
 assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
 console.log('Main release reconciliation and existing notes compatibility checks passed.');
 
-assert.equal(JSON.parse(read('version.json')).build,170401);
+assert.equal(JSON.parse(read('version.json')).build,170402);
 assert.match(social,/const NX_SOCIAL_ENABLED = false/);
 console.log('Production version and social backend release gate checks passed.');
 
@@ -160,3 +160,14 @@ assert.match(app,/result.error.code==='email_not_confirmed'/);
 assert.match(cosmetics,/if\(id==='midnight_hare'\)return nxHareIllustration/);
 assert.match(drawArt('midnight_hare','frame','test'),/testfur/);
 console.log('Auth recovery message mapping and illustrated Midnight Hare artwork passed.');
+
+const linkApi=new Function('URLSearchParams',read('auth-links.js')+';return {nxReadEmailLink,nxEmailDestination,nxEmailFragment};')(URLSearchParams);
+for(const [q,h,d] of [['?token_hash=test&type=email','','verify.html'],['','#token_hash=test&type=signup','verify.html'],['','#access_token=test&type=recovery','recover.html'],['?type=recovery','#token_hash=test','recover.html'],['?error_code=otp_expired','','verify.html'],['?inbox=1','','']]){
+ const l=linkApi.nxReadEmailLink(q,h);assert.equal(linkApi.nxEmailDestination(l),d);assert.deepEqual(linkApi.nxReadEmailLink('',linkApi.nxEmailFragment(l)),l);
+}
+assert.equal(linkApi.nxReadEmailLink('?type=email','#type=recovery').error,'invalid_link');
+assert.equal(linkApi.nxReadEmailLink('?access_token=bad&type=recovery','').accessToken,'');
+assert.match(read('recover.js'),/type:'recovery'/);
+assert.match(read('verify.js'),/type:'email'/);
+assert.match(read('index.html'),/nxForwardEmailLink\(\)/);
+console.log('Email link routing and code fallback checks passed.');

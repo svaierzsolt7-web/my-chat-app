@@ -3,8 +3,10 @@
 (async()=>{
  const base="https://ihtitouawwcobnsmhcso.supabase.co", key="sb_publishable_hvDH3_s-ccg6xcnPFtAqfA_s2lL1nm0";
  const status=document.getElementById('status'),confirmButton=document.getElementById('confirm'),form=document.getElementById('reset'),save=document.getElementById('save');
- const q=new URLSearchParams(location.search), f=new URLSearchParams(location.hash.slice(1));
- let hash=f.get('type')==='recovery'&&f.get('token_hash')?f.get('token_hash'):q.get('type')==='recovery'?q.get('token_hash'):null, token=f.get('type')==='recovery'?f.get('access_token'):null;
+ const link=nxReadEmailLink(location.search,location.hash);
+ if(['email','signup'].includes(link.type)&&!link.error&&nxForwardEmailLink())return;
+ let hash=link.type==='recovery'&&!link.error?link.tokenHash:null,token=link.type==='recovery'&&!link.error?link.accessToken:null;
+ const codeForm=document.getElementById('recoveryCode');
  history.replaceState(null,'',location.pathname);
  const show=message=>status.textContent=message;
  let ready=false, verifiedId=null;
@@ -14,15 +16,15 @@
   const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),15000);
   try{const res=await fetch(base+'/auth/v1/'+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:ctl.signal,cache:'no-store',referrerPolicy:'no-referrer'});let data={};try{data=await res.json();}catch{}if(!res.ok){const e=Error('Authentication request failed');e.status=res.status;e.code=String(data.error_code||data.code||'');throw e;}return data;}finally{clearTimeout(timeout);}
  }
- if(q.has('error')||q.has('error_code')||f.has('error')||f.has('error_code')||(!hash&&!token)){show('Recovery link missing or expired. Request a new password reset email from the Nexus login page.');return;}
- show('Continue to verify your recovery link.');confirmButton.hidden=false;
+ async function openReset(){const u=await request('user','GET',null,token);if(!u.id)throw Error('Invalid user');verifiedId=u.id;ready=true;confirmButton.hidden=true;codeForm.hidden=true;codeForm.reset();form.hidden=false;show('Choose a new password.');a.focus();}
+ codeForm.onsubmit=async e=>{e.preventDefault();const b=codeForm.querySelector('button');if(b.disabled||ready)return;b.disabled=true;confirmButton.disabled=true;try{const result=await request('verify','POST',{email:document.getElementById('recoveryEmail').value.trim(),token:document.getElementById('recoveryOtp').value.trim(),type:'recovery'});if(!result.access_token)throw Error('Missing recovery session');token=result.access_token;hash=null;await openReset();}catch(e){token=null;show(e.status===429?'Too many attempts. Try later.':'Could not verify the reset code. Request a fresh email if needed.');}finally{b.disabled=false;confirmButton.disabled=false;}};
+ if(link.error||(!hash&&!token)){show('Enter the reset code from your email, or request a new password reset email from Nexus.');}else{show('Continue to verify your recovery link.');confirmButton.hidden=false;}
  confirmButton.onclick=async()=>{
-  if(confirmButton.disabled)return;confirmButton.disabled=true;
+  if(confirmButton.disabled||ready)return;confirmButton.disabled=true;codeForm.querySelector('button').disabled=true;
   try{
    if(hash){const result=await request('verify','POST',{token_hash:hash,type:'recovery'});hash=null;if(!result.access_token||!result.user?.id)throw Error('Invalid recovery session');token=result.access_token;}
-   if(!token)throw Error('Missing recovery session');const u=await request('user','GET',null,token);if(!u.id)throw Error('Invalid user');
-   verifiedId=u.id;ready=true;confirmButton.hidden=true;form.hidden=false;show('Choose a new password.');document.getElementById('password').focus();
-  }catch(e){if(e.status===401||e.status===403||e.code==='otp_expired'){show('This recovery link has expired or is no longer valid. Request a new email.');confirmButton.hidden=true;hash=token=null;}else{show(e.status===429?'Too many requests. Wait before retrying.':e.status>=500||!e.status?'Could not reach the recovery service. Try again; if the link was consumed, request a new email.':'Could not verify this link. It may have expired or already been used.');confirmButton.disabled=false;}}
+   if(!token)throw Error('Missing recovery session');await openReset();
+  }catch(e){if(e.status===401||e.status===403||e.code==='otp_expired'){show('This recovery link has expired or is no longer valid. Request a new email.');confirmButton.hidden=true;hash=token=null;}else{show(e.status===429?'Too many requests. Wait before retrying.':e.status>=500||!e.status?'Could not reach the recovery service. Try again; if the link was consumed, request a new email.':'Could not verify this link. It may have expired or already been used.');confirmButton.disabled=false;}}finally{codeForm.querySelector('button').disabled=false;}
  };
  form.onsubmit=async e=>{
   e.preventDefault();if(!ready||save.disabled)return;

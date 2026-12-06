@@ -1,0 +1,5 @@
+<h2>Welcome to Nexus</h2>
+<p>Confirm your email address to activate your account.</p>
+<p><a href="https://svaierzsolt7-web.github.io/my-chat-app/verify.html#token_hash={{ .TokenHash }}&amp;type=email">Confirm email</a></p>
+<p>Or enter this one-time code on the Nexus email verification page: <strong>{{ .Token }}</strong></p>
+<p>If you did not create an account, ignore this message. Never share your code or link.</p>

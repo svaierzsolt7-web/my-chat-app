@@ -53,7 +53,7 @@ function nxInstallAccountRecovery(){
   if(!db){feedback={address:requested,message:'Authentication is still loading. Try again.'};render();return;}
   authError('');feedback=null;nxRecoveryInFlight=true;inFlightEmail=requested;render();
   try{
-   const result=await db.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:new URL('./recover.html',location.href).href});
+   const result=await db.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:'https://svaierzsolt7-web.github.io/my-chat-app/recover.html'});
    if(result.error){const info=nxRecoveryDelay(result.error);if(info.seconds)setRetry(requested,info.seconds,info.kind);else feedback={address:requested,message:info.message};return;}
    setRetry(requested,60,'sent');
   }catch(_){feedback={address:requested,message:'Unable to request a reset email. Check your connection and try again.'};}

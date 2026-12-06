@@ -1,6 +1,8 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.4.2","Account verification and recovery",["Improved email link routing, signup verification and password reset. Added one-time email code entry."]],
+
  ["17.4.1","Verification and Midnight Hare refinements",[
  "Improved verification email recovery, clearer resend messages and automatic recovery from an unconfirmed login.",
  "Midnight Hare gains more detailed original layered silverwork, floral ornaments, fabric-like trim and lunar artwork."

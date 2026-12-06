@@ -481,6 +481,7 @@ $('verifyResend').onclick = async () => {
         status.textContent = 'Please allow at least 60 seconds between email requests.';
         return;
     }
+    if(!db){status.textContent='Nexus is still connecting. Try again.';return;}
     verificationBusy = true;
     lastResend = Date.now();
     $('verifyResend').disabled = true;
@@ -519,7 +520,7 @@ $('authForm').onsubmit = async (e) => {
             if(result.error)throw result.error;
             data=result.data;
             if (!data.session) {
-                showVerification(email, true);
+                showVerification(email, !(Array.isArray(data.user?.identities)&&data.user.identities.length===0));
                 return;
             }
         }
@@ -3448,8 +3449,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170401;
-const NX_VERSION = "17.4.1";
+const NX_BUILD = 170402;
+const NX_VERSION = "17.4.2";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3571,7 +3572,7 @@ nxInstallReleaseNotes();
             if(oldId)sessionStorage.removeItem('nx-v5-' + oldId);
             sessionStorage.removeItem('nx-v5-tab');
         } catch (_) {}
-        db = window.supabase.createClient(SUPABASE_URL, KEY, { auth: { storage, storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, global: { fetch: timedFetch } });
+        db = window.supabase.createClient(SUPABASE_URL, KEY, { auth: { storage, storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'implicit' }, global: { fetch: timedFetch } });
         const data = await unwrap(db.auth.getSession());
         if (data.session) {
             await start(data.session);
