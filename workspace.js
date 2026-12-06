@@ -303,6 +303,7 @@ function installWorkspace() {
                 {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
                 {name:'Device-local privacy',icon:'report',description:'Clear local notes, reminders, media history, bookmark folders or drafts.',run:nxLocalPrivacy},
                 {name:'Account security',icon:'report',description:'Change password and revoke other sessions.',run:nxAccountSecurity},
+                {name:'Safety Center',icon:'report',description:'Access safety tools, notices, support and privacy from one place.',run:nxOpenSafetyCenter},
                 {name:'Account standing',icon:'report',description:'Review recorded moderation actions and request an appeal.',run:()=>nxOpenSafetyStanding()},
                 {name:'Trust & Safety notices',icon:'report',description:'Read moderation notices, reasons and request a review.',run:nxOpenNoticeHistory},
                 {name:'Authenticator security',icon:'report',description:'Configure an authenticator app and verify sign-ins.',run:()=>guarded(nxOpenMfa,dialogError)},
