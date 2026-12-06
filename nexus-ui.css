@@ -1059,3 +1059,35 @@ html[data-reduce-motion=true] .nx-illustrated-image,html[data-profile-motion=fal
 .nx-multilayer-intro .nx-fx-backdrop{opacity:.2;mix-blend-mode:screen}
 .nx-multilayer-intro .nx-fx-actor{opacity:.8}
 .nx-multilayer-intro .nx-fx-particle{filter:drop-shadow(0 0 4px #d6c4ff)}
+
+/* Illustrated production artwork: safe frame geometry and individual movement. */
+.nx-store-illustrated[data-kind=bundle]>.nx-premium-profile_frame{inset:6px 12%;z-index:2;filter:drop-shadow(0 0 5px #17121d)}
+.nx-cosmetic-profile .avatar:has(>.nx-illustrated-layer)::after{display:none!important}
+.nx-cosmetic-profile .avatar>.nx-illustrated-layer{inset:-28%}
+.nx-cosmetic-profile h2>.nx-illustrated-layer{inset:-19px -8px -9px;overflow:visible}
+.nx-cosmetic-profile h2:has(>.nx-illustrated-layer){min-height:42px;display:inline-flex;align-items:center;max-width:100%;margin-block:20px 12px;overflow-wrap:anywhere}
+.nx-illustrated-trim{border-width:var(--nx-frame-top,48px) var(--nx-frame-side,32px) var(--nx-frame-bottom,32px);border-image-slice:30% 28% 27% 28%;animation:nxFrameArtGlow 5s ease-in-out infinite alternate}
+.nx-multilayer-intro .nx-fx-actor,.nx-multilayer-intro .nx-fx-backdrop{display:none}
+.nx-multilayer-intro{mix-blend-mode:normal!important}
+.nx-multilayer-intro .nx-illustrated-fx{opacity:1}
+.nx-multilayer-intro[data-theme=solar_crown] .nx-illustrated-fx{animation-name:nxArtSolar}
+.nx-multilayer-intro[data-theme=neon_phantom] .nx-illustrated-fx{animation-name:nxArtNeon}
+.nx-multilayer-intro[data-theme=ocean_bloom] .nx-illustrated-fx{animation-name:nxArtOcean}
+.nx-multilayer-intro[data-theme=royal_cathedral] .nx-illustrated-fx{animation-name:nxArtRoyal}
+.nx-multilayer-intro[data-theme=outlaw_heat] .nx-illustrated-fx{animation-name:nxArtOutlaw}
+.nx-multilayer-intro::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(112deg,transparent 20%,#e8ccff33 48%,transparent 72%);animation:nxArtLightSweep 4s ease-out both}
+.nx-multilayer-intro[data-theme=solar_crown]::after{background:radial-gradient(circle at 50% 35%,#fff2ad66,transparent 55%)}
+.nx-multilayer-intro[data-theme=neon_phantom]::after{background:linear-gradient(0deg,transparent 40%,#6ffaff55 48%,#f5a5ff44 52%,transparent 58%)}
+.nx-multilayer-intro[data-theme=ocean_bloom]::after{background:linear-gradient(0deg,#57dce444,transparent 70%);animation-name:nxArtTideLight}
+.nx-multilayer-intro[data-theme=royal_cathedral]::after{background:conic-gradient(from 200deg at 50% 10%,transparent,#cba5ff33,transparent,#ffd37a44,transparent)}
+.nx-multilayer-intro[data-theme=outlaw_heat]::after{background:linear-gradient(130deg,transparent 35%,#ff563f55,transparent 65%)}
+@keyframes nxArtSolar{0%{opacity:0;transform:scale(.75)}25%{opacity:1;transform:scale(1.13)}70%{opacity:1;transform:scale(1.04)}100%{opacity:0;transform:scale(1.26)}}
+@keyframes nxArtNeon{0%{opacity:0;clip-path:inset(100% 0 0);transform:scale(1.05)}30%{opacity:1;clip-path:inset(0)}75%{transform:translateX(-3%) scale(1.12);opacity:1}100%{opacity:0;clip-path:inset(0 0 100%);transform:scale(1.12)}}
+@keyframes nxArtOcean{0%{opacity:0;transform:translateY(40%) scale(1.2)}30%{opacity:1;transform:translateY(0) scale(1.16)}70%{opacity:1;transform:translate(-3%,-4%) scale(1.22)}100%{opacity:0;transform:translateY(-18%) scale(1.3)}}
+@keyframes nxArtRoyal{0%{opacity:0;transform:scale(1.35);clip-path:inset(0 45%)}30%{opacity:1;transform:scale(1.1);clip-path:inset(0)}70%{opacity:1;transform:scale(1.04)}100%{opacity:0;transform:scale(1.02)}}
+@keyframes nxArtOutlaw{0%{opacity:0;transform:translateX(-65%) rotate(-8deg) scale(1.2)}30%{opacity:1;transform:translateX(0) rotate(1deg) scale(1.08)}65%{opacity:1;transform:scale(1.14)}100%{opacity:0;transform:translateX(35%) rotate(5deg) scale(1.2)}}
+@keyframes nxArtLightSweep{0%{opacity:0;transform:translate(-100%,-20%)}25%{opacity:.8}80%{opacity:.3}100%{opacity:0;transform:translate(100%,20%)}}
+@keyframes nxArtTideLight{0%{opacity:0;transform:translateY(70%)}40%{opacity:.8}100%{opacity:0;transform:translateY(-70%)}}
+@keyframes nxFrameArtGlow{from{filter:drop-shadow(0 0 2px #c1a3e733)}to{filter:drop-shadow(0 0 7px #c1a3e788)}}
+@media(prefers-reduced-motion:reduce){.nx-illustrated-trim,.nx-multilayer-intro::after{animation:none!important}}
+html[data-reduce-motion=true] .nx-illustrated-trim,html[data-profile-motion=false] .nx-illustrated-trim{animation:none!important}

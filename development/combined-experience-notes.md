@@ -66,3 +66,6 @@ Main entry previously ignored callback session data; early routing now forwards 
 
 ## 17.4.3 store artwork integration
 Working bundle layout and optional WebP asset renderer added. Artwork pack is delivered separately as nexus-artwork.js, because binary workspace files cannot be directly passed to the repository connector. Until it replaces the empty placeholder, existing SVG art stays visible. Artwork extracted from approved concept thumbnails; alpha masks are approximate, effects are image transforms rather than frame-by-frame character animation. No browser test. Auth and database unchanged.
+
+## 17.4.5 complete artwork
+Seven public collections, 28 individual WebP artwork assets bundled in source files; existing two concept-derived sets and 20 new original generated/cropped assets. New assets visually reviewed on dark background. Legacy and CEO IDs map to existing illustrated themes without changing permissions or database selections; CEO gradients retained. Four-second effects use illustrated scene motion and independent animated particles, not fully rigged character animation. External Discord assets not copied. Browser rendering and authenticated equip not verified.

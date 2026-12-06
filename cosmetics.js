@@ -124,6 +124,8 @@ function nxPremiumMarkup(id,kind,uid='nxart'){
 }
 
 /* Optional self-contained illustrated asset pack. Only locally shipped WebP data is used. */
+const NX_ART_ALIASES={frame:{orbit:'midnight_hare',prism:'snow_bloom',halo:'solar_crown',ceo_orbit:'neon_phantom',ceo_flare:'solar_crown',ceo_royal:'royal_cathedral'},nameplate:{violet:'midnight_hare',ocean:'ocean_bloom',ember:'solar_crown',ceo_gold:'royal_cathedral',ceo_nebula:'neon_phantom'},effect:{starlight:'midnight_hare',aurora:'snow_bloom',pulse:'neon_phantom',ceo_constellation:'royal_cathedral',ceo_radiance:'solar_crown'}};
+function nxArtTheme(id,kind){return Object.hasOwn(NX_PREMIUM_THEMES,id)?id:(Object.hasOwn(NX_ART_ALIASES[kind]||{},id)?NX_ART_ALIASES[kind][id]:'');}
 function nxIllustratedAsset(id,kind){
  const pack=typeof window!=='undefined'?window.NX_ILLUSTRATED_ASSETS:null;
  if(!Object.hasOwn(NX_PREMIUM_THEMES,id)||!['frame','nameplate','effect','profile_frame','hero'].includes(kind))return '';
@@ -237,6 +239,7 @@ function nxClearIntro(card){card.querySelectorAll('.nx-profile-intro-effect').fo
 function nxPlayIntroEffect(card,id){
  if(!card?.isConnected)return false;
  nxClearIntro(card);
+ if(typeof nxArtTheme==='function')id=nxArtTheme(id,'effect')||id;
  if(nxCosmeticReduced()||!NX_INTRO_SCENES[id])return false;
  const layer=el('div','nx-profile-intro-effect');layer.dataset.theme=id;layer.setAttribute('aria-hidden','true');
  const template=document.createElement('template');template.innerHTML=nxIntroArt(id,'nxintro'+(++nxPremiumSerial));layer.append(template.content.firstElementChild);
@@ -270,8 +273,9 @@ function nxPaintPremium(card,c){
  card.classList.toggle('nx-premium-card',!!NX_PREMIUM_THEMES[c.profile_frame]);card.dataset.nxPremiumTheme=NX_PREMIUM_THEMES[c.profile_frame]?c.profile_frame:'';
  if(NX_PREMIUM_THEMES[c.profile_frame])card.append(nxPremiumTrim(c.profile_frame));
  nxClearIntro(card);
- if(a&&NX_PREMIUM_THEMES[c.frame]){a.append(nxPremiumNode(c.frame,'frame'));a.append(nxPremiumMotion(c.frame,'avatar'));}
- if(n&&NX_PREMIUM_THEMES[c.nameplate])n.prepend(nxPremiumNode(c.nameplate,'nameplate'));
+ const decoration=nxArtTheme(c.frame,'frame'),plate=nxArtTheme(c.nameplate,'nameplate');
+ if(a&&decoration){a.append(nxPremiumNode(decoration,'frame'));a.append(nxPremiumMotion(decoration,'avatar'));}
+ if(n&&plate)n.prepend(nxPremiumNode(plate,'nameplate'));
 }
 function nxSaveCosmeticSelection(c){return rpc('nx_cosmetics_save_v2',{p_banner:c.banner,p_avatar:c.animated_avatar,p_gradient:c.gradient,p_frame:c.frame,p_nameplate:c.nameplate,p_effect:c.effect,p_profile_frame:c.profile_frame});}
 
@@ -300,8 +304,8 @@ function nxPaintProfileScene(card,c){
  const family=nxSceneFamily(c);card.dataset.nxScene=family;
  card.querySelectorAll('.nx-scene-layer').forEach(n=>n.remove());
  if(family!=='plain'){
-  if(!NX_PREMIUM_THEMES[c.effect])nxSceneLayer(card,family,'ambient',12);
-  const avatar=card.querySelector('.profile-content .avatar');if(avatar&&!NX_PREMIUM_THEMES[c.frame])nxSceneLayer(avatar,family,'avatar',7);
+  if(!nxArtTheme(c.effect,'effect'))nxSceneLayer(card,family,'ambient',12);
+  const avatar=card.querySelector('.profile-content .avatar');if(avatar&&!nxArtTheme(c.frame,'frame'))nxSceneLayer(avatar,family,'avatar',7);
  }
  if(card.classList.contains('nx-profile-v2')&&!card.dataset.nxRevealed){card.dataset.nxRevealed='1';nxPlayProfileReveal(card);}
 }
@@ -444,8 +448,9 @@ function nxStoreMatches(item,filter,q,favorites){
 }
 function nxStoreArt(item,large=false){
  const art=el('div','nx-store-art'+(large?' nx-store-art-large':''));art.dataset.tone=item.tone;art.dataset.kind=item.kind;art.setAttribute('aria-hidden','true');
- const picture=nxIllustratedAsset(item.theme,item.kind==='bundle'?'hero':item.kind);
- if(picture){art.classList.add('nx-store-illustrated');art.append(nxIllustratedImage(picture,'nx-store-artwork'));return art;}
+ const theme=item.theme||nxArtTheme(Object.values(item.patch||{})[0],item.kind);
+ const picture=nxIllustratedAsset(theme,item.kind==='bundle'?'effect':item.kind);
+ if(picture){art.classList.add('nx-store-illustrated');art.append(nxIllustratedImage(picture,'nx-store-artwork'));if(item.kind==='bundle')art.append(nxPremiumNode(theme,'profile_frame'));return art;}
  if(item.theme&&NX_PREMIUM_THEMES[item.theme]){art.dataset.premium=item.theme;art.append(nxPremiumNode(item.theme,item.kind==='bundle'?'profile_frame':item.kind));if(item.kind==='bundle')art.append(nxPremiumNode(item.theme,'frame'));return art;}
  const core=el('span','nx-store-core');core.append(nxUiIcon(item.kind==='nameplate'?'edit':item.kind==='gradient'?'image':'people'));
  const orbit=el('span','nx-store-orbit');for(let i=0;i<6;i++){const gem=el('i','nx-store-gem');gem.style.setProperty('--angle',(i*60)+'deg');orbit.append(gem);}
