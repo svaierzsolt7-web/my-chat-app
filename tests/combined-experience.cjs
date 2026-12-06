@@ -27,7 +27,7 @@ for(const code of ['founder','staff','developer']){
  assert.equal(allowed(code,false,false),true);
 }
 for(const code of ['new','member','launch','early_supporter','bug_hunter','custom_avatar','server_owner','server_admin'])assert.equal(allowed(code,true,false),true);
-assert.match(app,/nxCompactBadges\(profile.id,id\)/);
+assert.match(app,/nxCompactBadges\(profile.id,server\)/);
 assert.match(app,/nxCompactBadges\(r.sender_id,null\)/);
 assert.match(read('groups.js'),/nxCompactBadges\(r.sender_id,null\)/);
 assert.match(read('nexus-ui.css'),/nx-official-marker\[hidden\]/);
@@ -63,3 +63,9 @@ for(const role of ['member','admin','owner']){const labels=menu.run(role);assert
 assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
 console.log('Navigation separation, role visibility and personal note validation checks passed.');
+
+assert.match(app,/const NX_BUILD = 170103;/);
+assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
+assert.match(directory,/function nxWorkspaceNotes\(/);
+assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
+console.log('Main release reconciliation and existing notes compatibility checks passed.');

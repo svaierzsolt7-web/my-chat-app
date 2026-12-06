@@ -1735,8 +1735,8 @@ async function loadMessages(force) {
         const n=nxServerDisplayName(r.user_id,profile?.username||'Former member');
         const d = el('article', 'message'), body = el('div', 'body'), head = el('div');
         head.append(btn(n, () => profile && openProfile(profile, person.role), 'profile-link'));
-        if(r.user_id===PLATFORM_OWNER)head.append(nxCeoMarker(r.user_id,id));
-        if(profile?.id)head.append(nxCompactBadges(profile.id,id));
+        if(r.user_id===PLATFORM_OWNER)head.append(nxCeoMarker(r.user_id,server));
+        if(profile?.id)head.append(nxCompactBadges(profile.id,server));
         head.append(messageTimestamp(r));
         d.id = 'nx-message-' + r.id;
         d.classList.toggle('nx-message-own',r.user_id===user.id);
@@ -3410,8 +3410,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170102;
-const NX_VERSION = "17.1.2";
+const NX_BUILD = 170103;
+const NX_VERSION = "17.1.3";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

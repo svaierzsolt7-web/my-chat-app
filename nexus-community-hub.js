@@ -152,7 +152,7 @@ function nxExploreHub(){
  nxHubDirectory('Explore Nexus',[
   ['Social',[['Moments','Updates shared with friends','image',()=>nxSocialOpen('moment')]]],
   ['Appearance',[['Design Store','Browse community appearance presets','gear',()=>nxSocialOpen('design')],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
-  ['Workspace',[['Task board','Personal tasks on this device','check',nxPersonalBoard],['Notes','Personal notes on this device','edit',nxPersonalNotes]]],
+  ['Workspace',[['Task board','Personal tasks on this device','check',nxPersonalBoard],['Note collection','Organize multiple notes on this device','edit',nxWorkspaceNotes],['Quick notes','Open your original saved notes','edit',()=>nxPersonalNotes()]]],
   ['Gaming',[['Tournament planner','Create and resume local brackets','people',nxTournamentPlanner]]]
  ]);
 }
@@ -172,7 +172,7 @@ function nxServerTools(){
 function nxNoteRows(value){
  return (Array.isArray(value)?value:[]).filter(n=>n&&typeof n.id==='string'&&typeof n.title==='string'&&n.title.trim()&&n.title.length<=100&&typeof n.body==='string'&&n.body.length<=12000&&Number.isFinite(n.updated)).slice(0,50);
 }
-function nxPersonalNotes(){
+function nxWorkspaceNotes(){
  const ctx=nxHubPanel('Personal notes');if(!ctx)return;const {uid,root,valid}=ctx;
  const read=()=>nxNoteRows(nxReadLocal('personal-notes',uid,[]));let selected=null;
  root.append(el('p','muted','Notes are saved only on this browser for your Nexus account. They are not encrypted or shared, and do not sync between devices.'));
