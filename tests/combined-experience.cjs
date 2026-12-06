@@ -85,3 +85,27 @@ assert.match(app,/classList\.add\('nx-profile-v2-dialog'\)/);
 assert.match(workspace,/run:nxStyleGallery/);
 assert.match(cosmetics,/function nxStyleGallery\(/);
 console.log('Mobile settings, profile and gallery wiring checks passed.');
+
+const storePre=cosmetics.slice(0,cosmetics.indexOf('const nxCosmeticRequests'));
+const storeClean=cosmetics.slice(cosmetics.indexOf('function nxCosmeticImage'),cosmetics.indexOf('function nxCosmeticsGet'));
+const storeLogic=cosmetics.slice(cosmetics.indexOf('const NX_STORE_BUNDLES'),cosmetics.indexOf('function nxStoreArt'));
+const store=new Function("const PLATFORM_OWNER='owner';"+storePre+storeClean+storeLogic+";return {nxStoreCatalogue,nxStorePatch,nxStoreMatches};")();
+const pub=store.nxStoreCatalogue('member'),owner=store.nxStoreCatalogue('owner');
+assert.equal(pub.length,19);assert.equal(owner.length,28);
+assert.equal(new Set(pub.map(x=>x.id)).size,pub.length);
+assert.equal(pub.filter(x=>x.kind==='bundle').length,6);
+for(const item of pub){
+ const next=store.nxStorePatch({banner:'data:image/jpeg;base64,YQ==',animated_avatar:'data:image/gif;base64,YQ=='},item,'member');
+ assert.equal(next.banner,'data:image/jpeg;base64,YQ==');
+ assert.equal(next.animated_avatar,'data:image/gif;base64,YQ==');
+ for(const [k,v] of Object.entries(item.patch))assert.equal(next[k],v);
+}
+for(const item of owner.filter(x=>x.exclusive))assert.throws(()=>store.nxStorePatch({},item,'member'));
+assert(store.nxStoreMatches(pub[0],'favorites','celestial',[pub[0].id]));
+assert(!store.nxStoreMatches(pub[0],'favorites','celestial',[]));
+assert(!store.nxStoreMatches(pub[0],'frame','',[]));
+assert.match(cosmetics,/rpc\('nx_cosmetics_save'/);
+assert.match(social,/Coming soon/);
+assert.doesNotMatch(social,/This feature is awaiting database and privacy verification/);
+assert.match(read('nexus-ui.css'),/@keyframes nxStoreSpin/);
+console.log('Store catalog, supported cosmetics, upload preservation, CEO gates and filters passed.');
