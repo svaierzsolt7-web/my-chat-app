@@ -54,6 +54,19 @@ function nxPremiumMotif(t,fill){
  if(t.ornament==='ocean')return '<g stroke="'+stroke+'" stroke-width="1.4"><path d="M0 27Q-47 14 -40 -15Q-28 -49 0 -24Q28 -49 40 -15Q47 14 0 27Z" fill="'+fill+'"/>'+[-28,-17,0,17,28].map(x=>'<path d="M0 24Q'+x+' -5 '+x+' -24" fill="none" stroke="'+t.metal+'" stroke-width="2"/>').join('')+'<circle cy="6" r="12" fill="'+stroke+'"/><path d="M-30 14Q-47 8 -47 -12M30 14Q47 8 47 -12" fill="none" stroke="'+accent+'" stroke-width="4" stroke-linecap="round"/></g>';
  return '<g stroke="'+stroke+'" stroke-width="1.4"><path d="M-38 13L-44 -25 -20 -12 0 -42 20 -12 44 -25 38 13Z" fill="'+fill+'"/><path d="M-38 13H38L34 23H-34Z" fill="'+t.ink+'"/><path d="M0 -22L13 -3 0 13 -13 -3Z" fill="'+accent+'"/><circle cx="-27" cy="-6" r="4" fill="'+stroke+'"/><circle cx="27" cy="-6" r="4" fill="'+stroke+'"/><path d="M0 27l7 9 -7 11 -7 -11Z" fill="'+accent+'"/></g>';
 }
+
+function nxPremiumEdge(t,metal){
+ const g=(x,y,scale,body)=>'<g transform="translate('+x+' '+y+') scale('+scale+')">'+body+'</g>';
+ const ice='<g stroke="'+t.light+'" stroke-width="1" fill="'+metal+'"><path d="M0 -4L-8 16 0 30 8 16Z"/><path d="M0 0L15 10 8 19Z"/><path d="M0 0L-15 10 -8 19Z"/></g>';
+ const flower='<g fill="'+t.light+'" stroke="'+t.metal+'" stroke-width=".6">'+Array.from({length:5},(_,i)=>'<ellipse cy="-5" rx="3.5" ry="6" transform="rotate('+i*72+')"/>').join('')+'<circle r="2.5" fill="'+t.accent+'"/></g>';
+ if(t.ornament==='hare')return '<g fill="none" stroke="'+t.light+'" stroke-width=".8">'+[11,229].map(x=>Array.from({length:14},(_,i)=>'<ellipse cx="'+x+'" cy="'+(38+i*17)+'" rx="3.5" ry="7" transform="rotate('+(i%2?28:-28)+' '+x+' '+(38+i*17)+')"/>').join('')).join('')+'</g>'+g(31,49,1,flower)+g(209,49,1,flower)+g(26,257,1.1,flower)+g(214,257,1.1,flower);
+ if(t.ornament==='frost')return [23,48,76,164,192,217].map((x,i)=>g(x,24,.55+i%3*.14,ice)).join('')+g(19,250,1.1,flower)+g(27,263,.8,flower)+g(221,250,1.1,flower)+g(213,263,.8,flower);
+ if(t.ornament==='sun')return '<g fill="'+metal+'" stroke="'+t.light+'" stroke-width=".6">'+[20,220].map(x=>Array.from({length:7},(_,i)=>'<path d="M'+x+' '+(55+i*32)+'l'+(x===20?16:-16)+' -8 '+(x===20?-10:10)+' 16Z"/>').join('')).join('')+'</g>';
+ if(t.ornament==='neon')return '<g fill="none" stroke="'+t.accent+'" stroke-width="2"><path d="M17 64h11V37h34M223 64h-11V37h-34M17 236h11v27h34M223 236h-11v27h-34M17 100h8v30h-8M223 100h-8v30h8"/><path d="M17 157h8v30h-8M223 157h-8v30h8" stroke="'+t.light+'"/></g>';
+ if(t.ornament==='ocean')return '<g fill="none" stroke="'+t.accent+'" stroke-width="2.7" stroke-linecap="round"><path d="M20 275q24 -15 16 -38m-16 26q-7 -11 4 -27m4 24q19 -2 22 -15M220 275q-24 -15 -16 -38m16 26q7 -11 -4 -27m-4 24q-19 -2 -22 -15"/></g>'+g(25,277,.6,nxPremiumMotif(t,metal))+g(215,277,.6,nxPremiumMotif(t,metal));
+ return '<g stroke="'+metal+'" fill="none" stroke-width="2"><path d="M16 115V57Q30 38 45 57V83M224 115V57Q210 38 195 57V83M16 240V197Q30 178 45 197V240M224 240V197Q210 178 195 197V240"/><path d="M20 58L30 49 40 58 30 79Z M220 58L210 49 200 58 210 79Z" fill="'+t.accent+'"/></g>';
+}
+
 function nxPremiumMarkup(id,kind,uid='nxart'){
  const t=NX_PREMIUM_THEMES[id];if(!t||!NX_PREMIUM_KEYS.includes(kind)||!/^[a-zA-Z0-9_-]+$/.test(uid))return '';
  const metal='url(#'+uid+'m)',glass='url(#'+uid+'g)',glow='url(#'+uid+'r)';
@@ -66,12 +79,12 @@ function nxPremiumMarkup(id,kind,uid='nxart'){
   body='<circle cx="120" cy="120" r="108" fill="'+glow+'" opacity=".6"/><circle cx="120" cy="120" r="83" fill="none" stroke="'+t.ink+'" stroke-width="10"/><circle cx="120" cy="120" r="85" fill="none" stroke="'+metal+'" stroke-width="5"/><circle cx="120" cy="120" r="92" fill="none" stroke="'+t.light+'" stroke-dasharray="1 6" stroke-width="2"/><g transform="translate(120 38) scale(.66)" class="nx-art-crest">'+motif+'</g><g transform="translate(120 197) scale(.72)">'+vine()+vine(-1)+jewel(0,12,1.25)+'</g>';
   body+=[-65,-35,35,65,115,245].map((a,i)=>'<g transform="rotate('+a+' 120 120)">'+jewel(120,33,i%2?.65:.9)+'</g>').join('');
  }else if(kind==='nameplate'){
-  box='0 0 240 80';body='<path d="M0 40L22 14Q50 5 72 15H168Q190 5 218 14L240 40 218 66Q190 75 168 65H72Q50 75 22 66Z" fill="'+glass+'" stroke="'+metal+'" stroke-width="3"/><path d="M12 40L28 21H212L228 40 212 59H28Z" fill="'+t.ink+'" fill-opacity=".82" stroke="'+t.light+'" stroke-width=".8"/><g transform="translate(18 40) scale(.32)">'+motif+'</g><g transform="translate(222 40) scale(.32)">'+motif+'</g>'+jewel(120,9,.48)+jewel(120,71,.48);
+  box='0 0 240 80';aspect='none';body='<path d="M0 40L22 14Q50 5 72 15H168Q190 5 218 14L240 40 218 66Q190 75 168 65H72Q50 75 22 66Z" fill="'+glass+'" stroke="'+metal+'" stroke-width="3"/><path d="M12 40L28 21H212L228 40 212 59H28Z" fill="'+t.ink+'" fill-opacity=".82" stroke="'+t.light+'" stroke-width=".8"/><g transform="translate(18 40) scale(.32)">'+motif+'</g><g transform="translate(222 40) scale(.32)">'+motif+'</g>'+jewel(120,9,.48)+jewel(120,71,.48);
  }else if(kind==='profile_frame'){
   box='0 0 240 300';aspect='none';
   body='<rect x="9" y="17" width="222" height="274" rx="17" fill="none" stroke="'+t.ink+'" stroke-width="14"/><rect x="10" y="17" width="220" height="272" rx="16" fill="none" stroke="'+metal+'" stroke-width="6"/><rect x="15" y="23" width="210" height="260" rx="11" fill="none" stroke="'+t.light+'" stroke-opacity=".75" stroke-dasharray="1 4"/>';
   for(const side of [13,227]){body+='<path d="M'+side+' 29Q'+(side===13?30:210)+' 75 '+side+' 120T'+side+' 210L'+side+' 279" stroke="'+metal+'" stroke-width="3" fill="none"/>';for(let y=44;y<280;y+=24)body+=jewel(side,y,.45);}
-  body+='<g transform="translate(120 22) scale(.72)" class="nx-art-crest">'+motif+'</g><g transform="translate(120 24) scale(1.05)">'+vine()+vine(-1)+'</g><g transform="translate(120 281) scale(1.05)">'+vine()+vine(-1)+jewel(0,4,1.15)+'</g>';
+  body+='<g transform="translate(120 42) scale(.67)" class="nx-art-crest">'+motif+'</g><g transform="translate(120 24) scale(1.05)">'+vine()+vine(-1)+'</g><g transform="translate(120 281) scale(1.05)">'+vine()+vine(-1)+jewel(0,4,1.15)+'</g>'+nxPremiumEdge(t,metal);
  }else{
   box='0 0 240 300';aspect='none';
   body='<ellipse cx="155" cy="165" rx="120" ry="110" fill="'+glow+'"/><g class="nx-art-ribbon" fill="none" stroke-linecap="round"><path d="M-30 230Q105 120 245 190T260 30" stroke="'+t.accent+'" stroke-opacity=".2" stroke-width="24"/><path d="M-30 230Q105 120 245 190T260 30" stroke="'+t.light+'" stroke-opacity=".66" stroke-width="1.5"/><path d="M-5 270Q100 190 245 225" stroke="'+t.metal+'" stroke-opacity=".6" stroke-width="4"/></g><g class="nx-art-familiar" transform="translate(188 238) scale(.72)">'+motif+'</g>';
