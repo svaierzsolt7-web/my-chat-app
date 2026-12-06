@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.5.1","Profile cosmetics that fit",[
+   "Nameplates now fit short and long usernames. Longer names wrap inside the plate on narrow screens, and profile badges sit beside or below it.",
+   "Profile frames leave more room for avatars, bios, and status text on phones. Store previews use the same layout as opened profiles."
+ ]],
  ["17.5.0","Easier navigation, chat and discovery",[
    "Find public communities faster. Discover and Friends remember your search and filters as you move around Nexus.",
    "Jump back to the latest messages in channels, direct messages and groups. The mobile navigation drawer supports Escape and returns focus to its toggle.",
