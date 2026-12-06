@@ -1530,7 +1530,7 @@ async function drawMain() {
         const list=el('div');list.id='platformReports';reports.append(el('h2','','Message and user reports'),list);
         const show=(key)=>{directory.hidden=key!=='servers';reports.hidden=key!=='reports';for(const b of tabs.querySelectorAll('[data-pane]')){const on=b.dataset.pane===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}};
         for(const [key,label,icon] of [['servers','Servers','people'],['reports','Reports','report']]){const b=nxIconButton(btn(label,()=>show(key),'nx-admin-tab'),icon,label);b.dataset.pane=key;tabs.append(b);}
-        tabs.append(nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'),nxIconButton(btn('Support queue',()=>guarded(()=>nxOpenSupport(true),dialogError),'nx-admin-tab'),'report','Support queue'),nxIconButton(btn('Platform audit',()=>guarded(()=>nxOpenPlatformAudit(),dialogError),'nx-admin-tab'),'clock','Platform audit'));
+        tabs.append(nxIconButton(btn('Case review',()=>guarded(()=>nxOpenSafetyQueue(),dialogError),'nx-admin-tab'),'report','Review and revoke moderation cases'),nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'),nxIconButton(btn('Support queue',()=>guarded(()=>nxOpenSupport(true),dialogError),'nx-admin-tab'),'report','Support queue'),nxIconButton(btn('Platform audit',()=>guarded(()=>nxOpenPlatformAudit(),dialogError),'nx-admin-tab'),'clock','Platform audit'));
         m.append(title,head,overview,tabs,directory,reports);show('servers');renderPlatformDirectory();
         bindPlatformReports();
         await renderPlatformReports(list);
