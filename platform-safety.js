@@ -18,8 +18,10 @@ function nxOpenSafetyAccount(row){
  action(d,'Back to accounts',()=>openPlatformUsers(row.id));
 }
 
-let nxMailBusy=false;
-async function nxDispatchNoticeMail(){if(!isPlatform()||nxMailBusy)return;nxMailBusy=true;try{const {data,error}=await db.functions.invoke('nexus-notice-mail',{body:{}});if(error)return;return data;}catch(_){}finally{nxMailBusy=false;}}
+let nxMailBusy=false,nxMailLast=0;
+function nxMailRetryTick(){if(isPlatform()&&!document.hidden&&Date.now()-nxMailLast>120000){nxMailLast=Date.now();void nxDispatchNoticeMail();}}
+
+async function nxDispatchNoticeMail(){if(!isPlatform()||nxMailBusy)return;nxMailBusy=true;nxMailLast=Date.now();try{const {data,error}=await db.functions.invoke('nexus-notice-mail',{body:{}});if(error)return;return data;}catch(_){}finally{nxMailBusy=false;}}
 const nxCanRevokeCase=r=>!!r&&!r.revoked_at&&!['case_revoked','appeal_upheld','platform_restore','server_unban','server_timeout_end','support_reply','ticket_received','report_reviewed'].includes(r.action);
 function nxSafetyCaseCard(r,staff,back){
  const card=el('article','nx-mod-card nx-safety-case-card');
