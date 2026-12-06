@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.8.1","Illustrated moderation notices",[
+ "Platform profile enforcement, warnings, violations, account restrictions and CEO server member actions create private notices with reasons, dates and case references.",
+ "Users receive an illustrated acknowledgement dialog during online checks or when returning, with a persistent notice inbox and an appeal route.",
+ "Timed platform suspensions expire automatically. Restricted accounts can view notices and support tickets without reopening normal app access."
+ ]],
  ["17.8.0","Trust & Safety and support",[
  "CEO account controls now include platform-wide display name changes, removal of avatars, uploaded banners, biographies and custom statuses, and recorded warnings or violations.",
  "Users can review safety case history, request reviews, and submit support tickets. The CEO can respond to and close tickets, and browse the platform audit log.",
@@ -584,6 +589,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.8.1":[["generated:settings","A clear explanation for every action","Illustrated safety notices, reasons, acknowledgement, and review options."]],
  "17.8.0":[["generated:settings","Trust & Safety","Platform profile moderation, account history and audited enforcement."],["generated:history","Help & support","Submit tickets and review staff responses."]],
  "17.7.2":[["generated:living","Living profile cosmetics","Independent ornament movement, animated borders, moving banners and full-profile cinematic effects."]],
  "17.7.1":[["generated:identity","Your nameplate, beyond the profile","See equipped cosmetics on member rows, the account bar and selected direct messages."]],
