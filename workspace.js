@@ -19,7 +19,7 @@ const NX_DESIGN_PALETTES=[
 ];
 
 function installWorkspace() {
-    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
+    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, spatialDepth:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
     let prefs = { ...defaults };
     try {
         prefs = { ...defaults, ...JSON.parse(localStorage.getItem('nexus.workspace.v10') || '{}') };
@@ -54,6 +54,7 @@ function installWorkspace() {
         nxRefreshConversationDesign();
         root.dataset.reduceMotion = String(!!prefs.reduce);
         root.dataset.profileMotion = String(prefs.profileMotion!==false);
+        root.dataset.nxSpatialDepth=String(prefs.spatialDepth!==false);
         nxRefreshProfileMotion();
         root.style.setProperty('--ui-size', font + 'px');
         root.style.setProperty('--accent', prefs.accent);
@@ -257,6 +258,8 @@ function installWorkspace() {
         };
         const animations=check(d,'Animate profile decorations, effects and GIF avatars',prefs.profileMotion!==false);
         animations.onchange=()=>{prefs.profileMotion=animations.checked;save();};
+        const spatial=check(d,'Spatial 3D interface and cinematic cosmetic depth',prefs.spatialDepth!==false);spatial.onchange=()=>{prefs.spatialDepth=spatial.checked;save();};
+        d.append(el('small','muted','Adds layered surfaces, perspective and depth animation. Turn it off for a flatter, lighter interface.'));
         d.append(el('small','muted','Profile animations are shown only when motion is allowed. Your system reduced-motion setting always takes priority. Changes apply on this device.'));
         const custom=el('details');custom.append(el('summary','','Custom colour palette'));
         custom.open=!!prefs.palette;
