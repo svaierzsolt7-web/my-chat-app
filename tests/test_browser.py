@@ -1,6 +1,7 @@
 """Run with python -m unittest discover -s tests (Playwright and Chromium required)."""
 import json
 import os
+import re
 import shutil
 import unittest
 from pathlib import Path
@@ -84,14 +85,14 @@ class NexusBrowserTests(unittest.TestCase):
                 if self.cosmetic_save_error:
                     return route.fulfill(json={"error": {"message": "Temporary failure"}})
                 self.cosmetics = {
-                    key.removeprefix("p_"): value
+                    ("animated_avatar" if key == "p_avatar" else key.removeprefix("p_")): value
                     for key, value in route.request.post_data_json.items()
                 }
                 return route.fulfill(json={"data": None})
             return route.fulfill(status=404, json={"error": "Unexpected API call"})
         self.loaded.append(url)
         path = ROOT / (url.path.strip("/") or "index.html")
-        if path.is_file() and path.parent == ROOT:
+        if path.is_file() and (path.parent == ROOT or path.parent == ROOT / "assets/profile-motion"):
             return route.fulfill(path=path)
         return route.fulfill(status=404)
 
@@ -395,6 +396,78 @@ class NexusBrowserTests(unittest.TestCase):
         editor.get_by_role("button", name="Discard changes").click()
         expect(editor.get_by_label("Display name")).to_have_value("Winter_Luna")
         expect(save).to_be_disabled()
+        self.assertEqual(self.errors, [])
+
+    def test_animated_collections_and_full_card_effects(self):
+        self.page.set_viewport_size({"width": 390, "height": 860})
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.cosmetics.update(dict.fromkeys(
+            ("frame", "nameplate", "profile_frame", "effect"), "snow_bloom"
+        ))
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id: 'test-user'};
+            me = {id: user.id, username: 'Luna', bio:'Here for the art.'};
+            db.from = () => ({update: () => ({eq: async () => ({data:null, error:null})})});
+            refresh = async () => {};
+            $('auth').hidden = true; $('app').hidden = false;
+            $('myProfileBtn').click();
+        }""")
+        self.page.get_by_role("button", name="Edit profile").click()
+        editor = self.page.locator(".nx-profile-studio")
+        editor.get_by_role("button", name="Images", exact=True).click()
+        editor.get_by_role("button", name="Use Aurora Fox animated avatar").click()
+        expect(editor.get_by_role("button", name="Remove animated avatar", exact=True)).to_be_visible()
+        editor.get_by_role("button", name="Use Aurora Fox animated banner").click()
+        expect(editor.get_by_role("button", name="Remove banner", exact=True)).to_be_visible()
+        editor.get_by_role("button", name="Preview", exact=True).click()
+
+        card = editor.locator(".nx-studio-preview .profile-hero")
+        avatar = card.locator(".avatar .nx-animated-avatar")
+        banner = card.locator(".profile-banner .nx-profile-cover")
+        expect(avatar).to_have_attribute("src", re.compile(r"^data:image/gif;base64,"))
+        expect(banner).to_have_attribute("src", re.compile(r"^data:image/gif;base64,"))
+        expect(card.locator(".nx-nameplate-spark")).to_have_count(3)
+        expect(card.get_by_text("Here for the art.")).to_be_visible()
+        glow = card.locator(".nx-profile-fx-overlay")
+        expect(glow).to_have_attribute("data-theme", "snow_bloom")
+        expect(glow).to_have_css("pointer-events", "none")
+        expect(glow.locator(".nx-art-environment")).to_be_visible()
+        editor.get_by_role("button", name="Replay effect").click()
+        expect(glow).to_have_count(1)
+        expect(glow).to_have_count(0, timeout=5000)
+
+        editor.get_by_role("button", name="Save changes").click()
+        expect(editor.get_by_text("Profile saved", exact=True)).to_be_visible()
+        self.assertTrue(self.cosmetics["animated_avatar"].startswith("data:image/gif;base64,"))
+        self.assertTrue(self.cosmetics["banner"].startswith("data:image/gif;base64,"))
+        self.page.emulate_media(reduced_motion="reduce")
+        expect(avatar).to_have_count(0)
+        expect(banner).to_have_count(0)
+        expect(card.locator(".avatar > img")).to_have_attribute("src", re.compile(r"^data:image/jpeg;base64,"))
+        editor.get_by_role("button", name="Replay effect").click()
+        expect(glow).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
+    def test_direct_message_header_shows_compact_cosmetics(self):
+        self.cosmetics.update({"frame": "snow_bloom", "nameplate": "snow_bloom"})
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id:'test-user'};
+            friends = [{id:'test-dm', requester:user.id, recipient:'friend', state:'accepted'}];
+            friendProfiles = new Map([['friend',{id:'friend', username:'Luna'}]]);
+            $('auth').hidden=true; $('app').hidden=false;
+            view='dm'; dmId='test-dm'; $('title').textContent='@ Luna';
+            drawSidebar();
+        }""")
+        heading = self.page.locator("#title")
+        expect(heading).to_have_class("nx-dm-nameplate")
+        expect(heading).to_have_text("@ Luna")
+        dm_avatar = self.page.get_by_role("button", name="Open profile of Luna")
+        expect(dm_avatar.locator(".nx-premium-frame")).to_have_attribute("data-theme", "snow_bloom")
+        self.page.evaluate("view='home'; dmId=null; drawSidebar()")
+        expect(heading).not_to_have_class("nx-dm-nameplate")
+        expect(dm_avatar).to_be_hidden()
         self.assertEqual(self.errors, [])
 
     def test_profile_cosmetics_fit_the_name_and_content(self):
