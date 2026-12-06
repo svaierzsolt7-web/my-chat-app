@@ -151,3 +151,30 @@ html:not([data-nx-chat-style=bubbles]):not([data-nx-chat-style=cards]) #app .mes
 }
 html[data-profile-motion=false] .nx-original-cover,html[data-reduce-motion=true] .nx-original-cover,html[data-profile-motion=false] .nx-fx-lens,html[data-reduce-motion=true] .nx-fx-lens {animation:none!important;}
 @media(prefers-reduced-motion:reduce){.nx-original-cover,.nx-fx-lens{animation:none!important;}}
+
+/* 17.7.1: wearable identities outside profiles. */
+.nx-worn-plate{position:relative;isolation:isolate;border-radius:7px;}
+.nx-worn-plate::after{
+ content:"";position:absolute;inset:2px 0;border-radius:inherit;pointer-events:none;z-index:-1;
+ background-image:linear-gradient(90deg,var(--nx-worn-tint,#252032) 0%,color-mix(in srgb,var(--nx-worn-tint,#252032) 85%,transparent) 32%,transparent 80%),var(--nx-worn-image,linear-gradient(120deg,var(--nx-worn-tint),var(--nx-worn-light)));
+ background-size:100% 100%,100% 100%;background-position:center;background-repeat:no-repeat;
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nx-worn-light,#fff) 25%,transparent);opacity:.82;
+}
+.nx-worn-plate:hover::after,.nx-worn-plate:focus-visible::after{opacity:1;}
+#app .dm-nav.nx-worn-plate::after{opacity:0;transition:opacity .15s ease;}
+#app .dm-nav.nx-worn-plate:is(:hover,:focus-visible,.active)::after{opacity:1;}
+#app .nx-member.nx-worn-plate .nx-member-label,#app .nx-roster-person.nx-worn-plate>span:not(.avatar),#app .identity.nx-worn-plate .names,#app .dm-nav.nx-worn-plate:is(:hover,:focus-visible,.active)>span:not(.avatar),#app .friend-row.nx-worn-plate .friend-name,#dialog .nx-worn-plate .nx-member-badge-line,#dialog .nx-group-member.nx-worn-plate>strong{position:relative;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #0008;}
+#app .nx-member.nx-worn-plate .nx-member-label small,#app .identity.nx-worn-plate #meRole,#app .friend-row.nx-worn-plate .friend-name small{color:#eee;}
+#app .nx-member.nx-worn-plate .nx-member-label{min-width:0;}
+#app .nx-member.nx-worn-plate{margin-block:2px;}
+#app .identity.nx-worn-plate::after{inset:0;}
+#app .nx-roster-person.nx-worn-plate::after{inset:1px 0;}
+#dialog :is(.listrow,.nx-group-member).nx-worn-plate{padding-inline:6px;}
+.avatar.nx-worn-avatar-host{position:relative;overflow:visible;}
+.avatar.nx-worn-avatar-host>.nx-worn-avatar{position:absolute;inset:-20%;width:auto;height:auto;pointer-events:none;z-index:2;filter:drop-shadow(0 0 2px #0006);}
+.avatar.nx-worn-avatar-host>.nx-worn-avatar>.nx-illustrated-image{display:block;width:100%;height:100%;object-fit:contain;border-radius:0;}
+.avatar.nx-worn-avatar-host>.dot{z-index:4;}
+#app .history .avatar.nx-worn-avatar-host>.nx-worn-avatar{inset:-19%;}
+@media(max-width:760px){.avatar.nx-worn-avatar-host>.nx-worn-avatar{inset:-16%;}}
+@media(prefers-reduced-motion:reduce){#app .dm-nav.nx-worn-plate::after{transition:none;}}
+html[data-reduce-motion=true] #app .dm-nav.nx-worn-plate::after{transition:none;}
