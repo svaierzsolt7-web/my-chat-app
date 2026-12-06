@@ -370,12 +370,12 @@ function nxWearLoad(id){
 }
 function nxWearPaint(node,kind,data){
  if(kind==='avatar'){
-  node.querySelector(':scope > .nx-worn-avatar')?.remove();node.classList.remove('nx-worn-avatar-host');
-  const theme=nxArtTheme(data?.frame,'frame');if(!theme)return;
+  const theme=nxArtTheme(data?.frame,'frame');const current=node.querySelector(':scope > .nx-worn-avatar');if(theme&&current?.dataset.theme===theme)return;
+  current?.remove();node.classList.remove('nx-worn-avatar-host');if(!theme)return;
   const art=nxPremiumNode(theme,'frame');art.classList.add('nx-worn-avatar');node.classList.add('nx-worn-avatar-host');node.append(art);
  }else{
-  node.querySelector(':scope > .nx-worn-plate-motion')?.remove();node.classList.remove('nx-worn-plate');node.style.removeProperty('--nx-worn-image');node.style.removeProperty('--nx-worn-tint');node.style.removeProperty('--nx-worn-light');
-  const theme=nxArtTheme(data?.nameplate,'nameplate');if(!theme)return;
+  const theme=nxArtTheme(data?.nameplate,'nameplate');const current=node.querySelector(':scope > .nx-worn-plate-motion');if(theme&&current?.dataset.theme===theme&&node.classList.contains('nx-worn-plate'))return;
+  current?.remove();node.classList.remove('nx-worn-plate');node.style.removeProperty('--nx-worn-image');node.style.removeProperty('--nx-worn-tint');node.style.removeProperty('--nx-worn-light');if(!theme)return;
   const t=NX_PREMIUM_THEMES[theme],src=nxIllustratedAsset(theme,'nameplate');
   node.style.setProperty('--nx-worn-tint',t.ink);node.style.setProperty('--nx-worn-light',t.light);
   if(src)node.style.setProperty('--nx-worn-image','url("'+src+'")');
@@ -826,6 +826,7 @@ function nxStoreArt(item){
  if(picture){
   const image=nxIllustratedImage(picture,'nx-store-artwork');image.loading='lazy';
   art.classList.add('nx-store-illustrated');art.append(image);
+  if(NX_PREMIUM_THEMES[theme])art.append(nxLivingOrnaments(theme,isBundle?'effect':item.kind));
   if(isBundle&&!hero)art.append(nxPremiumNode(theme,'profile_frame'));
   return art;
  }
