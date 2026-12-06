@@ -998,3 +998,16 @@ html[data-reduce-motion=true] .nx-motion-wave,html[data-profile-motion=false] .n
 .nx-cosmetic-profile h2[data-nx-nameplate=midnight_hare] .nx-premium-nameplate{filter:drop-shadow(0 3px 2px #110a20)}
 @media(prefers-reduced-motion:reduce){.nx-profile-intro-effect{display:none!important}}
 html[data-reduce-motion=true] .nx-profile-intro-effect,html[data-profile-motion=false] .nx-profile-intro-effect{display:none!important}
+
+/* Midnight Hare: fabric-like trim and silver filigree contained inside the existing safe gutters. */
+.nx-safe-trim[data-theme=midnight_hare] .nx-trim-rail{background:linear-gradient(100deg,#241a32,#b8a6c5 22%,#e9e2ed 33%,#493a58 48%,#cdbad2 66%,#2c2137);box-shadow:0 0 4px #ac8bc477}
+.nx-safe-trim[data-theme=midnight_hare] .nx-trim-top{height:10px;background:repeating-radial-gradient(ellipse at 50% 0,#d8c6df 0 1px,#32253f 2px 4px,transparent 5px 7px)}
+.nx-safe-trim[data-theme=midnight_hare] .nx-trim-crest{width:78px;height:43px;top:0}
+.nx-safe-trim[data-theme=midnight_hare] .nx-trim-corner{border-radius:45% 15%;border-color:#d7c1df;background:radial-gradient(circle,#e6cbff,#463055 65%,#21182e)}
+.nx-hare-lace{position:absolute;width:5px;top:30px;bottom:20px;background:repeating-radial-gradient(ellipse at 50% 50%,transparent 0 2px,#dac9e3 2.5px 3px,transparent 3.5px 6px);opacity:.9}
+.nx-hare-lace-left{left:14px}.nx-hare-lace-right{right:14px}
+.nx-store-detail-top[data-theme=midnight_hare]{background:radial-gradient(ellipse at 50% 20%,#4b365e80,transparent 70%),linear-gradient(145deg,#201829,#13111e);border:1px solid #b9a2d22c}
+.nx-store-art[data-premium=midnight_hare]{background:radial-gradient(ellipse at 50% 25%,#574567,#191524 65%,#0e0c15)}
+.nx-store-art[data-premium=midnight_hare]>.nx-premium-art{filter:drop-shadow(0 0 5px #cfb8e277)}
+.nx-cosmetic-profile h2[data-nx-nameplate=midnight_hare]{font-family:Georgia,serif;font-weight:600;letter-spacing:.01em}
+@media(max-width:380px){.nx-hare-lace-left{left:11px}.nx-hare-lace-right{right:11px}}

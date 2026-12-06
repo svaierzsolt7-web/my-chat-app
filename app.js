@@ -435,6 +435,15 @@ function setMode(m) {
     $('registerTab').classList.toggle('primary', m === 'register');
     authError('');
 }
+
+function nxAuthMessage(error){
+ const code=error?.code||'',msg=String(error?.message||'').toLowerCase();
+ if(code==='over_email_send_rate_limit'||msg.includes('email rate limit'))return 'Too many email requests. Please try again later.';
+ if(code==='email_address_not_authorized'||msg.includes('email address not authorized')||msg.includes('error sending confirmation email'))return 'We could not send the verification email right now. Please try again later.';
+ if(code==='over_request_rate_limit'||error?.status===429)return 'Too many attempts. Please wait before trying again.';
+ return error?.message||'Something went wrong. Please try again.';
+}
+
 let verificationEmail = '', verificationBusy = false, lastResend = 0;
 function showVerification(email, alreadySent) {
     verificationEmail = email;
@@ -443,7 +452,7 @@ function showVerification(email, alreadySent) {
     $('authEntry').hidden = true;
     $('verifyWaiting').hidden = false;
     $('verifyAddress').textContent = email;
-    $('verifyInstructions').textContent = alreadySent ? 'Open the verification link in your inbox to finish setting up your account.' : 'Request a fresh verification link for this email address.';
+    $('verifyInstructions').textContent = alreadySent ? 'If your account needs verification, a confirmation link has been requested. Check your inbox and junk folder.' : 'Request a fresh verification link for this email address.';
     $('verifyStatus').textContent = '';
     authError('');
     $('verifyHeading').focus();
@@ -473,17 +482,19 @@ $('verifyResend').onclick = async () => {
         return;
     }
     verificationBusy = true;
+    lastResend = Date.now();
     $('verifyResend').disabled = true;
     status.textContent = 'Requesting email…';
     try {
-        await unwrap(db.auth.resend({ type: 'signup', email, options: { emailRedirectTo: NX_VERIFY_REDIRECT } }));
+        const result = await db.auth.resend({ type: 'signup', email, options: { emailRedirectTo: NX_VERIFY_REDIRECT } });
+        if(result.error)throw result.error;
         lastResend = Date.now();
         if (verificationEmail === email)
             status.textContent = 'If this account still needs verification, a new email has been requested. Check your inbox and spam folder.';
     }
     catch (e) {
         if (verificationEmail === email)
-            status.textContent = e.message || 'Could not request an email. Try again.';
+            status.textContent = nxAuthMessage(e);
     }
     finally {
         verificationBusy = false;
@@ -504,19 +515,24 @@ $('authForm').onsubmit = async (e) => {
         const email = $('email').value.trim(), password = $('password').value;
         let data;
         if (mode === 'register') {
-            data = await unwrap(db.auth.signUp({ email, password, options: { emailRedirectTo: NX_VERIFY_REDIRECT, data: { username: $('username').value.trim() } } }));
+            const result = await db.auth.signUp({ email, password, options: { emailRedirectTo: NX_VERIFY_REDIRECT, data: { username: $('username').value.trim() } } });
+            if(result.error)throw result.error;
+            data=result.data;
             if (!data.session) {
                 showVerification(email, true);
                 return;
             }
         }
-        else
-            data = await unwrap(db.auth.signInWithPassword({ email, password }));
+        else {
+            const result=await db.auth.signInWithPassword({email,password});
+            if(result.error){if(result.error.code==='email_not_confirmed'){showVerification(email,false);return;}throw result.error;}
+            data=result.data;
+        }
         $('password').value = '';
         await start(data.session);
     }
     catch (e) {
-        authError(e);
+        authError(nxAuthMessage(e));
     }
     finally {
         busy = false;
@@ -3432,8 +3448,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170400;
-const NX_VERSION = "17.4.0";
+const NX_BUILD = 170401;
+const NX_VERSION = "17.4.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

@@ -16,8 +16,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert.match(read('index.html'),/nexus-social\.js\?v=17\.4\.0/);
-assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.4\.0/);
+assert.match(read('index.html'),/nexus-social\.js\?v=17\.4\.1/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.4\.1/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -64,13 +64,13 @@ assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
 console.log('Navigation separation, role visibility and personal note validation checks passed.');
 
-assert.match(app,/const NX_BUILD = 170400;/);
+assert.match(app,/const NX_BUILD = 170401;/);
 assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
 assert.match(directory,/function nxWorkspaceNotes\(/);
 assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
 console.log('Main release reconciliation and existing notes compatibility checks passed.');
 
-assert.equal(JSON.parse(read('version.json')).build,170400);
+assert.equal(JSON.parse(read('version.json')).build,170401);
 assert.match(social,/const NX_SOCIAL_ENABLED = false/);
 console.log('Production version and social backend release gate checks passed.');
 
@@ -151,3 +151,12 @@ let timer=[...timers.values()][0];assert.equal(timer.ms,4080);timer.fn();assert.
 assert(fx.nxPlayIntroEffect(card,'outlaw_heat'));reduced=true;assert(!fx.nxPlayIntroEffect(card,'outlaw_heat'));assert.equal(card.querySelectorAll().length,0);
 assert.match(read('nexus-ui.css'),/animation:nxIntroLifetime 4s linear both/);
 console.log('Seven distinct scenes, duration, replay replacement, cleanup and reduced-motion behavior passed.');
+
+const authCopy=new Function(app.slice(app.indexOf('function nxAuthMessage'),app.indexOf('let verificationEmail'))+';return nxAuthMessage;')();
+assert.match(authCopy({code:'email_address_not_authorized'}),/could not send/);
+assert.match(authCopy({code:'over_email_send_rate_limit'}),/Too many email/);
+assert.match(authCopy({message:'email rate limit exceeded'}),/Too many email/);
+assert.match(app,/result.error.code==='email_not_confirmed'/);
+assert.match(cosmetics,/if\(id==='midnight_hare'\)return nxHareIllustration/);
+assert.match(drawArt('midnight_hare','frame','test'),/testfur/);
+console.log('Auth recovery message mapping and illustrated Midnight Hare artwork passed.');

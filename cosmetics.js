@@ -69,8 +69,36 @@ function nxPremiumEdge(t,metal){
  return '<g stroke="'+metal+'" fill="none" stroke-width="2"><path d="M16 115V57Q30 38 45 57V83M224 115V57Q210 38 195 57V83M16 240V197Q30 178 45 197V240M224 240V197Q210 178 195 197V240"/><path d="M20 58L30 49 40 58 30 79Z M220 58L210 49 200 58 210 79Z" fill="'+t.accent+'"/></g>';
 }
 
+
+/* Midnight Hare: layered original silverwork, silk, floral ornaments and lunar art. */
+function nxHareIllustration(kind,uid){
+ const metal='url(#'+uid+'silver)',silk='url(#'+uid+'silk)',gem='url(#'+uid+'gem)',fur='url(#'+uid+'fur)';
+ const defs='<defs><linearGradient id="'+uid+'silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3a344a"/><stop offset=".16" stop-color="#f0e8ee"/><stop offset=".32" stop-color="#81788e"/><stop offset=".52" stop-color="#241d30"/><stop offset=".72" stop-color="#d9cbd9"/><stop offset=".89" stop-color="#faf2fb"/><stop offset="1" stop-color="#554960"/></linearGradient><linearGradient id="'+uid+'silk" x2="0" y2="1"><stop stop-color="#9a86b1"/><stop offset=".24" stop-color="#2f243d"/><stop offset=".54" stop-color="#100d18"/><stop offset=".79" stop-color="#51405e"/><stop offset="1" stop-color="#15111f"/></linearGradient><radialGradient id="'+uid+'gem"><stop stop-color="#fff"/><stop offset=".23" stop-color="#dcbcff"/><stop offset=".55" stop-color="#7f52b5"/><stop offset="1" stop-color="#211332"/></radialGradient><radialGradient id="'+uid+'fur" cx=".35" cy=".25"><stop stop-color="#f6eff5"/><stop offset=".48" stop-color="#bdb0c4"/><stop offset=".76" stop-color="#74657e"/><stop offset="1" stop-color="#39303f"/></radialGradient></defs>';
+ const place=(x,y,s,b)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+b+'</g>';
+ const jewel='<path d="M0 -12L7 -3 5 7 0 15 -5 7 -7 -3Z" fill="'+gem+'" stroke="'+metal+'" stroke-width="1.5"/><path d="M0 -12V15M-7 -3L5 7M7 -3L-5 7" stroke="#f3dcff" stroke-opacity=".55" stroke-width=".65" fill="none"/>';
+ const flower='<g>'+Array.from({length:7},(_,i)=>'<path transform="rotate('+i*51.43+')" d="M0 2Q-16 -12 -5 -22Q9 -23 9 -12Q8 -4 0 2Z" fill="'+fur+'" stroke="#dfc7ec" stroke-width=".65"/><path transform="rotate('+i*51.43+')" d="M0 1L-3 -15" stroke="#63506f" stroke-width=".7"/>').join('')+'<circle r="4" fill="'+gem+'" stroke="#f6e6f6"/></g>';
+ const ear='<path d="M-6 18Q-37 -25 -23 -59Q-18 -70 -4 -57Q23 -25 9 18Z" fill="'+fur+'" stroke="#dfd0e2" stroke-width="1.2"/><path d="M-4 10Q-24 -24 -16 -48Q-10 -58 -4 -45Q12 -19 3 11Z" fill="'+silk+'"/>'+Array.from({length:17},(_,i)=>'<path d="M'+(-20+i%4)+' '+(-52+i*3.7)+'l'+(-4-i%3)+' -4" stroke="#efdfef" stroke-opacity=".75" stroke-width=".7"/>').join('');
+ const bow='<g stroke="'+metal+'" stroke-width="1"><path d="M0 0Q-38 -31 -39 -12Q-42 10 -5 9L-27 34 -13 29 -1 12L13 29 27 34 5 9Q42 10 39 -12Q38 -31 0 0Z" fill="'+silk+'"/><path d="M-32 -13L-5 0 -27 5M32 -13L5 0 27 5" fill="none" stroke="#9680a7"/><ellipse rx="7" ry="9" fill="'+metal+'"/></g>';
+ const hare='<g>'+place(-17,-14,.8,'<g transform="rotate(-25)">'+ear+'</g>')+place(17,-14,.8,'<g transform="scale(-1 1) rotate(-25)">'+ear+'</g>')+'<path d="M-30 -4Q-24 -24 0 -22Q25 -24 30 -4Q37 24 0 30Q-37 24 -30 -4Z" fill="'+fur+'" stroke="'+metal+'" stroke-width="2"/><path d="M0 -19L-4 -9 2 0 -3 10" stroke="#33283b" fill="none" stroke-width="1.2"/><circle cx="-12" cy="1" r="9" fill="#1c1526" stroke="'+metal+'" stroke-width="2"/><path d="M-12 -6L-10 -1 -5 1 -10 3 -12 8 -14 3 -19 1 -14 -1Z" fill="'+gem+'"/><circle cx="12" cy="1" r="9" fill="#231a29"/><path d="M7 -4l10 10m0 -10L7 6" stroke="#e4d4e2" stroke-width="2.5"/><path d="M-4 13L4 13 0 17Z" fill="#241828"/><path d="M0 17q-5 5 -9 2m9 -2q5 5 9 2" fill="none" stroke="#302434"/>'+place(-30,21,.5,bow)+place(30,21,.5,bow)+place(0,35,.5,jewel)+'</g>';
+ const vine='<path d="M0 0Q22 -23 45 0T90 0Q104 -11 91 -20M0 0Q26 18 48 3T94 7" fill="none" stroke="'+metal+'" stroke-width="2.3"/>'+Array.from({length:5},(_,i)=>'<path d="M'+(12+i*18)+' '+(i%2?8:-5)+'q3 -16 14 -12 -2 13 -14 12Z" fill="'+metal+'" stroke="#d9c9e0" stroke-width=".55"/>').join('');
+ const lace=(w)=>'<g fill="none" stroke="#d8c6df" stroke-width=".8">'+Array.from({length:Math.floor(w/12)},(_,i)=>'<path d="M'+i*12+' 0q6 15 12 0m-10 4q4 6 8 0"/><circle cx="'+(i*12+6)+'" cy="10" r="1.3"/>').join('')+'</g>';
+ let box='0 0 240 240',aspect='xMidYMid meet',body='';
+ if(kind==='frame'){
+  body='<circle cx="120" cy="120" r="86" fill="none" stroke="#1a1423" stroke-width="9"/><circle cx="120" cy="120" r="88" fill="none" stroke="'+metal+'" stroke-width="4"/><circle cx="120" cy="120" r="93" fill="none" stroke="#d6bedc" stroke-dasharray="1 4" stroke-width="1.5"/>'+place(120,37,.78,hare)+place(46,151,.58,flower)+place(187,162,.68,flower)+place(120,207,.7,jewel)+place(53,180,.7,'<g transform="rotate(-35)">'+vine+'</g>')+place(187,180,.7,'<g transform="scale(-1 1) rotate(-35)">'+vine+'</g>');
+ }else if(kind==='nameplate'){
+  box='0 0 240 80';aspect='none';body='<path d="M5 40Q24 15 54 18H186Q216 15 235 40Q216 65 186 62H54Q24 65 5 40Z" fill="'+silk+'" stroke="'+metal+'" stroke-width="3"/><path d="M23 40Q33 25 56 25H184Q207 25 217 40Q207 55 184 55H56Q33 55 23 40Z" fill="#171020" stroke="#d2bce5" stroke-width=".7"/>'+place(10,31,.52,vine)+place(230,49,.52,'<g transform="rotate(180)">'+vine+'</g>')+place(22,40,.45,flower)+place(218,40,.45,flower)+place(120,67,.52,jewel);
+ }else if(kind==='profile_frame'){
+  box='0 0 240 300';aspect='none';body='<rect x="13" y="23" width="214" height="264" rx="12" fill="none" stroke="#251c30" stroke-width="11"/><rect x="13" y="23" width="214" height="264" rx="12" fill="none" stroke="'+metal+'" stroke-width="3"/>'+place(13,23,1,lace(216))+place(13,286,1,lace(216))+place(120,26,.65,hare)+place(50,24,.68,bow)+place(190,24,.68,bow)+place(120,287,.75,jewel);
+  for(const x of [13,227])body+='<g stroke="'+metal+'" fill="none" stroke-width="1.2">'+Array.from({length:19},(_,i)=>'<ellipse cx="'+x+'" cy="'+(40+i*13)+'" rx="3" ry="7" transform="rotate('+(i%2?24:-24)+' '+x+' '+(40+i*13)+')"/>').join('')+'</g>';
+ }else{
+  box='0 0 240 300';aspect='none';body='<circle cx="164" cy="82" r="33" fill="#e4d5f4" opacity=".85"/><circle cx="177" cy="72" r="31" fill="#221b36"/><g fill="#29243e"><path d="M0 168L16 140 25 147 39 104 53 148 63 133 73 152 92 98 103 144 120 127 143 172V204H0Z"/><path d="M133 178L151 150 164 157 179 115 190 154 210 137 240 170V204H133Z"/></g><g class="nx-art-ribbon" fill="none" stroke="#c9a3ff" stroke-linecap="round"><path d="M-10 240Q72 165 155 224T260 130" stroke-width="18" opacity=".18"/><path d="M-10 240Q72 165 155 224T260 130" stroke-width="1.8"/></g>'+place(174,243,.85,hare)+place(215,274,.85,flower)+place(45,282,.6,flower);
+ }
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'" preserveAspectRatio="'+aspect+'" aria-hidden="true" focusable="false">'+defs+body+'</svg>';
+}
+
 function nxPremiumMarkup(id,kind,uid='nxart'){
  const t=NX_PREMIUM_THEMES[id];if(!t||!NX_PREMIUM_KEYS.includes(kind)||!/^[a-zA-Z0-9_-]+$/.test(uid))return '';
+ if(id==='midnight_hare')return nxHareIllustration(kind,uid);
  const metal='url(#'+uid+'m)',glass='url(#'+uid+'g)',glow='url(#'+uid+'r)';
  const defs='<defs><linearGradient id="'+uid+'m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+t.light+'"/><stop offset=".28" stop-color="'+t.metal+'"/><stop offset=".53" stop-color="'+t.ink+'"/><stop offset=".76" stop-color="'+t.light+'"/><stop offset="1" stop-color="'+t.metal+'"/></linearGradient><linearGradient id="'+uid+'g"><stop stop-color="'+t.ink+'"/><stop offset=".5" stop-color="'+t.metal+'" stop-opacity=".6"/><stop offset="1" stop-color="'+t.ink+'"/></linearGradient><radialGradient id="'+uid+'r"><stop stop-color="'+t.accent+'" stop-opacity=".55"/><stop offset="1" stop-color="'+t.accent+'" stop-opacity="0"/></radialGradient></defs>';
  const motif=nxPremiumMotif(t,metal);
@@ -104,7 +132,7 @@ function nxPremiumNode(id,kind){
 function nxPremiumCrest(id){
  const t=NX_PREMIUM_THEMES[id],uid='nxcrest'+(++nxPremiumSerial);
  const host=el('span','nx-trim-crest-art');if(!t)return host;
- const markup='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-58 -65 116 119" aria-hidden="true"><defs><linearGradient id="'+uid+'"><stop stop-color="'+t.light+'"/><stop offset=".45" stop-color="'+t.metal+'"/><stop offset=".72" stop-color="'+t.ink+'"/><stop offset="1" stop-color="'+t.light+'"/></linearGradient></defs>'+nxPremiumMotif(t,'url(#'+uid+')')+'</svg>';
+ const markup=id==='midnight_hare'?nxHareIllustration('frame',uid):'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-58 -65 116 119" aria-hidden="true"><defs><linearGradient id="'+uid+'"><stop stop-color="'+t.light+'"/><stop offset=".45" stop-color="'+t.metal+'"/><stop offset=".72" stop-color="'+t.ink+'"/><stop offset="1" stop-color="'+t.light+'"/></linearGradient></defs>'+nxPremiumMotif(t,'url(#'+uid+')')+'</svg>';
  const template=document.createElement('template');template.innerHTML=markup;host.append(template.content.firstElementChild);return host;
 }
 function nxPremiumTrim(id){
@@ -116,7 +144,9 @@ function nxPremiumTrim(id){
  }
  for(const side of ['tl','tr','bl','br']){const corner=el('span','nx-trim-corner nx-trim-'+side);corner.append(el('i','nx-trim-jewel'));trim.append(corner);}
  const crest=el('span','nx-trim-crest');crest.append(nxPremiumCrest(id));trim.append(crest);
- const lower=el('span','nx-trim-bottom-jewel');trim.append(lower);return trim;
+ const lower=el('span','nx-trim-bottom-jewel');trim.append(lower);
+ if(id==='midnight_hare'){for(const side of ['left','right']){const lace=el('span','nx-hare-lace nx-hare-lace-'+side);trim.append(lace);}}
+ return trim;
 }
 const NX_MOTION_GLYPHS={midnight_hare:['☾','✦','·'],snow_bloom:['❄','✧','❄'],solar_crown:['✦','✧','·'],neon_phantom:['◇','⌁','▱'],ocean_bloom:['○','◌','✧'],royal_cathedral:['✦','◇','✧'],outlaw_heat:['♥','✦','·']};
 function nxPremiumMotion(id,kind){
@@ -427,7 +457,7 @@ function nxStyleGallery(){
  }
  async function detail(item){
   if(!valid()||busy)return;root.replaceChildren();const back=btn('‹ Back to store',browse,'ghost');root.append(back);
-  const top=el('div','nx-store-detail-top');top.append(heart(item));root.append(top);
+  const top=el('div','nx-store-detail-top');top.dataset.theme=item.theme||'';top.append(heart(item));root.append(top);
   const panel=el('section','nx-store-preview'),status=el('p','muted','Loading your profile…');status.setAttribute('role','status');top.prepend(panel);root.append(el('h2','',item.name),el('p','muted',item.desc),status);
   const keys=Object.keys(item.patch);root.append(el('h3','',keys.length>1?'Bundle includes '+keys.length+' items':'Included style'));const picks=el('div','nx-store-picks');root.append(picks);
   let current=null,chosen=keys[0],mode=keys.length>1?'all':keys[0];const preview=profileCard(me,null,false);preview.classList.add('nx-store-live-preview');panel.append(preview);const replay=btn('Preview effect · 4 seconds',()=>{if(valid()&&current){if(!nxPremiumReplay(preview))status.textContent=nxPremiumMotionMessage();else status.textContent='Previewing your selected style.';}},'ghost');replay.disabled=true;root.append(replay);

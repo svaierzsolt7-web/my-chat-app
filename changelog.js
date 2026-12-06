@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.4.1","Verification and Midnight Hare refinements",[
+ "Improved verification email recovery, clearer resend messages and automatic recovery from an unconfirmed login.",
+ "Midnight Hare gains more detailed original layered silverwork, floral ornaments, fabric-like trim and lunar artwork."
+ ]],
  ["17.4.0","Cinematic profile effects",[
  "Seven original collections now include four-second animated profile scenes that disappear automatically.",
  "Outlaw Heat joins the store with a comic-style rogue courier, red hearts, matching avatar decoration, nameplate and frame.",

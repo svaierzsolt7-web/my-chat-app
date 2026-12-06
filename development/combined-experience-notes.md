@@ -57,3 +57,6 @@ User screenshot showed stretched profile frame ornaments obscuring text and weak
 
 ## 17.4.0 cinematic effects
 Seven original 4-second SVG/CSS scenes, auto cleanup on animation end plus timeout, reduced-motion respected; temporary foreground effect intentionally overlays profile during the scene only. Individual previews isolate four cosmetic types, while equipping keeps other saved choices. Distinct rail trims are retained within safe gutters. Outlaw Heat uses existing authorized save RPC and extended constraints. Art uses original vectors and CSS, not licensed animation assets. Real browser rendering and authenticated save still unverified.
+
+## 17.4.1 verification and artwork
+Auth logs and aggregate signup query showed one recent unconfirmed account with confirmation_sent_at present; delivery not verified, no recipient identities inspected. SMTP settings not available via connector. Public UI now preserves Auth error codes, maps common email sending/rate-limit errors, and opens resend flow on email_not_confirmed. Custom SMTP configuration and recipient testing remain necessary. Midnight Hare receives original more detailed SVG art and safe lace trim; it is not photorealistic or equal to the supplied generated reference. Other themes and the cinematic actor scene remain unchanged. No browser or real email delivery test performed.
