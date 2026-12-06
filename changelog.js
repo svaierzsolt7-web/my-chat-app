@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.8.0","Trust & Safety and support",[
+ "CEO account controls now include platform-wide display name changes, removal of avatars, uploaded banners, biographies and custom statuses, and recorded warnings or violations.",
+ "Users can review safety case history, request reviews, and submit support tickets. The CEO can respond to and close tickets, and browse the platform audit log.",
+ "Existing global bans and server moderation remain available. New privileged actions require a reason and server-side owner authorization."
+ ]],
  ["17.7.2","Living cosmetics",[
  "All seven original collections now include independently animated SVG ornaments, including moving moons, snow crystals, sunbursts, holograms, bubbles, jewels and hearts.",
  "Avatar decorations, full profile frames, profile banners and nameplates animate in their supported profile, store and conversation surfaces.",
@@ -579,6 +584,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.8.0":[["generated:settings","Trust & Safety","Platform profile moderation, account history and audited enforcement."],["generated:history","Help & support","Submit tickets and review staff responses."]],
  "17.7.2":[["generated:living","Living profile cosmetics","Independent ornament movement, animated borders, moving banners and full-profile cinematic effects."]],
  "17.7.1":[["generated:identity","Your nameplate, beyond the profile","See equipped cosmetics on member rows, the account bar and selected direct messages."]],
  "17.7.0":[
