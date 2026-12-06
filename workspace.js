@@ -304,6 +304,7 @@ function installWorkspace() {
                 {name:'Device-local privacy',icon:'report',description:'Clear local notes, reminders, media history, bookmark folders or drafts.',run:nxLocalPrivacy},
                 {name:'Account security',icon:'report',description:'Change password and revoke other sessions.',run:nxAccountSecurity},
                 {name:'Account standing',icon:'report',description:'Review recorded moderation actions and request an appeal.',run:()=>nxOpenSafetyStanding()},
+                {name:'Trust & Safety notices',icon:'report',description:'Read moderation notices, reasons and request a review.',run:nxOpenNoticeHistory},
                 {name:'Authenticator security',icon:'report',description:'Configure an authenticator app and verify sign-ins.',run:()=>guarded(nxOpenMfa,dialogError)},
                 {name:'Account deletion request',icon:'report',description:'Request manual account deletion review.',run:()=>guarded(nxOpenDeletion,dialogError)},
                 {name:'Account data download',icon:'download',description:'Export a bounded snapshot of your account, own server/DM/group messages and community activity.',run:nxAccountSnapshot},
