@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.9.2","Spatial depth",[
+ "Optional spatial interface styling adds raised controls, layered panels, and subtle depth to profiles and official messages.",
+ "Existing cosmetic ornaments gain perspective rotation and depth motion, including decorations, frames, banners, nameplates and profile effects.",
+ "Spatial depth is adjustable under Appearance & accessibility and respects both device and app reduced-motion preferences."
+ ]],
  ["17.9.1","Official inbox and continuing support",[
  "Moderation and support emails have been retired. Official in-app messages remain available, and account verification and password recovery emails are unchanged.",
  "The official message inbox now has All, Unread, Support and Safety filters, search, unread counts and open support request totals.",
@@ -605,6 +610,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.9.2":[["generated:living","Spatial cosmetics","Layered profile art, perspective motion and dimensional surfaces."]],
  "17.9.1":[["generated:history","Your official inbox","Find support replies, moderation decisions and unread messages in one place."],["generated:review","Continue a support request","Linked follow-up tickets keep the original conversation and decision intact."]],
  "17.9.0":[["generated:settings","A cleaner settings experience","Focused settings categories and relocated app tools."],["generated:review","Official messages","Support replies and case outcomes appear in a private message inbox."]],
  "17.8.2":[["generated:review","Review, reverse and explain","Case review, appeal decisions, and transparent enforcement history."]],
