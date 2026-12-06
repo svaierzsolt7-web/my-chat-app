@@ -1,5 +1,6 @@
 /* Moderation notices are private, durable safety cases. No client-side enforcement authority. */
 const NX_NOTICE_META={
+ server_removed:['Server removed by Nexus','A community you belonged to has been removed by Nexus Trust & Safety.','restriction','This notice does not record a violation against your personal account.'],
  support_reply:['You have a support response','Nexus Support has replied to your request.','restore','Read the response below. You can view the full ticket in Help & Support.'],
  ticket_received:['Support request received','Your request is now in the support queue.','profile','You will receive another official message when staff reply.'],
  report_reviewed:['Report reviewed','Your safety report has been reviewed.','restore','For privacy, we do not disclose another account’s enforcement details.'],
