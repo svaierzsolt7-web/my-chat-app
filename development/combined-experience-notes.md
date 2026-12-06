@@ -6,7 +6,7 @@ One branch and one eventual release; no artificial version sequence. Current pro
 - Friends-only text Moments: 24-hour feed expiry, post deletion, report flow. Photo/video not supported yet. The candidate database prunes expired posts on publishing, not on a timer; reported text survives in a separate evidence record.
 - Global Design Store: data-only presets, client contrast checks, server schema validation, ratings, search, deletion, report moderation. Not a third-party plugin marketplace. Up to 100 latest accessible listings returned per load; sorting is over those listings.
 - CEO social reports: review reported text, hide posts, resolve reports, audit events.
-- Single-elimination tournament planner, 2–32 entrants, automatic byes and downstream correction. Local to current screen; copy bracket text to share.
+- Single-elimination tournament planner, 2–32 entrants, automatic byes and downstream correction. Explicit account-keyed draft save, resume and clear in browser storage; copy bracket text to share. No cloud synchronization or automatic saving. Shared-device users should clear saved drafts before handing over the device; account keys are not encryption.
 - Responsive home shortcuts and newest-first discovery sorting.
 
 ![Social features illustration](../release-combined-social.svg)
@@ -29,3 +29,6 @@ Explicit per-server duty mode through the CEO directory (including existing memb
 - JavaScript parsing and pure visibility checks passed. Browser appearance, actual touch interaction, refresh transitions, and multi-account rendering need live tests before release. No production change or new database migration for these presentation changes.
 
 ![Compact badges and CEO duty label illustration](../release-combined-badges.svg)
+
+## Tournament draft verification
+31 completed bracket round-trip cases (2–32 entrants) and three malformed snapshot rejection cases passed in isolated JavaScript. Browser storage, touch UI and account switching remain unverified. Production remains unchanged.
