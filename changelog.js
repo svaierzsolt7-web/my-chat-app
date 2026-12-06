@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.6.0","A new profile editor",[
+   "Edit your name, bio, availability, avatar, banner, and cosmetics in one place. Save your draft together or discard it.",
+   "Preview your profile as other members will see it. Browse the seven illustrated collections, and replay your selected effect before saving."
+ ]],
  ["17.5.1","Profile cosmetics that fit",[
    "Nameplates now fit short and long usernames. Longer names wrap inside the plate on narrow screens, and profile badges sit beside or below it.",
    "Profile frames leave more room for avatars, bios, and status text on phones. Store previews use the same layout as opened profiles."

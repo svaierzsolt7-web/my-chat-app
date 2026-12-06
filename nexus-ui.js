@@ -3,7 +3,7 @@
 let nxUiReturn = null;
 let nxUiSettingsState = null;
 let nxUiSettingsAbort = new AbortController();
-function nxUiCanLeaveEditor(){const panel=$('dialogBody').querySelector('.nx-cosmetics-editor');return !panel?true:panel._nxCanLeave?.()!==false;}
+function nxUiCanLeaveEditor(){const panel=$('dialogBody').querySelector('.nx-profile-studio');return panel?panel._nxCanLeave?.()!==false:true;}
 function nxUiOpenSetting(title, sections, index, item) {
     if(!nxUiCanLeaveEditor())return;
     if(item.overlay)return guarded(item.run, dialogError);
@@ -176,7 +176,7 @@ function nxUiInstall() {
     const oldModal = modal;
     modal = function(title) {
         if(!dialog.open){nxUiReturn=null;nxUiSettingsState=null;}
-        dialog.classList.remove('nx-settings-dialog','nx-full-settings','nx-settings-detail','nx-profile-dialog','nx-admin-dialog','nx-notification-dialog','nx-settings-home','nx-profile-v2-dialog','nx-store-dialog');
+        dialog.classList.remove('nx-settings-dialog','nx-full-settings','nx-settings-detail','nx-profile-dialog','nx-admin-dialog','nx-notification-dialog','nx-settings-home','nx-profile-v2-dialog','nx-store-dialog','nx-profile-studio-dialog');
         detailNav.hidden=true;detailNav.replaceChildren();
         const d = oldModal(title);
         d.classList.remove('profile-editor');

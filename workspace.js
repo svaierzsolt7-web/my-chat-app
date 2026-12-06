@@ -297,8 +297,7 @@ function installWorkspace() {
     function settings() {
         nxUiSettingsHub('Nexus settings', [
             {name:'Account settings',icon:'people',description:'Manage your profile and account.',items:[
-                {name:'My profile',icon:'edit',description:'Avatar, bio, status and profile color.',run:profileSettings},
-                {name:'Profile appearance',icon:'gear',description:'Banners, animated avatars, frames and effects.',run:nxOpenCosmetics},
+                {name:'My profile',icon:'edit',description:'Edit your identity, images and styles with a live preview.',run:profileSettings},
                 ...(isPlatform()?[{name:'CEO dashboard',icon:'people',description:'Platform account, server and report controls.',run:async()=>{$('dialog').close();await setView('platform');}}]:[]),
                 {name:'Privacy & safety',icon:'report',description:'Contact preferences, blocking and data handling.',run:privacySettings},
                 {name:'Device-local privacy',icon:'report',description:'Clear local notes, reminders, media history, bookmark folders or drafts.',run:nxLocalPrivacy},

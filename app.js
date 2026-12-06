@@ -2627,6 +2627,13 @@ async function openBadgeAwards(row) {
         action(panel,'Back to accounts',()=>openPlatformUsers(row.id));
     }catch(e){if(panel.isConnected){panel.replaceChildren(el('p','muted','Unable to load platform badges. Check that the V10.6 database update is installed.'));dialogError(e);action(panel,'Retry',()=>openBadgeAwards(row));}}
 }
+function nxProfileNameLabel(label, username) {
+    label.replaceChildren();
+    for(const part of (username||'Member').split(/(?<=[_.-])(?=.)/u)){
+        if(label.hasChildNodes())label.append(el('wbr'));
+        label.append(part);
+    }
+}
 function profileCard(p, serverRole, loadCosmetics = true) {
     const card = el('div', 'profile-hero'), banner = el('div', 'profile-banner'), body = el('div', 'profile-content');
     banner.style.background = 'linear-gradient(125deg,' + (p.accent || '#7469ed') + ',#222638)';
@@ -2634,18 +2641,16 @@ function profileCard(p, serverRole, loadCosmetics = true) {
     const heading=el('h2','nx-profile-heading');
     const name=el('span','nx-profile-nameplate');
     const label=el('bdi');
-    for(const part of (p.username||'Member').split(/(?<=[_.-])(?=.)/u)){
-        if(label.hasChildNodes())label.append(el('wbr'));
-        label.append(part);
-    }
+    nxProfileNameLabel(label,p.username);
     name.append(label);
     heading.append(name);
     if(p.id===PLATFORM_OWNER)heading.append(nxCeoMarker(p.id,scope));
-    body.append(avatarNode(p,true),heading,badgeStrip(p,serverRole,scope),el('p','muted',presenceLabel(displayPresence(p))));
+    body.append(avatarNode(p,true),heading,badgeStrip(p,serverRole,scope),el('p','muted nx-profile-presence',presenceLabel(displayPresence(p))));
     const custom = serverRole ? customRolesFor(p.id) : [];
     if (custom.length) body.append(el('p', 'muted', 'SERVER ROLES'), roleChips(custom));
-    if (p.status_text && (p.id === user?.id || p.presence !== 'invisible'))
-        body.append(el('p', 'nx-profile-status', p.status_text));
+    const status=el('p','nx-profile-status',p.status_text||'');
+    status.hidden=!p.status_text||(p.id!==user?.id&&p.presence==='invisible');
+    body.append(status);
     body.append(el('p', 'muted', 'ABOUT ME'), el('p', 'nx-profile-bio', p.bio || 'No bio yet.'));
     if (p.created_at)
         body.append(el('small', '', 'Nexus member since ' + new Date(p.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })));
@@ -3094,103 +3099,7 @@ function renderUploadPreview() {
     $('uploadPreviewName').textContent = pendingImageName || 'Selected image';
     $('uploadPreviewMeta').textContent = 'Ready to send';
 }
-function openAccount() {
-    const d = modal('Edit profile');
-    d.classList.add('profile-editor');
-    let draft = { ...me };
-    const preview = el('div','nx-profile-preview');
-    const show = () => preview.replaceChildren(profileCard(draft, view === 'server' ? role() : null, false));
-    d.append(preview);
-    show();
-    const name = field(d, 'Display name', me.username, 32);
-    const bio = el('textarea');
-    bio.maxLength = 240;
-    bio.value = me.bio;
-    d.append(el('label', '', 'About me'), bio);
-    const status = field(d, 'Custom status', me.status_text, 80);
-    const color = el('input');
-    color.type = 'color';
-    color.value = me.accent || '#7469ed';
-    d.append(el('label', '', 'Profile colour'), color, el('label', '', 'Avatar presets'));
-    const choices = el('div', 'avatar-choice');
-    for (const [style, symbol] of Object.entries(avatarStyles)) {
-        const b = btn(symbol, () => {
-            draft.avatar_style = style;
-            draft.avatar_data = '';
-            for (const c of choices.children)
-                c.classList.toggle('active', c.dataset.style === style);
-            show();
-        }, draft.avatar_style === style && !draft.avatar_data ? 'active' : '');
-        b.dataset.style = style;
-        b.title = style;
-        choices.append(b);
-    }
-    d.append(choices, el('label', '', 'Upload a custom avatar'));
-    const file = el('input');
-    file.type = 'file';
-    file.accept = 'image/jpeg,image/png,image/webp';
-    d.append(file);
-    let loading = false;
-    file.onchange = async () => {
-        if (!file.files[0])
-            return;
-        loading = true;
-        try {
-            draft.avatar_data = await avatarFile(file.files[0]);
-            for (const c of choices.children)
-                c.classList.remove('active');
-            show();
-            dialogError('');
-        }
-        catch (e) {
-            dialogError(e);
-        }
-        finally {
-            loading = false;
-        }
-    };
-    const sel = el('select');
-    for (const x of ['available', 'away', 'busy', 'invisible']) {
-        const option = el('option', '', presenceLabel(x));
-        option.value = x;
-        option.selected = me.presence === x;
-        sel.append(option);
-    }
-    d.append(el('label', '', 'Preferred availability'), sel);
-    const read = () => {
-        Object.assign(draft, { username: name.value.trim(), bio: bio.value.trim(), status_text: status.value.trim(), accent: color.value, presence: sel.value });
-        show();
-    };
-    for (const x of [name, bio, status, color, sel])
-        x.oninput = read;
-    action(d, 'Save changes', async () => {
-        if (loading)
-            throw Error('Avatar is still processing.');
-        read();
-        if (draft.username.length < 2)
-            throw Error('Display name must have at least 2 characters.');
-        const { username, bio, avatar_data, avatar_style, accent, status_text, presence } = draft;
-        const patch = { username, bio, avatar_data, avatar_style, accent, status_text, presence };
-        await unwrap(db.from('profiles').update(patch).eq('id', user.id));
-        Object.assign(me, patch);
-        updateIdentity();
-        $('dialog').close();
-        await refresh(true);
-    });
-    const fields=el('div','nx-profile-fields');
-    const editLayout=el('div','nx-profile-edit-layout');
-    for(const child of [...d.children])if(child!==preview)fields.append(child);
-    editLayout.append(fields,preview);d.append(editLayout);
-    d.append(el('p', 'settings-note', 'Nexus V' + NX_VERSION + ' · Account: ' + user.email), el('p', 'settings-note', 'Privacy: availability is estimated using recent activity heartbeats. Friends and shared server members can view your profile. Server directory records and reported content may be reviewed by the platform moderator. Platform moderators may join any server visibly for moderation. Only explicitly reported DM evidence is shared with moderation. DMs are not end-to-end encrypted. Removing a friend deletes the shared DM history.'));
-    const accountTools=el('div','nx-profile-account-tools');d.append(accountTools);
-    action(accountTools, 'Profile appearance', nxOpenCosmetics);
-    action(accountTools, 'Install Nexus', installNexus);
-    action(accountTools, 'Log out', async () => {
-        await nxBeforeLogout();
-        await unwrap(db.auth.signOut({ scope: 'local' }));
-        await start(null);
-    });
-}
+function openAccount() { return nxOpenProfileEditor('identity'); }
 function openPresence() {
     const d = modal('Set your availability');
     const grid = el('div', 'presence-grid');
@@ -3546,8 +3455,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170501;
-const NX_VERSION = "17.5.1";
+const NX_BUILD = 170600;
+const NX_VERSION = "17.6.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
