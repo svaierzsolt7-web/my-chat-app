@@ -178,3 +178,52 @@ html[data-profile-motion=false] .nx-original-cover,html[data-reduce-motion=true]
 @media(max-width:760px){.avatar.nx-worn-avatar-host>.nx-worn-avatar{inset:-16%;}}
 @media(prefers-reduced-motion:reduce){#app .dm-nav.nx-worn-plate::after{transition:none;}}
 html[data-reduce-motion=true] #app .dm-nav.nx-worn-plate::after{transition:none;}
+
+/* 17.7.2 — independently moving original cosmetics, across every surface. */
+.nx-living-art{position:absolute;inset:0;display:block;pointer-events:none;overflow:visible;z-index:3;--nx-piece-size:16px}
+.nx-living-piece{position:absolute;display:block;left:var(--nx-x);top:var(--nx-y);width:var(--nx-piece-size);height:var(--nx-piece-size);margin:calc(var(--nx-piece-size) / -2);filter:drop-shadow(0 0 3px var(--nx-live-accent));transform-origin:center;animation:nxLivingFloat 3.2s var(--nx-phase) ease-in-out infinite alternate;}
+.nx-living-piece svg{display:block;width:100%;height:100%;overflow:visible;}
+.nx-living-art[data-theme=midnight_hare] .nx-living-piece{animation-name:nxLivingLunar;}
+.nx-living-art[data-theme=snow_bloom] .nx-living-piece{animation-name:nxLivingSnow;}
+.nx-living-art[data-theme=solar_crown] .nx-living-piece{animation-name:nxLivingSolar;}
+.nx-living-art[data-theme=neon_phantom] .nx-living-piece{animation-name:nxLivingNeon;}
+.nx-living-art[data-theme=ocean_bloom] .nx-living-piece{animation-name:nxLivingOcean;}
+.nx-living-art[data-theme=royal_cathedral] .nx-living-piece{animation-name:nxLivingRoyal;}
+.nx-living-art[data-theme=outlaw_heat] .nx-living-piece{animation-name:nxLivingHeart;}
+@keyframes nxLivingFloat{from{transform:translate(-3px,5px) rotate(-12deg) scale(.75);opacity:.45}to{transform:translate(4px,-5px) rotate(18deg) scale(1.1);opacity:1}}
+@keyframes nxLivingLunar{0%{transform:translate(-5px,3px) rotate(-22deg) scale(.8);opacity:.6}100%{transform:translate(4px,-7px) rotate(23deg) scale(1.12);opacity:1}}
+@keyframes nxLivingSnow{0%{transform:translate(-4px,-9px) rotate(0) scale(.65);opacity:.5}100%{transform:translate(6px,7px) rotate(75deg) scale(1);opacity:1}}
+@keyframes nxLivingSolar{0%{transform:rotate(-30deg) scale(.65);opacity:.5}100%{transform:rotate(40deg) scale(1.25);opacity:1}}
+@keyframes nxLivingNeon{0%,15%{transform:translate(-6px,0) rotate(-30deg) scale(.8);opacity:.5}50%{opacity:1}85%,100%{transform:translate(6px,0) rotate(30deg) scale(1.1);opacity:.9}}
+@keyframes nxLivingOcean{0%{transform:translate(-3px,7px) scale(.65);opacity:.5}100%{transform:translate(4px,-10px) scale(1.12);opacity:1}}
+@keyframes nxLivingRoyal{0%{transform:rotate(-12deg) scale(.75);opacity:.65}100%{transform:rotate(12deg) scale(1.2);opacity:1;filter:drop-shadow(0 0 6px var(--nx-live-light))}}
+@keyframes nxLivingHeart{0%{transform:translate(-3px,4px) rotate(-20deg) scale(.65);opacity:.5}100%{transform:translate(3px,-6px) rotate(14deg) scale(1.15);opacity:1}}
+.nx-living-frame{--nx-piece-size:clamp(9px,24%,23px);}
+.avatar .nx-living-frame{--nx-piece-size:12px;}
+.profile-content .avatar .nx-living-frame{--nx-piece-size:19px;}
+.nx-live-frame-overlay{inset:0!important;z-index:6;overflow:hidden;--nx-piece-size:clamp(12px,4vw,24px);}
+.nx-live-frame-overlay::before{content:"";position:absolute;inset:3px;border:2px solid transparent;border-radius:inherit;background:linear-gradient(105deg,transparent 15%,var(--nx-live-accent) 30%,var(--nx-live-light) 45%,transparent 60%) border-box;background-size:300% 300%;mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:nxMovingTrim 3.8s linear infinite;opacity:.85;pointer-events:none;}
+@keyframes nxMovingTrim{from{background-position:150% 30%}to{background-position:-50% 70%}}
+.nx-profile-plate-motion,.nx-worn-plate-motion{inset:0;z-index:0;overflow:hidden;border-radius:inherit;--nx-piece-size:12px;}
+.nx-profile-plate-motion{z-index:0;}
+.nx-profile-nameplate bdi{position:relative;z-index:2;}
+.nx-worn-plate-motion{z-index:-1;}
+.nx-living-nameplate::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 15%,#fff0 34%,var(--nx-live-light) 47%,#fff0 58%,transparent 80%);background-size:250% 100%;animation:nxPlateMotion 3.6s linear infinite;opacity:.25;}
+@keyframes nxPlateMotion{from{background-position:160% 0}to{background-position:-60% 0}}
+#app .dm-nav .nx-worn-plate-motion{visibility:hidden;}
+#app .dm-nav:is(:hover,:focus-visible,.active) .nx-worn-plate-motion{visibility:visible;}
+.nx-cover-motion{z-index:1;overflow:hidden;--nx-piece-size:clamp(12px,4vw,25px);}
+.nx-cover-motion::before{content:"";position:absolute;inset:-25%;background:radial-gradient(ellipse at 28% 40%,var(--nx-live-accent),transparent 46%),radial-gradient(ellipse at 75% 35%,var(--nx-live-light),transparent 30%);mix-blend-mode:screen;opacity:.28;animation:nxCoverLight 7s ease-in-out infinite alternate;}
+@keyframes nxCoverLight{from{transform:translate(-12%,6%) rotate(-9deg)}to{transform:translate(12%,-8%) rotate(9deg)}}
+.profile-hero.nx-cosmetic-profile>.nx-full-profile-effect{position:absolute;inset:0;z-index:9;pointer-events:none;isolation:isolate;overflow:hidden;border-radius:inherit;}
+.nx-full-profile-effect .nx-illustrated-fx{opacity:.7;mix-blend-mode:screen;}
+.nx-full-profile-effect .nx-living-effect{z-index:5;--nx-piece-size:clamp(20px,6vw,34px);animation:nxFullScene 4s ease-out both;}
+.nx-full-profile-effect .nx-living-piece{animation-duration:1.5s;}
+@keyframes nxFullScene{0%{opacity:0;transform:scale(.72)}22%{opacity:1;transform:scale(1.02)}70%{opacity:1;transform:scale(1.12)}100%{opacity:0;transform:scale(1.25)}}
+.nx-store-art>.nx-living-art{overflow:hidden;}
+.nx-store-art>.nx-living-frame{--nx-piece-size:22px;}
+.nx-store-art>.nx-living-effect{--nx-piece-size:21px;}
+.nx-store-art>.nx-living-profile_frame{--nx-piece-size:18px;}
+.nx-store-art>.nx-living-nameplate{--nx-piece-size:17px;}
+html[data-reduce-motion=true] .nx-living-art,html[data-reduce-motion=true] .nx-living-art *,html[data-reduce-motion=true] .nx-living-art::before,html[data-profile-motion=false] .nx-living-art,html[data-profile-motion=false] .nx-living-art *,html[data-profile-motion=false] .nx-living-art::before{animation:none!important;}
+@media(prefers-reduced-motion:reduce){.nx-living-art,.nx-living-art *,.nx-living-art::before{animation:none!important;}}
