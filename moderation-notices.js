@@ -1,5 +1,7 @@
 /* Moderation notices are private, durable safety cases. No client-side enforcement authority. */
 const NX_NOTICE_META={
+ case_revoked:['Moderation action revoked','Nexus Trust & Safety has overturned a previous decision.','restore','The original case no longer counts toward recorded enforcement totals. See the outcome for any changes to your account.'],
+ appeal_upheld:['Appeal decision','Nexus Trust & Safety has reviewed your appeal and upheld the original action.','warning','The original action remains on your account history.'], 
  rename:['Display name changed','Your display name has been updated by Nexus Trust & Safety.','profile','Your account remains accessible.'],
  clear_avatar:['Avatar removed','Your profile picture and animated avatar have been removed.','profile','You may upload an appropriate replacement.'],
  clear_banner:['Banner removed','Your uploaded profile banner has been removed.','profile','You may choose an appropriate replacement.'],
@@ -20,7 +22,7 @@ const NX_NOTICE_META={
  server_member:['Server role updated','Your community role was changed to member.','profile','This affects that server only.']
 };
 let nxNoticeDialog=null,nxNoticeBusy=false,nxNoticeUid='',nxNoticeRows=[],nxNoticeShown='',nxRestrictedUid='',nxNoticeGeneration=0;
-function nxNoticeInfo(r){return NX_NOTICE_META[r.action]||['Moderation notice','Nexus Trust & Safety has recorded an action.','warning','Review the details below.'];}
+function nxNoticeInfo(r){if(r.revoked_at)return ['Action revoked','This original moderation action has been overturned.','restore','It no longer counts toward your recorded enforcement totals.'];return NX_NOTICE_META[r.action]||['Moderation notice','Nexus Trust & Safety has recorded an action.','warning','Review the details below.'];}
 function nxNoticeArt(kind,action=''){
  const palettes={profile:['#5548b7','#b9abff'],warning:['#8b5728','#ffce80'],restriction:['#94374e','#ff9aa9'],restore:['#246e68','#92ebca']};
  const [base,light]=palettes[kind]||palettes.warning;
@@ -31,7 +33,7 @@ function nxNoticeArt(kind,action=''){
  const img=el('img','nx-notice-art');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);img.alt='';return img;
 }
 function nxNoticeReset(){nxNoticeGeneration++;nxNoticeBusy=false;nxNoticeUid='';nxNoticeRows=[];nxNoticeShown='';nxRestrictedUid='';if(nxNoticeDialog?.open)nxNoticeDialog.close();nxNoticeBadge();}
-function nxNoticeBadge(){const badge=$('nxSafetyNoticeCount');if(!badge)return;const n=nxNoticeRows.filter(r=>!r.acknowledged_at).length;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n+' unread safety notices';}
+function nxNoticeBadge(){const badge=$('nxSafetyNoticeCount');if(!badge)return;const n=nxNoticeRows.filter(r=>!r.acknowledged_at&&!r.revoked_at).length;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);badge.title=n+' unread safety notices';}
 function nxNoticeHost(){
  if(nxNoticeDialog)return nxNoticeDialog;
  const d=el('dialog','nx-notice-dialog');d.id='nxSafetyNoticeDialog';d.setAttribute('aria-labelledby','nxSafetyNoticeTitle');d.addEventListener('cancel',e=>e.preventDefault());document.body.append(d);nxNoticeDialog=d;return d;
@@ -41,8 +43,8 @@ function nxNoticeDetails(d,r){
  const [title,summary,kind,impact]=nxNoticeInfo(r);d.dataset.kind=kind;const h=el('h2','',title);h.id='nxSafetyNoticeTitle';
  d.append(nxNoticeArt(kind,r.action),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h,el('p','nx-notice-summary',summary));
  nxNoticeSection(d,'Reason for this action',r.reason);
- nxNoticeSection(d,'What this means',impact);
- const a=r.details||{};if(a.old_name!==undefined)nxNoticeSection(d,'Previous display name',a.old_name);if(a.new_name!==undefined)nxNoticeSection(d,'New name',a.new_name||'Default name restored');
+ nxNoticeSection(d,'What this means',impact);if(r.revoked_at){nxNoticeSection(d,'Revoked on',new Date(r.revoked_at).toLocaleString());nxNoticeSection(d,'Reason for revocation',r.revocation_reason);}
+ const a=r.details||{};nxNoticeSection(d,'Review outcome',a.outcome);nxNoticeSection(d,'Original case reference',a.original_case);if(a.old_name!==undefined)nxNoticeSection(d,'Previous display name',a.old_name);if(a.new_name!==undefined)nxNoticeSection(d,'New name',a.new_name||'Default name restored');
  nxNoticeSection(d,'Community',a.server_name);if(a.until_at)nxNoticeSection(d,'Restriction ends',new Date(a.until_at).toLocaleString());
  nxNoticeSection(d,'Issued',new Date(r.created_at).toLocaleString());nxNoticeSection(d,'Issued by','Nexus Trust & Safety');nxNoticeSection(d,'Case reference',r.id);
 }
@@ -59,17 +61,17 @@ function nxNoticeShow(r,history=false){
  const footer=el('div','nx-notice-footer');footer.append(el('p','nx-notice-error'));d.append(footer);
  const ack=async()=>{if(!r.acknowledged_at){await rpc('nx_notice_ack',{p_case:r.id});r.acknowledged_at=new Date().toISOString();nxNoticeBadge();}};
  nxNoticeButton(footer,'Community safety rules',()=>nxNoticeGuidelines(()=>nxNoticeShow(r,history)));
- nxNoticeButton(footer,'Request a review',async()=>{await ack();if(nxRestrictedUid){nxRestrictedSupport(r.id);return;}d.close();nxNoticeShown='';nxOpenSupportCreate('appeal',r.id);});
+ if(nxCanRevokeCase(r))nxNoticeButton(footer,'Request a review',async()=>{await ack();if(nxRestrictedUid){nxRestrictedSupport(r.id);return;}d.close();nxNoticeShown='';nxOpenSupportCreate('appeal',r.id);});
  nxNoticeButton(footer,history?'Back to notices':'Acknowledge',async()=>{await ack();d.close();nxNoticeShown='';if(nxRestrictedUid){nxRestrictedHome();return;}if(history){nxOpenNoticeHistory();return;}nxNoticePresent();},true);
  if(!d.open)d.showModal();
 }
-function nxNoticePresent(){if(nxNoticeDialog?.open||document.hidden||!user||nxRestrictedUid||$('nxReleaseDialog')?.open)return;const next=nxNoticeRows.filter(r=>!r.acknowledged_at).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))[0];if(next)nxNoticeShow(next);}
+function nxNoticePresent(){if(nxNoticeDialog?.open||document.hidden||!user||nxRestrictedUid||$('nxReleaseDialog')?.open)return;const next=nxNoticeRows.filter(r=>!r.acknowledged_at&&!r.revoked_at).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))[0];if(next)nxNoticeShow(next);}
 async function nxNoticePoll(){
  const uid=user?.id||nxRestrictedUid;if(!uid||!db||document.hidden||nxNoticeBusy)return;
  nxNoticeBusy=true;const generation=nxNoticeGeneration;
  try{
   const rows=await rpc('nx_notice_list',{p_unread:false});if(generation!==nxNoticeGeneration||uid!==(user?.id||nxRestrictedUid))return;
-  const known=new Set(nxNoticeRows.map(r=>r.id));const newProfile=rows.some(r=>!known.has(r.id)&&!r.acknowledged_at&&['rename','clear_avatar','clear_banner','clear_bio','clear_status'].includes(r.action));
+  const known=new Set(nxNoticeRows.map(r=>r.id));const newProfile=rows.some(r=>!known.has(r.id)&&!r.acknowledged_at&&['rename','clear_avatar','clear_banner','clear_bio','clear_status','case_revoked'].includes(r.action));
   nxNoticeUid=uid;nxNoticeRows=rows;nxNoticeBadge();
   if(user&&!nxRestrictedUid&&rows.some(r=>!known.has(r.id)&&!r.acknowledged_at)&&!nxNoticeDialog?.open)notice('New Trust & Safety notice');
   if(newProfile&&user&&!nxRestrictedUid){try{const p=await unwrap(db.from('profiles').select(PROFILE_FIELDS).eq('id',uid).single());if(generation===nxNoticeGeneration&&user?.id===uid){me=p;updateIdentity();if(typeof nxWearCache!=='undefined')nxWearCache.delete(uid);}}catch(_){}}
@@ -81,15 +83,16 @@ async function nxOpenNoticeHistory(){
  if(!user)return;const uid=user.id,d=modal('Trust & Safety notices');const rows=await rpc('nx_notice_list',{p_unread:false});if(user?.id!==uid||!d.isConnected||!$('dialog').open)return;
  nxNoticeUid=uid;nxNoticeRows=rows;nxNoticeBadge();
  d.append(el('p','muted','Review notices, reasons and case references. You can request a review from each notice.'));
- for(const r of rows){const card=el('article','nx-mod-card');card.append(el('strong','',nxNoticeInfo(r)[0]),el('p','',r.reason),el('small','muted',new Date(r.created_at).toLocaleString()+' · '+(r.acknowledged_at?'Read':'Unread')));action(card,'View notice',()=>nxNoticeShow(r,true));d.append(card);}if(!rows.length)d.append(el('p','muted','No safety notices.'));
+ for(const r of rows){const card=el('article','nx-mod-card');card.append(el('strong','',nxNoticeInfo(r)[0]),el('p','',r.reason),el('small','muted',new Date(r.created_at).toLocaleString()+' · '+(r.revoked_at?'Revoked':r.acknowledged_at?'Read':'Unread')));action(card,'View notice',()=>nxNoticeShow(r,true));d.append(card);}if(!rows.length)d.append(el('p','muted','No safety notices.'));
 }
 function nxRestrictedHome(status){
  if(!nxRestrictedUid)return;const d=nxNoticeHost();d.replaceChildren();d.dataset.kind='restriction';nxNoticeShown='';
- const r=nxNoticeRows.find(r=>['platform_ban','platform_suspend'].includes(r.action));
+ const r=nxNoticeRows.find(r=>!r.revoked_at&&['platform_ban','platform_suspend'].includes(r.action)&&(!r.details?.until_at||new Date(r.details.until_at)>new Date())&&(!status?.reason||r.reason===status.reason));
  if(r)nxNoticeDetails(d,r);else{const h=el('h2','','Account access restricted');h.id='nxSafetyNoticeTitle';d.append(nxNoticeArt('restriction'),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h);nxNoticeSection(d,'Reason',status?.reason||'Platform moderation');if(status?.until_at)nxNoticeSection(d,'Restriction ends',new Date(status.until_at).toLocaleString());}
  const f=el('div','nx-notice-footer');f.append(el('p','nx-notice-error'));d.append(f);
  if(r&&!r.acknowledged_at)nxNoticeButton(f,'Acknowledge notice',async()=>{await rpc('nx_notice_ack',{p_case:r.id});r.acknowledged_at=new Date().toISOString();nxRestrictedHome(status);},true);
  nxNoticeButton(f,'Community safety rules',()=>nxNoticeGuidelines(()=>nxRestrictedHome(status)));
+ const other=nxNoticeRows.filter(x=>!x.revoked_at&&!x.acknowledged_at&&x.id!==r?.id);if(other.length)nxNoticeButton(f,'Read other safety notices ('+other.length+')',()=>nxNoticeShow(other[0]));
  nxNoticeButton(f,'Request a review / contact support',()=>nxRestrictedSupport(r?.id||null),true);
  nxNoticeButton(f,'Check account access',nxNoticePoll);
  nxNoticeButton(f,'Sign out',async()=>{await unwrap(db.auth.signOut({scope:'local'}));await start(null);});
