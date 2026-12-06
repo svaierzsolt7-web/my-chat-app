@@ -45,3 +45,6 @@ Merged the V17.1.3 source baseline into this development branch, retaining the l
 
 ## 17.2.0 production client release
 The combined client branch is on main. Local notes and tournaments and separated navigation are released. Social client features are gated because live database inspection confirmed that social RPCs are not installed; account export/deletion integration and permission tests remain release blockers for those features. No new database writes or social migration performed. Full browser verification outstanding.
+
+## 17.2.3 Visual experience
+Uses existing persisted cosmetics, not new database enums: scene family is derived from equipped frame/gradient/effect. CSS particles and reveal layers only mount on opened profiles and store previews. Public server previews expose existing public metadata only; no speculative counts. Existing desktop and appearance preferences retained. Full browser/mobile interaction, live cosmetic saves and deployment not verified.

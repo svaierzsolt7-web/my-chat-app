@@ -16,8 +16,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert.match(read('index.html'),/nexus-social\.js\?v=17\.2\.2/);
-assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.2\.2/);
+assert.match(read('index.html'),/nexus-social\.js\?v=17\.2\.3/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.2\.3/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -64,13 +64,13 @@ assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
 console.log('Navigation separation, role visibility and personal note validation checks passed.');
 
-assert.match(app,/const NX_BUILD = 170202;/);
+assert.match(app,/const NX_BUILD = 170203;/);
 assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
 assert.match(directory,/function nxWorkspaceNotes\(/);
 assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
 console.log('Main release reconciliation and existing notes compatibility checks passed.');
 
-assert.equal(JSON.parse(read('version.json')).build,170202);
+assert.equal(JSON.parse(read('version.json')).build,170203);
 assert.match(social,/const NX_SOCIAL_ENABLED = false/);
 console.log('Production version and social backend release gate checks passed.');
 
@@ -109,3 +109,8 @@ assert.match(social,/Coming soon/);
 assert.doesNotMatch(social,/This feature is awaiting database and privacy verification/);
 assert.match(read('nexus-ui.css'),/@keyframes nxStoreSpin/);
 console.log('Store catalog, supported cosmetics, upload preservation, CEO gates and filters passed.');
+
+const scene=new Function(cosmetics.slice(cosmetics.indexOf('function nxSceneFamily'),cosmetics.indexOf('function nxSceneLayer'))+';return nxSceneFamily;')();
+assert.equal(scene({frame:'ceo_royal'}),'royal');assert.equal(scene({gradient:'ocean'}),'tide');assert.equal(scene({frame:'prism'}),'frost');assert.equal(scene({frame:'orbit'}),'celestial');assert.equal(scene({frame:'halo'}),'solar');assert.equal(scene({effect:'pulse'}),'neon');assert.equal(scene({}),'plain');
+assert.match(app,/function nxDiscoveryPreview/);assert.match(app,/function nxInteractiveAvatar/);assert.match(cosmetics,/Replay profile reveal/);
+console.log('Profile scene selection, preview and accessibility wiring passed.');

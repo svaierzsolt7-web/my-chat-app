@@ -202,8 +202,14 @@ function nxUiInstall() {
     openMessageMenu=function(...args){const result=priorMenu(...args);nxUiArrangeMessageMenu($('dialogBody'));return result;};
     const priorGroupMenu=nxGroupMenu;
     nxGroupMenu=function(...args){const result=priorGroupMenu(...args);nxUiArrangeMessageMenu($('dialogBody'));return result;};
+
+    const dmProfile=btn('',()=>{const f=friends.find(x=>x.id===dmId&&x.state==='accepted');if(view==='dm'&&f)openProfile(friendProfile(f));},'nx-dm-top-avatar ghost');dmProfile.hidden=true;$('title').before(dmProfile);
     const previousSidebar=drawSidebar;
-    drawSidebar=function(){previousSidebar();nxUiOrganizeSidebar();};
+    drawSidebar=function(){previousSidebar();nxUiOrganizeSidebar();
+        const f=view==='dm'?friends.find(x=>x.id===dmId&&x.state==='accepted'):null;
+        dmProfile.hidden=!f;document.documentElement.dataset.nxChatView=view||'';
+        if(f){const p=friendProfile(f);dmProfile.replaceChildren(avatarNode(p,true));dmProfile.setAttribute('aria-label','Open profile of '+p.username);}
+    };
     const oldOpen=openSidebar,oldClose=closeSidebar,rail=document.querySelector('.rail'),side=$('side');
     const mobile=matchMedia('(max-width:1000px)');
     const sync=()=>{

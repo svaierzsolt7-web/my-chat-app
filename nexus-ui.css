@@ -750,3 +750,62 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
 @media(max-width:500px){.nx-store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.nx-store-hero{padding:18px;min-height:145px}.nx-store-art{height:110px}.nx-store-art-large{height:210px}.nx-store-picks{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.nx-store-art *{animation:none!important}}
 html[data-reduce-motion=true] .nx-store-art *,html[data-profile-motion=false] .nx-store-art *{animation:none!important}
+
+/* Visual experience: cinematic profile scenes, readable chat and discovery cards. */
+.nx-profile-v2,.nx-store-live-preview{position:relative;isolation:isolate;overflow:hidden}
+.nx-profile-v2 .profile-content,.nx-store-live-preview .profile-content{position:relative;z-index:2}
+.nx-profile-v2 .profile-banner,.nx-store-live-preview .profile-banner{z-index:1;position:relative}
+.nx-scene-layer{position:absolute;inset:0;pointer-events:none;display:block;overflow:hidden;--scene-light:#c7b3ff;--scene-dark:#7548c8}
+.nx-scene-layer[data-family=frost]{--scene-light:#e6ffff;--scene-dark:#61cbdc}.nx-scene-layer[data-family=tide]{--scene-light:#aff6fc;--scene-dark:#148aac}.nx-scene-layer[data-family=solar],.nx-scene-layer[data-family=royal]{--scene-light:#fff1b4;--scene-dark:#e8a54f}.nx-scene-layer[data-family=neon]{--scene-light:#f6b2ff;--scene-dark:#8f69ef}
+.nx-scene-ambient{z-index:1;background:radial-gradient(ellipse at 95% 85%,color-mix(in srgb,var(--scene-dark) 22%,transparent),transparent 70%)}
+.nx-scene-avatar{inset:-17px;overflow:visible;z-index:3;border-radius:50%}
+.nx-scene-avatar::before,.nx-scene-avatar::after{content:'';position:absolute;inset:2px;border-radius:50%;border:2px solid transparent;border-top-color:var(--scene-light);border-bottom-color:var(--scene-dark);filter:drop-shadow(0 0 5px var(--scene-light));animation:nxRibbonBloom 4.5s ease-in-out infinite alternate}
+.nx-scene-avatar::after{inset:7px -4px;transform:rotate(-25deg);animation:nxRibbonBloom 5.6s -2s ease-in-out infinite alternate-reverse}
+.nx-scene-particle{position:absolute;left:var(--x);top:var(--y);width:var(--size);height:var(--size);background:var(--scene-light);box-shadow:0 0 10px var(--scene-dark);clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);animation:nxSceneDrift 5.4s var(--delay) infinite ease-in-out}
+.nx-scene-layer[data-family=frost] .nx-scene-particle{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);animation-name:nxCrystalFall}
+.nx-scene-layer[data-family=tide] .nx-scene-particle{clip-path:none;border-radius:50%;background:transparent;border:1px solid var(--scene-light);animation-name:nxBubbleRise}
+.nx-scene-layer[data-family=solar] .nx-scene-particle,.nx-scene-layer[data-family=royal] .nx-scene-particle{clip-path:none;border-radius:50%;animation-name:nxEmberRise}
+.nx-scene-layer[data-family=neon] .nx-scene-particle{clip-path:polygon(45% 0,95% 0,65% 42%,100% 42%,25% 100%,40% 55%,0 55%);animation-name:nxNeonGlint}
+.nx-scene-avatar[data-family=frost]::before{border:3px double var(--scene-light);border-radius:36% 48% 36% 48%}
+.nx-scene-avatar[data-family=tide]::before{border-style:dashed;border-color:var(--scene-light);animation-name:nxTidalWave}
+.nx-scene-avatar[data-family=royal]::before,.nx-scene-avatar[data-family=solar]::before{border:3px double var(--scene-light);animation-name:nxCrownFlare}
+.nx-scene-reveal{animation:nxCardReveal .55s cubic-bezier(.18,.8,.25,1) both}
+.nx-scene-reveal .profile-banner{animation:nxBannerReveal .7s cubic-bezier(.18,.8,.25,1) both}
+.nx-scene-reveal .profile-content>.avatar{animation:nxAvatarReveal .75s .06s cubic-bezier(.2,1.2,.3,1) both}
+.nx-scene-reveal .profile-content>h2,.nx-scene-reveal .nx-badge-panel{animation:nxTextReveal .55s .18s both}
+.nx-scene-reveal .nx-scene-ambient{animation:nxSceneSweep .95s ease-out both}
+@keyframes nxCardReveal{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes nxBannerReveal{from{opacity:.35;clip-path:inset(0 0 95% 0)}to{opacity:1;clip-path:inset(0)}}
+@keyframes nxAvatarReveal{from{opacity:0;scale:.65;translate:0 12px}to{opacity:1;scale:1;translate:0 0}}
+@keyframes nxTextReveal{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+@keyframes nxSceneSweep{from{opacity:0;clip-path:circle(0 at 20% 20%)}to{opacity:1;clip-path:circle(150% at 20% 20%)}}
+@keyframes nxRibbonBloom{0%{scale:.87;opacity:.45;border-radius:44% 56% 52% 48%}100%{scale:1.12;opacity:1;border-radius:55% 45% 48% 52%}}
+@keyframes nxTidalWave{0%{scale:.95 1.07;opacity:.45}100%{scale:1.12 .94;opacity:.9}}
+@keyframes nxCrownFlare{0%{scale:.95;opacity:.5;filter:drop-shadow(0 0 2px var(--scene-light))}100%{scale:1.13;opacity:1;filter:drop-shadow(0 0 9px var(--scene-light))}}
+@keyframes nxSceneDrift{0%,100%{opacity:.2;transform:translate(0,8px) scale(.6)}50%{opacity:.9;transform:translate(var(--drift),-12px) scale(1.15)}}
+@keyframes nxCrystalFall{0%{opacity:0;transform:translate(0,-18px) rotate(-15deg)}40%{opacity:.9}100%{opacity:0;transform:translate(var(--drift),25px) rotate(35deg)}}
+@keyframes nxBubbleRise{0%{opacity:0;transform:translate(0,20px) scale(.6)}45%{opacity:.8}100%{opacity:0;transform:translate(var(--drift),-25px) scale(1.1)}}
+@keyframes nxEmberRise{0%{opacity:0;transform:translate(0,14px) scale(.7)}35%{opacity:1}100%{opacity:0;transform:translate(var(--drift),-25px) scale(.35)}}
+@keyframes nxNeonGlint{0%,100%{opacity:.15;transform:scale(.75)}40%,60%{opacity:.95;transform:translateX(var(--drift)) scale(1.12)}}
+@media(prefers-reduced-motion:reduce){.nx-scene-reveal,.nx-scene-reveal *,.nx-scene-layer,.nx-scene-layer *,.nx-scene-layer::before,.nx-scene-layer::after{animation:none!important}}
+html[data-reduce-motion=true] :is(.nx-scene-reveal,.nx-scene-reveal *,.nx-scene-layer,.nx-scene-layer *, .nx-scene-layer::before,.nx-scene-layer::after),html[data-profile-motion=false] :is(.nx-scene-reveal,.nx-scene-reveal *,.nx-scene-layer,.nx-scene-layer *, .nx-scene-layer::before,.nx-scene-layer::after){animation:none!important}
+#dialog .nx-store-live-preview{width:100%;max-width:460px;margin-inline:auto}
+.nx-discover-create{display:grid;gap:12px;margin:20px 0 26px}.nx-discover-create h2,.nx-discover-create p{margin:0}
+.nx-discover-create-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.nx-discover-create-card{display:grid;justify-items:start;text-align:left;gap:9px;min-width:0;min-height:130px;padding:16px;border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 16%,var(--panel)),var(--panel));border:1px solid var(--line);white-space:normal}
+.nx-discover-create-card svg{width:34px;height:34px;color:var(--accent);margin-bottom:9px}.nx-discover-create-card small{overflow-wrap:anywhere}
+.nx-discover-create-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.nx-discover-create-actions button{min-height:44px}
+.nx-discover-heading{margin:22px 0 12px}
+.nx-discover-grid .nx-community-card{border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+.nx-discover-grid .nx-community-cover{min-height:142px;padding:12px 16px;overflow:visible}
+.nx-discover-grid .nx-community-cover .logo{width:62px;height:62px;border:4px solid var(--panel);border-radius:18px;transform:translateY(31px)}
+.nx-discover-grid .nx-community-body{padding:29px 16px 16px;gap:6px}.nx-discover-grid .nx-community-body h3{font-size:19px}.nx-discover-grid .nx-community-body p{font-size:14px;line-height:1.5}
+.nx-discover-grid .nx-community-body button{min-height:43px;border-radius:10px;margin-top:3px}
+#app .top .nx-dm-top-avatar{padding:0!important;width:38px;min-width:38px;background:transparent;border:0}
+.nx-dm-top-avatar .avatar{width:34px;height:34px;font-size:16px}
+.nx-dm-top-avatar[hidden]{display:none!important}
+.message>.avatar[role=button]{cursor:pointer}.message>.avatar[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+html[data-nx-chat-view=dm] .top #title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+html[data-nx-chat-style=classic] .message .body{min-width:0;overflow-wrap:anywhere}
+.composerbox{border-radius:19px;padding:7px}
+@media(max-width:720px){.nx-discover-create-cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.nx-discover-create-card{flex:0 0 75%;scroll-snap-align:start}.nx-discover-create-actions{grid-template-columns:1fr}.nx-discover-grid{grid-template-columns:1fr}.nx-discover-grid .nx-community-cover{min-height:150px}.message{padding:7px 11px;gap:10px}.message .avatar{width:38px;height:38px}.message .body{font-size:15px;line-height:1.55}.composerbox{padding:5px;border-radius:16px}.top #nxContextToggle{min-width:30px;width:30px}}

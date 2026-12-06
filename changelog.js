@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.2.3","Nexus visual experience",[
+ "Discover communities with larger banners, previews and quick create, invite and import controls.",
+ "Open profiles with layered reveal scenes, drifting crystals, bubbles, embers and stars. Existing equipped styles determine the scene. Replay the reveal in the store.",
+ "More readable mobile conversations, tappable profile avatars and a cleaner message composer."
+ ]],
   ["17.2.2","Nexus Store",[
     "Discover free animated collections, six four-item bundles, individual decorations, effects, nameplates and colours. Search or browse categories and save favourites on this device.",
     "Preview styles on your own profile, switch between bundle items and equip the complete bundle or individual style for free.",

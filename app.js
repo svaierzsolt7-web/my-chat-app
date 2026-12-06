@@ -1358,6 +1358,7 @@ function tile(s, join = false) {
     body.append(el('span', 'nx-community-meta', s.id === OFFICIAL_COMMUNITY ? 'Official Nexus community' : s.is_public ? 'Public server' : 'Private server'), el('h3', '', s.name), el('p', 'muted', s.description || 'A Nexus community'));
     d.append(cover, body);
     const joined = memberships.some(m => m.server_id === s.id);
+    if(join&&!joined)body.append(btn('Preview',()=>nxDiscoveryPreview(s.id),'ghost nx-discovery-preview')); 
     body.append(btn(joined ? 'Open server' : 'Join server', () => guarded(async () => {
         if (!joined) {
             await rpc('nx_join_server', { p_server: s.id });
@@ -1368,6 +1369,19 @@ function tile(s, join = false) {
         if(!joined) await nxOpenWelcome(s.id,{automatic:true}).catch(()=>{});
     }), 'primary'));
     return d;
+}
+
+function nxDiscoveryPreview(id){
+ const s=servers.find(x=>x.id===id&&x.is_public&&!x.suspended);if(!s)return;
+ const d=modal('Community preview');d.append(tile(s,false));d.append(el('p','muted','Join this community to see its channels and members.'));
+}
+function nxDiscoveryCreatePanel(){
+ const panel=el('section','nx-discover-create');panel.append(el('h2','','Create a place for your friends'),el('p','muted','Make a home for your community, or join one with an invite.'));
+ const cards=el('div','nx-discover-create-cards');
+ for(const [title,detail,icon,fn] of [['Hang out','A space for your friends','people',openCreate],['Build a community','Create your own channels','chat',openCreate],['Bring your server','Import a Discord template','folder',nxOpenDiscordImport]]){
+  const b=btn('',fn,'nx-discover-create-card');b.append(nxUiIcon(icon),el('strong','',title),el('small','muted',detail));cards.append(b);
+ }
+ panel.append(cards);const actions=el('div','nx-discover-create-actions');actions.append(nxIconButton(btn('Create a server',openCreate,'primary'),'plus','Create a server'),nxIconButton(btn('I have an invite link',openJoin,'ghost'),'invite','I have an invite link'));panel.append(actions);return panel;
 }
 async function drawMain() {
     const previousSearch = view === 'discover' ? ($('discoverSearch')?.value || '') : '';
@@ -1382,7 +1396,7 @@ async function drawMain() {
         return;
     }
     if (view === 'discover') {
-        const hero=el('section','nx-discovery-hero');hero.append(el('small','nx-admin-kicker','NEXUS / DISCOVER'),el('h1','','Find your community'),el('p','muted','Explore public Nexus servers. Private servers require an invitation code.'));m.append(hero);
+        const hero=el('section','nx-discovery-hero');hero.append(el('small','nx-admin-kicker','NEXUS / DISCOVER'),el('h1','','Find your community'),el('p','muted','Explore public Nexus servers. Private servers require an invitation code.'));m.append(hero,nxDiscoveryCreatePanel(),el('h2','nx-discover-heading','Join communities'));
         const controls=el('div','nx-discover-controls');
         const search = el('input');
         search.id = 'discoverSearch';search.placeholder = 'Search public servers';search.value = previousSearch;search.setAttribute('aria-label', 'Search public servers');
@@ -1760,8 +1774,7 @@ async function loadMessages(force) {
             body.append(img);
         }
         const av = avatarNode(profile || { username: n });
-        if (profile)
-            av.onclick = () => openProfile(profile, person.role);
+        if (profile) nxInteractiveAvatar(av,()=>openProfile(profile,person.role),n);
         nxAppendFile(body,r,false,id);
         appendChatExtras(body,r,false,id,activity);
         d.append(av, body, messageMenu(r, false));
@@ -2336,6 +2349,12 @@ function paintAvatar(node, p = {}, withStatus = false) {
     }
     return node;
 }
+
+function nxInteractiveAvatar(node,open,name){
+ node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label','Open profile of '+(name||'member'));
+ node.onclick=open;node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
+ return node;
+}
 function avatarNode(p, withStatus = false) {
     return paintAvatar(el('div', 'avatar'), p, withStatus);
 }
@@ -2560,6 +2579,7 @@ async function refreshFriends(token = epoch) {
 function openProfile(p, serverRole) {
     const d = modal(p.id === user.id ? 'Your profile' : 'Member profile');
     const profile=profileCard(p,serverRole);profile.classList.add('nx-profile-v2');d.append(profile);$('dialog').classList.add('nx-profile-v2-dialog');
+    if(!p.id)nxPaintProfileScene(profile,NX_COSMETIC_DEFAULTS);
     if (p.id === user.id) {
         const edit=action(d,'Edit profile',openAccount);edit.classList.add('nx-profile-edit-main');const content=profile.querySelector('.profile-content');const about=[...content.children].find(n=>n.textContent==='ABOUT ME');if(about)about.before(edit);
         const shortcuts=el('nav','nx-profile-shortcuts');shortcuts.setAttribute('aria-label','Profile tools');
@@ -2790,7 +2810,7 @@ async function loadDM(force) {
             body.append(img);
         }
         const av = avatarNode(profile);
-        av.onclick = () => openProfile(profile);
+        nxInteractiveAvatar(av,()=>openProfile(profile),profile.username);
         nxAppendFile(body,r,true,id);
         appendChatExtras(body,r,true,id,activity);
         d.append(av, body, messageMenu(r, true));
@@ -3411,8 +3431,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170202;
-const NX_VERSION = "17.2.2";
+const NX_BUILD = 170203;
+const NX_VERSION = "17.2.3";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
