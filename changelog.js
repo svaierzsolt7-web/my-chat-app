@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.7.0","Animated profile collections",[
+   "Equip a looping avatar or banner from the Aurora Fox, Neon Phantom or Ocean Bloom collections, or upload your own GIF.",
+   "Profile reveals extend from the banner around the card, while moving nameplates and avatar decorations also appear in direct-message headers."
+ ]],
  ["17.6.0","A new profile editor",[
    "Edit your name, bio, availability, avatar, banner, and cosmetics in one place. Save your draft together or discard it.",
    "Preview your profile as other members will see it. Browse the seven illustrated collections, and replay your selected effect before saving."

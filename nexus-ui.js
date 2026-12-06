@@ -204,11 +204,31 @@ function nxUiInstall() {
     nxGroupMenu=function(...args){const result=priorGroupMenu(...args);nxUiArrangeMessageMenu($('dialogBody'));return result;};
 
     const dmProfile=btn('',()=>{const f=friends.find(x=>x.id===dmId&&x.state==='accepted');if(view==='dm'&&f)openProfile(friendProfile(f));},'nx-dm-top-avatar ghost');dmProfile.hidden=true;$('title').before(dmProfile);
+    const conversationTitle=$('title');
+    let dmStyle=null;
+    dmProfile._nxProfileMotion=()=>{if(dmStyle)nxPaintDmCosmetics(dmProfile,conversationTitle,dmStyle.profile,dmStyle.data);};
     const previousSidebar=drawSidebar;
     drawSidebar=function(){previousSidebar();nxUiOrganizeSidebar();
         const f=view==='dm'?friends.find(x=>x.id===dmId&&x.state==='accepted'):null;
         dmProfile.hidden=!f;document.documentElement.dataset.nxChatView=view||'';
-        if(f){const p=friendProfile(f);dmProfile.replaceChildren(avatarNode(p,true));dmProfile.setAttribute('aria-label','Open profile of '+p.username);}
+        if(!f){
+            if(dmStyle)nxPaintDmCosmetics(dmProfile,conversationTitle,null,null);
+            dmStyle=null;
+            return;
+        }
+        const profile=friendProfile(f);
+        const key=epoch+':'+f.id+':'+profile.id;
+        dmProfile.setAttribute('aria-label','Open profile of '+profile.username);
+        if(dmStyle?.key===key){
+            if(dmStyle.profile!==profile){dmStyle.profile=profile;dmProfile._nxProfileMotion();}
+            return;
+        }
+        const request={key,profile,data:null};
+        dmStyle=request;dmProfile._nxProfileMotion();
+        nxCosmeticsGet(profile.id).then(data=>{
+            if(request!==dmStyle||view!=='dm'||f.id!==dmId||request.key!==epoch+':'+f.id+':'+profile.id)return;
+            request.data=data;dmProfile._nxProfileMotion();
+        }).catch(()=>{});
     };
     const oldOpen=openSidebar,oldClose=closeSidebar,rail=document.querySelector('.rail'),side=$('side');
     const mobile=matchMedia('(max-width:1000px)');
