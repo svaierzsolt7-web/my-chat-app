@@ -1336,7 +1336,7 @@ function nxRosterPaint(){
         const stamp=JSON.stringify([valid,rows,preview,nxRosterError]);if(host.dataset.stamp===stamp)continue;host.dataset.stamp=stamp;
         host.replaceChildren();
         if(preview)host.append(el('p','nx-roster-heading',!valid?(nxRosterError?'Voice activity unavailable':'Checking voice activity…'):rows.length?rows.length+' in voice':'Nobody in voice yet'));
-        for(const r of rows){const profile=people.find(p=>p.user_id===r.user_id)?.profiles||{id:r.user_id,username:r.username||'Member'};const item=el('div','nx-roster-person');item.append(avatarNode(profile),el('span','',r.username||profile.username||'Member'));host.append(item);}
+        for(const r of rows){const profile=people.find(p=>p.user_id===r.user_id)?.profiles||{id:r.user_id,username:r.username||'Member'};const item=el('div','nx-roster-person');item.append(avatarNode(profile),el('span','',r.username||profile.username||'Member'));nxWearIdentity(item,r.user_id);host.append(item);}
         host.hidden=!preview&&!rows.length;
     }
 }
@@ -2102,7 +2102,7 @@ function openMembers() {
         const row = el('div', 'listrow'), info = el('div');
         const nameLine=el('div','nx-member-badge-line');nameLine.append(btn(nxServerDisplayName(p.user_id,p.profiles?.username||'Member'),()=>p.profiles&&openProfile(p.profiles,p.role),'ghost'));if(p.user_id===PLATFORM_OWNER)nameLine.append(nxCeoMarker(p.user_id,id));nameLine.append(nxCompactBadges(p.user_id,id));info.append(nameLine,el('div','muted',p.role+(p.nickname?' · @'+(p.profiles?.username||'Member'):'')));
         if (p.customRoles?.length) info.append(roleChips(p.customRoles));
-        row.append(avatarNode(p.profiles || { username: 'Member' }), info);
+        row.append(avatarNode(p.profiles || { username: 'Member' }), info);nxWearIdentity(row,p.user_id);
         if (role() === 'owner' && p.user_id === user.id) row.append(btn('Custom roles', () => openCustomRoleAssignment(id, p), 'ghost'));
         if(nxCanManageMember(p))row.append(btn('Manage',()=>openServerMember(id,p),'ghost'));
         d.append(row);
@@ -2449,7 +2449,7 @@ function nxInteractiveAvatar(node,open,name){
  return node;
 }
 function avatarNode(p, withStatus = false) {
-    return paintAvatar(el('div', 'avatar'), p, withStatus);
+    return nxWearIdentity(paintAvatar(el('div', 'avatar'), p, withStatus),p?.id,'avatar');
 }
 function nxPaintIdentityName() {
     const name=me?.username || 'Member';
@@ -2463,6 +2463,7 @@ function updateIdentity() {
     if (!me)
         return;
     paintAvatar($('avatar'), me, true);
+    nxWearIdentity($('avatar'),me.id,'avatar');nxWearIdentity($('myProfileBtn'),me.id);
     nxPaintIdentityName();
     $('meRole').textContent = presenceLabel(displayPresence(me)) + (view==='server'&&role()?' · '+(nxCeoMode()?'CEO on duty':role()):'');
 }
@@ -2728,7 +2729,7 @@ function drawFriendsSidebar(b) {
     b.append(cap);
     for (const f of friends.filter(x => x.state === 'accepted')) {
         const p = friendProfile(f), button = btn('', () => guarded(() => openDM(f.id)), 'nav dm-nav ' + (view === 'dm' && dmId === f.id ? 'active' : ''));
-        button.append(avatarNode(p, true), el('span', '', p.username));
+        button.append(avatarNode(p, true), el('span', '', p.username));nxWearIdentity(button,p.id);
         chatCounter(button,chatKey(true,f.id));
         b.append(button);
     }
@@ -2771,7 +2772,7 @@ function drawFriendsHome(m) {
         for (const f of filtered) {
             const p = friendProfile(f), r = el('div', 'friend-row'), name = btn('', () => openProfile(p), 'friend-name');
             name.append(el('strong', '', p.username), el('small', '', f.state === 'accepted' ? presenceLabel(displayPresence(p)) + (p.status_text && p.presence !== 'invisible' ? ' · ' + p.status_text : '') : friendTab === 'pending' ? 'Incoming request' : 'Request sent'));
-            r.append(avatarNode(p, true), name);
+            r.append(avatarNode(p, true), name);if(f.state==='accepted')nxWearIdentity(r,p.id);
             if (f.state === 'accepted')
                 r.append(nxIconButton(btn('Message', () => guarded(() => openDM(f.id)), 'ghost'),'chat','Message '+p.username,true));
             if (f.state === 'pending' && f.recipient === user.id)
