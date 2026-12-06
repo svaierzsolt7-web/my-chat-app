@@ -327,7 +327,7 @@ function nxPlayProfileReveal(card){
  card.classList.remove('nx-scene-reveal');void card.offsetWidth;card.classList.add('nx-scene-reveal');
 }
 function nxPaintProfileScene(card,c){
- if(!card.matches('.nx-profile-v2,.nx-store-live-preview'))return;
+ if(!card.matches('.nx-profile-v2,.nx-store-live-preview,.nx-studio-preview .profile-hero'))return;
  const family=nxSceneFamily(c);card.dataset.nxScene=family;
  card.querySelectorAll('.nx-scene-layer').forEach(n=>n.remove());
  if(family!=='plain'){
@@ -393,62 +393,274 @@ async function nxCosmeticUpload(file,key) {
   throw Error('Image is too detailed; choose a smaller image.');
  }finally{image.close();}
 }
-async function nxOpenCosmetics() {
+function nxOpenCosmetics() { return nxOpenProfileEditor('styles'); }
+
+function nxOpenProfileEditor(initialPage) {
  if(!user||!me)return;
- const viewer=user.id,token=epoch,d=modal('Profile appearance'),panel=el('div','nx-cosmetics-editor');
- d.append(panel);panel.append(el('p','muted','Loading your appearance…'));
- let draft;
- try{draft=await nxCosmeticsGet(viewer);}catch(e){if(panel.isConnected){panel.replaceChildren(el('p','muted','Profile appearance is currently unavailable.'));action(panel,'Retry',nxOpenCosmetics);dialogError(e);}return;}
- if(token!==epoch||viewer!==user?.id||!panel.isConnected)return;
- panel.replaceChildren();
- const fields=el('div','nx-cosmetics-fields'), preview=el('div','nx-cosmetics-preview');
- const card=profileCard(me,null,false);preview.append(el('small','muted','LIVE PREVIEW'),card);panel.append(fields,preview);
- const original={...draft};
- let busy=false,saving=false,save,saveStatus;
- const dirty=()=>JSON.stringify(draft)!==JSON.stringify(original);
- const updateSave=()=>{if(save)save.disabled=busy||saving||!dirty();if(saveStatus)saveStatus.textContent=busy?'Processing image…':saving?'Saving…':dirty()?'You have unsaved changes':'All changes saved';};
- const play=btn('Replay profile effect',()=>{if(!nxPremiumReplay(card))notice(nxPremiumMotionMessage());},'ghost');
- preview.append(play);
- const paint=()=>{nxPaintCosmetics(card,me,draft);play.hidden=!nxArtTheme(draft.effect,'effect');updateSave();};paint();
- if(viewer===PLATFORM_OWNER)fields.append(el('p','nx-ceo-banner','CEO collection · Exclusive animated frames, effects, banner colors and nameplates.'));
- fields.append(el('p','muted','All styles are free. Choose a banner, animated avatar, frame, nameplate or profile effect. Your normal avatar remains visible in compact chat lists.'));
- save=nxIconButton(btn('Save appearance',async()=>{
-  if(busy||saving||!dirty())return;
+ const uid=user.id, token=epoch, body=modal('Edit profile');
+ body.classList.add('profile-editor');
+ $('dialog').classList.add('nx-profile-studio-dialog');
+ const studio=el('section','nx-profile-studio');
+ body.append(studio);
+ const currentAccount=()=>uid===user?.id&&token===epoch;
+ const active=()=>currentAccount()&&studio.isConnected&&$('dialog').open;
+ const defaults={username:'',bio:'',status_text:'',presence:'available',accent:'#7469ed',avatar_style:'initial',avatar_data:''};
+ const saved=Object.fromEntries(Object.entries(defaults).map(([key,value])=>[key,me[key]||value]));
+ const draft={...saved};
+ let savedStyle=null, style={...NX_COSMETIC_DEFAULTS}, busy=false, saving=false, styleLoading=false, category='frame';
+ const changed=(base,next)=>Object.fromEntries(Object.entries(base||{}).filter(([key,value])=>next[key]!==value).map(([key])=>[key,next[key]]));
+ const profileDirty=()=>Object.keys(changed(saved,draft)).length>0;
+ const styleDirty=()=>Object.keys(changed(savedStyle,style)).length>0;
+ const dirty=()=>profileDirty()||styleDirty();
+ const nav=el('nav','nx-studio-tabs');
+ nav.setAttribute('aria-label','Profile editor sections');
+ const layout=el('div','nx-studio-layout'), fields=el('div','nx-studio-fields');
+ const panels={identity:el('fieldset','nx-studio-panel'),images:el('fieldset','nx-studio-panel'),styles:el('fieldset','nx-studio-panel')};
+ fields.append(...Object.values(panels));
+ const preview=el('section','nx-studio-preview');
+ const previewHead=el('div','nx-studio-preview-head');
+ previewHead.append(el('h2','','Live preview'));
+ const card=profileCard({...me,...draft},null,false);
+ const replay=btn('Replay effect',()=>{if(!nxPremiumReplay(card))feedback.textContent=nxPremiumMotionMessage();},'ghost');
+ replay.hidden=true;
+ previewHead.append(replay);
+ preview.append(previewHead,card);
+ layout.append(fields,preview);
+ const feedback=el('p','nx-studio-status muted','');
+ feedback.setAttribute('role','status');
+ const bar=el('div','nx-studio-save');
+ const reset=btn('Discard changes',()=>{
+  Object.assign(draft,saved);
+  style={...(savedStyle||NX_COSMETIC_DEFAULTS)};
+  for(const [key,input] of Object.entries(inputs))input.value=saved[key];
   dialogError('');
-  try{
-  if(busy||token!==epoch||viewer!==user?.id||!panel.isConnected)throw Error('Finish processing your image first.');
-  saving=true;updateSave();const submitted={...draft};
-  try{await nxSaveCosmeticSelection(submitted);
-  if(token===epoch&&viewer===user?.id&&panel.isConnected){Object.assign(original,submitted);notice('Profile appearance saved.');}}
-  finally{saving=false;updateSave();}
-  }catch(e){if(panel.isConnected&&token===epoch&&viewer===user?.id)dialogError(e);}
- },'primary'),'check','Save appearance');fields.append(save);
- for(const [key,label,detail] of [['banner','Profile banner','JPEG, PNG, WebP · 960 × 320 crop; animated GIF · 89 KB / 960 × 480'],['animated_avatar','Animated avatar','GIF · up to 74 KB / 512 × 512']]){
-  const section=el('section','nx-cosmetic-section'),input=el('input');input.type='file';input.hidden=true;input.accept=key==='banner'?'image/jpeg,image/png,image/webp,image/gif':'image/gif';
-  const state=el('small','muted',draft[key]?'Custom image selected':'No custom image');
-  const pick=nxIconButton(btn('Upload '+label.toLowerCase(),()=>input.click(),'ghost'),'upload','Upload '+label.toLowerCase());
-  const remove=nxIconButton(btn('Remove '+label.toLowerCase(),()=>{if(busy||saving)return;draft[key]='';state.textContent='No custom image';paint();},'ghost'),'trash','Remove '+label.toLowerCase(),true);
-  input.onchange=async()=>{if(busy||saving||!input.files?.[0])return;busy=true;pick.disabled=remove.disabled=true;updateSave();
-   try{const data=await nxCosmeticUpload(input.files[0],key);if(panel.isConnected&&token===epoch&&viewer===user?.id){draft[key]=data;state.textContent='Custom image selected';paint();dialogError('');}}
-   catch(e){if(panel.isConnected)dialogError(e);}finally{busy=false;pick.disabled=remove.disabled=false;input.value='';updateSave();}
-  };
-  section.append(el('h3','',label),el('small','muted',detail),state,pick,remove,input);fields.insertBefore(section,save);
+  render();
+ },'ghost');
+ const save=btn('Save changes',saveProfile,'primary');
+ const buttons=el('div','nx-studio-save-actions');
+ buttons.append(reset,save);
+ bar.append(feedback,buttons);
+ studio.append(nav,layout,bar);
+ const tabs={};
+ for(const [key,label] of [['identity','Identity'],['images','Images'],['styles','Styles'],['preview','Preview']]){
+  tabs[key]=btn('',()=>showPage(key,true),'ghost');
+  tabs[key].textContent=label;
+  nav.append(tabs[key]);
  }
- for(const [key,label] of [['gradient','Banner colors'],['frame','Avatar decorations'],['nameplate','Nameplates'],['effect','Profile effects'],['profile_frame','Profile frames']]){
-  const section=el('section','nx-cosmetic-section'),grid=el('div','nx-cosmetic-options');
-  section.append(el('h3','',label),grid);
-  for(const [value,title] of nxCosmeticChoices(key,viewer)){
-   const b=btn('',()=>{if(busy||saving)return;draft[key]=value;for(const item of grid.children)item.setAttribute('aria-pressed',String(item.dataset.value===value));paint();if(key==='effect')nxPremiumReplay(card);},'nx-cosmetic-choice');
-   b.dataset.value=value;b.setAttribute('aria-pressed',String(draft[key]===value));b.setAttribute('aria-label',label+': '+title);
-   const swatch=el('span','nx-cosmetic-swatch');swatch.dataset.kind=key;swatch.dataset.value=value;
-   if(NX_PREMIUM_THEMES[value])swatch.append(nxPremiumNode(value,key));b.append(swatch,el('span','',title));grid.append(b);
+ function showPage(page,scroll=false){
+  studio.dataset.page=page;
+  for(const [key,node] of Object.entries(panels))node.hidden=key!==page;
+  for(const [key,tab] of Object.entries(tabs))tab.setAttribute('aria-current',key===page?'true':'false');
+  if(scroll)body.scrollTop=0;
+  if(page==='preview'&&!replay.hidden)nxPremiumReplay(card);
+ }
+
+ panels.identity.append(el('h2','','Identity'));
+ const inputs={};
+ function addField(panel,key,label,tag,max){
+  const entry=el('div','nx-studio-field'), input=el(tag);
+  input.id='nx-studio-'+key;
+  const caption=el('label','',label);
+  caption.htmlFor=input.id;
+  if(max)input.maxLength=max;
+  if(tag==='textarea')input.rows=4;
+  if(key==='accent')input.type='color';
+  if(key==='presence')for(const value of ['available','away','busy','invisible']){
+   const option=el('option','',presenceLabel(value));option.value=value;input.append(option);
   }
-  fields.insertBefore(section,save);
+  input.value=saved[key];
+  entry.append(caption,input);
+  if(max&&tag==='textarea'){
+   const count=el('small','muted');
+   const update=()=>{count.textContent=input.value.length+' / '+max;};
+   update();
+   input.addEventListener('input',update);
+   entry.append(count);
+   input._nxUpdateCount=update;
+  }
+  inputs[key]=input;
+  input.oninput=()=>{draft[key]=input.value.trim();renderPreview();sync();};
+  panel.append(entry);
  }
- const reset=nxIconButton(btn('Reset appearance',()=>{if(busy||saving)return;draft={...NX_COSMETIC_DEFAULTS};for(const b of fields.querySelectorAll('.nx-cosmetic-choice'))b.setAttribute('aria-pressed',String(b.dataset.value===NX_COSMETIC_DEFAULTS[b.querySelector('.nx-cosmetic-swatch').dataset.kind]));for(const n of fields.querySelectorAll('.nx-cosmetic-section > small:nth-of-type(2)'))n.textContent='No custom image';paint();},'ghost'),'close','Reset appearance');fields.append(reset);
- panel._nxCanLeave=()=>{if(busy||saving){dialogError('Finish the current profile operation first.');return false;}return !dirty()||confirm('Discard unsaved profile appearance changes?');};
- const bar=el('div','nx-profile-savebar');saveStatus=el('span','muted');saveStatus.setAttribute('role','status');bar.append(saveStatus,save);fields.append(bar);updateSave();
- const motion=el('p','muted','Moving gradients, GIF banners and decorations follow your motion preference. GIF banners fall back to the selected gradient when motion is off.');preview.prepend(motion);
+ addField(panels.identity,'username','Display name','input',32);
+ addField(panels.identity,'bio','About me','textarea',240);
+ addField(panels.identity,'status_text','Custom status','input',80);
+ addField(panels.identity,'presence','Preferred availability','select');
+ addField(panels.identity,'accent','Profile colour','input');
+
+ panels.images.append(el('h2','','Images'));
+ const imageRows=[];
+ function imageRow(label,key,accept,process,details,cosmetic=false){
+  const row=el('section','nx-studio-image');
+  const copy=el('div','nx-studio-image-copy');
+  copy.append(el('h3','',label),el('small','muted',details));
+  const controls=el('div','nx-studio-image-actions');
+  const file=el('input');file.type='file';file.accept=accept;file.hidden=true;
+  file.setAttribute('aria-label',label+' file');
+  const pick=btn('Change '+label.toLowerCase(),()=>file.click(),'ghost');
+  const remove=btn('Remove '+label.toLowerCase(),()=>{
+   (cosmetic?style:draft)[key]='';
+   render();
+  },'ghost');
+  file.onchange=async()=>{
+   const selected=file.files?.[0];
+   file.value='';
+   if(!selected||!active()||busy||saving)return;
+   busy=true;dialogError('');sync();
+   try{
+    const image=await process(selected);
+    if(active()){
+     (cosmetic?style:draft)[key]=image;
+     if(key==='avatar_data'&&savedStyle)style.animated_avatar='';
+     render();
+    }
+   }catch(e){if(active())dialogError(e);}
+   finally{busy=false;if(active())sync();}
+  };
+  controls.append(pick,remove,file);row.append(copy,controls);panels.images.append(row);
+  imageRows.push({key,pick,remove,cosmetic});
+ }
+ imageRow('Avatar','avatar_data','image/jpeg,image/png,image/webp',avatarFile,'JPG, PNG or WebP · up to 10 MB');
+ const presets=el('div','avatar-choice nx-studio-presets');
+ for(const [id,symbol] of Object.entries(avatarStyles)){
+  const b=btn(symbol,()=>{draft.avatar_style=id;draft.avatar_data='';style.animated_avatar='';render();},'ghost');
+  b.dataset.style=id;
+  b.setAttribute('aria-label',id==='initial'?'Use your initial':'Use '+id+' avatar');
+  presets.append(b);
+ }
+ panels.images.append(presets);
+ imageRow('Animated avatar','animated_avatar','image/gif',file=>nxCosmeticUpload(file,'animated_avatar'),'GIF · up to 74 KB. Plays when profile motion is on.',true);
+ imageRow('Banner','banner','image/jpeg,image/png,image/webp,image/gif',file=>nxCosmeticUpload(file,'banner'),'Images are cropped to 3:1. GIFs up to 89 KB.',true);
+
+ const styleTitle=el('div','nx-studio-section-head');
+ styleTitle.append(el('h2','','Styles'),btn('Browse Store',()=>{if(studio._nxCanLeave())nxStyleGallery();},'ghost'));
+ const sections={frame:'Avatar decorations',nameplate:'Nameplates',profile_frame:'Frames',effect:'Effects',gradient:'Banner colours'};
+ const group=el('div','nx-studio-style-tabs');group.setAttribute('role','group');group.setAttribute('aria-label','Cosmetic type');
+ for(const [key,label] of Object.entries(sections)){
+  const b=btn(label,()=>{category=key;renderStyles();},'ghost');
+  b.dataset.category=key;
+  group.append(b);
+ }
+ const choices=el('div','nx-studio-style-grid');
+ const styleState=el('div','nx-studio-load');
+ const styleStatus=el('p','muted');styleStatus.setAttribute('role','status');
+ const retry=btn('Retry loading styles',loadStyles,'ghost');
+ styleState.append(styleStatus,retry);
+ panels.styles.append(styleTitle,styleState,group,choices);
+
+ function renderStyles(){
+  for(const button of group.children)button.setAttribute('aria-pressed',String(button.dataset.category===category));
+  choices.replaceChildren();
+  if(!savedStyle)return;
+  const options=nxCosmeticChoices(category,uid);
+  if(category!=='gradient')options.sort(([a],[b])=>{
+   const priority=value=>value==='none'?0:Object.hasOwn(NX_PREMIUM_THEMES,value)?1:2;
+   return priority(a)-priority(b);
+  });
+  for(const [value,title] of options){
+   const b=btn('',()=>{
+    style[category]=value;
+    for(const option of choices.children)option.setAttribute('aria-pressed',String(option.dataset.value===value));
+    renderPreview();sync();
+    if(category==='effect'&&preview.getClientRects().length)nxPremiumReplay(card);
+   },'nx-studio-style');
+   b.dataset.value=value;
+   b.setAttribute('aria-pressed',String(style[category]===value));
+   const artwork=nxArtTheme(value,category);
+   const swatch=el('span','nx-cosmetic-swatch');
+   swatch.dataset.value=value;swatch.dataset.kind=category;swatch.setAttribute('aria-hidden','true');
+   if(artwork)swatch.append(nxPremiumNode(artwork,category));
+   else if(value==='none')swatch.append(nxUiIcon('close'));
+   b.append(swatch,el('span','',title));
+   choices.append(b);
+  }
+ }
+ function renderPreview(){
+  const profile={...me,...draft};
+  nxProfileNameLabel(card.querySelector('.nx-profile-nameplate bdi'),draft.username);
+  card.querySelector('.profile-banner').style.background='linear-gradient(125deg,'+draft.accent+',#222638)';
+  const status=card.querySelector('.nx-profile-status');
+  status.hidden=!draft.status_text;
+  status.textContent=draft.status_text;
+  card.querySelector('.nx-profile-presence').textContent=presenceLabel(draft.presence);
+  card.querySelector('.nx-profile-bio').textContent=draft.bio||'No bio yet.';
+  nxPaintCosmetics(card,profile,style);
+  replay.hidden=!nxArtTheme(style.effect,'effect');
+ }
+ function sync(message){
+  for(const panel of Object.values(panels))panel.disabled=busy||saving;
+  save.disabled=busy||saving||!dirty();
+  reset.disabled=save.disabled;
+  for(const b of presets.children)b.setAttribute('aria-pressed',String(draft.avatar_style===b.dataset.style&&!draft.avatar_data&&!style.animated_avatar));
+  for(const b of presets.children)b.disabled=styleLoading;
+  for(const row of imageRows){
+   row.pick.disabled=styleLoading||(row.cosmetic&&!savedStyle);
+   row.remove.disabled=row.pick.disabled;
+   row.remove.hidden=!(row.cosmetic?style:draft)[row.key];
+  }
+  group.hidden=choices.hidden=!savedStyle;
+  styleState.hidden=!!savedStyle;
+  retry.hidden=styleLoading;
+  feedback.textContent=message||(busy?'Processing image…':saving?'Saving…':dirty()?'Unsaved changes':'All changes saved');
+ }
+ function render(){
+  for(const input of Object.values(inputs))input._nxUpdateCount?.();
+  renderPreview();renderStyles();sync();
+ }
+ async function loadStyles(){
+  if(styleLoading||!active())return;
+  styleLoading=true;styleStatus.textContent='Loading your styles…';sync();
+  try{
+   const data=await nxCosmeticsGet(uid);
+   if(active()){savedStyle={...data};style={...data};render();}
+  }catch{
+   if(active())styleStatus.textContent='Could not load your saved styles.';
+  }finally{
+   styleLoading=false;if(active())sync();
+  }
+ }
+ async function saveProfile(){
+  if(!active()||busy||saving||!dirty())return;
+  if(profileDirty()&&draft.username.length<2){
+   showPage('identity',true);inputs.username.focus();
+   dialogError('Display name must have at least 2 characters.');
+   return;
+  }
+  const patch=changed(saved,draft),stylePatch=changed(savedStyle,style);
+  saving=true;dialogError('');sync();
+  let savedDetails=false,savedAppearance=false;
+  try{
+   if(Object.keys(patch).length){
+    await unwrap(db.from('profiles').update(patch).eq('id',uid));
+    if(!currentAccount())return;
+    Object.assign(saved,patch);Object.assign(me,patch);savedDetails=true;
+    updateIdentity();
+   }
+   if(active()&&Object.keys(stylePatch).length){
+    const latest=await nxCosmeticsGet(uid);
+    if(!active())return;
+    const next={...latest,...stylePatch};
+    await nxSaveCosmeticSelection(next);
+    if(active()){savedStyle={...next};style={...next};savedAppearance=true;}
+   }
+  }catch{
+   if(active())dialogError(savedDetails?'Profile details saved. Retry to save your styles.':'Changes could not be saved. Try again.');
+  }finally{
+   saving=false;
+   if(active()){
+    render();
+    if(savedAppearance||(savedDetails&&!dirty()))sync('Profile saved');
+   }
+   if(savedDetails&&currentAccount())refresh(true).catch(()=>{});
+  }
+ }
+ studio._nxCanLeave=()=>{
+  if(busy||saving){dialogError('Wait for the current change to finish.');return false;}
+  return !dirty()||confirm('Discard your unsaved profile changes?');
+ };
+ showPage(initialPage);
+ render();
+ return loadStyles();
 }
 // Repaint only currently mounted profile cards when the OS motion preference changes.
 function nxRefreshProfileMotion(){for(const card of document.querySelectorAll('.nx-cosmetic-profile')){const snapshot=card._nxCosmeticSnapshot;if(snapshot)nxPaintCosmetics(card,snapshot.profile,snapshot.data);}}

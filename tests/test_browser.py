@@ -62,6 +62,7 @@ class NexusBrowserTests(unittest.TestCase):
         self.preview_status = 200
         self.commit_result = {"data": "test-server"}
         self.cosmetics = {"gradient": "ocean", "frame": "orbit"}
+        self.cosmetic_save_error = False
 
     def serve(self, route):
         url = urlparse(route.request.url)
@@ -80,6 +81,8 @@ class NexusBrowserTests(unittest.TestCase):
             if url.path == "/fixture/rpc/nx_badges_get":
                 return route.fulfill(json={"data": []})
             if url.path == "/fixture/rpc/nx_cosmetics_save_v2":
+                if self.cosmetic_save_error:
+                    return route.fulfill(json={"error": {"message": "Temporary failure"}})
                 self.cosmetics = {
                     key.removeprefix("p_"): value
                     for key, value in route.request.post_data_json.items()
@@ -328,6 +331,70 @@ class NexusBrowserTests(unittest.TestCase):
             "data-theme", "ocean_bloom"
         )
         expect(actual_profile.get_by_role("button", name="Edit profile")).to_be_visible()
+        self.assertEqual(self.errors, [])
+
+    def test_profile_editor_combines_identity_images_and_styles(self):
+        self.page.set_viewport_size({"width": 390, "height": 860})
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id: 'test-user'};
+            me = {id: user.id, username: 'Luna', bio: 'Original bio', avatar_style:'initial'};
+            db.from = name => ({update: patch => ({eq: async (column, id) => {
+                (window.profilePatches ||= []).push({name, patch, column, id});
+                return {data: null, error: null};
+            }})});
+            refresh = async () => {};
+            $('auth').hidden = true;
+            $('app').hidden = false;
+            $('myProfileBtn').click();
+        }""")
+        self.page.get_by_role("button", name="Edit profile").click()
+        editor = self.page.locator(".nx-profile-studio")
+        save = editor.get_by_role("button", name="Save changes")
+        expect(save).to_be_disabled()
+        editor.get_by_label("Display name").fill("Winter_Luna")
+        editor.get_by_label("About me").fill("New winter profile")
+        editor.get_by_role("button", name="Images", exact=True).click()
+        editor.get_by_label("Avatar file", exact=True).set_input_files(ROOT / "icon-192.png")
+        expect(editor.get_by_role("button", name="Remove avatar", exact=True)).to_be_visible()
+        editor.get_by_role("button", name="Use game avatar").click()
+        editor.get_by_role("button", name="Styles", exact=True).click()
+        editor.get_by_role("button", name="Nameplates", exact=True).click()
+        editor.get_by_role("button", name="Snow Bloom Frost", exact=True).click()
+        editor.get_by_role("button", name="Preview", exact=True).click()
+        preview = editor.locator(".nx-studio-preview")
+        expect(preview.get_by_role("heading", name="Winter_Luna")).to_be_visible()
+        expect(preview.get_by_text("New winter profile")).to_be_visible()
+        expect(preview.locator(".avatar")).to_contain_text("🎮")
+        expect(preview.locator(".nx-nameplate-trim")).to_have_attribute("data-theme", "snow_bloom")
+        expect(editor.get_by_label("About me")).to_be_hidden()
+        self.assertIsNone(self.page.evaluate("window.profilePatches"))
+
+        self.cosmetic_save_error = True
+        save.click()
+        expect(self.page.locator("#dialogError")).to_contain_text("Profile details saved")
+        patches = self.page.evaluate("window.profilePatches")
+        self.assertEqual(patches, [{
+            "name": "profiles", "column": "id", "id": "test-user",
+            "patch": {"username": "Winter_Luna", "bio": "New winter profile", "avatar_style": "game"},
+        }])
+        self.cosmetic_save_error = False
+        self.cosmetics["gradient"] = "midnight"
+        save.click()
+        expect(editor.get_by_text("Profile saved", exact=True)).to_be_visible()
+        expect(save).to_be_disabled()
+        self.assertEqual(self.page.evaluate("window.profilePatches"), patches)
+        self.assertEqual(self.cosmetics["nameplate"], "snow_bloom")
+        self.assertEqual(self.cosmetics["gradient"], "midnight")
+
+        editor.get_by_role("button", name="Identity", exact=True).click()
+        editor.get_by_label("Display name").fill("Unsaved")
+        self.page.once("dialog", lambda dialog: dialog.dismiss())
+        self.page.get_by_role("button", name="Close dialog").click()
+        expect(editor).to_be_visible()
+        editor.get_by_role("button", name="Discard changes").click()
+        expect(editor.get_by_label("Display name")).to_have_value("Winter_Luna")
+        expect(save).to_be_disabled()
         self.assertEqual(self.errors, [])
 
     def test_profile_cosmetics_fit_the_name_and_content(self):
