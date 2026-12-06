@@ -659,3 +659,18 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
 .nx-badge-tooltip[popover]:not(:popover-open){display:none}
 .nx-group-message-head .nx-compact-badges .nx-emblem{margin-left:0!important}
 @media(max-width:480px){.nx-compact-badges{margin-inline:2px}.nx-compact-badges .nx-emblem,#dialog .nx-compact-badges .nx-emblem{width:24px;height:24px}.nx-emblem-strip .nx-emblem,#dialog .nx-emblem-strip .nx-emblem{width:28px;height:28px}}
+
+/* Secondary feature navigation — compact lists, not dashboard tiles. */
+.nx-feature-directory{display:grid;gap:16px;min-width:0}
+.nx-feature-section{display:grid;gap:3px;min-width:0}
+.nx-feature-section h3{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 5px 4px}
+#dialog .nx-feature-link{display:grid;grid-template-columns:20px minmax(0,1fr) 16px;align-items:center;gap:12px;padding:10px 12px;min-height:52px;width:100%;text-align:left;background:transparent;color:var(--text);border:0;border-radius:6px;white-space:normal;box-shadow:none}
+#dialog .nx-feature-link:hover,#dialog .nx-feature-link:focus-visible{background:var(--card)}
+.nx-feature-link:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.nx-feature-copy{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.nx-feature-copy strong{font-size:14px;font-weight:600}.nx-feature-copy small{font-size:12px;line-height:1.35}
+.nx-feature-link>.nx-ui-icon:last-child{opacity:.6;width:14px;height:14px}
+.nx-notes-list{display:grid;gap:4px;max-height:200px;overflow:auto}
+#dialog .nx-note-link{min-height:40px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#dialog .nx-note-link[aria-pressed=true]{background:var(--card);border-color:var(--accent)}
+@media(max-width:600px){#dialog .nx-feature-link{min-height:56px;padding:9px 7px;gap:8px}.nx-feature-directory{gap:12px}}
