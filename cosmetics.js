@@ -249,6 +249,7 @@ function nxPlayIntroEffect(card,id){
   layer.prepend(nxIllustratedImage(picture,'nx-illustrated-fx'));
   layer.classList.add('nx-illustrated-intro','nx-multilayer-intro');
   nxArtMotionLayers(layer,id);
+  const light=el('span','nx-fx-lens');light.style.setProperty('--nx-fx-color',NX_PREMIUM_THEMES[id].accent);layer.append(light);
  }
  const cleanup=()=>{clearTimeout(layer._nxIntroTimer);layer.remove();};
  layer.addEventListener('animationend',e=>{if(e.target===layer&&e.animationName==='nxIntroLifetime')cleanup();});
@@ -292,7 +293,8 @@ function nxPaintPremium(card,c){
  if(NX_PREMIUM_THEMES[c.profile_frame])card.append(nxPremiumTrim(c.profile_frame));
  nxClearIntro(card);
  const decoration=nxArtTheme(c.frame,'frame'),plate=nxArtTheme(c.nameplate,'nameplate');
- if(avatar&&decoration){avatar.append(nxPremiumNode(decoration,'frame'));avatar.append(nxPremiumMotion(decoration,'avatar'));}
+ if(name){name.style.removeProperty('--nx-plate-metal');name.style.removeProperty('--nx-plate-light');}
+ if(avatar&&decoration){avatar.append(nxPremiumNode(decoration,'frame'));const polish=el('span','nx-premium-art nx-jewelled-ring');polish.dataset.theme=decoration;polish.style.setProperty('--nx-gem',NX_PREMIUM_THEMES[decoration].light);polish.style.setProperty('--nx-metal',NX_PREMIUM_THEMES[decoration].metal);polish.setAttribute('aria-hidden','true');avatar.append(polish,nxPremiumMotion(decoration,'avatar'));}
  if(name&&plate){
   const image=nxIllustratedAsset(plate,'nameplate');
   const ornament=image?el('span','nx-premium-art nx-nameplate-trim'):nxPremiumNode(plate,'nameplate');
@@ -301,7 +303,7 @@ function nxPaintPremium(card,c){
    ornament.setAttribute('aria-hidden','true');
    ornament.style.setProperty('--nx-nameplate-art','url("'+image+'")');
   }
-  name.prepend(ornament);
+  name.style.setProperty('--nx-plate-metal',NX_PREMIUM_THEMES[plate].metal);name.style.setProperty('--nx-plate-light',NX_PREMIUM_THEMES[plate].light);name.prepend(ornament);
  }
 }
 function nxSaveCosmeticSelection(c){return rpc('nx_cosmetics_save_v2',{p_banner:c.banner,p_avatar:c.animated_avatar,p_gradient:c.gradient,p_frame:c.frame,p_nameplate:c.nameplate,p_effect:c.effect,p_profile_frame:c.profile_frame});}
@@ -337,6 +339,30 @@ function nxPaintProfileScene(card,c){
  if(card.classList.contains('nx-profile-v2')&&!card.dataset.nxRevealed){card.dataset.nxRevealed='1';nxPlayProfileReveal(card);}
 }
 
+/* Original illustrated profile covers, built locally so uploads and saved IDs stay intact. */
+const NX_COVER_PALETTES={
+ aurora:['#111c38','#256b78','#96ffe0','#d3b7ff'],ember:['#291725','#923d32','#ffac59','#ffe0a2'],
+ ocean:['#071d35','#126377','#78d9e6','#cffbf5'],midnight:['#110f2a','#3d2868','#a48df0','#f3dfff'],
+ ceo_nebula:['#170b32','#66307d','#d98bff','#8deaff'],ceo_gold:['#201510','#75501c','#e4ac4d','#fff0b1']
+};
+function nxCoverArtwork(id){
+ const p=NX_COVER_PALETTES[id];if(!p)return '';
+ const [dark,mid,glow,light]=p;
+ const stars=Array.from({length:64},(_,i)=>'<circle cx="'+((i*137+31)%900)+'" cy="'+((i*71+17)%286)+'" r="'+(i%8===0?1.8:.65)+'" fill="'+light+'" opacity="'+(.18+i%5*.13)+'"/>').join('');
+ let terrain='';
+ if(id==='ocean')terrain='<path d="M0 214Q150 135 300 205T600 180T900 175V300H0Z" fill="'+mid+'" opacity=".65"/><path d="M0 260Q175 190 350 244T700 219T900 240V300H0Z" fill="'+dark+'"/>';
+ else if(id==='ember'||id==='ceo_gold')terrain='<path d="M0 250L135 157 235 235 410 112 530 225 675 140 900 235V300H0Z" fill="'+dark+'"/><path d="M0 280Q240 205 455 268T900 250V300H0Z" fill="'+mid+'" opacity=".55"/>';
+ else terrain='<path d="M0 255L110 182 170 222 290 124 430 242 550 171 720 248 810 190 900 230V300H0Z" fill="'+dark+'" opacity=".86"/><path d="M0 275L170 230 315 266 535 215 700 272 900 238V300H0Z" fill="'+dark+'"/>';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300"><defs><linearGradient id="sky" x2=".8" y2="1"><stop stop-color="'+dark+'"/><stop offset=".6" stop-color="'+mid+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient><radialGradient id="halo"><stop stop-color="'+light+'" stop-opacity=".8"/><stop offset=".25" stop-color="'+glow+'" stop-opacity=".3"/><stop offset="1" stop-color="'+glow+'" stop-opacity="0"/></radialGradient><filter id="blur"><feGaussianBlur stdDeviation="12"/></filter><linearGradient id="ribbon"><stop stop-color="'+glow+'" stop-opacity="0"/><stop offset=".48" stop-color="'+glow+'" stop-opacity=".7"/><stop offset="1" stop-color="'+light+'" stop-opacity="0"/></linearGradient></defs><rect width="900" height="300" fill="url(#sky)"/>'+stars+'<circle cx="695" cy="92" r="130" fill="url(#halo)"/><circle cx="695" cy="92" r="35" fill="'+light+'" opacity=".93"/><circle cx="686" cy="84" r="8" fill="'+mid+'" opacity=".16"/><path d="M-80 172Q130 -20 365 104T940 26" fill="none" stroke="url(#ribbon)" stroke-width="45" filter="url(#blur)"/><path d="M-80 172Q130 -20 365 104T940 26" fill="none" stroke="url(#ribbon)" stroke-width="2"/>'+terrain+'</svg>';
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+function nxPaintCover(banner,c){
+ banner.querySelector('.nx-original-cover')?.remove();
+ if(c.banner)return;
+ const src=nxCoverArtwork(c.gradient);if(!src)return;
+ const art=nxIllustratedImage(src,'nx-original-cover');banner.prepend(art);
+}
+
 function nxPaintCosmetics(card,p,data) {
  const c=nxCosmeticClean(data,p.id),banner=card.querySelector('.profile-banner'),avatar=card.querySelector('.profile-content .avatar'),name=card.querySelector('.nx-profile-nameplate');
  if(!banner||!avatar||!name)return;
@@ -344,6 +370,7 @@ function nxPaintCosmetics(card,p,data) {
  card._nxCosmeticSnapshot={profile:p,data:c};banner.dataset.nxGradient=c.gradient;avatar.dataset.nxFrame=c.frame;name.dataset.nxNameplate=c.nameplate;
  banner.querySelector('.nx-profile-cover')?.remove();
  if(c.banner&&(!c.banner.startsWith('data:image/gif;')||!nxCosmeticReduced()))banner.append(nxArtImage(c.banner,'nx-profile-cover'));
+ nxPaintCover(banner,c);
  // Always restore the normal static avatar before applying animation.
  paintAvatar(avatar,p,true);
  if(c.animated_avatar&&!nxCosmeticReduced()){
@@ -570,6 +597,7 @@ function nxOpenProfileEditor(initialPage) {
    const swatch=el('span','nx-cosmetic-swatch');
    swatch.dataset.value=value;swatch.dataset.kind=category;swatch.setAttribute('aria-hidden','true');
    if(artwork)swatch.append(nxPremiumNode(artwork,category));
+   else if(category==='gradient'&&nxCoverArtwork(value))swatch.append(nxIllustratedImage(nxCoverArtwork(value),'nx-cover-swatch'));
    else if(value==='none')swatch.append(nxUiIcon('close'));
    b.append(swatch,el('span','',title));
    choices.append(b);
