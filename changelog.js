@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.9.0","Official messages and cleaner settings",[
+ "Support replies and report review outcomes automatically create private official messages; earlier closed support replies are included.",
+ "A new email outbox and mail worker prepare account and support notification emails when a verified sender and provider are configured.",
+ "User settings now contain focused account, privacy, appearance, notification, voice and advanced categories. Store, reminders, notes, support and release history remain accessible from Explore Nexus."
+ ]],
  ["17.8.2","Fair enforcement and case review",[
  "CEO staff can revoke individual moderation cases from account history or the new platform case review queue. Revoked records remain auditable.",
  "Appeals now have explicit approve and deny decisions. Approving revokes the action, and users receive a new decision notice with the outcome.",
@@ -595,6 +600,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.9.0":[["generated:settings","A cleaner settings experience","Focused settings categories and relocated app tools."],["generated:review","Official messages","Support replies and case outcomes appear in a private message inbox."]],
  "17.8.2":[["generated:review","Review, reverse and explain","Case review, appeal decisions, and transparent enforcement history."]],
  "17.8.1":[["generated:settings","A clear explanation for every action","Illustrated safety notices, reasons, acknowledgement, and review options."]],
  "17.8.0":[["generated:settings","Trust & Safety","Platform profile moderation, account history and audited enforcement."],["generated:history","Help & support","Submit tickets and review staff responses."]],
