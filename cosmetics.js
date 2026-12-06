@@ -85,7 +85,7 @@ async function nxOpenCosmetics() {
  const viewer=user.id,token=epoch,d=modal('Profile appearance'),panel=el('div','nx-cosmetics-editor');
  d.append(panel);panel.append(el('p','muted','Loading your appearance…'));
  let draft;
- try{draft=await nxCosmeticsGet(viewer);}catch(e){if(panel.isConnected){panel.replaceChildren(el('p','muted','Profile appearance is unavailable. Check the V11.1 database update.'));action(panel,'Retry',nxOpenCosmetics);dialogError(e);}return;}
+ try{draft=await nxCosmeticsGet(viewer);}catch(e){if(panel.isConnected){panel.replaceChildren(el('p','muted','Profile appearance is currently unavailable.'));action(panel,'Retry',nxOpenCosmetics);dialogError(e);}return;}
  if(token!==epoch||viewer!==user?.id||!panel.isConnected)return;
  panel.replaceChildren();
  const fields=el('div','nx-cosmetics-fields'), preview=el('div','nx-cosmetics-preview');
@@ -108,7 +108,7 @@ async function nxOpenCosmetics() {
   finally{saving=false;updateSave();}
   }catch(e){if(panel.isConnected&&token===epoch&&viewer===user?.id)dialogError(e);}
  },'primary'),'check','Save appearance');fields.append(save);
- for(const [key,label,detail] of [['banner','Profile banner','JPEG, PNG, WebP · 960 × 320 crop; animated GIF · 89 KB / 960 × 480 (database update required)'],['animated_avatar','Animated avatar','GIF · up to 74 KB / 512 × 512']]){
+ for(const [key,label,detail] of [['banner','Profile banner','JPEG, PNG, WebP · 960 × 320 crop; animated GIF · 89 KB / 960 × 480'],['animated_avatar','Animated avatar','GIF · up to 74 KB / 512 × 512']]){
   const section=el('section','nx-cosmetic-section'),input=el('input');input.type='file';input.hidden=true;input.accept=key==='banner'?'image/jpeg,image/png,image/webp,image/gif':'image/gif';
   const state=el('small','muted',draft[key]?'Custom image selected':'No custom image');
   const pick=nxIconButton(btn('Upload '+label.toLowerCase(),()=>input.click(),'ghost'),'upload','Upload '+label.toLowerCase());
@@ -139,20 +139,80 @@ async function nxOpenCosmetics() {
 function nxRefreshProfileMotion(){for(const card of document.querySelectorAll('.nx-cosmetic-profile')){const snapshot=card._nxCosmeticSnapshot;if(snapshot)nxPaintCosmetics(card,snapshot.profile,snapshot.data);}}
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',nxRefreshProfileMotion);
 
-/* A free, original Nexus cosmetics catalogue. Preview only; saving stays in the existing editor. */
-function nxStyleGallery(){
- if(!user?.id||!me)return;const uid=user.id,token=epoch,d=modal('Style gallery'),root=el('section','nx-style-gallery');d.append(root);
- const valid=()=>root.isConnected&&uid===user?.id&&token===epoch&&$('dialog').open;
- root.append(el('h2','','Make it yours'),el('p','muted','Browse original Nexus styles for free. Previews do not change your saved appearance.'));
- let selected={...NX_COSMETIC_DEFAULTS};const preview=profileCard(me,null,false);preview.classList.add('nx-style-preview');root.append(preview);nxPaintCosmetics(preview,me,selected);
- const status=el('p','muted','Preview: default appearance');status.setAttribute('role','status');root.append(status);
- for(const [key,label] of [['gradient','Profile colours'],['frame','Avatar decorations'],['nameplate','Nameplates'],['effect','Profile effects']]){
-  const section=el('section','nx-gallery-section'),grid=el('div','nx-gallery-grid');section.append(el('h3','',label),grid);
-  for(const [value,name] of nxCosmeticChoices(key,uid)){
-   const b=btn('',()=>{if(!valid())return;selected={...selected,[key]:value};nxPaintCosmetics(preview,me,selected);status.textContent='Preview: '+name;for(const x of grid.children)x.setAttribute('aria-pressed',String(x===b));},'nx-gallery-item');
-   const art=el('span','nx-gallery-art');art.dataset.nxStyle=value;art.append(nxUiIcon(key==='frame'?'people':key==='nameplate'?'edit':key==='effect'?'image':'gear'));
-   b.append(art,el('strong','',name),el('small','muted','Free'));b.setAttribute('aria-pressed',String(selected[key]===value));grid.append(b);
-  }root.append(section);
+
+/* Nexus Store: free, server-supported cosmetics. No payment, currency or entitlement simulation. */
+const NX_STORE_BUNDLES=[
+ {id:'bundle-celestial',name:'Celestial Drift',desc:'Violet stars and a spinning orbital halo.',tone:'violet',patch:{gradient:'midnight',frame:'orbit',nameplate:'violet',effect:'starlight'}},
+ {id:'bundle-tide',name:'Bioluminescent Tide',desc:'Aqua shimmer and luminous crystal fragments.',tone:'ocean',patch:{gradient:'ocean',frame:'prism',nameplate:'ocean',effect:'aurora'}},
+ {id:'bundle-sun',name:'Solar Crown',desc:'Warm golden light and glowing embers.',tone:'gold',patch:{gradient:'ember',frame:'halo',nameplate:'ember',effect:'pulse'}},
+ {id:'bundle-polar',name:'Polar Lights',desc:'A moving aurora in a crystal surround.',tone:'mint',patch:{gradient:'aurora',frame:'prism',nameplate:'violet',effect:'aurora'}},
+ {id:'bundle-eclipse',name:'Violet Eclipse',desc:'An animated orbit against a dark sky.',tone:'violet',patch:{gradient:'midnight',frame:'orbit',nameplate:'ocean',effect:'pulse'}},
+ {id:'bundle-dawn',name:'Golden Dawn',desc:'Soft morning colours and drifting stars.',tone:'gold',patch:{gradient:'aurora',frame:'halo',nameplate:'ember',effect:'starlight'}}
+];
+const NX_STORE_TYPES={frame:'Avatar decorations',effect:'Profile effects',nameplate:'Nameplates',gradient:'Profile colours'};
+const NX_STORE_TONES={orbit:'violet',prism:'mint',halo:'gold',starlight:'violet',aurora:'mint',pulse:'violet',ocean:'ocean',ember:'gold',midnight:'violet',violet:'violet'};
+function nxStoreCatalogue(uid){
+ const items=NX_STORE_BUNDLES.map(x=>({...x,kind:'bundle'}));
+ for(const [kind,label] of Object.entries(NX_STORE_TYPES))for(const [value,name] of nxCosmeticChoices(kind,uid)){
+  if(value==='none'||value==='default')continue;
+  items.push({id:kind+':'+value,kind,name,desc:label,tone:NX_STORE_TONES[value]||(value.includes('gold')||value.includes('flare')||value.includes('royal')?'gold':'violet'),patch:{[kind]:value},exclusive:value.startsWith('ceo_')});
  }
- action(root,'Open profile editor',nxOpenCosmetics);
+ return items;
+}
+function nxStorePatch(current,item,uid){
+ const allowed=nxStoreCatalogue(uid).find(x=>x.id===item?.id);
+ if(!allowed)throw Error('This style is unavailable.');
+ return nxCosmeticClean({...current,...allowed.patch},uid);
+}
+function nxStoreMatches(item,filter,q,favorites){
+ return (filter==='all'||filter==='favorites'&&favorites.includes(item.id)||item.kind===filter)&&(!q||(item.name+' '+item.desc).toLowerCase().includes(q.toLowerCase().trim()));
+}
+function nxStoreArt(item,large=false){
+ const art=el('div','nx-store-art'+(large?' nx-store-art-large':''));art.dataset.tone=item.tone;art.dataset.kind=item.kind;art.setAttribute('aria-hidden','true');
+ const core=el('span','nx-store-core');core.append(nxUiIcon(item.kind==='nameplate'?'edit':item.kind==='gradient'?'image':'people'));
+ const orbit=el('span','nx-store-orbit');for(let i=0;i<6;i++){const gem=el('i','nx-store-gem');gem.style.setProperty('--angle',(i*60)+'deg');orbit.append(gem);}
+ art.append(core,orbit,el('span','nx-store-shimmer'));return art;
+}
+function nxStyleGallery(){
+ if(!user?.id||!me)return;const uid=user.id,token=epoch,catalogue=nxStoreCatalogue(uid),d=modal('Nexus Store'),root=el('section','nx-store');d.append(root);$('dialog').classList.add('nx-store-dialog','nx-full-settings');
+ const valid=()=>root.isConnected&&uid===user?.id&&token===epoch&&$('dialog').open;
+ let filter='all',query='',busy=false;
+ const favorites=()=>{const a=nxReadLocal('store-favorites',uid,[]);return Array.isArray(a)?a.filter(x=>catalogue.some(c=>c.id===x)):[];};
+ function toggle(id){const a=favorites();nxWriteLocal('store-favorites',uid,a.includes(id)?a.filter(x=>x!==id):[...a,id]);}
+ function heart(item,update){const b=btn('♥',()=>guarded(()=>{if(!valid())return;toggle(item.id);sync();update?.();},dialogError),'nx-store-heart ghost');function sync(){const on=favorites().includes(item.id);b.textContent=on?'♥':'♡';b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',(on?'Remove from favourites: ':'Add to favourites: ')+item.name);}sync();return b;}
+ function browse(){
+  if(!valid())return;root.replaceChildren();const hero=el('div','nx-store-hero');hero.append(el('small','','NEXUS ORIGINALS'),el('h2','','Express yourself'),el('p','','Animated styles. Always free.'),nxStoreArt(catalogue[0]));root.append(hero);
+  const search=el('input','nx-store-search');search.type='search';search.placeholder='Search the store';search.setAttribute('aria-label','Search store');search.value=query;root.append(search);
+  const tabs=el('div','nx-store-tabs'),list=el('div','nx-store-list');root.append(tabs,list);
+  const choices=[['all','Discover'],['bundle','Bundles'],['frame','Decorations'],['effect','Effects'],['nameplate','Nameplates'],['gradient','Colours'],['favorites','Favourites']];
+  function render(){
+   if(!valid())return;for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.filter===filter));list.replaceChildren();
+   const selected=catalogue.filter(x=>nxStoreMatches(x,filter,query,favorites()));
+   if(!selected.length){list.append(el('p','muted',filter==='favorites'?'Save a style using its heart button.':'No matching styles.'));return;}
+   const groups=filter==='all'?[['Featured bundles',selected.filter(x=>x.kind==='bundle')],['Avatar decorations',selected.filter(x=>x.kind==='frame')],['Profile effects',selected.filter(x=>x.kind==='effect')],['Nameplates',selected.filter(x=>x.kind==='nameplate')],['Profile colours',selected.filter(x=>x.kind==='gradient')]]:[[choices.find(x=>x[0]===filter)?.[1]||'Styles',selected]];
+   for(const [label,items] of groups){if(!items.length)continue;const section=el('section','nx-store-section'),grid=el('div','nx-store-grid');section.append(el('h3','',label),grid);for(const item of items){const card=el('article','nx-store-card'),open=btn('',()=>detail(item),'nx-store-product');open.append(nxStoreArt(item),el('strong','',item.name),el('small','muted',item.exclusive?'CEO exclusive':item.kind==='bundle'?'4 items · Free':'Free'));open.setAttribute('aria-label','Preview '+item.name);card.append(open,heart(item,filter==='favorites'?render:null));grid.append(card);}list.append(section);}
+  }
+  for(const [key,label] of choices){const b=btn(label,()=>{if(valid()){filter=key;render();}},'ghost');b.dataset.filter=key;tabs.append(b);}
+  search.oninput=()=>{query=search.value;render();};render();
+ }
+ async function detail(item){
+  if(!valid()||busy)return;root.replaceChildren();const back=btn('‹ Back to store',browse,'ghost');root.append(back);
+  const top=el('div','nx-store-detail-top');top.append(nxStoreArt(item,true),heart(item));root.append(top,el('h2','',item.name),el('p','muted',item.desc));
+  const panel=el('section','nx-store-preview'),status=el('p','muted','Loading your profile…');status.setAttribute('role','status');root.append(panel,status);
+  const keys=Object.keys(item.patch);root.append(el('h3','',keys.length>1?'Bundle includes '+keys.length+' items':'Included style'));const picks=el('div','nx-store-picks');root.append(picks);
+  let current=null,chosen=keys[0],mode=keys.length>1?'all':keys[0];const preview=profileCard(me,null,false);panel.append(preview);
+  const equip=action(root,keys.length>1?'Equip free bundle':'Equip for free',async()=>{
+   if(!valid()||busy||!current)return;busy=true;equip.disabled=true;back.disabled=true;status.textContent='Applying style…';
+   try{const fresh=await nxCosmeticsGet(uid);if(!valid())return;const next=nxStorePatch(fresh,item,uid);
+    await rpc('nx_cosmetics_save',{p_banner:next.banner,p_avatar:next.animated_avatar,p_gradient:next.gradient,p_frame:next.frame,p_nameplate:next.nameplate,p_effect:next.effect});
+    if(valid()){current=next;paint();status.textContent='Equipped successfully.';equip.textContent='Equipped';notice('Profile style equipped.');}
+   }catch(e){if(valid())status.textContent='Could not equip this style. Try again.';}finally{busy=false;if(valid()){back.disabled=false;equip.disabled=!current;}}
+  });equip.disabled=true;
+  function paint(){if(!current||!valid())return;const base={...current},patch=mode==='all'?item.patch:{[mode]:item.patch[mode]};const next=nxCosmeticClean({...base,...patch},uid);nxPaintCosmetics(preview,me,next);for(const b of picks.children)b.setAttribute('aria-pressed',String(b.dataset.key===mode));}
+  function pick(key,label){const b=btn('',()=>{if(valid()&&!busy){mode=key;paint();}},'nx-store-pick ghost');b.dataset.key=key;b.append(nxStoreArt({...item,kind:key==='all'?'bundle':key}),el('span','',label));b.setAttribute('aria-pressed',String(mode===key));picks.append(b);}
+  if(keys.length>1)pick('all','All items');for(const k of keys)pick(k,NX_STORE_TYPES[k]||k);
+  root.append(el('p','muted','Free to use. Existing uploaded avatar and banner are preserved.'));
+  try{const value=await nxCosmeticsGet(uid);if(!valid()||!panel.isConnected)return;current=value;paint();equip.disabled=false;status.textContent='Preview on your profile. Equip to save.';}catch{if(valid()&&panel.isConnected)status.textContent='Could not load your profile. Go back and try again.';}
+ }
+ browse();
 }

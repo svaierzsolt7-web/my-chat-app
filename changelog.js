@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["17.2.2","Nexus Store",[
+    "Discover free animated collections, six four-item bundles, individual decorations, effects, nameplates and colours. Search or browse categories and save favourites on this device.",
+    "Preview styles on your own profile, switch between bundle items and equip the complete bundle or individual style for free.",
+    "Improved animated avatar ornaments and motion accessibility. Unreleased features now show Coming soon."
+  ]],
   ["17.2.1","Mobile settings and profile refresh",[
     "Settings on phones now show all categories in one searchable vertical list with individual pages. Desktop category navigation remains available.",
     "Full-screen mobile member profiles, prominent edit button and compact profile shortcuts. Existing cosmetics and CEO controls are preserved.",
@@ -9,7 +14,7 @@ const NX_CHANGELOG = [
   ["17.2.0","A cleaner Nexus experience",[
     "Explore Nexus groups appearance, workspaces and gaming tools outside the Friends page. Server tools replaces the long list of shortcuts in the channel sidebar.",
     "Save and resume local tournament brackets for 2–32 entrants. Create, search, edit, copy and delete personal notes on this browser; original quick notes remain available.",
-    "Moments and the global Design Store are included in the client but require backend privacy and permission verification before activation. Existing channel-based design sharing remains available."
+    "Moments and the global Design Store: coming soon."
   ]],
   ["17.1.3","Compact badges and CEO moderation mode",[
     "Enter or end audited CEO moderation mode from the admin directory. Ordinary membership remains unchanged. Existing server bans and timeouts are cleared on entry, and local staff cannot kick, ban, timeout or change the CEO's roles while on duty.",

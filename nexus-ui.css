@@ -711,3 +711,42 @@ html[data-profile-motion=false] .nx-cosmetic-profile,html[data-profile-motion=fa
 .nx-gallery-art[data-nx-style=ocean],.nx-gallery-art[data-nx-style=ceo_nebula]{background:linear-gradient(135deg,#17274e,#327a9c)}
 .nx-gallery-art[data-nx-style=ember],.nx-gallery-art[data-nx-style=ceo_gold]{background:linear-gradient(135deg,#573025,#c58d42)}
 .nx-gallery-art[data-nx-style=aurora],.nx-gallery-art[data-nx-style=prism]{background:linear-gradient(135deg,#245e70,#7250ac)}
+
+/* Store collection cards, original animated geometric art and product previews. */
+.nx-store{display:grid;gap:16px;max-width:1040px;margin:auto;min-width:0}
+.nx-store h2,.nx-store h3,.nx-store p{margin:0}
+.nx-store-hero{position:relative;min-height:170px;isolation:isolate;overflow:hidden;border-radius:16px;padding:24px;display:flex;flex-direction:column;justify-content:center;gap:7px;background:linear-gradient(120deg,#17162d,#44356f 65%,#22556b);color:#fff}
+.nx-store-hero>h2,.nx-store-hero>small,.nx-store-hero>p{z-index:1;max-width:70%;text-shadow:0 1px 5px #0008}.nx-store-hero>small{letter-spacing:.18em;font-weight:750}.nx-store-hero h2{font-size:clamp(24px,5vw,44px);line-height:1}
+.nx-store-hero>.nx-store-art{position:absolute;right:0;top:0;bottom:0;width:44%;height:100%;opacity:.8;background:none}
+.nx-store-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
+#dialog .nx-store-tabs button{white-space:nowrap;flex:none;min-height:42px}
+#dialog .nx-store-tabs button[aria-pressed=true]{background:var(--accent);color:white}
+.nx-store-list,.nx-store-section{display:grid;gap:12px}.nx-store-section h3{font-size:18px}
+.nx-store-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));gap:12px}
+.nx-store-card{position:relative;min-width:0;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+#dialog .nx-store-product{width:100%;display:grid;gap:8px;text-align:left;padding:0 0 12px;border:0;border-radius:0;background:transparent;white-space:normal;overflow-wrap:anywhere;color:var(--text);box-shadow:none}
+.nx-store-product>strong,.nx-store-product>small{padding-inline:10px}
+#dialog .nx-store-heart{position:absolute;top:8px;right:8px;width:42px;height:42px;min-height:42px;border-radius:50%;background:#171820df;color:#fff;z-index:3;font-size:25px;padding:0;display:grid;place-items:center}
+#dialog .nx-store-heart[aria-pressed=true]{color:#ff8eb3}
+.nx-store-art{--store-a:#9a8cff;--store-b:#4a276e;--store-c:#e4d5ff;position:relative;display:grid;place-items:center;height:130px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 60%,var(--store-b),#171725 75%);color:var(--store-c)}
+.nx-store-art[data-tone=ocean]{--store-a:#53b9e4;--store-b:#184c73;--store-c:#b7f2ff}.nx-store-art[data-tone=mint]{--store-a:#69e8cf;--store-b:#245b60;--store-c:#dcfff6}.nx-store-art[data-tone=gold]{--store-a:#f3b75f;--store-b:#6a3f26;--store-c:#fff0c0}
+.nx-store-core{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--store-a);background:#202338;box-shadow:0 0 18px var(--store-a);z-index:1}
+.nx-store-core svg{width:28px;height:28px}
+.nx-store-orbit{position:absolute;width:92px;height:92px;border:1px solid var(--store-a);border-radius:50%;animation:nxStoreSpin 10s linear infinite;box-shadow:0 0 16px #ffffff19}
+.nx-store-gem{position:absolute;left:calc(50% - 5px);top:calc(50% - 5px);width:10px;height:10px;background:var(--store-c);border-radius:2px;transform:rotate(var(--angle)) translateX(45px) rotate(45deg);box-shadow:0 0 8px var(--store-a)}
+.nx-store-shimmer{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffff16 50%,transparent 65%);background-size:250% 100%;animation:nxStoreShine 5s ease-in-out infinite}
+.nx-store-art[data-kind=nameplate] .nx-store-core{width:80px;border-radius:12px;height:38px}.nx-store-art[data-kind=gradient] .nx-store-core{border-radius:14px;width:80px;height:58px;background:linear-gradient(135deg,var(--store-b),var(--store-a))}
+.nx-store-art[data-kind=effect] .nx-store-orbit{border-style:dashed;animation-duration:6s}.nx-store-art[data-kind=frame] .nx-store-orbit{border-width:3px}
+.nx-store-detail-top{position:relative}.nx-store-art-large{height:220px;border-radius:16px}.nx-store-art-large .nx-store-core{width:110px;height:110px}.nx-store-art-large .nx-store-core svg{width:52px;height:52px}.nx-store-art-large .nx-store-orbit{width:158px;height:158px}.nx-store-art-large .nx-store-gem{transform:rotate(var(--angle)) translateX(78px) rotate(45deg)}
+.nx-store-preview{max-width:460px;width:100%;margin:auto}.nx-store-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px}
+#dialog .nx-store-pick{display:grid;gap:5px;white-space:normal;overflow-wrap:anywhere;padding:5px;font-size:11px;min-width:0}
+.nx-store-pick .nx-store-art{height:58px;border-radius:6px}.nx-store-pick .nx-store-core{width:28px;height:28px}.nx-store-pick .nx-store-core svg{width:14px;height:14px}.nx-store-pick .nx-store-orbit{width:42px;height:42px}.nx-store-pick .nx-store-gem{width:5px;height:5px;transform:rotate(var(--angle)) translateX(20px) rotate(45deg)}
+#dialog .nx-store-pick[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px}
+@keyframes nxStoreSpin{to{transform:rotate(360deg)}}@keyframes nxStoreShine{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+/* Enhance the actual existing avatar decorations, not just their store thumbnails. */
+.nx-cosmetic-profile .avatar[data-nx-frame=orbit]::after{background:radial-gradient(circle at 50% 0,#f4ddff 0 3px,transparent 5px),radial-gradient(circle at 0 50%,#a9b6ff 0 3px,transparent 5px),radial-gradient(circle at 90% 80%,#e4c4ff 0 2px,transparent 4px)}
+.nx-cosmetic-profile .avatar[data-nx-frame=prism]::after{background:radial-gradient(circle at 20% 10%,#9dffef 0 3px,transparent 5px),radial-gradient(circle at 90% 30%,#91c9ff 0 3px,transparent 5px),radial-gradient(circle at 40% 100%,#d4b3ff 0 3px,transparent 5px)}
+.nx-cosmetic-profile .avatar[data-nx-frame=halo]::after{background:radial-gradient(circle at 15% 20%,#fff0bd 0 3px,transparent 5px),radial-gradient(circle at 85% 20%,#ffdc85 0 3px,transparent 5px),radial-gradient(circle at 50% 100%,#ffd38a 0 3px,transparent 5px)}
+@media(max-width:500px){.nx-store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.nx-store-hero{padding:18px;min-height:145px}.nx-store-art{height:110px}.nx-store-art-large{height:210px}.nx-store-picks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.nx-store-art *{animation:none!important}}
+html[data-reduce-motion=true] .nx-store-art *,html[data-profile-motion=false] .nx-store-art *{animation:none!important}

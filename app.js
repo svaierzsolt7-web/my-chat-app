@@ -2563,7 +2563,7 @@ function openProfile(p, serverRole) {
     if (p.id === user.id) {
         const edit=action(d,'Edit profile',openAccount);edit.classList.add('nx-profile-edit-main');const content=profile.querySelector('.profile-content');const about=[...content.children].find(n=>n.textContent==='ABOUT ME');if(about)about.before(edit);
         const shortcuts=el('nav','nx-profile-shortcuts');shortcuts.setAttribute('aria-label','Profile tools');
-        for(const [label,icon,fn] of [['Appearance','image',nxOpenCosmetics],['Styles','gear',nxStyleGallery],['Friends','people',async()=>{$('dialog').close();await setView('home');}],['Settings','gear',()=> $('accountBtn').click()]])shortcuts.append(nxIconButton(btn(label,()=>guarded(fn,dialogError),'ghost'),icon,label));
+        for(const [label,icon,fn] of [['Appearance','image',nxOpenCosmetics],['Store','image',nxStyleGallery],['Friends','people',async()=>{$('dialog').close();await setView('home');}],['Settings','gear',()=> $('accountBtn').click()]])shortcuts.append(nxIconButton(btn(label,()=>guarded(fn,dialogError),'ghost'),icon,label));
         d.append(shortcuts);
         if(isPlatform()){const admin=el('details','nx-profile-admin-tools');admin.append(el('summary','','Platform tools'));action(admin,'CEO dashboard',async()=>{$('dialog').close();await setView('platform');});action(admin,'Manage badges',()=>openBadgeAwards({id:p.id,username:p.username}));d.append(admin);}
         return;
@@ -3411,8 +3411,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170201;
-const NX_VERSION = "17.2.1";
+const NX_BUILD = 170202;
+const NX_VERSION = "17.2.2";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

@@ -151,7 +151,7 @@ function nxHubDirectory(title,groups,scope=()=>true){
 function nxExploreHub(){
  nxHubDirectory('Explore Nexus',[
   ['Social',[['Moments','Updates shared with friends','image',()=>nxSocialOpen('moment')]]],
-  ['Appearance',[['Design Store','Browse community appearance presets','gear',()=>nxSocialOpen('design')],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
+  ['Appearance',[['Nexus Store','Free animated profile styles','image',nxStyleGallery],['Design Store','Browse community appearance presets','gear',()=>nxSocialOpen('design')],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
   ['Workspace',[['Task board','Personal tasks on this device','check',nxPersonalBoard],['Note collection','Organize multiple notes on this device','edit',nxWorkspaceNotes],['Quick notes','Open your original saved notes','edit',()=>nxPersonalNotes()]]],
   ['Gaming',[['Tournament planner','Create and resume local brackets','people',nxTournamentPlanner]]]
  ]);
