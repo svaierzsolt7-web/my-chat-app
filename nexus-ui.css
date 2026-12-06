@@ -1091,3 +1091,54 @@ html[data-reduce-motion=true] .nx-illustrated-image,html[data-profile-motion=fal
 @keyframes nxFrameArtGlow{from{filter:drop-shadow(0 0 2px #c1a3e733)}to{filter:drop-shadow(0 0 7px #c1a3e788)}}
 @media(prefers-reduced-motion:reduce){.nx-illustrated-trim,.nx-multilayer-intro::after{animation:none!important}}
 html[data-reduce-motion=true] .nx-illustrated-trim,html[data-profile-motion=false] .nx-illustrated-trim{animation:none!important}
+
+/* Original illustrated scenes: independently animated focal area and environmental details. */
+.nx-multilayer-intro .nx-illustrated-fx{animation:nxArtBackground 4s ease-out both!important;filter:saturate(1.08)}
+.nx-art-focal{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none;mask-image:radial-gradient(ellipse at 50% 49%,#000 0 31%,#000d 42%,transparent 64%);animation:nxArtFocal 4s cubic-bezier(.18,.75,.25,1) both}
+.nx-multilayer-intro>svg{z-index:3}
+.nx-art-environment{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.nx-art-object{position:absolute;display:block;pointer-events:none;opacity:0}
+.nx-art-object-ribbon{width:145%;height:26%;top:calc(20% + var(--fx-index)*25%);left:-20%;border-radius:50%;border-top:4px solid #d6b7ff;box-shadow:0 -7px 20px #a471ee99,inset 0 7px 17px #d1baff55;transform:rotate(-25deg);animation:nxArtRibbonFlight 4s ease-in-out both}
+.nx-art-object-moon{width:44%;aspect-ratio:1;right:4%;top:9%;border-radius:50%;box-shadow:0 0 42px 12px #e4d2ff66;animation:nxArtMoonGlow 4s ease both}
+.nx-art-object-ice{width:48%;height:46%;bottom:0;left:calc(-12% + var(--fx-index)*36%);background:linear-gradient(145deg,#b6eaff11,#d8f9ffbb,#619ae644);clip-path:polygon(0 100%,12% 56%,24% 68%,38% 8%,48% 53%,60% 26%,75% 70%,91% 48%,100% 100%);animation:nxArtIceGrow 4s ease both}
+.nx-art-object-aurora{width:160%;height:50%;left:-35%;top:0;border-radius:50%;background:linear-gradient(155deg,transparent 25%,#92ffde55 40%,#bdb2ff88 49%,transparent 63%);filter:blur(7px);animation:nxArtAuroraFlight 4s ease both}
+.nx-art-object-sunray{width:130%;height:26%;left:-15%;top:calc(8% + var(--fx-index)*32%);background:linear-gradient(0deg,transparent,#ffc56777,transparent);animation:nxArtRayFlight 4s ease both}
+.nx-art-object-sunring{left:18%;top:22%;width:64%;aspect-ratio:1;border-radius:50%;border:2px solid #fff0b1;box-shadow:0 0 22px #ffb351,inset 0 0 18px #ffb351;animation:nxArtRingBurst 4s ease-out both}
+.nx-art-object-scan{left:0;right:0;top:calc(8% + var(--fx-index)*30%);height:12%;background:linear-gradient(0deg,transparent,#5ffaff99,transparent);animation:nxArtScanFlight 4s ease both}
+.nx-art-object-circuit{inset:13% 7%;border:2px solid #e083ff;clip-path:polygon(0 0,100% 0,100% 28%,72% 28%,72% 100%,0 100%);box-shadow:inset 0 0 16px #ca65ff;animation:nxArtCircuitDraw 4s ease both}
+.nx-art-object-wave{width:140%;height:44%;left:-20%;bottom:calc(-22% + var(--fx-index)*9%);border-radius:50% 50% 0 0;border-top:5px solid #dbfff6aa;background:linear-gradient(180deg,#61ddd877,#12688500);box-shadow:0 -7px 20px #a8fff655;animation:nxArtWaveSurge 4s ease both}
+.nx-art-object-caustic{inset:-20%;background:repeating-radial-gradient(ellipse at 30% 30%,transparent 0 16px,#b5fff933 17px 18px,transparent 22px 38px);animation:nxArtCausticDrift 4s ease both}
+.nx-art-object-glass{top:-8%;left:calc(-12% + var(--fx-index)*35%);width:55%;height:110%;background:linear-gradient(115deg,#c2a1ff00,#d6b7ff77,#ffe7aa00);clip-path:polygon(30% 0,48% 0,100% 100%,0 100%);animation:nxArtGlassLight 4s ease both}
+.nx-art-object-arch{inset:12% 12% 8%;border:2px solid #ffe0a5;border-radius:50% 50% 0 0;box-shadow:0 0 14px #e3b6ff;animation:nxArtArchTrace 4s ease both}
+.nx-art-object-comic{width:65%;height:20%;top:calc(15% + var(--fx-index)*34%);left:-8%;background:repeating-linear-gradient(170deg,transparent 0 8px,#ff958855 9px 11px,transparent 12px 20px);clip-path:polygon(0 0,100% 45%,100% 55%,0 100%);animation:nxArtComicDash 4s ease both}
+.nx-art-object-heart{width:55px;height:55px;right:12%;top:26%;background:#ff7e78;clip-path:polygon(50% 95%,5% 49%,0 30%,8% 12%,25% 3%,41% 10%,50% 24%,59% 10%,75% 3%,92% 12%,100% 30%,95% 49%);animation:nxArtHeartPop 4s ease both}
+.nx-multilayer-intro[data-theme=neon_phantom] .nx-art-focal{animation-name:nxArtFocalNeon}
+.nx-multilayer-intro[data-theme=outlaw_heat] .nx-art-focal{animation-name:nxArtFocalOutlaw;mask-image:radial-gradient(ellipse at 48% 53%,#000 0 37%,transparent 68%)}
+.nx-multilayer-intro[data-theme=ocean_bloom] .nx-art-focal{animation-name:nxArtFocalOcean;mask-image:radial-gradient(ellipse at 48% 70%,#000 0 30%,transparent 65%)}
+.nx-multilayer-intro[data-theme=solar_crown] .nx-art-focal{animation-name:nxArtFocalSolar;mask-image:radial-gradient(ellipse at 45% 30%,#000 0 22%,transparent 50%)}
+@keyframes nxArtBackground{0%{opacity:0;transform:scale(1.03)}20%,74%{opacity:.9}100%{opacity:0;transform:scale(1.09)}}
+@keyframes nxArtFocal{0%{opacity:0;transform:translateY(13%) scale(.88)}30%{opacity:1;transform:translateY(-2%) scale(1.06)}65%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8%) scale(1.08)}}
+@keyframes nxArtFocalNeon{0%{opacity:0;transform:translateX(35%);clip-path:inset(0 0 100%)}30%{opacity:1;transform:translateX(0);clip-path:inset(0)}74%{opacity:1;transform:translateX(-3%)}100%{opacity:0;transform:translateX(-30%);clip-path:inset(100% 0 0)}}
+@keyframes nxArtFocalOutlaw{0%{opacity:0;transform:translateX(-55%) rotate(-8deg)}30%{opacity:1;transform:translateX(2%) rotate(1deg)}72%{opacity:1;transform:none}100%{opacity:0;transform:translateX(45%) rotate(5deg)}}
+@keyframes nxArtFocalOcean{0%{opacity:0;transform:translateY(35%)}32%{opacity:1;transform:translateY(-4%)}70%{opacity:1;transform:translateY(1%)}100%{opacity:0;transform:translateY(-25%)}}
+@keyframes nxArtFocalSolar{0%{opacity:0;scale:.5}30%{opacity:1;scale:1.18}70%{opacity:1;scale:1}100%{opacity:0;scale:1.45}}
+@keyframes nxArtRibbonFlight{0%{opacity:0;transform:translate(-65%,65%) rotate(-38deg)}30%,70%{opacity:.8}100%{opacity:0;transform:translate(65%,-50%) rotate(-10deg)}}
+@keyframes nxArtMoonGlow{0%,100%{opacity:0;scale:.7}40%,65%{opacity:.9;scale:1.1}}
+@keyframes nxArtIceGrow{0%{opacity:0;transform:translateY(100%)}34%,72%{opacity:.85;transform:translateY(0)}100%{opacity:0;transform:translateY(100%)}}
+@keyframes nxArtAuroraFlight{0%{opacity:0;transform:translateX(-45%) rotate(-20deg)}30%,70%{opacity:.9}100%{opacity:0;transform:translateX(45%) rotate(15deg)}}
+@keyframes nxArtRayFlight{0%{opacity:0;transform:scaleX(.1) rotate(-20deg)}30%,60%{opacity:.8}100%{opacity:0;transform:scaleX(1.5) rotate(20deg)}}
+@keyframes nxArtRingBurst{0%{opacity:0;scale:.2}35%{opacity:1;scale:1}100%{opacity:0;scale:2}}
+@keyframes nxArtScanFlight{0%{opacity:0;transform:translateY(-300%)}25%,65%{opacity:.9}100%{opacity:0;transform:translateY(700%)}}
+@keyframes nxArtCircuitDraw{0%{opacity:0;scale:.92}30%,65%{opacity:.8;scale:1}100%{opacity:0;scale:1.1}}
+@keyframes nxArtWaveSurge{0%{opacity:0;transform:translate(-15%,90%) rotate(-8deg)}35%,65%{opacity:.8}100%{opacity:0;transform:translate(12%,-100%) rotate(8deg)}}
+@keyframes nxArtCausticDrift{0%,100%{opacity:0;transform:translate(0,10%)}35%,65%{opacity:.7;transform:translate(8%,-8%)}}
+@keyframes nxArtGlassLight{0%{opacity:0;transform:rotate(-14deg)}35%,65%{opacity:.8}100%{opacity:0;transform:rotate(15deg)}}
+@keyframes nxArtArchTrace{0%{opacity:0;clip-path:inset(100% 0 0)}40%,65%{opacity:.8;clip-path:inset(0)}100%{opacity:0}}
+@keyframes nxArtComicDash{0%{opacity:0;transform:translateX(-100%)}30%,65%{opacity:1}100%{opacity:0;transform:translateX(170%)}}
+@keyframes nxArtHeartPop{0%{opacity:0;transform:translateY(40px) scale(.1)}30%{opacity:1;transform:translateY(0) scale(1.15)}65%{opacity:1;scale:.9}100%{opacity:0;transform:translateY(-100px) rotate(15deg)}}
+.nx-nameplate-glint{position:absolute;inset:22% 12%;background:linear-gradient(110deg,transparent 25%,#fff4 48%,transparent 65%);background-size:250% 100%;border-radius:12px;animation:nxPlateGlint 5s ease-in-out infinite;mix-blend-mode:screen;pointer-events:none}
+.nx-art-frame-glint{position:absolute;inset:-1px;pointer-events:none;border:1px solid #fff4;border-radius:14px;animation:nxFrameGlint 5s ease-in-out infinite alternate}
+@keyframes nxPlateGlint{0%,100%{background-position:130% 0;opacity:0}40%{opacity:.85}65%{background-position:-30% 0;opacity:0}}
+@keyframes nxFrameGlint{from{opacity:.2}to{opacity:.75}}
+@media(prefers-reduced-motion:reduce){.nx-nameplate-glint,.nx-art-frame-glint{animation:none!important;display:none}}
+html[data-reduce-motion=true] :is(.nx-nameplate-glint,.nx-art-frame-glint),html[data-profile-motion=false] :is(.nx-nameplate-glint,.nx-art-frame-glint){display:none!important;animation:none!important}

@@ -1,6 +1,8 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.4.6","Illustrated cinematic effects",["All seven collections use original illustrated artwork with independent foreground and environmental motion. Four-second effects, animated nameplate glints and frame highlights."]],
+
  ["17.4.5","Complete illustrated collection refresh",["All seven collections now include original illustrated artwork for avatar decorations, nameplates, profile frames and profile effects. Older saved styles use matching new illustrations. Four-second effects feature collection-specific motion and layered scenery."]],
 
  ["17.4.4","Illustrated cosmetics",["Midnight Hare and Snow Bloom Frost now include their illustrated artwork in the app release. Profile effects combine the artwork with independently animated scene layers."]],

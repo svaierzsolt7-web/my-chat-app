@@ -16,8 +16,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert.match(read('index.html'),/nexus-social\.js\?v=17\.4\.5/);
-assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.4\.5/);
+assert.match(read('index.html'),/nexus-social\.js\?v=17\.4\.6/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.4\.6/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -64,13 +64,13 @@ assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
 console.log('Navigation separation, role visibility and personal note validation checks passed.');
 
-assert.match(app,/const NX_BUILD = 170405;/);
+assert.match(app,/const NX_BUILD = 170406;/);
 assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
 assert.match(directory,/function nxWorkspaceNotes\(/);
 assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
 console.log('Main release reconciliation and existing notes compatibility checks passed.');
 
-assert.equal(JSON.parse(read('version.json')).build,170405);
+assert.equal(JSON.parse(read('version.json')).build,170406);
 assert.match(social,/const NX_SOCIAL_ENABLED = false/);
 console.log('Production version and social backend release gate checks passed.');
 
@@ -192,9 +192,17 @@ for(const b of premium)for(const k of ['frame','nameplate','effect','profile_fra
  assert.match(v,/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/);
  assert(v.length>4000);
 }
-assert.match(read('index.html'),/nexus-artwork-expansion\.js\?v=17\.4\.5/);
+assert.match(read('index.html'),/nexus-artwork-expansion\.js\?v=17\.4\.6/);
 assert(read('index.html').indexOf('nexus-artwork-expansion.js')<read('index.html').indexOf('cosmetics.js'));
 const aliasSource=cosmetics.slice(cosmetics.indexOf('const NX_ART_ALIASES'),cosmetics.indexOf('function nxIllustratedAsset'));
 const alias=new Function(storePre+aliasSource+';return nxArtTheme;')();
 assert.equal(alias('orbit','frame'),'midnight_hare');assert.equal(alias('ceo_gold','nameplate'),'royal_cathedral');assert.equal(alias('unknown','frame'),'');
 console.log('All 28 production asset payloads, script order and legacy artwork mapping passed.');
+
+const motionSource=cosmetics.slice(cosmetics.indexOf('const NX_ART_MOTION'),cosmetics.indexOf('function nxArtMotionLayers'));
+const motion=new Function(motionSource+';return NX_ART_MOTION;')();
+assert.equal(Object.keys(motion).length,7);
+assert.equal(new Set(Object.values(motion).map(x=>x.objects.join(','))).size,7);
+for(const spec of Object.values(motion))for(const obj of spec.objects)assert(read('nexus-ui.css').includes('.nx-art-object-'+obj));
+assert.match(cosmetics,/nxArtMotionLayers\(layer,id,picture\)/);
+console.log('Seven distinct illustrated motion configurations verified.');
