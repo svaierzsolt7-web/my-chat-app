@@ -21,11 +21,13 @@ const NX_NOTICE_META={
 };
 let nxNoticeDialog=null,nxNoticeBusy=false,nxNoticeUid='',nxNoticeRows=[],nxNoticeShown='',nxRestrictedUid='',nxNoticeGeneration=0;
 function nxNoticeInfo(r){return NX_NOTICE_META[r.action]||['Moderation notice','Nexus Trust & Safety has recorded an action.','warning','Review the details below.'];}
-function nxNoticeArt(kind){
+function nxNoticeArt(kind,action=''){
  const palettes={profile:['#5548b7','#b9abff'],warning:['#8b5728','#ffce80'],restriction:['#94374e','#ff9aa9'],restore:['#246e68','#92ebca']};
  const [base,light]=palettes[kind]||palettes.warning;
  const symbols={profile:'<rect x="117" y="48" width="126" height="83" rx="12" fill="#24213b" stroke="L" stroke-width="2"/><circle cx="149" cy="77" r="15" fill="L"/><path d="M132 112q17-26 34 0" fill="L"/><path d="M178 73h45m-45 13h32m-45 14h19" stroke="L" stroke-width="4" stroke-linecap="round"/><path d="m218 111 15-16 9 9-15 16-13 4z" fill="#fff"/>',warning:'<path d="M180 38 232 127H128Z" fill="#392a25" stroke="L" stroke-width="4" stroke-linejoin="round"/><path d="M180 67v28" stroke="L" stroke-width="8" stroke-linecap="round"/><circle cx="180" cy="111" r="5" fill="L"/>',restriction:'<path d="M180 34 227 51v35q0 34-47 53-47-19-47-53V51Z" fill="#332036" stroke="L" stroke-width="3"/><rect x="158" y="79" width="44" height="36" rx="7" fill="L"/><path d="M168 79V68a12 12 0 0 1 24 0v11" fill="none" stroke="L" stroke-width="5"/><circle cx="180" cy="94" r="4" fill="#332036"/><path d="M180 96v8" stroke="#332036" stroke-width="3"/>',restore:'<path d="M180 34 227 51v35q0 34-47 53-47-19-47-53V51Z" fill="#19332f" stroke="L" stroke-width="3"/><path d="m156 84 16 17 31-34" stroke="L" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'};
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 165"><defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#181c2c"/><stop offset="1" stop-color="'+base+'"/></linearGradient><radialGradient id="g"><stop stop-color="'+light+'" stop-opacity=".35"/><stop offset="1" stop-color="'+light+'" stop-opacity="0"/></radialGradient></defs><rect width="360" height="165" rx="15" fill="url(#b)"/><circle cx="180" cy="83" r="95" fill="url(#g)"/><circle cx="180" cy="83" r="67" fill="none" stroke="'+light+'" stroke-opacity=".17" stroke-dasharray="5 9"/><path d="M32 43h46m-23-23v46M285 123h32m-16-16v32" stroke="'+light+'" stroke-opacity=".32" stroke-width="2"/>'+symbols[kind].replaceAll('"L"','"'+light+'"')+'</svg>';
+ const variant={rename:'Aa',clear_avatar:'AV',clear_banner:'BN',clear_bio:'BIO',clear_status:'ST',warning:'!',violation:'!!',platform_suspend:'TIME',platform_ban:'LOCK',platform_restore:'OK',server_timeout:'TIME',server_timeout_end:'OK',server_rename:'Aa',server_kick:'OUT',server_ban:'LOCK',server_unban:'OK',server_admin:'ROLE',server_member:'ROLE'}[action];
+ const tag=variant?'<rect x="263" y="18" width="75" height="25" rx="12" fill="#141827" fill-opacity=".8"/><text x="300" y="35" text-anchor="middle" font-size="10" font-weight="700" font-family="system-ui,sans-serif" fill="'+light+'">'+variant+'</text>':'';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 165"><defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#181c2c"/><stop offset="1" stop-color="'+base+'"/></linearGradient><radialGradient id="g"><stop stop-color="'+light+'" stop-opacity=".35"/><stop offset="1" stop-color="'+light+'" stop-opacity="0"/></radialGradient></defs><rect width="360" height="165" rx="15" fill="url(#b)"/><circle cx="180" cy="83" r="95" fill="url(#g)"/><circle cx="180" cy="83" r="67" fill="none" stroke="'+light+'" stroke-opacity=".17" stroke-dasharray="5 9"/><path d="M32 43h46m-23-23v46M285 123h32m-16-16v32" stroke="'+light+'" stroke-opacity=".32" stroke-width="2"/>'+symbols[kind].replaceAll('"L"','"'+light+'"')+tag+'</svg>';
  const img=el('img','nx-notice-art');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);img.alt='';return img;
 }
 function nxNoticeReset(){nxNoticeGeneration++;nxNoticeBusy=false;nxNoticeUid='';nxNoticeRows=[];nxNoticeShown='';nxRestrictedUid='';if(nxNoticeDialog?.open)nxNoticeDialog.close();nxNoticeBadge();}
@@ -37,7 +39,7 @@ function nxNoticeHost(){
 function nxNoticeSection(parent,label,value){if(value===null||value===undefined||value==='')return;const b=el('section','nx-notice-detail');b.append(el('small','',label),el('p','',String(value)));parent.append(b);}
 function nxNoticeDetails(d,r){
  const [title,summary,kind,impact]=nxNoticeInfo(r);d.dataset.kind=kind;const h=el('h2','',title);h.id='nxSafetyNoticeTitle';
- d.append(nxNoticeArt(kind),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h,el('p','nx-notice-summary',summary));
+ d.append(nxNoticeArt(kind,r.action),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h,el('p','nx-notice-summary',summary));
  nxNoticeSection(d,'Reason for this action',r.reason);
  nxNoticeSection(d,'What this means',impact);
  const a=r.details||{};if(a.old_name!==undefined)nxNoticeSection(d,'Previous display name',a.old_name);if(a.new_name!==undefined)nxNoticeSection(d,'New name',a.new_name||'Default name restored');
@@ -45,11 +47,18 @@ function nxNoticeDetails(d,r){
  nxNoticeSection(d,'Issued',new Date(r.created_at).toLocaleString());nxNoticeSection(d,'Issued by','Nexus Trust & Safety');nxNoticeSection(d,'Case reference',r.id);
 }
 function nxNoticeButton(parent,label,fn,primary=false){const b=btn(label,async()=>{b.disabled=true;try{await fn();}catch(e){const err=parent.querySelector('.nx-notice-error');if(err)err.textContent=e?.message||String(e);else notice(e);}finally{b.disabled=false;}},primary?'primary':'ghost');parent.append(b);return b;}
+function nxNoticeGuidelines(returnTo){
+ const d=nxNoticeHost();d.replaceChildren();d.dataset.kind='profile';const h=el('h2','','Nexus community safety');h.id='nxSafetyNoticeTitle';d.append(nxNoticeArt('profile'),h,el('p','nx-notice-summary','Core community safety expectations. A moderation notice explains the specific reason for an action.'));
+ for(const [title,detail] of [['Respect other members','Do not harass, threaten, impersonate or target people with hateful abuse.'],['Keep profiles appropriate','Avoid abusive display names, inappropriate imagery, and offensive biographies or statuses.'],['Protect privacy and security','Do not share private information without permission, send scams or malicious links, or evade restrictions.'],['Use reports responsibly','Report genuine safety concerns. If you believe an action was incorrect, request a review through support.']])nxNoticeSection(d,title,detail);
+ const f=el('div','nx-notice-footer');f.append(el('p','nx-notice-error'));d.append(f);nxNoticeButton(f,'Return to notice',returnTo,true);
+}
+
 function nxNoticeShow(r,history=false){
  const uid=nxNoticeUid||nxRestrictedUid;if(!uid||uid!==(user?.id||nxRestrictedUid))return;
  const d=nxNoticeHost();d.replaceChildren();nxNoticeShown=r.id;nxNoticeDetails(d,r);
  const footer=el('div','nx-notice-footer');footer.append(el('p','nx-notice-error'));d.append(footer);
  const ack=async()=>{if(!r.acknowledged_at){await rpc('nx_notice_ack',{p_case:r.id});r.acknowledged_at=new Date().toISOString();nxNoticeBadge();}};
+ nxNoticeButton(footer,'Community safety rules',()=>nxNoticeGuidelines(()=>nxNoticeShow(r,history)));
  nxNoticeButton(footer,'Request a review',async()=>{await ack();if(nxRestrictedUid){nxRestrictedSupport(r.id);return;}d.close();nxNoticeShown='';nxOpenSupportCreate('appeal',r.id);});
  nxNoticeButton(footer,history?'Back to notices':'Acknowledge',async()=>{await ack();d.close();nxNoticeShown='';if(nxRestrictedUid){nxRestrictedHome();return;}if(history){nxOpenNoticeHistory();return;}nxNoticePresent();},true);
  if(!d.open)d.showModal();
@@ -62,6 +71,7 @@ async function nxNoticePoll(){
   const rows=await rpc('nx_notice_list',{p_unread:false});if(generation!==nxNoticeGeneration||uid!==(user?.id||nxRestrictedUid))return;
   const known=new Set(nxNoticeRows.map(r=>r.id));const newProfile=rows.some(r=>!known.has(r.id)&&!r.acknowledged_at&&['rename','clear_avatar','clear_banner','clear_bio','clear_status'].includes(r.action));
   nxNoticeUid=uid;nxNoticeRows=rows;nxNoticeBadge();
+  if(user&&!nxRestrictedUid&&rows.some(r=>!known.has(r.id)&&!r.acknowledged_at)&&!nxNoticeDialog?.open)notice('New Trust & Safety notice');
   if(newProfile&&user&&!nxRestrictedUid){try{const p=await unwrap(db.from('profiles').select(PROFILE_FIELDS).eq('id',uid).single());if(generation===nxNoticeGeneration&&user?.id===uid){me=p;updateIdentity();if(typeof nxWearCache!=='undefined')nxWearCache.delete(uid);}}catch(_){}}
   if(nxRestrictedUid){const status=await rpc('nx_account_status',{});if(generation!==nxNoticeGeneration||nxRestrictedUid!==uid)return;if(!status.banned){const s=await unwrap(db.auth.getSession());await start(s.session);return;}if(!nxNoticeDialog?.open)nxRestrictedHome(status);return;}
   nxNoticePresent();
@@ -79,6 +89,7 @@ function nxRestrictedHome(status){
  if(r)nxNoticeDetails(d,r);else{const h=el('h2','','Account access restricted');h.id='nxSafetyNoticeTitle';d.append(nxNoticeArt('restriction'),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h);nxNoticeSection(d,'Reason',status?.reason||'Platform moderation');if(status?.until_at)nxNoticeSection(d,'Restriction ends',new Date(status.until_at).toLocaleString());}
  const f=el('div','nx-notice-footer');f.append(el('p','nx-notice-error'));d.append(f);
  if(r&&!r.acknowledged_at)nxNoticeButton(f,'Acknowledge notice',async()=>{await rpc('nx_notice_ack',{p_case:r.id});r.acknowledged_at=new Date().toISOString();nxRestrictedHome(status);},true);
+ nxNoticeButton(f,'Community safety rules',()=>nxNoticeGuidelines(()=>nxRestrictedHome(status)));
  nxNoticeButton(f,'Request a review / contact support',()=>nxRestrictedSupport(r?.id||null),true);
  nxNoticeButton(f,'Check account access',nxNoticePoll);
  nxNoticeButton(f,'Sign out',async()=>{await unwrap(db.auth.signOut({scope:'local'}));await start(null);});
