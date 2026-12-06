@@ -44,12 +44,12 @@ function nxNoticeHost(){
 function nxNoticeSection(parent,label,value){if(value===null||value===undefined||value==='')return;const b=el('section','nx-notice-detail');b.append(el('small','',label),el('p','',String(value)));parent.append(b);}
 function nxNoticeDetails(d,r){
  const [title,summary,kind,impact]=nxNoticeInfo(r);d.dataset.kind=kind;const h=el('h2','',title);h.id='nxSafetyNoticeTitle';
- d.append(nxNoticeArt(kind,r.action),el('div','nx-notice-kicker','NEXUS · TRUST & SAFETY'),h,el('p','nx-notice-summary',summary));
+ d.append(nxNoticeArt(kind,r.action),el('div','nx-notice-kicker',r.action==='support_reply'||r.action==='ticket_received'?'NEXUS · SUPPORT':'NEXUS · TRUST & SAFETY'),h,el('p','nx-notice-summary',summary));
  nxNoticeSection(d,'Reason for this action',r.reason);
  nxNoticeSection(d,'What this means',impact);if(r.revoked_at){nxNoticeSection(d,'Revoked on',new Date(r.revoked_at).toLocaleString());nxNoticeSection(d,'Reason for revocation',r.revocation_reason);}
  const a=r.details||{};nxNoticeSection(d,'Ticket subject',a.ticket_subject);nxNoticeSection(d,'Support response',a.response);nxNoticeSection(d,'Ticket reference',a.ticket_id);nxNoticeSection(d,'Report reference',a.report_id);nxNoticeSection(d,'Review outcome',a.outcome);nxNoticeSection(d,'Original case reference',a.original_case);if(a.old_name!==undefined)nxNoticeSection(d,'Previous display name',a.old_name);if(a.new_name!==undefined)nxNoticeSection(d,'New name',a.new_name||'Default name restored');
  nxNoticeSection(d,'Community',a.server_name);if(a.until_at)nxNoticeSection(d,'Restriction ends',new Date(a.until_at).toLocaleString());
- nxNoticeSection(d,'Issued',new Date(r.created_at).toLocaleString());nxNoticeSection(d,'Issued by','Nexus Trust & Safety');nxNoticeSection(d,'Case reference',r.id);
+ nxNoticeSection(d,'Issued',new Date(r.created_at).toLocaleString());nxNoticeSection(d,'Issued by',r.action==='support_reply'||r.action==='ticket_received'?'Nexus Support':'Nexus Trust & Safety');nxNoticeSection(d,'Case reference',r.id);
 }
 function nxNoticeButton(parent,label,fn,primary=false){const b=btn(label,async()=>{b.disabled=true;try{await fn();}catch(e){const err=parent.querySelector('.nx-notice-error');if(err)err.textContent=e?.message||String(e);else notice(e);}finally{b.disabled=false;}},primary?'primary':'ghost');parent.append(b);return b;}
 function nxNoticeGuidelines(returnTo){
@@ -69,12 +69,12 @@ function nxNoticeShow(r,history=false){
  nxNoticeButton(footer,history?'Back to notices':'Acknowledge',async()=>{await ack();d.close();nxNoticeShown='';if(nxRestrictedUid){nxRestrictedHome();return;}if(history){nxOpenNoticeHistory();return;}nxNoticePresent();},true);
  if(!d.open)d.showModal();
 }
-function nxNoticePresent(){if(nxNoticeDialog?.open||document.hidden||!user||nxRestrictedUid||$('nxReleaseDialog')?.open)return;const next=nxNoticeRows.filter(r=>!r.acknowledged_at&&!r.revoked_at).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))[0];if(next)nxNoticeShow(next);}
+function nxNoticePresent(){if(nxNoticeDialog?.open||document.hidden||!user||nxRestrictedUid||$('nxReleaseDialog')?.open)return;const next=nxNoticeRows.filter(r=>!r.acknowledged_at&&!r.revoked_at&&r.action!=='ticket_received'&&r.action!=='report_reviewed').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))[0];if(next)nxNoticeShow(next);}
 async function nxNoticePoll(){
  const uid=user?.id||nxRestrictedUid;if(!uid||!db||document.hidden||nxNoticeBusy)return;
  nxNoticeBusy=true;const generation=nxNoticeGeneration;
  try{
-  const rows=await rpc('nx_notice_list',{p_unread:false});if(generation!==nxNoticeGeneration||uid!==(user?.id||nxRestrictedUid))return;
+  const [recent,unread]=await Promise.all([rpc('nx_notice_list',{p_unread:false}),rpc('nx_notice_list',{p_unread:true})]);const rows=[...new Map([...recent,...unread].map(r=>[r.id,r])).values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));if(generation!==nxNoticeGeneration||uid!==(user?.id||nxRestrictedUid))return;
   const known=new Set(nxNoticeRows.map(r=>r.id));const newProfile=rows.some(r=>!known.has(r.id)&&!r.acknowledged_at&&['rename','clear_avatar','clear_banner','clear_bio','clear_status','case_revoked'].includes(r.action));
   nxNoticeUid=uid;nxNoticeRows=rows;nxNoticeBadge();
   if(user&&!nxRestrictedUid&&rows.some(r=>!known.has(r.id)&&!r.acknowledged_at)&&!nxNoticeDialog?.open)notice('New Trust & Safety notice');
@@ -110,12 +110,12 @@ async function nxRestrictedSupport(caseId=null){
  nxNoticeButton(f,'Submit '+(caseId?'appeal':'ticket'),async()=>{await rpc('nx_support_create',{p_kind:caseId?'appeal':'support',p_subject:subject.value.trim(),p_message:msg.value.trim(),p_case:caseId});await nxRestrictedSupport(caseId);},true);
  nxNoticeButton(f,'Back to account notice',()=>nxRestrictedHome());
  const rows=await rpc('nx_support_list',{p_staff:false});if(uid!==nxRestrictedUid||!d.contains(h))return;
- for(const r of rows){const c=el('section','nx-notice-detail');c.append(el('strong','',r.subject),el('p','',r.state+' · '+new Date(r.created_at).toLocaleString()),el('p','',r.response||'Awaiting a response'));d.append(c);}
+ for(const r of rows){const c=el('section','nx-notice-detail');c.append(el('strong','',r.subject),el('p','',r.state+' · '+new Date(r.created_at).toLocaleString()),el('p','',r.response||'Awaiting a response'));if(r.state==='closed')nxNoticeButton(c,'Continue conversation',()=>nxOpenSupportFollowup(r,true));d.append(c);}
 }
 async function nxEnterRestricted(status){
  const uid=user?.id;if(!uid)return;clear();$('app').hidden=true;$('auth').hidden=false;nxRestrictedUid=uid;nxNoticeUid=uid;nxRestrictedHome(status);await nxNoticePoll();if(nxRestrictedUid===uid)nxRestrictedHome(status);
 }
 function nxInstallNoticeDelivery(){
  const button=el('button','nx-notice-bell');button.type='button';button.title='Official messages';button.setAttribute('aria-label','Official messages');button.append(nxUiIcon('report'));const count=el('span','nx-notice-count');count.id='nxSafetyNoticeCount';count.hidden=true;button.append(count);button.onclick=()=>guarded(nxOpenNoticeHistory,dialogError);$('title').parentNode.append(button);
- setInterval(nxNoticePoll,5000);setInterval(nxMailRetryTick,120000);window.addEventListener('focus',nxNoticePoll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nxNoticePoll();});document.addEventListener('close',()=>{setTimeout(nxNoticePresent,0);},true);
+ setInterval(nxNoticePoll,5000);window.addEventListener('focus',nxNoticePoll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nxNoticePoll();});document.addEventListener('close',()=>{setTimeout(nxNoticePresent,0);},true);
 }
