@@ -117,5 +117,5 @@ async function nxEnterRestricted(status){
 }
 function nxInstallNoticeDelivery(){
  const button=el('button','nx-notice-bell');button.type='button';button.title='Official messages';button.setAttribute('aria-label','Official messages');button.append(nxUiIcon('report'));const count=el('span','nx-notice-count');count.id='nxSafetyNoticeCount';count.hidden=true;button.append(count);button.onclick=()=>guarded(nxOpenNoticeHistory,dialogError);$('title').parentNode.append(button);
- setInterval(nxNoticePoll,5000);window.addEventListener('focus',nxNoticePoll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nxNoticePoll();});document.addEventListener('close',()=>{setTimeout(nxNoticePresent,0);},true);
+ setInterval(nxNoticePoll,5000);setInterval(nxMailRetryTick,120000);window.addEventListener('focus',nxNoticePoll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nxNoticePoll();});document.addEventListener('close',()=>{setTimeout(nxNoticePresent,0);},true);
 }
