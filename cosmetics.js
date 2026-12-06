@@ -136,10 +136,41 @@ function nxIllustratedImage(src,cls){
  const img=el('img',cls);img.src=src;img.alt='';img.draggable=false;img.decoding='async';return img;
 }
 
+/* Individually articulated local SVG ornaments, not a rotation of the whole avatar.
+   SVG paths are fixed catalogue data; each element has independent CSS timing. */
+function nxLivingOrnaments(id,kind){
+ const t=NX_PREMIUM_THEMES[id],host=el('span','nx-living-art nx-living-'+kind);
+ host.dataset.theme=id;host.setAttribute('aria-hidden','true');if(!t)return host;
+ host.style.setProperty('--nx-live-light',t.light);host.style.setProperty('--nx-live-metal',t.metal);host.style.setProperty('--nx-live-accent',t.accent);
+ const shapes={
+  midnight_hare:'<path d="M13 3A10 10 0 1 0 21 18 9 9 0 0 1 13 3Z" fill="L" stroke="M"/><path d="M18 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="L"/>',
+  snow_bloom:'<g stroke="L" stroke-width="1.5" stroke-linecap="round">'+Array.from({length:6},(_,i)=>'<path transform="rotate('+i*60+' 12 12)" d="M12 12V2m-3 3 3 3 3-3"/>').join('')+'</g><circle cx="12" cy="12" r="2" fill="M"/>',
+  solar_crown:'<g fill="L"><path d="M12 0l2 7 5-5-1 7 6 3-6 2 1 7-5-4-2 7-2-7-5 4 1-7-6-2 6-3-1-7 5 5z"/></g><circle cx="12" cy="12" r="5" fill="M" stroke="L"/>',
+  neon_phantom:'<path d="M12 1 23 12 12 23 1 12Z M12 6 18 12 12 18 6 12Z" fill="none" stroke="L" stroke-width="1.6"/><path d="M1 12h5m12 0h5" stroke="M" stroke-width="2"/>',
+  ocean_bloom:'<circle cx="12" cy="12" r="9" fill="M" fill-opacity=".25" stroke="L" stroke-width="1.2"/><circle cx="9" cy="8" r="3" fill="L"/><path d="M7 18q6 3 10-3" fill="none" stroke="L"/>',
+  royal_cathedral:'<path d="M12 1 21 9 18 19 12 23 6 19 3 9Z" fill="M" stroke="L"/><path d="M12 1 8 10 12 23 16 10Z" fill="L" fill-opacity=".8"/><path d="M3 9h18" stroke="L"/>',
+  outlaw_heat:'<path d="M12 21C-8 8 4-3 12 6 20-3 32 8 12 21Z" fill="M" stroke="L" stroke-width="1.4"/><path d="M5 7q2-3 5 0" fill="none" stroke="L" stroke-width="2"/>'
+ };
+ const shape=shapes[id].replace(/"L"/g,'"'+t.light+'"').replace(/"M"/g,'"'+t.metal+'"');
+ const count=kind==='frame'?3:kind==='profile_frame'?8:kind==='nameplate'?3:kind==='effect'?10:8;
+ for(let i=0;i<count;i++){
+  const piece=el('i','nx-living-piece');piece.style.setProperty('--nx-i',i);piece.style.setProperty('--nx-phase',(-i*.57)+'s');
+  let x,y;
+  if(kind==='profile_frame'){const spots=[[7,4],[50,3],[93,4],[97,35],[97,83],[50,97],[3,83],[3,35]];[x,y]=spots[i];}
+  else if(kind==='frame'){[x,y]=[[18,12],[88,25],[75,90]][i];}
+  else if(kind==='nameplate'){x=68+i*13;y=25+(i%2)*50;}
+  else{x=8+(i*37)%86;y=12+(i*29)%74;}
+  piece.style.setProperty('--nx-x',x+'%');piece.style.setProperty('--nx-y',y+'%');
+  const template=document.createElement('template');template.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" focusable="false">'+shape+'</svg>';piece.append(template.content.firstElementChild);host.append(piece);
+ }
+ return host;
+}
+
 function nxPremiumNode(id,kind){
  const host=el('span','nx-premium-art nx-premium-'+kind);host.dataset.theme=id;host.setAttribute('aria-hidden','true');
- const image=nxIllustratedAsset(id,kind);if(image){host.classList.add('nx-illustrated-layer');host.append(nxIllustratedImage(image,'nx-illustrated-image'));return host;}
+ const image=nxIllustratedAsset(id,kind);if(image){host.classList.add('nx-illustrated-layer');host.append(nxIllustratedImage(image,'nx-illustrated-image'));if(kind==='frame'||kind==='profile_frame'||kind==='nameplate')host.append(nxLivingOrnaments(id,kind));return host;}
  const markup=nxPremiumMarkup(id,kind,'nxp'+(++nxPremiumSerial));if(markup){const template=document.createElement('template');template.innerHTML=markup;host.append(template.content.firstElementChild);}
+ if(kind==='frame'||kind==='profile_frame'||kind==='nameplate')host.append(nxLivingOrnaments(id,kind));
  return host;
 }
 
@@ -237,12 +268,11 @@ function nxIntroArt(id,uid='nxfx'){
 }
 function nxClearIntro(card){card.querySelectorAll('.nx-profile-intro-effect').forEach(n=>{clearTimeout(n._nxIntroTimer);n.remove();});}
 function nxPlayIntroEffect(card,id){
- const banner=card?.querySelector('.profile-banner');
- if(!banner?.isConnected)return false;
+ if(!card?.isConnected||!card.querySelector('.profile-banner'))return false;
  nxClearIntro(card);
  if(typeof nxArtTheme==='function')id=nxArtTheme(id,'effect')||id;
  if(nxCosmeticReduced()||!NX_INTRO_SCENES[id])return false;
- const layer=el('div','nx-profile-intro-effect');layer.dataset.theme=id;layer.setAttribute('aria-hidden','true');
+ const layer=el('div','nx-profile-intro-effect nx-full-profile-effect');layer.dataset.theme=id;layer.setAttribute('aria-hidden','true');
  const template=document.createElement('template');template.innerHTML=nxIntroArt(id,'nxintro'+(++nxPremiumSerial));layer.append(template.content.firstElementChild);
  const picture=typeof nxIllustratedAsset==='function'?nxIllustratedAsset(id,'effect'):'';
  if(picture){
@@ -253,7 +283,7 @@ function nxPlayIntroEffect(card,id){
  }
  const cleanup=()=>{clearTimeout(layer._nxIntroTimer);layer.remove();};
  layer.addEventListener('animationend',e=>{if(e.target===layer&&e.animationName==='nxIntroLifetime')cleanup();});
- banner.append(layer);layer._nxIntroTimer=setTimeout(cleanup,NX_INTRO_DURATION+80);return true;
+ layer.append(nxLivingOrnaments(id,'effect'));card.append(layer);layer._nxIntroTimer=setTimeout(cleanup,NX_INTRO_DURATION+150);return true;
 }
 
 
@@ -290,7 +320,7 @@ function nxPaintPremium(card,c){
  const avatar=card.querySelector('.profile-content .avatar');
  const name=card.querySelector('.nx-profile-nameplate');
  card.classList.toggle('nx-premium-card',!!NX_PREMIUM_THEMES[c.profile_frame]);card.dataset.nxPremiumTheme=NX_PREMIUM_THEMES[c.profile_frame]?c.profile_frame:'';
- if(NX_PREMIUM_THEMES[c.profile_frame])card.append(nxPremiumTrim(c.profile_frame));
+ if(NX_PREMIUM_THEMES[c.profile_frame]){card.append(nxPremiumTrim(c.profile_frame));const motion=nxLivingOrnaments(c.profile_frame,'profile_frame');motion.classList.add('nx-premium-art','nx-live-frame-overlay');card.append(motion);}
  nxClearIntro(card);
  const decoration=nxArtTheme(c.frame,'frame'),plate=nxArtTheme(c.nameplate,'nameplate');
  if(name){name.style.removeProperty('--nx-plate-metal');name.style.removeProperty('--nx-plate-light');}
@@ -303,7 +333,7 @@ function nxPaintPremium(card,c){
    ornament.setAttribute('aria-hidden','true');
    ornament.style.setProperty('--nx-nameplate-art','url("'+image+'")');
   }
-  name.style.setProperty('--nx-plate-metal',NX_PREMIUM_THEMES[plate].metal);name.style.setProperty('--nx-plate-light',NX_PREMIUM_THEMES[plate].light);name.prepend(ornament);
+  name.style.setProperty('--nx-plate-metal',NX_PREMIUM_THEMES[plate].metal);name.style.setProperty('--nx-plate-light',NX_PREMIUM_THEMES[plate].light);name.prepend(ornament);const motion=nxLivingOrnaments(plate,'nameplate');motion.classList.add('nx-premium-art','nx-profile-plate-motion');name.append(motion);
  }
 }
 
@@ -344,12 +374,12 @@ function nxWearPaint(node,kind,data){
   const theme=nxArtTheme(data?.frame,'frame');if(!theme)return;
   const art=nxPremiumNode(theme,'frame');art.classList.add('nx-worn-avatar');node.classList.add('nx-worn-avatar-host');node.append(art);
  }else{
-  node.classList.remove('nx-worn-plate');node.style.removeProperty('--nx-worn-image');node.style.removeProperty('--nx-worn-tint');node.style.removeProperty('--nx-worn-light');
+  node.querySelector(':scope > .nx-worn-plate-motion')?.remove();node.classList.remove('nx-worn-plate');node.style.removeProperty('--nx-worn-image');node.style.removeProperty('--nx-worn-tint');node.style.removeProperty('--nx-worn-light');
   const theme=nxArtTheme(data?.nameplate,'nameplate');if(!theme)return;
   const t=NX_PREMIUM_THEMES[theme],src=nxIllustratedAsset(theme,'nameplate');
   node.style.setProperty('--nx-worn-tint',t.ink);node.style.setProperty('--nx-worn-light',t.light);
   if(src)node.style.setProperty('--nx-worn-image','url("'+src+'")');
-  node.classList.add('nx-worn-plate');
+  node.classList.add('nx-worn-plate');const motion=nxLivingOrnaments(theme,'nameplate');motion.classList.add('nx-worn-plate-motion');node.append(motion);
  }
 }
 function nxWearResolve(node){
@@ -427,10 +457,12 @@ function nxCoverArtwork(id){
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 function nxPaintCover(banner,c){
- banner.querySelector('.nx-original-cover')?.remove();
+ banner.querySelector('.nx-original-cover')?.remove();banner.querySelector('.nx-cover-motion')?.remove();
  if(c.banner)return;
  const src=nxCoverArtwork(c.gradient);if(!src)return;
  const art=nxIllustratedImage(src,'nx-original-cover');banner.prepend(art);
+ const theme=({aurora:'snow_bloom',ember:'solar_crown',ocean:'ocean_bloom',midnight:'midnight_hare',ceo_nebula:'neon_phantom',ceo_gold:'royal_cathedral'})[c.gradient];
+ if(theme){const motion=nxLivingOrnaments(theme,'banner');motion.classList.add('nx-cover-motion');banner.append(motion);}
 }
 
 function nxPaintCosmetics(card,p,data) {
