@@ -289,3 +289,25 @@ html[data-reduce-motion=true] #nxSafetyNoticeDialog[open]{animation:none;}
  #dialog .nx-clean-settings .nx-settings-link-text strong{font-size:14px;}
  #dialog .nx-clean-settings .nx-settings-link-text small{display:block!important;font-size:11px;line-height:1.35;}
 }
+
+/* 17.9.1 — official messages */
+.nx-official-header{display:flex;align-items:center;gap:14px;padding:16px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);}
+.nx-official-mark{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:#7564cb;color:white;font-size:24px;font-weight:800;}
+.nx-official-heading{min-width:0;}
+.nx-official-heading h2{font-size:19px;margin:0 0 4px;letter-spacing:-.02em;}
+.nx-official-heading p{font-size:12px;margin:0;line-height:1.4;}
+.nx-official-stats{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0;color:var(--muted);font-size:12px;}
+.nx-official-stats span{padding:6px 10px;border:1px solid var(--line);border-radius:6px;}
+.nx-official-tabs{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0;border-bottom:1px solid var(--line);padding-bottom:7px;}
+.nx-official-tabs button{flex:1 0 auto;min-height:36px;}
+.nx-official-tabs button.active{background:var(--nx-selected,var(--card));color:var(--text);box-shadow:inset 0 -2px var(--accent);}
+.nx-official-list{display:grid;gap:9px;margin:8px 0;}
+.nx-official-card{padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-wrap:anywhere;}
+.nx-official-card.is-unread{border-left:3px solid var(--accent);}
+.nx-official-card-top,.nx-official-card-bottom{display:flex;gap:9px;justify-content:space-between;align-items:center;flex-wrap:wrap;}
+.nx-official-source{font-size:12px;font-weight:650;color:var(--text);}
+.nx-official-card h3{margin:9px 0 5px;font-size:16px;}
+.nx-official-card p{font-size:13px;margin:0 0 12px;line-height:1.5;}
+.nx-official-card-bottom button{min-height:36px;}
+.nx-official-empty{padding:15px;text-align:center;}
+@media(max-width:550px){.nx-official-header{padding:12px;gap:10px;}.nx-official-heading h2{font-size:17px;}.nx-official-card{padding:11px;}.nx-official-card-top small{font-size:10px;}.nx-official-tabs button{font-size:12px;padding:5px 8px;}}
