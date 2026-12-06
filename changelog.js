@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.11.0","Community safety and support staff",[
+ "CEO can appoint or revoke dedicated support agents. Their authority is limited to ordinary support tickets; safety appeals and platform enforcement remain CEO-only.",
+ "Server owners and admins can pause new joins, set minimum account age and limit distinct mentions per message. Existing phrase filters and slow mode remain available.",
+ "CEO server deletion now generates official notices for affected members. Servers with retained reports remain protected against deletion to preserve evidence."
+ ]],
  ["17.10.0","Complete animated bundle environments",[
  "All seven bundles now equip five matching items, including a persistent profile background.",
  "Midnight Hare and Snow Bloom use the scenic region of their original concept artwork, and the other collections use their matching illustrated art. Backgrounds extend behind the profile with readable shading, cinematic drift, light and spatial particles.",
@@ -615,6 +620,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.11.0":[["generated:review","Community protection","Server join controls, mention limits and delegated support access."]],
  "17.10.0":[["generated:living","Complete collection environments","Matching illustrated backgrounds, atmospheric depth and five-piece bundle previews."]],
  "17.9.2":[["generated:living","Spatial cosmetics","Layered profile art, perspective motion and dimensional surfaces."]],
  "17.9.1":[["generated:history","Your official inbox","Find support replies, moderation decisions and unread messages in one place."],["generated:review","Continue a support request","Linked follow-up tickets keep the original conversation and decision intact."]],
