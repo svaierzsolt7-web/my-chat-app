@@ -306,7 +306,77 @@ function nxPaintPremium(card,c){
   name.style.setProperty('--nx-plate-metal',NX_PREMIUM_THEMES[plate].metal);name.style.setProperty('--nx-plate-light',NX_PREMIUM_THEMES[plate].light);name.prepend(ornament);
  }
 }
-function nxSaveCosmeticSelection(c){return rpc('nx_cosmetics_save_v2',{p_banner:c.banner,p_avatar:c.animated_avatar,p_gradient:c.gradient,p_frame:c.frame,p_nameplate:c.nameplate,p_effect:c.effect,p_profile_frame:c.profile_frame});}
+
+/* Shared identity cosmetics: existing authorized profile RPC, visible rows only,
+   session-scoped cache and four concurrent requests. No schema or policy changes. */
+const nxWearCache=new Map(),nxWearQueue=[],nxWearJobs=new Map();
+let nxWearActive=0,nxWearScope='',nxWearObserver=null;
+function nxWearSession(){
+ const key=String(epoch)+':'+(user?.id||'');
+ if(key!==nxWearScope){nxWearScope=key;nxWearCache.clear();nxWearJobs.clear();for(const job of nxWearQueue.splice(0))job.resolve(null);}
+ return key;
+}
+function nxWearPump(){
+ while(nxWearActive<4&&nxWearQueue.length){
+  const job=nxWearQueue.shift();
+  if(job.scope!==nxWearSession()){job.resolve(null);continue;}
+  nxWearActive++;
+  nxCosmeticsGet(job.id).then(c=>{
+   if(job.scope!==nxWearSession())return null;
+   if(nxWearJobs.get(job.id)!==job)return nxWearCache.get(job.id)?.data||null;
+   const data={frame:c.frame,nameplate:c.nameplate};
+   nxWearCache.set(job.id,{data,until:Date.now()+90000});return data;
+  }).catch(()=>{if(job.scope===nxWearSession()&&nxWearJobs.get(job.id)===job)nxWearCache.set(job.id,{data:null,until:Date.now()+20000});return null;}).then(job.resolve).finally(()=>{
+   if(nxWearJobs.get(job.id)===job)nxWearJobs.delete(job.id);nxWearActive--;nxWearPump();
+  });
+ }
+}
+function nxWearLoad(id){
+ const scope=nxWearSession(),cached=nxWearCache.get(id);
+ if(cached&&cached.until>Date.now())return Promise.resolve(cached.data);
+ const existing=nxWearJobs.get(id);if(existing)return existing.promise;
+ let resolve;const promise=new Promise(r=>resolve=r);
+ const job={scope,id,promise,resolve};nxWearJobs.set(id,job);nxWearQueue.push(job);nxWearPump();return promise;
+}
+function nxWearPaint(node,kind,data){
+ if(kind==='avatar'){
+  node.querySelector(':scope > .nx-worn-avatar')?.remove();node.classList.remove('nx-worn-avatar-host');
+  const theme=nxArtTheme(data?.frame,'frame');if(!theme)return;
+  const art=nxPremiumNode(theme,'frame');art.classList.add('nx-worn-avatar');node.classList.add('nx-worn-avatar-host');node.append(art);
+ }else{
+  node.classList.remove('nx-worn-plate');node.style.removeProperty('--nx-worn-image');node.style.removeProperty('--nx-worn-tint');node.style.removeProperty('--nx-worn-light');
+  const theme=nxArtTheme(data?.nameplate,'nameplate');if(!theme)return;
+  const t=NX_PREMIUM_THEMES[theme],src=nxIllustratedAsset(theme,'nameplate');
+  node.style.setProperty('--nx-worn-tint',t.ink);node.style.setProperty('--nx-worn-light',t.light);
+  if(src)node.style.setProperty('--nx-worn-image','url("'+src+'")');
+  node.classList.add('nx-worn-plate');
+ }
+}
+function nxWearResolve(node){
+ const id=node.dataset.nxWearUser,kind=node.dataset.nxWearKind,scope=nxWearSession();
+ if(!node.isConnected||!user||!id||(kind==='avatar'&&node.closest('.profile-hero,.nx-cosmetic-profile')))return;
+ nxWearLoad(id).then(data=>{if(node.isConnected&&scope===nxWearSession()&&node.dataset.nxWearUser===id&&node.dataset.nxWearKind===kind)nxWearPaint(node,kind,data);});
+}
+function nxWearIdentity(node,id,kind='plate'){
+ if(!node||!user||typeof id!=='string'||!(/^[0-9a-f-]{36}$/i.test(id)))return node;
+ if(node.dataset.nxWearUser!==id){nxWearPaint(node,kind,null);node.dataset.nxWearUser=id;}
+ node.dataset.nxWearKind=kind;
+ queueMicrotask(()=>{
+  if(!node.isConnected||(kind==='avatar'&&node.closest('.profile-hero,.nx-cosmetic-profile')))return;
+  if(typeof IntersectionObserver==='undefined'){nxWearResolve(node);return;}
+  if(!nxWearObserver)nxWearObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){nxWearObserver.unobserve(entry.target);nxWearResolve(entry.target);}}, {rootMargin:'80px'});
+  nxWearObserver.observe(node);
+  // Detached elements must not remain retained by the observer.
+  setTimeout(()=>{if(!node.isConnected)nxWearObserver?.unobserve(node);},10000);
+ });return node;
+}
+function nxWearSaved(id,c){
+ nxWearSession();const data={frame:c.frame,nameplate:c.nameplate};
+ nxWearCache.set(id,{data,until:Date.now()+90000});nxWearJobs.delete(id);
+ for(const node of document.querySelectorAll('[data-nx-wear-user]'))if(node.dataset.nxWearUser===id&&!node.closest('.profile-hero,.nx-cosmetic-profile'))nxWearPaint(node,node.dataset.nxWearKind,data);
+}
+
+async function nxSaveCosmeticSelection(c){const uid=user?.id,scope=epoch;const result=await rpc('nx_cosmetics_save_v2',{p_banner:c.banner,p_avatar:c.animated_avatar,p_gradient:c.gradient,p_frame:c.frame,p_nameplate:c.nameplate,p_effect:c.effect,p_profile_frame:c.profile_frame});if(uid===user?.id&&scope===epoch)nxWearSaved(uid,c);return result;}
 
 /* Layered profile scenes: deterministic, bounded decoration nodes; no external assets. */
 function nxSceneFamily(c){
