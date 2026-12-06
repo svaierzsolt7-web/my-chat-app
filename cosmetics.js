@@ -138,3 +138,21 @@ async function nxOpenCosmetics() {
 // Repaint only currently mounted profile cards when the OS motion preference changes.
 function nxRefreshProfileMotion(){for(const card of document.querySelectorAll('.nx-cosmetic-profile')){const snapshot=card._nxCosmeticSnapshot;if(snapshot)nxPaintCosmetics(card,snapshot.profile,snapshot.data);}}
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',nxRefreshProfileMotion);
+
+/* A free, original Nexus cosmetics catalogue. Preview only; saving stays in the existing editor. */
+function nxStyleGallery(){
+ if(!user?.id||!me)return;const uid=user.id,token=epoch,d=modal('Style gallery'),root=el('section','nx-style-gallery');d.append(root);
+ const valid=()=>root.isConnected&&uid===user?.id&&token===epoch&&$('dialog').open;
+ root.append(el('h2','','Make it yours'),el('p','muted','Browse original Nexus styles for free. Previews do not change your saved appearance.'));
+ let selected={...NX_COSMETIC_DEFAULTS};const preview=profileCard(me,null,false);preview.classList.add('nx-style-preview');root.append(preview);nxPaintCosmetics(preview,me,selected);
+ const status=el('p','muted','Preview: default appearance');status.setAttribute('role','status');root.append(status);
+ for(const [key,label] of [['gradient','Profile colours'],['frame','Avatar decorations'],['nameplate','Nameplates'],['effect','Profile effects']]){
+  const section=el('section','nx-gallery-section'),grid=el('div','nx-gallery-grid');section.append(el('h3','',label),grid);
+  for(const [value,name] of nxCosmeticChoices(key,uid)){
+   const b=btn('',()=>{if(!valid())return;selected={...selected,[key]:value};nxPaintCosmetics(preview,me,selected);status.textContent='Preview: '+name;for(const x of grid.children)x.setAttribute('aria-pressed',String(x===b));},'nx-gallery-item');
+   const art=el('span','nx-gallery-art');art.dataset.nxStyle=value;art.append(nxUiIcon(key==='frame'?'people':key==='nameplate'?'edit':key==='effect'?'image':'gear'));
+   b.append(art,el('strong','',name),el('small','muted','Free'));b.setAttribute('aria-pressed',String(selected[key]===value));grid.append(b);
+  }root.append(section);
+ }
+ action(root,'Open profile editor',nxOpenCosmetics);
+}

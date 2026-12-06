@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+  ["17.2.1","Mobile settings and profile refresh",[
+    "Settings on phones now show all categories in one searchable vertical list with individual pages. Desktop category navigation remains available.",
+    "Full-screen mobile member profiles, prominent edit button and compact profile shortcuts. Existing cosmetics and CEO controls are preserved.",
+    "Browse and preview original free Nexus decorations, colours, effects and nameplates in the Style gallery. Apply changes in the existing profile editor."
+  ]],
   ["17.2.0","A cleaner Nexus experience",[
     "Explore Nexus groups appearance, workspaces and gaming tools outside the Friends page. Server tools replaces the long list of shortcuts in the channel sidebar.",
     "Save and resume local tournament brackets for 2–32 entrants. Create, search, edit, copy and delete personal notes on this browser; original quick notes remain available.",

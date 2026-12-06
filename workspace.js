@@ -296,7 +296,7 @@ function installWorkspace() {
     const profileSettings = openAccount;
     function settings() {
         nxUiSettingsHub('Nexus settings', [
-            {name:'Account',icon:'people',description:'Manage your profile and account.',items:[
+            {name:'Account settings',icon:'people',description:'Manage your profile and account.',items:[
                 {name:'My profile',icon:'edit',description:'Avatar, bio, status and profile color.',run:profileSettings},
                 {name:'Profile appearance',icon:'gear',description:'Banners, animated avatars, frames and effects.',run:nxOpenCosmetics},
                 ...(isPlatform()?[{name:'CEO dashboard',icon:'people',description:'Platform account, server and report controls.',run:async()=>{$('dialog').close();await setView('platform');}}]:[]),
@@ -309,11 +309,11 @@ function installWorkspace() {
                 {name:'Log out',icon:'close',description:'Sign out of Nexus on this device.',danger:true,run:async()=>{await nxBeforeLogout();await unwrap(db.auth.signOut({scope:'local'}));await start(null);}}]},
             {name:'App settings',icon:'gear',description:'Make Nexus comfortable to use.',items:[
                 {name:'Appearance & accessibility',icon:'gear',description:'Theme, accent, density, text size and reduced motion.',run:appearance},
-                {name:'Design collection',icon:'gear',description:'Save and exchange safe appearance presets.',run:nxDesignLibrary},{name:'Personal workspace',icon:'edit',description:'Local task board and checklists.',run:nxPersonalBoard},{name:'Notifications',icon:'report',description:'Manage mention alerts on this device.',run:nxNotificationSettings}]},
+                {name:'Style gallery',icon:'image',description:'Preview free Nexus decorations and effects.',run:nxStyleGallery},{name:'Design collection',icon:'gear',description:'Save and exchange safe appearance presets.',run:nxDesignLibrary},{name:'Personal workspace',icon:'edit',description:'Local task board and checklists.',run:nxPersonalBoard},{name:'Notifications',icon:'report',description:'Manage mention alerts on this device.',run:nxNotificationSettings}]},
             {name:'Voice & media',icon:'headphones',description:'Set up calling and streaming.',items:[
                 {name:'Voice & video',icon:'headphones',description:'Device permissions and microphone or camera tests.',run:mediaSettings},
                 {name:'Call & streaming settings',icon:'gear',description:'Select devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
-            {name:'Application',icon:'eye',description:'Installation and system information.',items:[
+            {name:'Application & support',icon:'eye',description:'Installation and system information.',items:[
                 {name:'Personal reminders',icon:'clock',description:'Device-local reminders while Nexus is open.',run:nxOpenReminders},
                 {name:'Personal notes',icon:'edit',description:'Device-local notes, not encrypted or synchronized.',run:nxPersonalNotes},
                 {name:'Automatic drafts',icon:'edit',description:'Opt in to locally saving unsent text per conversation.',run:nxAutoDraftSettings},
