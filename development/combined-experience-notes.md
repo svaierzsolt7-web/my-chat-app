@@ -54,3 +54,6 @@ Six original SVG collections, 24 separately selectable cosmetic items, plus nine
 
 ## 17.3.1 visual repair
 User screenshot showed stretched profile frame ornaments obscuring text and weak motion. Real profiles and store live previews now use fixed-width HTML trim rails, bounded crest and reserved gutters, not the stretched SVG frame thumbnail. New banner effects use distinct transform/opacity paths and explicit replay; motion preferences and OS reduced-motion remain respected. Existing database cosmetic selections unchanged. No live browser/device test or direct Discord video playback inspection performed; reference behavior from Discord profile effects and frames FAQs.
+
+## 17.4.0 cinematic effects
+Seven original 4-second SVG/CSS scenes, auto cleanup on animation end plus timeout, reduced-motion respected; temporary foreground effect intentionally overlays profile during the scene only. Individual previews isolate four cosmetic types, while equipping keeps other saved choices. Distinct rail trims are retained within safe gutters. Outlaw Heat uses existing authorized save RPC and extended constraints. Art uses original vectors and CSS, not licensed animation assets. Real browser rendering and authenticated save still unverified.

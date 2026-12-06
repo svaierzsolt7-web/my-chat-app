@@ -932,3 +932,69 @@ html[data-reduce-motion=true] .nx-premium-art,html[data-reduce-motion=true] .nx-
 @media(prefers-reduced-motion:reduce){.nx-motion-layer,.nx-motion-layer *,.nx-motion-layer::after,.nx-safe-trim,.nx-safe-trim *{animation:none!important}.nx-motion-wave{display:none}}
 html[data-reduce-motion=true] :is(.nx-motion-layer,.nx-motion-layer *,.nx-motion-layer::after,.nx-safe-trim,.nx-safe-trim *),html[data-profile-motion=false] :is(.nx-motion-layer,.nx-motion-layer *,.nx-motion-layer::after,.nx-safe-trim,.nx-safe-trim *){animation:none!important}
 html[data-reduce-motion=true] .nx-motion-wave,html[data-profile-motion=false] .nx-motion-wave{display:none}
+
+/* 17.4: timed, collection-specific profile scenes, with persistent cosmetics kept separate. */
+.nx-profile-intro-effect{position:absolute;inset:0;z-index:8;overflow:hidden;pointer-events:none;border-radius:inherit;isolation:isolate;animation:nxIntroLifetime 4s linear both}
+.nx-profile-intro-effect svg{display:block;width:100%;height:100%;overflow:hidden}
+.nx-fx-backdrop,.nx-fx-actor,.nx-fx-particle{transform-box:fill-box;transform-origin:center}
+.nx-fx-backdrop{animation:nxFxBackdrop 4s ease-out both}
+.nx-fx-actor{animation:nxFxActor 4s cubic-bezier(.18,.65,.25,1) both;filter:drop-shadow(0 5px 10px #0009)}
+.nx-fx-particle{animation:nxFxDrift 4s ease-in-out both}
+.nx-profile-intro-effect[data-theme=midnight_hare] .nx-fx-actor{animation-name:nxFxHare}
+.nx-profile-intro-effect[data-theme=midnight_hare] .nx-fx-particle{animation-name:nxFxButterfly}
+.nx-fx-wing-left,.nx-fx-wing-right{transform-box:fill-box;transform-origin:right center;animation:nxFxWing .42s ease-in-out 9 alternate}
+.nx-fx-wing-right{transform-origin:left center}
+.nx-profile-intro-effect[data-theme=snow_bloom] .nx-fx-actor{animation-name:nxFxWinter}
+.nx-profile-intro-effect[data-theme=snow_bloom] .nx-fx-particle{animation-name:nxFxSnow}
+.nx-profile-intro-effect[data-theme=solar_crown] .nx-fx-backdrop{animation-name:nxFxSunrise}
+.nx-profile-intro-effect[data-theme=solar_crown] .nx-fx-actor{animation-name:nxFxSun}
+.nx-profile-intro-effect[data-theme=solar_crown] .nx-fx-particle{animation-name:nxFxEmber}
+.nx-profile-intro-effect[data-theme=neon_phantom] .nx-fx-backdrop{animation-name:nxFxCircuit}
+.nx-profile-intro-effect[data-theme=neon_phantom] .nx-fx-actor{animation-name:nxFxHologram}
+.nx-profile-intro-effect[data-theme=neon_phantom] .nx-fx-particle{animation-name:nxFxStreak}
+.nx-profile-intro-effect[data-theme=ocean_bloom] .nx-fx-backdrop{animation-name:nxFxTide}
+.nx-profile-intro-effect[data-theme=ocean_bloom] .nx-fx-actor{animation-name:nxFxShell}
+.nx-profile-intro-effect[data-theme=ocean_bloom] .nx-fx-particle{animation-name:nxFxBubble}
+.nx-profile-intro-effect[data-theme=royal_cathedral] .nx-fx-backdrop{animation-name:nxFxArch}
+.nx-profile-intro-effect[data-theme=royal_cathedral] .nx-fx-actor{animation-name:nxFxCrown}
+.nx-profile-intro-effect[data-theme=outlaw_heat] .nx-fx-backdrop{animation-name:nxFxComic}
+.nx-profile-intro-effect[data-theme=outlaw_heat] .nx-fx-actor{animation-name:nxFxCourier}
+.nx-profile-intro-effect[data-theme=outlaw_heat] .nx-fx-particle{animation-name:nxFxHeart}
+@keyframes nxIntroLifetime{0%{opacity:0}12%,72%{opacity:1}100%{opacity:0}}
+@keyframes nxFxBackdrop{from{opacity:0;scale:.88}25%{opacity:.85}to{opacity:.7;scale:1.08}}
+@keyframes nxFxActor{0%{opacity:0;transform:translateY(90px) scale(.65)}35%,70%{opacity:1;transform:none}100%{transform:translateY(20px);opacity:0}}
+@keyframes nxFxDrift{from{transform:translateY(45px);opacity:0}35%{opacity:1}to{transform:translateY(-65px);opacity:0}}
+@keyframes nxFxHare{0%{transform:translate(-120px,100px) rotate(-15deg)}38%{transform:translate(0,-20px) rotate(7deg)}62%{transform:translate(12px,0) rotate(-3deg)}100%{transform:translate(130px,-55px);opacity:0}}
+@keyframes nxFxButterfly{0%{transform:translate(-45px,90px) rotate(-20deg);opacity:0}25%{opacity:1}75%{transform:translate(30px,-90px) rotate(20deg);opacity:1}100%{transform:translate(80px,-155px);opacity:0}}
+@keyframes nxFxWing{from{scale:1 1}to{scale:.35 1}}
+@keyframes nxFxWinter{0%{transform:translateY(110px) scale(.8);opacity:0}40%{transform:translateY(-12px) scale(1.06);opacity:1}72%{transform:translateY(0)}100%{opacity:0;transform:translateY(55px)}}
+@keyframes nxFxSnow{0%{transform:translate(-24px,-100px) rotate(-30deg);opacity:0}22%,75%{opacity:.95}100%{transform:translate(28px,150px) rotate(45deg);opacity:0}}
+@keyframes nxFxSunrise{0%{scale:.25;opacity:0}40%{scale:1.02;opacity:.8}100%{scale:1.5;opacity:.2}}
+@keyframes nxFxSun{0%{scale:.15;opacity:0}30%{scale:1.2;opacity:1}60%{scale:.94;rotate:8deg}100%{scale:1.4;opacity:0}}
+@keyframes nxFxEmber{0%{transform:translateY(90px) scale(.4);opacity:0}30%{opacity:1}100%{transform:translateY(-140px) scale(.5);opacity:0}}
+@keyframes nxFxCircuit{0%{clip-path:inset(0 0 100% 0);opacity:0}30%{clip-path:inset(0);opacity:.8}85%{opacity:.6}100%{clip-path:inset(100% 0 0 0);opacity:0}}
+@keyframes nxFxHologram{0%{transform:translateX(130px) scaleX(.25);opacity:0}35%{transform:none;opacity:.9}65%{transform:translateX(-10px);opacity:1}100%{transform:translateX(-110px) scaleX(.5);opacity:0}}
+@keyframes nxFxStreak{0%{transform:translateX(-170px);opacity:0}25%{opacity:.9}100%{transform:translateX(200px);opacity:0}}
+@keyframes nxFxTide{0%{transform:translateY(170px);opacity:0}35%{transform:translateY(-30px);opacity:.8}70%{transform:translateY(-6px)}100%{transform:translateY(100px);opacity:0}}
+@keyframes nxFxShell{0%{transform:translateY(120px) rotate(-12deg);opacity:0}35%{transform:translateY(-12px) rotate(5deg);opacity:1}75%{transform:translateY(0) rotate(-4deg)}100%{transform:translateY(90px);opacity:0}}
+@keyframes nxFxBubble{from{transform:translateY(150px) scale(.3);opacity:0}25%,70%{opacity:1}to{transform:translateY(-200px) scale(1.1);opacity:0}}
+@keyframes nxFxArch{0%{clip-path:inset(100% 0 0);opacity:0}36%{clip-path:inset(0);opacity:.85}100%{opacity:0}}
+@keyframes nxFxCrown{0%{transform:translateY(-120px) scale(.8);opacity:0}35%{transform:translateY(0) scale(1.08);opacity:1}65%{transform:translateY(5px) scale(1)}100%{transform:translateY(-55px);opacity:0}}
+@keyframes nxFxComic{0%{scale:.5;opacity:0}23%{scale:1.13;opacity:.85}55%{scale:1}100%{scale:1.08;opacity:0}}
+@keyframes nxFxCourier{0%{transform:translate(-180px,90px) rotate(-13deg);opacity:0}30%{transform:translate(8px,-8px) rotate(3deg);opacity:1}55%,72%{transform:none}100%{transform:translate(160px,30px) rotate(8deg);opacity:0}}
+@keyframes nxFxHeart{0%{transform:translate(-20px,60px) scale(.1);opacity:0}30%{scale:1.15;opacity:1}100%{transform:translate(35px,-110px) rotate(18deg) scale(.6);opacity:0}}
+/* Distinct silhouettes in the reserved frame gutters and different nameplate styles. */
+.nx-safe-trim[data-theme=midnight_hare] .nx-trim-left,.nx-safe-trim[data-theme=midnight_hare] .nx-trim-right{background:repeating-radial-gradient(ellipse at 50% 50%,#e0d1ee 0 1px,#2e203c 2px 4px,transparent 5px 7px);border:0}
+.nx-safe-trim[data-theme=snow_bloom] .nx-trim-top{height:14px;clip-path:polygon(0 0,100% 0,100% 40%,94% 85%,86% 30%,77% 95%,68% 45%,60% 90%,50% 25%,40% 100%,30% 45%,22% 90%,12% 40%,0 95%)}
+.nx-safe-trim[data-theme=solar_crown] .nx-trim-top,.nx-safe-trim[data-theme=solar_crown] .nx-trim-bottom{background:repeating-linear-gradient(115deg,#65421f 0 4px,#f7cb78 5px 8px,#fff3c9 9px 10px,#ae7938 11px 17px)}
+.nx-safe-trim[data-theme=neon_phantom] .nx-trim-left,.nx-safe-trim[data-theme=neon_phantom] .nx-trim-right{background:repeating-linear-gradient(0deg,#65f5ef 0 16px,transparent 16px 23px,#cd79ff 23px 40px,transparent 40px 48px)}
+.nx-safe-trim[data-theme=ocean_bloom] .nx-trim-left,.nx-safe-trim[data-theme=ocean_bloom] .nx-trim-right{background:repeating-radial-gradient(ellipse at 50% 0,#e1fff5 0 2px,#52c9b7 3px 5px,#164955 6px 9px);border-radius:12px}
+.nx-safe-trim[data-theme=royal_cathedral] .nx-trim-left,.nx-safe-trim[data-theme=royal_cathedral] .nx-trim-right{background:repeating-linear-gradient(0deg,#efcf85 0 2px,#422e6b 2px 10px,#a281cc 10px 17px,#e9be7d 17px 19px)}
+.nx-safe-trim[data-theme=outlaw_heat] .nx-trim-rail{border-radius:2px;background:repeating-linear-gradient(125deg,#381d26 0 6px,#9b343b 6px 13px,#e7b49b 13px 15px,#381d26 15px 23px)}
+.nx-safe-trim[data-theme=outlaw_heat] .nx-trim-corner{rotate:45deg;background:#a83e43}
+.nx-cosmetic-profile h2[data-nx-nameplate=neon_phantom] .nx-premium-nameplate{clip-path:polygon(0 25%,8% 0,95% 0,100% 25%,93% 100%,0 100%)}
+.nx-cosmetic-profile h2[data-nx-nameplate=outlaw_heat] .nx-premium-nameplate{filter:drop-shadow(3px 3px 0 #71303c)}
+.nx-cosmetic-profile h2[data-nx-nameplate=snow_bloom] .nx-premium-nameplate{filter:drop-shadow(0 0 5px #a6e5ff)}
+.nx-cosmetic-profile h2[data-nx-nameplate=midnight_hare] .nx-premium-nameplate{filter:drop-shadow(0 3px 2px #110a20)}
+@media(prefers-reduced-motion:reduce){.nx-profile-intro-effect{display:none!important}}
+html[data-reduce-motion=true] .nx-profile-intro-effect,html[data-profile-motion=false] .nx-profile-intro-effect{display:none!important}

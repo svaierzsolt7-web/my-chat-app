@@ -16,8 +16,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert.match(read('index.html'),/nexus-social\.js\?v=17\.3\.1/);
-assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.3\.1/);
+assert.match(read('index.html'),/nexus-social\.js\?v=17\.4\.0/);
+assert.match(read('index.html'),/nexus-tournaments\.js\?v=17\.4\.0/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -64,13 +64,13 @@ assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
 console.log('Navigation separation, role visibility and personal note validation checks passed.');
 
-assert.match(app,/const NX_BUILD = 170301;/);
+assert.match(app,/const NX_BUILD = 170400;/);
 assert.match(app,/nxCeoMarker\(r.user_id,server\)/);
 assert.match(directory,/function nxWorkspaceNotes\(/);
 assert.doesNotMatch(directory,/function nxPersonalNotes\(/);
 console.log('Main release reconciliation and existing notes compatibility checks passed.');
 
-assert.equal(JSON.parse(read('version.json')).build,170301);
+assert.equal(JSON.parse(read('version.json')).build,170400);
 assert.match(social,/const NX_SOCIAL_ENABLED = false/);
 console.log('Production version and social backend release gate checks passed.');
 
@@ -91,9 +91,9 @@ const storeClean=cosmetics.slice(cosmetics.indexOf('function nxCosmeticImage'),c
 const storeLogic=cosmetics.slice(cosmetics.indexOf('const NX_STORE_BUNDLES'),cosmetics.indexOf('function nxStoreArt'));
 const store=new Function("const PLATFORM_OWNER='owner';"+storePre+storeClean+storeLogic+";return {nxStoreCatalogue,nxStorePatch,nxStoreMatches};")();
 const pub=store.nxStoreCatalogue('member'),owner=store.nxStoreCatalogue('owner');
-assert.equal(pub.length,30);assert.equal(owner.length,39);
+assert.equal(pub.length,35);assert.equal(owner.length,44);
 assert.equal(new Set(pub.map(x=>x.id)).size,pub.length);
-assert.equal(pub.filter(x=>x.kind==='bundle').length,6);
+assert.equal(pub.filter(x=>x.kind==='bundle').length,7);
 for(const item of pub){
  const next=store.nxStorePatch({banner:'data:image/jpeg;base64,YQ==',animated_avatar:'data:image/gif;base64,YQ=='},item,'member');
  assert.equal(next.banner,'data:image/jpeg;base64,YQ==');
@@ -112,10 +112,10 @@ console.log('Store catalog, supported cosmetics, upload preservation, CEO gates 
 
 const scene=new Function(cosmetics.slice(cosmetics.indexOf('function nxSceneFamily'),cosmetics.indexOf('function nxSceneLayer'))+';return nxSceneFamily;')();
 assert.equal(scene({frame:'ceo_royal'}),'royal');assert.equal(scene({gradient:'ocean'}),'tide');assert.equal(scene({frame:'prism'}),'frost');assert.equal(scene({frame:'orbit'}),'celestial');assert.equal(scene({frame:'halo'}),'solar');assert.equal(scene({effect:'pulse'}),'neon');assert.equal(scene({}),'plain');
-assert.match(app,/function nxDiscoveryPreview/);assert.match(app,/function nxInteractiveAvatar/);assert.match(cosmetics,/Replay profile reveal/);
+assert.match(app,/function nxDiscoveryPreview/);assert.match(app,/function nxInteractiveAvatar/);assert.match(cosmetics,/Preview effect · 4 seconds/);
 console.log('Profile scene selection, preview and accessibility wiring passed.');
 
-const premium=pub.filter(x=>x.kind==='bundle');assert.equal(premium.length,6);
+const premium=pub.filter(x=>x.kind==='bundle');assert.equal(premium.length,7);
 for(const b of premium){assert.deepEqual(Object.keys(b.patch),['frame','nameplate','effect','profile_frame']);for(const k of Object.keys(b.patch))assert(pub.some(x=>x.id===k+':'+b.patch[k]));}
 const artSource=cosmetics.slice(cosmetics.indexOf('function nxPremiumMotif'),cosmetics.indexOf('function nxPremiumNode'));
 const drawArt=new Function(storePre+artSource+';return nxPremiumMarkup;')();
@@ -123,12 +123,31 @@ for(const b of premium)for(const k of Object.keys(b.patch)){const markup=drawArt
 assert.equal(drawArt('unknown','frame','test'),'');
 assert.match(cosmetics,/p_profile_frame:c.profile_frame/);
 assert.match(cosmetics,/nxPaintPremium\(card,c\)/);
-console.log('All six premium bundles, 24 separate art layers and save wiring passed.');
+console.log('All seven premium bundles, 28 separate art layers and save wiring passed.');
 
 assert.match(cosmetics,/card\.append\(nxPremiumTrim\(c.profile_frame\)\)/);
 assert.doesNotMatch(cosmetics,/card\.append\(nxPremiumNode\(c.profile_frame,'profile_frame'\)\)/);
-assert.match(cosmetics,/banner\.append\(nxPremiumMotion\(c.effect,'banner'\)\)/);
+assert.match(cosmetics,/nxPlayIntroEffect\(card,c.effect\)/);
 assert.match(cosmetics,/function nxPremiumReplay/);
 assert.match(read('nexus-ui.css'),/padding:var\(--nx-frame-top\) var\(--nx-frame-side\) var\(--nx-frame-bottom\)!important/);
 assert.match(app,/Replay profile effects/);
 console.log('Independent trim layout, banner animation and replay wiring passed.');
+
+const introSource=cosmetics.slice(cosmetics.indexOf('const NX_INTRO_DURATION'),cosmetics.indexOf('function nxClearIntro'));
+const intro=new Function(storePre+artSource+introSource+';return {nxIntroArt,NX_INTRO_DURATION,NX_INTRO_SCENES};')();
+assert.equal(intro.NX_INTRO_DURATION,4000);
+assert.equal(Object.keys(intro.NX_INTRO_SCENES).length,7);
+const scenes=premium.map(b=>intro.nxIntroArt(b.patch.effect,'test'));
+assert.equal(new Set(scenes).size,7);
+for(const scene of scenes){assert(scene.startsWith('<svg'));assert(scene.endsWith('</svg>'));assert(scene.includes('nx-fx-actor'));assert(!scene.includes('<script'));}
+assert.equal(intro.nxIntroArt('unknown'),'');
+const fxCode=cosmetics.slice(cosmetics.indexOf('function nxClearIntro'),cosmetics.indexOf('function nxPremiumReplay'));
+let timers=new Map(),seq=0,reduced=false;
+const card={isConnected:true,nodes:[],querySelectorAll(){return this.nodes.filter(n=>!n.removed)},append(n){this.nodes.push(n)}};
+const make=()=>({dataset:{},setAttribute(){},append(){},addEventListener(name,fn){this.end=fn},remove(){this.removed=true}});
+const fx=new Function('el','document','setTimeout','clearTimeout','nxCosmeticReduced','nxIntroArt','NX_INTRO_SCENES','NX_INTRO_DURATION','let nxPremiumSerial=0;'+fxCode+';return {nxPlayIntroEffect,nxClearIntro};')(make,{createElement(){return {content:{firstElementChild:{}}}}},(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},id=>timers.delete(id),()=>reduced,intro.nxIntroArt,intro.NX_INTRO_SCENES,4000);
+for(const id of Object.keys(intro.NX_INTRO_SCENES)){assert(fx.nxPlayIntroEffect(card,id));assert.equal(card.querySelectorAll().length,1);assert.equal(timers.size,1);}
+let timer=[...timers.values()][0];assert.equal(timer.ms,4080);timer.fn();assert.equal(card.querySelectorAll().length,0);assert.equal(timers.size,0);
+assert(fx.nxPlayIntroEffect(card,'outlaw_heat'));reduced=true;assert(!fx.nxPlayIntroEffect(card,'outlaw_heat'));assert.equal(card.querySelectorAll().length,0);
+assert.match(read('nexus-ui.css'),/animation:nxIntroLifetime 4s linear both/);
+console.log('Seven distinct scenes, duration, replay replacement, cleanup and reduced-motion behavior passed.');

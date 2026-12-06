@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.4.0","Cinematic profile effects",[
+ "Seven original collections now include four-second animated profile scenes that disappear automatically.",
+ "Outlaw Heat joins the store with a comic-style rogue courier, red hearts, matching avatar decoration, nameplate and frame.",
+ "More distinct frame trims, isolated store item previews and replayable effects. Existing profile appearance remains saved."
+ ]],
  ["17.3.1","Profile frame and animation refinement",[
  "Frames now reserve their own border space instead of stretching across your profile information.",
  "More visible themed banner animations, moving avatar details and illuminated frame trim. Replay profile effects from any opened profile or store preview.",

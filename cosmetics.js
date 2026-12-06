@@ -6,7 +6,8 @@ const NX_PREMIUM_THEMES={
  solar_crown:{name:'Solar Crown',desc:'Gilded sun rays, molten ribbons and a radiant crown.',tone:'gold',ink:'#49251b',metal:'#c88b39',light:'#fff1b0',accent:'#f5a549',ornament:'sun'},
  neon_phantom:{name:'Neon Phantom',desc:'Cyber mask, electric circuitry and flowing holograms.',tone:'violet',ink:'#1a173d',metal:'#795eff',light:'#ddffff',accent:'#e04cda',ornament:'neon'},
  ocean_bloom:{name:'Ocean Bloom',desc:'Pearlescent shells, coral gardens and luminous tide currents.',tone:'ocean',ink:'#0b3a45',metal:'#46afa9',light:'#ddfff4',accent:'#80cafa',ornament:'ocean'},
- royal_cathedral:{name:'Royal Cathedral',desc:'Gold tracery, amethyst glass and a majestic crown.',tone:'gold',ink:'#29203e',metal:'#ae8a50',light:'#fff1c9',accent:'#c696ff',ornament:'royal'}
+ royal_cathedral:{name:'Royal Cathedral',desc:'Gold tracery, amethyst glass and a majestic crown.',tone:'gold',ink:'#29203e',metal:'#ae8a50',light:'#fff1c9',accent:'#c696ff',ornament:'royal'},
+ outlaw_heat:{name:'Outlaw Heat',desc:'A rogue courier, comic-book action, red hearts and smoke.',tone:'gold',ink:'#271a23',metal:'#a83e43',light:'#ffe1c0',accent:'#fa675e',ornament:'outlaw'}
 };
 const NX_PREMIUM_KEYS=['frame','nameplate','effect','profile_frame'];
 
@@ -47,6 +48,7 @@ function nxCosmeticReduced(){const root=document.documentElement;return !nxProfi
 let nxPremiumSerial=0;
 function nxPremiumMotif(t,fill){
  const stroke=t.light,accent=t.accent;
+ if(t.ornament==='outlaw')return '<g stroke="'+stroke+'" stroke-width="1.5" stroke-linejoin="round"><path d="M-37 -15L-24 -37 -9 -27 5 -44 20 -24 39 -17 30 15 0 31 -30 15Z" fill="'+t.ink+'"/><path d="M-32 -15L-9 -20 0 -8 10 -20 32 -15 22 2 9 7 0 1 -9 7 -22 2Z" fill="'+fill+'"/><path d="M-23 12L0 23 23 12 20 27 0 37 -20 27Z" fill="'+accent+'"/><path d="M0 -7L-3 6 5 6" fill="none"/><path d="M-17 -12l9 2m16 0 9 -2" stroke="#fff0c9" stroke-width="4"/></g>';
  if(t.ornament==='hare')return '<g stroke="'+stroke+'" stroke-width="1.5" stroke-linejoin="round"><path d="M-18 -5Q-51 -55 -31 -58Q-9 -54 -4 -16M18 -5Q51 -55 31 -58Q9 -54 4 -16" fill="'+fill+'"/><path d="M-24 -20Q-43 -47 -31 -48Q-20 -45 -14 -14M24 -20Q43 -47 31 -48Q20 -45 14 -14" fill="'+t.ink+'"/><ellipse cy="4" rx="24" ry="21" fill="'+fill+'"/><path d="M-23 -3L-43 -15 -43 7 -23 5M23 -3L43 -15 43 7 23 5" fill="'+t.ink+'"/><path d="M-13 1l8 0m-4 -4v8M8 -3l7 8m0 -8l-7 8M-4 11q4 4 8 0" fill="none" stroke="'+t.ink+'" stroke-width="2.5"/><path d="M0 22l6 9 -6 10 -6 -10Z" fill="'+accent+'"/></g>';
  if(t.ornament==='frost')return '<g stroke="'+stroke+'" stroke-width="1.2"><path d="M-26 -8L-29 -36 -8 -22Q0 -26 8 -22L29 -36 26 -8Q34 12 16 22Q0 31 -16 22Q-34 12 -26 -8" fill="'+fill+'"/><path d="M-25 -27l13 10 -11 3M25 -27l-13 10 11 3" fill="'+accent+'"/><path d="M-15 3q5 5 10 0M5 3q5 5 10 0M-3 10q3 4 6 0" stroke="'+t.ink+'" fill="none" stroke-width="2.4"/><path d="M-18 20Q0 29 18 20L14 29 -14 29Z" fill="'+t.metal+'"/>'+Array.from({length:6},(_,i)=>'<path transform="rotate('+i*60+') translate(0 -42)" d="M0 -13L5 0 0 11 -5 0Z" fill="'+fill+'"/>').join('')+'</g>';
  if(t.ornament==='sun')return '<g stroke="'+stroke+'" stroke-width="1.2">'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+')" d="M-5 -22Q-10 -37 0 -48Q10 -37 5 -22L0 -29Z" fill="'+fill+'"/>').join('')+'<circle r="22" fill="'+fill+'"/><circle r="14" fill="'+t.ink+'"/><path d="M0 -17L5 -4 17 0 5 4 0 17 -5 4 -17 0 -5 -4Z" fill="'+stroke+'"/></g>';
@@ -116,7 +118,7 @@ function nxPremiumTrim(id){
  const crest=el('span','nx-trim-crest');crest.append(nxPremiumCrest(id));trim.append(crest);
  const lower=el('span','nx-trim-bottom-jewel');trim.append(lower);return trim;
 }
-const NX_MOTION_GLYPHS={midnight_hare:['☾','✦','·'],snow_bloom:['❄','✧','❄'],solar_crown:['✦','✧','·'],neon_phantom:['◇','⌁','▱'],ocean_bloom:['○','◌','✧'],royal_cathedral:['✦','◇','✧']};
+const NX_MOTION_GLYPHS={midnight_hare:['☾','✦','·'],snow_bloom:['❄','✧','❄'],solar_crown:['✦','✧','·'],neon_phantom:['◇','⌁','▱'],ocean_bloom:['○','◌','✧'],royal_cathedral:['✦','◇','✧'],outlaw_heat:['♥','✦','·']};
 function nxPremiumMotion(id,kind){
  const t=NX_PREMIUM_THEMES[id];if(!t)return null;
  const host=el('span','nx-premium-art nx-motion-layer nx-motion-'+kind);host.dataset.theme=id;host.setAttribute('aria-hidden','true');
@@ -131,10 +133,79 @@ function nxPremiumMotion(id,kind){
  }
  return host;
 }
+
+/* Original short-form profile effects. Each theme has separate silhouettes, staging and motion. */
+const NX_INTRO_DURATION=4000;
+const NX_INTRO_SCENES={
+ midnight_hare:{kind:'moon',count:6},
+ snow_bloom:{kind:'winter',count:16},
+ solar_crown:{kind:'sunrise',count:10},
+ neon_phantom:{kind:'hologram',count:8},
+ ocean_bloom:{kind:'undersea',count:12},
+ royal_cathedral:{kind:'cathedral',count:8},
+ outlaw_heat:{kind:'comic',count:9}
+};
+function nxIntroArt(id,uid='nxfx'){
+ const t=NX_PREMIUM_THEMES[id],spec=NX_INTRO_SCENES[id];
+ if(!t||!spec||!/^[a-zA-Z0-9_-]+$/.test(uid))return '';
+ const motif=nxPremiumMotif(t,'url(#'+uid+'m)'),glow='url(#'+uid+'g)';
+ const defs='<defs><linearGradient id="'+uid+'m" x2="1" y2="1"><stop stop-color="'+t.light+'"/><stop offset=".45" stop-color="'+t.metal+'"/><stop offset="1" stop-color="'+t.ink+'"/></linearGradient><radialGradient id="'+uid+'g"><stop stop-color="'+t.light+'" stop-opacity=".8"/><stop offset=".35" stop-color="'+t.accent+'" stop-opacity=".45"/><stop offset="1" stop-color="'+t.accent+'" stop-opacity="0"/></radialGradient></defs>';
+ const group=(cls,body)=>'<g class="'+cls+'">'+body+'</g>';
+ const place=(x,y,s,body)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+body+'</g>';
+ const star='<path d="M0 -11L3 -3 11 0 3 3 0 11 -3 3 -11 0 -3 -3Z" fill="'+t.light+'"/>';
+ const heart='<path d="M0 9C-25 -6 -10 -21 0 -10C10 -21 25 -6 0 9Z" fill="#ff746e" stroke="#ffd6bf" stroke-width="1"/>';
+ const butterfly='<g fill="#21162d" stroke="#dfc3ff" stroke-width="1.2"><path class="nx-fx-wing-left" d="M0 3C-36 -37 -48 5 -15 11C-38 24 -10 34 0 3Z"/><path class="nx-fx-wing-right" d="M0 3C36 -37 48 5 15 11C38 24 10 34 0 3Z"/><path d="M0 -7V13" stroke="#f9eaff" stroke-width="2"/></g>';
+ const snow='<g stroke="#e9fdff" stroke-width="1.8" stroke-linecap="round">'+Array.from({length:6},(_,i)=>'<path transform="rotate('+i*60+')" d="M0 0V-14M0 -8L-4 -11M0 -8L4 -11"/>').join('')+'</g>';
+ let scene='',particles='';
+ switch(id){
+ case 'midnight_hare':
+  scene=group('nx-fx-backdrop','<circle cx="140" cy="96" r="77" fill="'+glow+'"/><path d="M155 28A65 65 0 1 0 203 137A58 58 0 0 1 155 28Z" fill="#ded4f1" opacity=".9"/><path d="M0 250Q75 190 140 250T280 250V380H0Z" fill="#1e1530" opacity=".8"/>')+group('nx-fx-actor',place(140,244,1.55,motif));
+  for(let i=0;i<spec.count;i++)particles+=place(35+i*42,190+i%3*36,.48+i%2*.18,group('nx-fx-particle nx-fx-butterfly',butterfly));
+  break;
+ case 'snow_bloom':
+  scene=group('nx-fx-backdrop','<path d="M0 0H280V120L247 83 218 128 181 67 142 112 105 52 65 111 22 73 0 108Z" fill="#bde8ff" opacity=".7"/><path d="M0 380V280L49 245 104 297 171 242 228 279 280 224V380Z" fill="#cfefff" opacity=".62"/>')+group('nx-fx-actor',place(144,230,1.6,motif));
+  for(let i=0;i<spec.count;i++)particles+=place((i*67+11)%270,20+(i*43)%320,.45+(i%4)*.23,group('nx-fx-particle',snow));
+  break;
+ case 'solar_crown':
+  scene=group('nx-fx-backdrop','<circle cx="140" cy="190" r="170" fill="'+glow+'"/>'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 140 190)" d="M136 122L120 -15H160L144 122Z" fill="#ffd488" opacity=".25"/>').join(''))+group('nx-fx-actor',place(140,190,2.15,motif));
+  for(let i=0;i<spec.count;i++)particles+=place((i*61+10)%270,100+(i*47)%250,.6+(i%3)*.3,group('nx-fx-particle',star));
+  break;
+ case 'neon_phantom':
+  scene=group('nx-fx-backdrop','<path d="M0 55H90L125 90H280M0 115H45L110 180H280M0 290H90L125 255H280M0 350H50L110 290H280" fill="none" stroke="#52dbef" stroke-width="3" opacity=".6"/><path d="M0 195H280V208H0Z" fill="#ed80ff" opacity=".5"/>')+group('nx-fx-actor',place(140,205,2.1,motif));
+  for(let i=0;i<spec.count;i++)particles+=place((i*53+10)%265,40+(i*59)%290,1,group('nx-fx-particle','<path d="M-18 -3H8L18 3H-8Z" fill="'+(i%2?'#5cf1ee':'#f5a1fd')+'"/>'));
+  break;
+ case 'ocean_bloom':
+  scene=group('nx-fx-backdrop','<path d="M-20 235Q70 180 140 235T300 235V380H-20Z" fill="#167f9d" opacity=".62"/><path d="M-20 270Q70 200 140 270T300 270V380H-20Z" fill="#46cfc1" opacity=".38"/><path d="M0 380V285Q26 320 18 259M280 380V275Q246 320 255 246" stroke="#75ebc6" stroke-width="9" fill="none" stroke-linecap="round"/>')+group('nx-fx-actor',place(140,255,1.9,motif));
+  for(let i=0;i<spec.count;i++)particles+=place((i*53+10)%270,70+(i*47)%290,1,group('nx-fx-particle','<circle r="'+(4+i%5*2)+'" fill="#99fcf1" fill-opacity=".12" stroke="#d1fff9" stroke-width="1.5"/><circle cx="-2" cy="-2" r="1.6" fill="#fff"/>'));
+  break;
+ case 'royal_cathedral':
+  scene=group('nx-fx-backdrop','<path d="M20 340V115Q140 -45 260 115V340Z" fill="#30254e" fill-opacity=".8" stroke="#e8bd77" stroke-width="3"/><path d="M42 340V125Q140 0 238 125V340Z" fill="none" stroke="#e4c38f" stroke-width="2"/>'+Array.from({length:6},(_,i)=>'<path d="M140 110L'+(30+i*44)+' 335H'+(66+i*44)+'Z" fill="'+(i%2?'#b28aff':'#ffd88a')+'" opacity=".25"/>').join(''))+group('nx-fx-actor',place(140,210,1.85,motif));
+  for(let i=0;i<spec.count;i++)particles+=place((i*57+12)%255,45+(i*61)%280,.8,group('nx-fx-particle',star));
+  break;
+ case 'outlaw_heat':
+  scene=group('nx-fx-backdrop','<path d="M140 12L156 110 250 40 209 143 280 152 222 196 278 272 184 255 155 380 120 267 16 320 60 222 0 200 65 166 12 75 112 118Z" fill="#9d303b" fill-opacity=".6" stroke="#ffe1b8" stroke-width="2"/><path d="M0 310L100 265 65 380H0ZM280 30L204 130 280 98Z" fill="#1b1726"/>')+group('nx-fx-actor','<g transform="translate(140 230)"><path d="M-100 130L-87 50 -49 15 -30 0H30L49 15 87 50 100 130Z" fill="#a83e43" stroke="#f0c2a6" stroke-width="3"/><path d="M-53 21L-15 74 0 42 15 74 53 21 42 100H-42Z" fill="#321e28" stroke="#e7b495" stroke-width="2"/>'+place(0,-25,1.7,motif)+'</g>');
+  for(let i=0;i<spec.count;i++)particles+=place((i*61+13)%260,55+(i*41)%290,.55+(i%3)*.25,group('nx-fx-particle',i%2?heart:star));
+  break;
+ }
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'+defs+scene+particles+'</svg>';
+}
+function nxClearIntro(card){card.querySelectorAll('.nx-profile-intro-effect').forEach(n=>{clearTimeout(n._nxIntroTimer);n.remove();});}
+function nxPlayIntroEffect(card,id){
+ if(!card?.isConnected)return false;
+ nxClearIntro(card);
+ if(nxCosmeticReduced()||!NX_INTRO_SCENES[id])return false;
+ const layer=el('div','nx-profile-intro-effect');layer.dataset.theme=id;layer.setAttribute('aria-hidden','true');
+ const template=document.createElement('template');template.innerHTML=nxIntroArt(id,'nxintro'+(++nxPremiumSerial));layer.append(template.content.firstElementChild);
+ const cleanup=()=>{clearTimeout(layer._nxIntroTimer);layer.remove();};
+ layer.addEventListener('animationend',e=>{if(e.target===layer&&e.animationName==='nxIntroLifetime')cleanup();});
+ card.append(layer);layer._nxIntroTimer=setTimeout(cleanup,NX_INTRO_DURATION+80);return true;
+}
+
 function nxPremiumReplay(card){
  if(!card?.isConnected)return false;
  if(nxCosmeticReduced())return false;
  nxPlayProfileReveal(card);
+ nxPlayIntroEffect(card,card._nxCosmeticSnapshot?.data.effect);
  for(const layer of card.querySelectorAll('.nx-motion-layer,.nx-safe-trim')){
   layer.classList.remove('nx-motion-start');void layer.offsetWidth;layer.classList.add('nx-motion-start');
  }
@@ -150,10 +221,9 @@ function nxPremiumMotionMessage(){
 
 function nxPaintPremium(card,c){
  card.querySelectorAll('.nx-premium-art').forEach(n=>n.remove());const a=card.querySelector('.profile-content .avatar'),n=card.querySelector('.profile-content h2');
- card.classList.toggle('nx-premium-card',!!NX_PREMIUM_THEMES[c.profile_frame]);
+ card.classList.toggle('nx-premium-card',!!NX_PREMIUM_THEMES[c.profile_frame]);card.dataset.nxPremiumTheme=NX_PREMIUM_THEMES[c.profile_frame]?c.profile_frame:'';
  if(NX_PREMIUM_THEMES[c.profile_frame])card.append(nxPremiumTrim(c.profile_frame));
- const banner=card.querySelector('.profile-banner');
- if(banner&&NX_PREMIUM_THEMES[c.effect])banner.append(nxPremiumMotion(c.effect,'banner'));
+ nxClearIntro(card);
  if(a&&NX_PREMIUM_THEMES[c.frame]){a.append(nxPremiumNode(c.frame,'frame'));a.append(nxPremiumMotion(c.frame,'avatar'));}
  if(n&&NX_PREMIUM_THEMES[c.nameplate])n.prepend(nxPremiumNode(c.nameplate,'nameplate'));
 }
@@ -207,6 +277,7 @@ function nxPaintCosmetics(card,p,data) {
  nxPaintProfileScene(card,c);
  nxPaintPremium(card,c);
  if(!nxCosmeticReduced())for(const layer of card.querySelectorAll('.nx-motion-layer,.nx-safe-trim'))layer.classList.add('nx-motion-start');
+ if(card.classList.contains('nx-profile-v2')&&!card.dataset.nxIntroOpened){card.dataset.nxIntroOpened='1';nxPlayIntroEffect(card,c.effect);}
 }
 function nxApplyProfileCosmetics(card,p) {
  if(!p?.id||!user?.id)return;
@@ -359,18 +430,18 @@ function nxStyleGallery(){
   const top=el('div','nx-store-detail-top');top.append(heart(item));root.append(top);
   const panel=el('section','nx-store-preview'),status=el('p','muted','Loading your profile…');status.setAttribute('role','status');top.prepend(panel);root.append(el('h2','',item.name),el('p','muted',item.desc),status);
   const keys=Object.keys(item.patch);root.append(el('h3','',keys.length>1?'Bundle includes '+keys.length+' items':'Included style'));const picks=el('div','nx-store-picks');root.append(picks);
-  let current=null,chosen=keys[0],mode=keys.length>1?'all':keys[0];const preview=profileCard(me,null,false);preview.classList.add('nx-store-live-preview');panel.append(preview);const replay=btn('Replay profile reveal',()=>{if(valid()&&current){if(!nxPremiumReplay(preview))status.textContent=nxPremiumMotionMessage();}},'ghost');replay.disabled=true;root.append(replay);
+  let current=null,chosen=keys[0],mode=keys.length>1?'all':keys[0];const preview=profileCard(me,null,false);preview.classList.add('nx-store-live-preview');panel.append(preview);const replay=btn('Preview effect · 4 seconds',()=>{if(valid()&&current){if(!nxPremiumReplay(preview))status.textContent=nxPremiumMotionMessage();else status.textContent='Previewing your selected style.';}},'ghost');replay.disabled=true;root.append(replay);
   const equip=action(root,keys.length>1?'Equip free bundle':'Equip for free',async()=>{
    if(!valid()||busy||!current)return;busy=true;equip.disabled=true;back.disabled=true;status.textContent='Applying style…';
-   try{const fresh=await nxCosmeticsGet(uid);if(!valid())return;const selectedItem=mode==='all'||keys.length===1?item:catalogue.find(x=>x.id===mode+':'+item.patch[mode]);const next=nxStorePatch(fresh,selectedItem,uid);
+   try{const fresh=await nxCosmeticsGet(uid);if(!valid()||!panel.isConnected)return;const selectedItem=mode==='all'||keys.length===1?item:catalogue.find(x=>x.id===mode+':'+item.patch[mode]);const next=nxStorePatch(fresh,selectedItem,uid);
     await nxSaveCosmeticSelection(next);
-    if(valid()){current=next;paint();status.textContent='Equipped successfully.';equip.textContent='Equipped';notice('Profile style equipped.');}
+    if(valid()&&panel.isConnected){current=next;paint();nxPremiumReplay(preview);status.textContent='Equipped successfully.';equip.textContent='Equipped';notice('Profile style equipped.');}
    }catch(e){if(valid())status.textContent='Could not equip this style. Try again.';}finally{busy=false;if(valid()){back.disabled=false;equip.disabled=!current;}}
   });equip.disabled=true;
-  function paint(){if(!current||!valid())return;const base={...current},patch=mode==='all'?item.patch:{[mode]:item.patch[mode]};const next=nxCosmeticClean({...base,...patch},uid);nxPaintCosmetics(preview,me,next);for(const b of picks.children)b.setAttribute('aria-pressed',String(b.dataset.key===mode));}
+  function paint(){if(!current||!valid())return;const base={...current};if(mode!=='all'){for(const key of NX_PREMIUM_KEYS)base[key]='none';}const patch=mode==='all'?item.patch:{[mode]:item.patch[mode]};const next=nxCosmeticClean({...base,...patch},uid);nxPaintCosmetics(preview,me,next);for(const b of picks.children)b.setAttribute('aria-pressed',String(b.dataset.key===mode));}
   function pick(key,label){const b=btn('',()=>{if(valid()&&!busy){mode=key;paint();equip.textContent=key==='all'?'Equip free bundle':'Equip this item';nxPremiumReplay(preview);}},'nx-store-pick ghost');b.dataset.key=key;b.append(nxStoreArt({...item,kind:key==='all'?'bundle':key}),el('span','',label));b.setAttribute('aria-pressed',String(mode===key));picks.append(b);}
   if(keys.length>1)pick('all','All items');for(const k of keys)pick(k,NX_STORE_TYPES[k]||k);
-  root.append(el('p','muted','Free to use. Existing uploaded avatar and banner are preserved.'));
+  root.append(el('p','muted','Profile effects play for four seconds when a profile opens. Free to use. Your uploaded avatar and banner stay intact.'));
   try{const value=await nxCosmeticsGet(uid);if(!valid()||!panel.isConnected)return;current=value;paint();nxPremiumReplay(preview);replay.disabled=false;equip.disabled=false;status.textContent='Preview on your profile. Equip to save.';}catch{if(valid()&&panel.isConnected)status.textContent='Could not load your profile. Go back and try again.';}
  }
  browse();
