@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.8.2","Fair enforcement and case review",[
+ "CEO staff can revoke individual moderation cases from account history or the new platform case review queue. Revoked records remain auditable.",
+ "Appeals now have explicit approve and deny decisions. Approving revokes the action, and users receive a new decision notice with the outcome.",
+ "Matching restrictions can be removed, and eligible display-name changes reversed. Removed content is not retained for automatic restoration.",
+ "The Safety Center consolidates account standing, notices, help, privacy and community safety rules."
+ ]],
  ["17.8.1","Illustrated moderation notices",[
  "Platform profile enforcement, warnings, violations, account restrictions and CEO server member actions create private notices with reasons, dates and case references.",
  "Users receive an illustrated acknowledgement dialog during online checks or when returning, with a persistent notice inbox and an appeal route.",
@@ -589,6 +595,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.8.2":[["generated:settings","Review, reverse and explain","Case review, appeal decisions, and transparent enforcement history."]],
  "17.8.1":[["generated:settings","A clear explanation for every action","Illustrated safety notices, reasons, acknowledgement, and review options."]],
  "17.8.0":[["generated:settings","Trust & Safety","Platform profile moderation, account history and audited enforcement."],["generated:history","Help & support","Submit tickets and review staff responses."]],
  "17.7.2":[["generated:living","Living profile cosmetics","Independent ornament movement, animated borders, moving banners and full-profile cinematic effects."]],
