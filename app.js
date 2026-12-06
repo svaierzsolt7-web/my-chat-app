@@ -2631,13 +2631,22 @@ function profileCard(p, serverRole, loadCosmetics = true) {
     const card = el('div', 'profile-hero'), banner = el('div', 'profile-banner'), body = el('div', 'profile-content');
     banner.style.background = 'linear-gradient(125deg,' + (p.accent || '#7469ed') + ',#222638)';
     const scope=view==='server'&&server&&(serverRole||people.some(x=>x.user_id===p.id)||p.id===user?.id)?server:null;
-    const heading=el('h2','',p.username||'Member');if(p.id===PLATFORM_OWNER)heading.append(nxCeoMarker(p.id,scope));
+    const heading=el('h2','nx-profile-heading');
+    const name=el('span','nx-profile-nameplate');
+    const label=el('bdi');
+    for(const part of (p.username||'Member').split(/(?<=[_.-])(?=.)/u)){
+        if(label.hasChildNodes())label.append(el('wbr'));
+        label.append(part);
+    }
+    name.append(label);
+    heading.append(name);
+    if(p.id===PLATFORM_OWNER)heading.append(nxCeoMarker(p.id,scope));
     body.append(avatarNode(p,true),heading,badgeStrip(p,serverRole,scope),el('p','muted',presenceLabel(displayPresence(p))));
     const custom = serverRole ? customRolesFor(p.id) : [];
     if (custom.length) body.append(el('p', 'muted', 'SERVER ROLES'), roleChips(custom));
     if (p.status_text && (p.id === user?.id || p.presence !== 'invisible'))
-        body.append(el('p', '', p.status_text));
-    body.append(el('p', 'muted', 'ABOUT ME'), el('p', '', p.bio || 'No bio yet.'));
+        body.append(el('p', 'nx-profile-status', p.status_text));
+    body.append(el('p', 'muted', 'ABOUT ME'), el('p', 'nx-profile-bio', p.bio || 'No bio yet.'));
     if (p.created_at)
         body.append(el('small', '', 'Nexus member since ' + new Date(p.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })));
     card.append(banner, body);
@@ -3537,8 +3546,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170500;
-const NX_VERSION = "17.5.0";
+const NX_BUILD = 170501;
+const NX_VERSION = "17.5.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

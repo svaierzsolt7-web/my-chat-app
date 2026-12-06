@@ -330,6 +330,54 @@ class NexusBrowserTests(unittest.TestCase):
         expect(actual_profile.get_by_role("button", name="Edit profile")).to_be_visible()
         self.assertEqual(self.errors, [])
 
+    def test_profile_cosmetics_fit_the_name_and_content(self):
+        self.page.set_viewport_size({"width": 320, "height": 780})
+        self.load()
+        self.cosmetics.update(dict.fromkeys(
+            ("frame", "nameplate", "profile_frame"), "snow_bloom"
+        ))
+        self.page.evaluate("""() => {
+            user = {id: 'test-user'};
+            me = {id: user.id, username: 'Li', avatar_style:'game', bio:'Here for the art.'};
+            $('auth').hidden = true;
+            $('app').hidden = false;
+            $('myProfileBtn').click();
+        }""")
+        self.page.get_by_role("button", name="Store", exact=True).click()
+        self.page.get_by_role("button", name="Preview Snow Bloom Frost Bundle").click()
+        preview = self.page.locator(".nx-store-live-preview")
+        plate = preview.locator(".nx-profile-nameplate")
+        expect(plate.locator(".nx-nameplate-trim")).to_have_attribute("data-theme", "snow_bloom")
+        expect(plate.locator("bdi")).to_have_text("Li")
+        expect(preview.locator(".avatar")).to_contain_text("🎮")
+        short = plate.bounding_box()
+        long_name = "Leg3nd_Zsolt_Enchanted_Winter_🌙"
+        long_bio = "https://example.test/" + "winter-art-" * 16
+        self.page.evaluate("""([username,bio]) => { me = {...me, username, bio}; }""", [long_name, long_bio])
+        self.page.get_by_role("button", name="Back to store").click()
+        self.page.get_by_role("button", name="Preview Snow Bloom Frost Bundle").click()
+        expect(plate.locator(".nx-nameplate-trim")).to_be_visible()
+        expect(plate.locator("bdi")).to_have_text(long_name)
+        long = plate.bounding_box()
+        self.assertGreater(long["width"], short["width"])
+        self.assertGreater(long["height"], short["height"])
+        expect(preview.locator(".nx-profile-bio")).to_have_text(long_bio)
+        self.assertTrue(preview.evaluate("""card => {
+            const content = card.querySelector('.profile-content');
+            const art = card.querySelector('.avatar .nx-illustrated-layer').getBoundingClientRect();
+            const plate = card.querySelector('.nx-profile-nameplate').getBoundingClientRect();
+            const name = card.querySelector('bdi');
+            return content.scrollWidth === content.clientWidth && art.bottom <= plate.top + 1 &&
+                name.scrollWidth === name.clientWidth;
+        }"""))
+        self.page.get_by_role("button", name="Close dialog").click()
+        self.page.evaluate("me = {...me, username: 'متأمل النجوم 🌙'}")
+        self.page.locator("#myProfileBtn").click()
+        profile = self.page.locator(".nx-profile-v2")
+        expect(profile.locator(".nx-nameplate-trim")).to_be_visible()
+        expect(profile.locator(".nx-profile-nameplate bdi")).to_have_css("direction", "rtl")
+        self.assertEqual(self.errors, [])
+
     def test_visual_release_history(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.load()

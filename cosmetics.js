@@ -285,13 +285,24 @@ function nxPremiumMotionMessage(){
 }
 
 function nxPaintPremium(card,c){
- card.querySelectorAll('.nx-premium-art').forEach(n=>n.remove());const a=card.querySelector('.profile-content .avatar'),n=card.querySelector('.profile-content h2');
+ card.querySelectorAll('.nx-premium-art').forEach(n=>n.remove());
+ const avatar=card.querySelector('.profile-content .avatar');
+ const name=card.querySelector('.nx-profile-nameplate');
  card.classList.toggle('nx-premium-card',!!NX_PREMIUM_THEMES[c.profile_frame]);card.dataset.nxPremiumTheme=NX_PREMIUM_THEMES[c.profile_frame]?c.profile_frame:'';
  if(NX_PREMIUM_THEMES[c.profile_frame])card.append(nxPremiumTrim(c.profile_frame));
  nxClearIntro(card);
  const decoration=nxArtTheme(c.frame,'frame'),plate=nxArtTheme(c.nameplate,'nameplate');
- if(a&&decoration){a.append(nxPremiumNode(decoration,'frame'));a.append(nxPremiumMotion(decoration,'avatar'));}
- if(n&&plate){const ornament=nxPremiumNode(plate,'nameplate');if(ornament.classList.contains('nx-illustrated-layer'))ornament.append(el('span','nx-nameplate-glint'));n.prepend(ornament);}
+ if(avatar&&decoration){avatar.append(nxPremiumNode(decoration,'frame'));avatar.append(nxPremiumMotion(decoration,'avatar'));}
+ if(name&&plate){
+  const image=nxIllustratedAsset(plate,'nameplate');
+  const ornament=image?el('span','nx-premium-art nx-nameplate-trim'):nxPremiumNode(plate,'nameplate');
+  if(image){
+   ornament.dataset.theme=plate;
+   ornament.setAttribute('aria-hidden','true');
+   ornament.style.setProperty('--nx-nameplate-art','url("'+image+'")');
+  }
+  name.prepend(ornament);
+ }
 }
 function nxSaveCosmeticSelection(c){return rpc('nx_cosmetics_save_v2',{p_banner:c.banner,p_avatar:c.animated_avatar,p_gradient:c.gradient,p_frame:c.frame,p_nameplate:c.nameplate,p_effect:c.effect,p_profile_frame:c.profile_frame});}
 
@@ -327,7 +338,7 @@ function nxPaintProfileScene(card,c){
 }
 
 function nxPaintCosmetics(card,p,data) {
- const c=nxCosmeticClean(data,p.id),banner=card.querySelector('.profile-banner'),avatar=card.querySelector('.profile-content .avatar'),name=card.querySelector('.profile-content h2');
+ const c=nxCosmeticClean(data,p.id),banner=card.querySelector('.profile-banner'),avatar=card.querySelector('.profile-content .avatar'),name=card.querySelector('.nx-profile-nameplate');
  if(!banner||!avatar||!name)return;
  card.classList.add('nx-cosmetic-profile');card.dataset.nxEffect=c.effect;
  card._nxCosmeticSnapshot={profile:p,data:c};banner.dataset.nxGradient=c.gradient;avatar.dataset.nxFrame=c.frame;name.dataset.nxNameplate=c.nameplate;
