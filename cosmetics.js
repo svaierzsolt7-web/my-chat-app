@@ -20,6 +20,7 @@ const NX_COSMETIC_CHOICES = {
  profile_frame:[['none','None']]
 };
 for(const key of NX_PREMIUM_KEYS)NX_COSMETIC_CHOICES[key].push(...Object.entries(NX_PREMIUM_THEMES).map(([id,t])=>[id,t.name]));
+NX_COSMETIC_CHOICES.gradient.push(...Object.entries(NX_PREMIUM_THEMES).map(([id,t])=>[id,t.name+' · Animated scene']));
 const NX_CEO_STYLES={gradient:[['ceo_nebula','CEO · Nebula'],['ceo_gold','CEO · Royal gold']],frame:[['ceo_orbit','CEO · Celestial orbit'],['ceo_flare','CEO · Solar flare'],['ceo_royal','CEO · Royal pulse']],nameplate:[['ceo_gold','CEO · Royal gold'],['ceo_nebula','CEO · Nebula']],effect:[['ceo_constellation','CEO · Constellation'],['ceo_radiance','CEO · Radiance']]};
 function nxCosmeticChoices(key,id){return [...NX_COSMETIC_CHOICES[key],...(id===PLATFORM_OWNER?(NX_CEO_STYLES[key]||[]):[])];}
 const nxCosmeticRequests = new Map();
@@ -440,12 +441,49 @@ function nxPaintProfileScene(card,c){
 }
 
 /* Original illustrated profile covers, built locally so uploads and saved IDs stay intact. */
+/* Matching illustrated environments use local collection artwork.
+   The first two scenes crop the landscape-only region of the original concept.
+   The remaining five reuse their full original effect illustration, without UI text. */
+const NX_BUNDLE_SCENES={
+ midnight_hare:{title:'Moonlit Cathedral',crop:[322,174,285,220],size:[720,585],position:'50% 45%'},
+ snow_bloom:{title:'Frozen Aurora',crop:[321,129,285,218],size:[720,524],position:'50% 48%'},
+ solar_crown:{title:'Solar Eclipse',position:'50% 42%'},
+ neon_phantom:{title:'Phantom Rift',position:'53% 40%'},
+ ocean_bloom:{title:'Luminous Coral',position:'50% 52%'},
+ royal_cathedral:{title:'Amethyst Sanctuary',position:'50% 43%'},
+ outlaw_heat:{title:'Crimson Outlaw',position:'50% 40%'}
+};
+const nxBundleSceneCache=new Map();
+function nxBundleSceneSource(id){
+ const spec=NX_BUNDLE_SCENES[id];if(!spec)return '';
+ if(nxBundleSceneCache.has(id))return nxBundleSceneCache.get(id);
+ let src=nxIllustratedAsset(id,'effect');
+ if(spec.crop){const hero=nxIllustratedAsset(id,'hero');if(hero){
+  const [x,y,w,h]=spec.crop,[iw,ih]=spec.size;
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].join(' ')+'"><image href="'+hero+'" width="'+iw+'" height="'+ih+'" preserveAspectRatio="none"/></svg>';
+  src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+ }}
+ nxBundleSceneCache.set(id,src);return src;
+}
+function nxPaintBundleEnvironment(card,id){
+ card.querySelector(':scope > .nx-bundle-environment')?.remove();
+ card.classList.toggle('nx-bundle-scene',!!NX_BUNDLE_SCENES[id]);
+ if(!NX_BUNDLE_SCENES[id]){delete card.dataset.nxBundleScene;return;}
+ const source=nxBundleSceneSource(id);if(!source)return;
+ card.dataset.nxBundleScene=id;const theme=NX_PREMIUM_THEMES[id],layer=el('div','nx-bundle-environment');
+ layer.setAttribute('aria-hidden','true');layer.style.setProperty('--nx-scene-accent',theme.accent);layer.style.setProperty('--nx-scene-ink',theme.ink);
+ const art=nxIllustratedImage(source,'nx-bundle-backdrop');art.style.objectPosition=NX_BUNDLE_SCENES[id].position;
+ layer.append(art,el('span','nx-bundle-atmosphere'));
+ card.prepend(layer);
+}
+
 const NX_COVER_PALETTES={
  aurora:['#111c38','#256b78','#96ffe0','#d3b7ff'],ember:['#291725','#923d32','#ffac59','#ffe0a2'],
  ocean:['#071d35','#126377','#78d9e6','#cffbf5'],midnight:['#110f2a','#3d2868','#a48df0','#f3dfff'],
  ceo_nebula:['#170b32','#66307d','#d98bff','#8deaff'],ceo_gold:['#201510','#75501c','#e4ac4d','#fff0b1']
 };
 function nxCoverArtwork(id){
+ if(Object.hasOwn(NX_PREMIUM_THEMES,id))return nxBundleSceneSource(id);
  const p=NX_COVER_PALETTES[id];if(!p)return '';
  const [dark,mid,glow,light]=p;
  const stars=Array.from({length:64},(_,i)=>'<circle cx="'+((i*137+31)%900)+'" cy="'+((i*71+17)%286)+'" r="'+(i%8===0?1.8:.65)+'" fill="'+light+'" opacity="'+(.18+i%5*.13)+'"/>').join('');
@@ -458,10 +496,10 @@ function nxCoverArtwork(id){
 }
 function nxPaintCover(banner,c){
  banner.querySelector('.nx-original-cover')?.remove();banner.querySelector('.nx-cover-motion')?.remove();
- if(c.banner)return;
+ const isBundle=Object.hasOwn(NX_PREMIUM_THEMES,c.gradient);if(c.banner&&!isBundle)return;
  const src=nxCoverArtwork(c.gradient);if(!src)return;
- const art=nxIllustratedImage(src,'nx-original-cover');banner.prepend(art);
- const theme=({aurora:'snow_bloom',ember:'solar_crown',ocean:'ocean_bloom',midnight:'midnight_hare',ceo_nebula:'neon_phantom',ceo_gold:'royal_cathedral'})[c.gradient];
+ const art=nxIllustratedImage(src,'nx-original-cover'+(isBundle?' nx-bundle-cover':''));if(isBundle){art.style.objectPosition=NX_BUNDLE_SCENES[c.gradient].position;banner.style.setProperty('--nx-scene-accent',NX_PREMIUM_THEMES[c.gradient].accent);}else banner.style.removeProperty('--nx-scene-accent');banner.prepend(art);
+ const theme=isBundle?c.gradient:({aurora:'snow_bloom',ember:'solar_crown',ocean:'ocean_bloom',midnight:'midnight_hare',ceo_nebula:'neon_phantom',ceo_gold:'royal_cathedral'})[c.gradient];
  if(theme){const motion=nxLivingOrnaments(theme,'banner');motion.classList.add('nx-cover-motion');banner.append(motion);}
 }
 
@@ -471,8 +509,8 @@ function nxPaintCosmetics(card,p,data) {
  card.classList.add('nx-cosmetic-profile');card.dataset.nxEffect=c.effect;
  card._nxCosmeticSnapshot={profile:p,data:c};banner.dataset.nxGradient=c.gradient;avatar.dataset.nxFrame=c.frame;name.dataset.nxNameplate=c.nameplate;
  banner.querySelector('.nx-profile-cover')?.remove();
- if(c.banner&&(!c.banner.startsWith('data:image/gif;')||!nxCosmeticReduced()))banner.append(nxArtImage(c.banner,'nx-profile-cover'));
- nxPaintCover(banner,c);
+ if(c.banner&&!Object.hasOwn(NX_PREMIUM_THEMES,c.gradient)&&(!c.banner.startsWith('data:image/gif;')||!nxCosmeticReduced()))banner.append(nxArtImage(c.banner,'nx-profile-cover'));
+ nxPaintCover(banner,c);nxPaintBundleEnvironment(card,c.gradient);
  // Always restore the normal static avatar before applying animation.
  paintAvatar(avatar,p,true);
  if(c.animated_avatar&&!nxCosmeticReduced()){
@@ -799,8 +837,8 @@ matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',nxRef
 
 /* Nexus Store: free, server-supported cosmetics. No payment, currency or entitlement simulation. */
 
-const NX_STORE_BUNDLES=Object.entries(NX_PREMIUM_THEMES).map(([id,t])=>({id:'bundle-'+id,name:t.name+' Bundle',desc:t.desc,tone:t.tone,theme:id,patch:Object.fromEntries(NX_PREMIUM_KEYS.map(k=>[k,id]))}));
-const NX_STORE_TYPES={frame:'Avatar Decoration',nameplate:'Nameplate',effect:'Profile Effect',profile_frame:'Profile Frame',gradient:'Profile colours'};
+const NX_STORE_BUNDLES=Object.entries(NX_PREMIUM_THEMES).map(([id,t])=>({id:'bundle-'+id,name:t.name+' Bundle',desc:t.desc,tone:t.tone,theme:id,patch:{...Object.fromEntries(NX_PREMIUM_KEYS.map(k=>[k,id])),gradient:id}}));
+const NX_STORE_TYPES={frame:'Avatar Decoration',nameplate:'Nameplate',effect:'Profile Effect',profile_frame:'Profile Frame',gradient:'Profile Background'};
 function nxStoreCatalogue(uid){
  const items=NX_STORE_BUNDLES.map(x=>({...x,kind:'bundle'}));
  for(const [kind,label] of Object.entries(NX_STORE_TYPES))for(const [value,name] of nxCosmeticChoices(kind,uid)){
@@ -822,11 +860,11 @@ function nxStoreArt(item){
  const theme=item.theme||nxArtTheme(Object.values(item.patch||{})[0],item.kind);
  const isBundle=item.kind==='bundle';
  const hero=isBundle&&nxIllustratedAsset(theme,'hero');
- const picture=hero||nxIllustratedAsset(theme,isBundle?'effect':item.kind);
+ const picture=item.kind==='gradient'?nxBundleSceneSource(theme):hero||nxIllustratedAsset(theme,isBundle?'effect':item.kind);
  if(picture){
   const image=nxIllustratedImage(picture,'nx-store-artwork');image.loading='lazy';
   art.classList.add('nx-store-illustrated');art.append(image);
-  if(NX_PREMIUM_THEMES[theme])art.append(nxLivingOrnaments(theme,isBundle?'effect':item.kind));
+  if(NX_PREMIUM_THEMES[theme])art.append(nxLivingOrnaments(theme,isBundle?'effect':item.kind==='gradient'?'banner':item.kind));
   if(isBundle&&!hero)art.append(nxPremiumNode(theme,'profile_frame'));
   return art;
  }
@@ -846,13 +884,13 @@ function nxStyleGallery(){
   if(!valid())return;root.classList.remove('nx-store-detail');root.style.removeProperty('--collection-accent');root.replaceChildren();const hero=el('div','nx-store-hero');hero.append(el('h2','','Profile cosmetics'),el('p','','Explore animated styles you can equip for free.'),nxStoreArt(catalogue[0]));root.append(hero);
   const search=el('input','nx-store-search');search.type='search';search.placeholder='Search the store';search.setAttribute('aria-label','Search store');search.value=query;root.append(search);
   const tabs=el('div','nx-store-tabs'),list=el('div','nx-store-list');root.append(tabs,list);
-  const choices=[['all','Discover'],['bundle','Bundles'],['frame','Decorations'],['effect','Effects'],['nameplate','Nameplates'],['profile_frame','Profile frames'],['favorites','Favourites'],...(uid===PLATFORM_OWNER?[['gradient','CEO colours']]:[])];
+  const choices=[['all','Discover'],['bundle','Bundles'],['frame','Decorations'],['effect','Effects'],['nameplate','Nameplates'],['profile_frame','Profile frames'],['gradient','Backgrounds'],['favorites','Favourites']];
   function render(){
    if(!valid())return;for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.filter===filter));list.replaceChildren();
    const selected=catalogue.filter(x=>nxStoreMatches(x,filter,query,favorites()));
    if(!selected.length){list.append(el('p','muted',filter==='favorites'?'Save a style using its heart button.':'No matching styles.'));return;}
-   const groups=filter==='all'?[['Featured bundles',selected.filter(x=>x.kind==='bundle')],['Avatar decorations',selected.filter(x=>x.kind==='frame')],['Profile effects',selected.filter(x=>x.kind==='effect')],['Nameplates',selected.filter(x=>x.kind==='nameplate')],['Profile frames',selected.filter(x=>x.kind==='profile_frame')],['CEO colours',selected.filter(x=>x.kind==='gradient')]]:[[choices.find(x=>x[0]===filter)?.[1]||'Styles',selected]];
-   for(const [label,items] of groups){if(!items.length)continue;const section=el('section','nx-store-section'),grid=el('div','nx-store-grid');section.append(el('h3','',label),grid);for(const item of items){const card=el('article','nx-store-card'),open=btn('',()=>detail(item),'nx-store-product');open.dataset.itemId=item.id;open.append(nxStoreArt(item),el('strong','',item.name),el('small','muted',item.exclusive?'CEO exclusive':item.kind==='bundle'?'4 items · Free':'Free'));open.setAttribute('aria-label','Preview '+item.name);card.append(open,heart(item,filter==='favorites'?render:null));grid.append(card);}list.append(section);}
+   const groups=filter==='all'?[['Featured bundles',selected.filter(x=>x.kind==='bundle')],['Avatar decorations',selected.filter(x=>x.kind==='frame')],['Profile effects',selected.filter(x=>x.kind==='effect')],['Nameplates',selected.filter(x=>x.kind==='nameplate')],['Profile frames',selected.filter(x=>x.kind==='profile_frame')],['Profile backgrounds',selected.filter(x=>x.kind==='gradient')]]:[[choices.find(x=>x[0]===filter)?.[1]||'Styles',selected]];
+   for(const [label,items] of groups){if(!items.length)continue;const section=el('section','nx-store-section'),grid=el('div','nx-store-grid');section.append(el('h3','',label),grid);for(const item of items){const card=el('article','nx-store-card'),open=btn('',()=>detail(item),'nx-store-product');open.dataset.itemId=item.id;open.append(nxStoreArt(item),el('strong','',item.name),el('small','muted',item.exclusive?'CEO exclusive':item.kind==='bundle'?'5 items · Free':'Free'));open.setAttribute('aria-label','Preview '+item.name);card.append(open,heart(item,filter==='favorites'?render:null));grid.append(card);}list.append(section);}
   }
   for(const [key,label] of choices){const b=btn(label,()=>{if(valid()){filter=key;render();}},'ghost');b.dataset.filter=key;tabs.append(b);}
   search.oninput=()=>{query=search.value;render();};render();
@@ -901,7 +939,7 @@ function nxStyleGallery(){
     if(active()){
      current=next;
      paint();
-     status.textContent='Equipped on your profile.';
+     status.textContent='Equipped on your profile. Matching backgrounds appear on your profile; your uploaded banner is kept for later use.';
     }
    }catch{
     if(active())status.textContent='Could not equip this style. Try again.';
@@ -929,7 +967,7 @@ function nxStyleGallery(){
   }
   function paint(){
    const base={...current};
-   if(isBundle&&mode!=='all')for(const key of NX_PREMIUM_KEYS)base[key]='none';
+   if(isBundle&&mode!=='all'){for(const key of NX_PREMIUM_KEYS)base[key]='none';base.gradient='default';}
    nxPaintCosmetics(preview,me,{...base,...selectedItem().patch});
   }
   function select(key){
@@ -944,7 +982,7 @@ function nxStyleGallery(){
   root.append(back,title,el('p','nx-store-description muted',item.desc),top,actions,status);
   if(isBundle){
    const options=el('div','nx-store-options');
-   options.append(el('h3','','Bundle items'),all,picks);
+   options.append(el('h3','','Bundle includes 5 items'),all,picks);
    for(const key of keys){
     const pick=btn('',()=>select(key),'nx-store-pick ghost');
     pick.dataset.key=key;
