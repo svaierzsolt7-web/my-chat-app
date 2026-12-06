@@ -433,11 +433,24 @@ function setMode(m) {
     $('authSubmit').textContent = m === 'register' ? 'Create account' : 'Log in';
     $('loginTab').classList.toggle('primary', m === 'login');
     $('registerTab').classList.toggle('primary', m === 'register');
+    $('loginTab').setAttribute('aria-pressed', String(m === 'login'));
+    $('registerTab').setAttribute('aria-pressed', String(m === 'register'));
+    nxShowAuthPassword(false);
     authError('');
 }
 
+function nxShowAuthPassword(visible) {
+    $('password').type = visible ? 'text' : 'password';
+    $('nxAuthPasswordToggle').textContent = visible ? 'Hide' : 'Show';
+    $('nxAuthPasswordToggle').setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    $('nxAuthPasswordToggle').setAttribute('aria-pressed', String(visible));
+}
+$('nxAuthPasswordToggle').onclick=()=>nxShowAuthPassword($('password').type==='password');
+
 function nxAuthMessage(error){
  const code=error?.code||'',msg=String(error?.message||'').toLowerCase();
+ if(code==='invalid_credentials'||msg==='invalid login credentials')return 'Email or password is incorrect. Try again or request a password reset.';
+ if(code==='weak_password')return 'Choose a stronger password and try again.';
  if(code==='over_email_send_rate_limit'||msg.includes('email rate limit'))return 'Too many email requests. Please try again later.';
  if(code==='email_address_not_authorized'||msg.includes('email address not authorized')||msg.includes('error sending confirmation email'))return 'We could not send the verification email right now. Please try again later.';
  if(code==='over_request_rate_limit'||error?.status===429)return 'Too many attempts. Please wait before trying again.';
@@ -449,6 +462,7 @@ function showVerification(email, alreadySent) {
     verificationEmail = email;
     lastResend = alreadySent ? Date.now() : 0;
     $('password').value = '';
+    nxShowAuthPassword(false);
     $('authEntry').hidden = true;
     $('verifyWaiting').hidden = false;
     $('verifyAddress').textContent = email;
@@ -509,10 +523,11 @@ $('authForm').onsubmit = async (e) => {
     if (busy)
         return;
     busy = true;
-    for (const id of ['authSubmit', 'loginTab', 'registerTab'])
+    for (const id of ['authSubmit', 'loginTab', 'registerTab', 'verifyHelp'])
         $(id).disabled = true;
     authError('');
     try {
+        if (!db) throw Error('Nexus is still connecting. Try again in a moment.');
         const email = $('email').value.trim(), password = $('password').value;
         let data;
         if (mode === 'register') {
@@ -530,6 +545,7 @@ $('authForm').onsubmit = async (e) => {
             data=result.data;
         }
         $('password').value = '';
+        nxShowAuthPassword(false);
         await start(data.session);
     }
     catch (e) {
@@ -537,7 +553,7 @@ $('authForm').onsubmit = async (e) => {
     }
     finally {
         busy = false;
-        for (const id of ['authSubmit', 'loginTab', 'registerTab'])
+        for (const id of ['authSubmit', 'loginTab', 'registerTab', 'verifyHelp'])
             $(id).disabled = false;
     }
 };
@@ -594,38 +610,70 @@ async function refreshChatCounts(token) {
     } catch (_) { /* Older schema: leave the rest of chat available. */ }
 }
 // History pages use a stable timestamp/ID cursor, not an offset that shifts on new messages.
-let nxHistoryPages = [null];
+let nxHistoryPages = [null], nxHistoryRequest = null;
 function nxHistoryQuery(query) {
     const cursor = nxHistoryPages[nxHistoryPages.length-1];
     if (cursor) query = query.or('created_at.lt.'+cursor.created_at+',and(created_at.eq.'+cursor.created_at+',id.lt.'+cursor.id+')');
     return query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100);
 }
+async function nxNavigateHistory(dm,id,direction,last) {
+    if(!chatMatches(dm,id)||nxHistoryRequest)return;
+    const previous=nxHistoryPages.slice();
+    if(direction==='older') {
+        if(!last || !/^[0-9a-f-]{36}$/i.test(last.id) || !/^\d{4}-\d{2}-\d{2}T[0-9:.+Z-]+$/.test(last.created_at)) throw Error('Invalid history cursor.');
+        nxHistoryPages.push({created_at:last.created_at,id:last.id});
+    } else if(direction==='newest') nxHistoryPages=[null];
+    else if(nxHistoryPages.length>1) nxHistoryPages.pop();
+    const request={};
+    nxHistoryRequest=request;
+    nxUpdateChatJump();
+    try { await (dm?loadDM(true):loadMessages(true)); }
+    catch(e){if(nxHistoryRequest===request&&chatMatches(dm,id))nxHistoryPages=previous;throw e;}
+    finally{if(nxHistoryRequest===request){nxHistoryRequest=null;nxUpdateChatJump();}}
+}
 function nxHistoryNavigation(h, rows, dm, id) {
     if (nxHistoryPages.length===1 && rows.length<100) return;
-    rows=rows.slice();
     const bar=el('div','nx-history-nav');
-    const go = async direction => {
-        if(!chatMatches(dm,id))return;
-        const previous=nxHistoryPages.slice();
-        if(direction==='older') {
-            const last=rows[rows.length-1];
-            if(!last || !/^[0-9a-f-]{36}$/i.test(last.id) || !/^\d{4}-\d{2}-\d{2}T[0-9:.+Z-]+$/.test(last.created_at)) throw Error('Invalid history cursor.');
-            nxHistoryPages.push({created_at:last.created_at,id:last.id});
-        } else if(direction==='newest') nxHistoryPages=[null];
-        else if(nxHistoryPages.length>1) nxHistoryPages.pop();
-        try { await (dm?loadDM(true):loadMessages(true)); }
-        catch(e){if(chatMatches(dm,id))nxHistoryPages=previous;throw e;}
-    };
-    if(rows.length===100)bar.append(btn('Older messages',()=>guarded(()=>go('older')),'ghost'));
+    const go=direction=>guarded(()=>nxNavigateHistory(dm,id,direction,rows.at(-1)));
+    if(rows.length===100)bar.append(btn('Older messages',()=>go('older'),'ghost'));
     bar.append(el('span','muted','Page '+nxHistoryPages.length));
-    if(nxHistoryPages.length>1)bar.append(btn('Newer messages',()=>guarded(()=>go('newer')),'ghost'),btn('Latest',()=>guarded(()=>go('newest')),'ghost'));
+    if(nxHistoryPages.length>1)bar.append(btn('Newer messages',()=>go('newer'),'ghost'),btn('Latest',()=>go('newest'),'ghost'));
     h.append(bar);
 }
+
+const nxChatJump=btn('↓ Jump to latest',()=>guarded(async()=>{
+    const chat=currentChat();
+    if(!chat||nxHistoryRequest)return;
+    const token=epoch, history=$('history');
+    if(nxHistoryPages.length>1)await nxNavigateHistory(chat.dm,chat.id,'newest');
+    if(token!==epoch||!chatMatches(chat.dm,chat.id))return;
+    history.scrollTop=history.scrollHeight;
+    if(document.activeElement===nxChatJump||document.activeElement===document.body)history.focus({preventScroll:true});
+    nxUpdateChatJump();
+    markChatRead();
+}),'ghost nx-chat-jump');
+const nxChatJumpSlot=el('div','nx-chat-jump-slot');
+nxChatJumpSlot.append(nxChatJump);
+$('history').after(nxChatJumpSlot);
+$('history').tabIndex=-1;
+nxChatJump.hidden=true;
+
+function nxUpdateChatJump() {
+    const h=$('history');
+    nxChatJump.disabled=!!nxHistoryRequest;
+    if(nxHistoryRequest)return;
+    nxChatJump.hidden=$('chat').hidden||!currentChat()||
+        (nxHistoryPages.length===1&&h.scrollHeight-h.scrollTop-h.clientHeight<=160);
+}
+$('history').addEventListener('scroll',nxUpdateChatJump,{passive:true});
+new ResizeObserver(nxUpdateChatJump).observe($('history'));
 
 let nxChatRender=null,nxChatLoading=null;
 function resetChatActivity() {
     nxChatRender=null;
     nxHistoryPages=[null];
+    nxHistoryRequest=null;
+    nxChatJump.hidden=true;
     clearMentionDraft();
     clearTimeout(chatTypingTimer);chatTypingTimer=null;chatTypingKey='';chatTypingAt=0;
     chatActivity=null;chatRead=null;
@@ -642,7 +690,7 @@ function showChatActivity(dm,id,data,latest) {
     $('nxPins').hidden=false;
     const names=data?.typing||[];
     const t=$('nxTyping');
-    t.textContent=!data?'Message extras unavailable — check the V10.9 SQL update.':names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
+    t.textContent=names.length?names.slice(0,2).join(' and ')+(names.length>2?' and others':'')+(names.length===1?' is typing…':' are typing…'):'';
     t.hidden=!t.textContent;
     $('nxPins').disabled=!data;
     if (latest) { if (!chatRead || chatRead.dm!==dm || chatRead.id!==id || chatRead.message!==latest.id) chatRead={dm,id,message:latest.id,done:false}; }
@@ -884,7 +932,7 @@ async function nxLoadMessageLimit(token){const [msg,file]=await Promise.allSettl
 function clear() {
     nxMessageMax=2000;NX_FILE_MAX=4194304;$('message').maxLength=2000;
     nxCancelMfaGate(); nxStopCaptions();
-    nxDiscoverFilter='all';nxDiscoverSort='default';nxInboxUnreadOnly=false;
+    nxDiscoverQuery='';nxDiscoverFilter='all';nxDiscoverSort='default';nxInboxUnreadOnly=false;
     nxResetServerExtras();
     nxCeoModeIds.clear();
     nxResetBadgePresentation();
@@ -906,7 +954,7 @@ function clear() {
     friends = [];
     friendProfiles = new Map();
     dmId = null;
-    friendTab = 'all';
+    friendTab = 'all';friendQuery='';
     friendStamp = '';
     $('history').replaceChildren();
     $('main').replaceChildren();
@@ -1375,16 +1423,30 @@ function tile(s, join = false) {
     body.append(el('span', 'nx-community-meta', s.id === OFFICIAL_COMMUNITY ? 'Official Nexus community' : s.is_public ? 'Public server' : 'Private server'), el('h3', '', s.name), el('p', 'muted', s.description || 'A Nexus community'));
     d.append(cover, body);
     const joined = memberships.some(m => m.server_id === s.id);
-    if(join&&!joined)body.append(btn('Preview',()=>nxDiscoveryPreview(s.id),'ghost nx-discovery-preview')); 
-    body.append(btn(joined ? 'Open server' : 'Join server', () => guarded(async () => {
-        if (!joined) {
-            await rpc('nx_join_server', { p_server: s.id });
-            await refresh(true);
-        }
-        if ($('dialog').open) $('dialog').close();
-        await openServer(s.id);
-        if(!joined) await nxOpenWelcome(s.id,{automatic:true}).catch(()=>{});
-    }), 'primary'));
+    const actions=el('div','nx-community-actions');
+    if(join&&!joined)actions.append(btn('Preview',()=>nxDiscoveryPreview(s.id),'ghost nx-discovery-preview'));
+    const open=btn(joined?'Open server':'Join server',()=>guarded(async()=>{
+        if(open.disabled||!user)return;
+        const token=epoch, member=memberships.some(m=>m.server_id===s.id), dialogBody=$('dialogBody');
+        const fromPreview=dialogBody.contains(open);
+        open.disabled=true;
+        try {
+            if(!member){
+                await rpc('nx_join_server',{p_server:s.id});
+                if(token!==epoch)return;
+                await refresh(true);
+            }
+            if(token!==epoch||!user)return;
+            if(fromPreview){
+                if(!open.isConnected||!$('dialog').open)return;
+                $('dialog').close();
+            }
+            await openServer(s.id);
+            if(!member&&token===epoch&&server===s.id)await nxOpenWelcome(s.id,{automatic:true}).catch(()=>{});
+        }finally{open.disabled=false;}
+    }),'primary');
+    actions.append(open);
+    body.append(actions);
     return d;
 }
 
@@ -1393,15 +1455,14 @@ function nxDiscoveryPreview(id){
  const d=modal('Community preview');d.append(tile(s,false));d.append(el('p','muted','Join this community to see its channels and members.'));
 }
 function nxDiscoveryCreatePanel(){
- const panel=el('section','nx-discover-create');panel.append(el('h2','','Create a place for your friends'),el('p','muted','Make a home for your community, or join one with an invite.'));
+ const panel=el('section','nx-discover-create');panel.append(el('h2','','Bring your community to Nexus'));
  const cards=el('div','nx-discover-create-cards');
- for(const [title,detail,icon,fn] of [['Hang out','A space for your friends','people',openCreate],['Build a community','Create your own channels','chat',openCreate],['Bring your server','Import a Discord template','folder',nxOpenDiscordImport]]){
+ for(const [title,detail,icon,fn] of [['Create a server','Set up channels for your community','plus',openCreate],['Join with an invite','Open a server with an invite link or code','invite',openJoin],['Import a server template','Bring channels and roles over from Discord','folder',nxOpenDiscordImport]]){
   const b=btn('',fn,'nx-discover-create-card');b.append(nxUiIcon(icon),el('strong','',title),el('small','muted',detail));cards.append(b);
  }
- panel.append(cards);const actions=el('div','nx-discover-create-actions');actions.append(nxIconButton(btn('Create a server',openCreate,'primary'),'plus','Create a server'),nxIconButton(btn('I have an invite link',openJoin,'ghost'),'invite','I have an invite link'));panel.append(actions);return panel;
+ panel.append(cards);return panel;
 }
 async function drawMain() {
-    const previousSearch = view === 'discover' ? ($('discoverSearch')?.value || '') : '';
     const m = $('main');
     $('chat').hidden = true;
     m.hidden = false;
@@ -1413,27 +1474,40 @@ async function drawMain() {
         return;
     }
     if (view === 'discover') {
-        const hero=el('section','nx-discovery-hero');hero.append(el('small','nx-admin-kicker','NEXUS / DISCOVER'),el('h1','','Find your community'),el('p','muted','Explore public Nexus servers. Private servers require an invitation code.'));m.append(hero,nxDiscoveryCreatePanel(),el('h2','nx-discover-heading','Join communities'));
+        const hero=el('section','nx-discovery-hero');hero.append(el('h1','','Find your community'),el('p','muted','Explore public Nexus servers by name or interest.'));m.append(hero);
         const controls=el('div','nx-discover-controls');
         const search = el('input');
-        search.id = 'discoverSearch';search.placeholder = 'Search public servers';search.value = previousSearch;search.setAttribute('aria-label', 'Search public servers');
+        search.id='discoverSearch';search.type='search';search.placeholder='Search public servers';search.value=nxDiscoverQuery;search.setAttribute('aria-label','Search public servers');
         const filter=el('select'),sort=el('select');filter.setAttribute('aria-label','Filter communities');sort.setAttribute('aria-label','Sort communities');
         for(const [value,label] of [['all','All communities'],['joined','Joined'],['new','Not joined']]){const o=el('option','',label);o.value=value;filter.append(o);}
         for(const [value,label] of [['default','Default order'],['az','Name A–Z'],['za','Name Z–A'],['newest','Newest communities']]){const o=el('option','',label);o.value=value;sort.append(o);}
         filter.value=nxDiscoverFilter;sort.value=nxDiscoverSort;
         controls.append(search,filter,sort);m.append(controls);
-        const count=el('p','muted nx-discover-count');count.setAttribute('role','status');m.append(count);
-        const g=el('div','grid nx-discover-grid');m.append(g);
+        const count=el('p','muted nx-discover-count');count.setAttribute('role','status');
+        const clearFilters=btn('Clear filters',()=>{
+            search.value='';filter.value='all';sort.value='default';
+            search.focus();render();
+        },'ghost');
+        const summary=el('div','nx-discover-summary');summary.append(count,clearFilters);m.append(summary);
+        const g=el('div','grid nx-discover-grid');m.append(g,nxDiscoveryCreatePanel());
         const render=()=>{
-            const q=search.value.trim().toLowerCase();nxDiscoverFilter=filter.value;nxDiscoverSort=sort.value;
-            const joined=id=>memberships.some(x=>x.server_id===id);
-            const rows=servers.filter(x=>x.is_public&&!x.suspended&&[x.name,x.description].some(s=>String(s||'').toLowerCase().includes(q))&&(filter.value==='all'||(filter.value==='joined'?joined(x.id):!joined(x.id))));
+            nxDiscoverQuery=search.value;nxDiscoverFilter=filter.value;nxDiscoverSort=sort.value;
+            const terms=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+            const joined=new Set(memberships.map(x=>x.server_id));
+            const rows=servers.filter(s=>{
+                const text=(s.name+' '+(s.description||'')).toLowerCase();
+                return s.is_public&&!s.suspended&&terms.every(term=>text.includes(term))&&
+                    (filter.value==='all'||joined.has(s.id)===(filter.value==='joined'));
+            });
             if(sort.value!=='default')rows.sort((a,b)=>sort.value==='newest'?String(b.created_at||'').localeCompare(String(a.created_at||''))||a.name.localeCompare(b.name):sort.value==='az'?a.name.localeCompare(b.name):b.name.localeCompare(a.name));
-            const stamp=JSON.stringify(rows.map(s=>[s.id,s.name,s.description,s.nx_brand_rev,joined(s.id)]));
-            count.textContent=rows.length+' '+(rows.length===1?'community':'communities');
+            const filtersOn=!!terms.length||filter.value!=='all'||sort.value!=='default';
+            clearFilters.hidden=!filtersOn;
+            const stamp=JSON.stringify([filtersOn,rows.map(s=>[s.id,s.name,s.description,s.nx_brand_rev,joined.has(s.id)])]);
+            const label=rows.length+' '+(rows.length===1?'community':'communities');
+            if(count.textContent!==label)count.textContent=label;
             if(g.dataset.stamp===stamp)return;g.dataset.stamp=stamp;g.replaceChildren();
             for(const s of rows)g.append(tile(s,true));
-            if(!rows.length){const empty=el('div','nx-discover-empty');empty.append(nxUiIcon('eye'),el('h3','','No matching communities'),el('p','muted','Try another search or filter.'));g.append(empty);}
+            if(!rows.length){const empty=el('div','nx-discover-empty');empty.append(nxUiIcon('eye'),el('h2','',filtersOn?'No matching communities':'No public communities yet'),el('p','muted',filtersOn?'Try another search or clear your filters.':'You can create a server or join one with an invite below.'));g.append(empty);}
         };
         search.oninput=render;filter.onchange=render;sort.onchange=render;render();
         return;
@@ -1732,6 +1806,7 @@ function nxPatchChatDecorations(rows,dm,id,quotes,activity,latest){
         if(patchActivity){for(const n of body.querySelectorAll(':scope > .nx-pinned-label, :scope > .nx-reactions'))n.remove();appendChatExtras(body,r,dm,id,activity);}
     }
     if(near&&(patchQuotes||patchActivity))h.scrollTop=h.scrollHeight;
+    nxUpdateChatJump();
     state.quotes=quoteStamp;state.activity=activityStamp;showChatActivity(dm,id,activity,latest);
 }
 async function loadMessages(force) {
@@ -1798,6 +1873,7 @@ async function loadMessages(force) {
         h.append(d);
     }
     if (force || near) h.scrollTop = h.scrollHeight;
+    nxUpdateChatJump();
     }
     const stillCurrent=()=>token===epoch&&seq===loadSeq&&chatMatches(false,id);
     const extras=nxMEnhanceRows(rows,'server',id,stillCurrent);
@@ -2336,7 +2412,7 @@ function openReport(r) {
     });
 }
 const PROFILE_FIELDS = 'id,username,created_at,bio,avatar_data,avatar_style,accent,status_text,presence';
-let friends = [], friendProfiles = new Map(), dmId = null, friendTab = 'all', friendStamp = '', dmSending = false;
+let friends = [], friendProfiles = new Map(), dmId = null, friendTab = 'all', friendQuery = '', friendStamp = '', dmSending = false;
 const avatarStyles = { initial: 'Aa', planet: '🪐', bolt: '⚡', moon: '🌙', star: '⭐', cat: '🐱', game: '🎮', ghost: '👻', flower: '🌸' };
 
 // Profiles and presence
@@ -2655,21 +2731,29 @@ function drawFriendsHome(m) {
     heading.append(el('h2', '', 'Friends'), nxIconButton(btn('Add friend',openAddFriend,'primary'),'plus','Add friend'));
     m.append(heading);
     const tabs = el('div', 'subtabs'), pending = friends.filter(f => f.state === 'pending' && f.recipient === user.id).length;
-    for (const [key, label] of [['all', 'All'], ['online', 'Online'], ['pending', 'Pending' + (pending ? ' · ' + pending : '')], ['outgoing', 'Sent']])
-        tabs.append(btn(label, () => {
-            friendTab = key;
-            drawMain();
-        }, friendTab === key ? 'active' : ''));
+    tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Filter friends');
+    for (const [key,label] of [['all','All'],['online','Online'],['pending','Pending'+(pending?' · '+pending:'')],['outgoing','Sent']]) {
+        const tab=btn(label,()=>{friendTab=key;render();});
+        tab.dataset.filter=key;
+        tabs.append(tab);
+    }
     m.append(tabs);
     const search = el('input');
-    search.placeholder = 'Search friends';
+    search.type='search';search.value=friendQuery;search.placeholder='Search friends';
     search.setAttribute('aria-label', 'Search friends');
     m.append(search);
     const list = el('div');
     m.append(list);
     const render = () => {
+        friendQuery=search.value;
+        for(const tab of tabs.children){
+            const active=tab.dataset.filter===friendTab;
+            tab.classList.toggle('active',active);
+            tab.setAttribute('aria-pressed',String(active));
+        }
         list.replaceChildren();
-        const filtered = friends.filter(f => (friendTab === 'all' || friendTab === 'online') ? f.state === 'accepted' && (friendTab === 'all' || ['available','away','busy'].includes(displayPresence(friendProfile(f)))) : f.state === 'pending' && (friendTab === 'pending' ? f.recipient === user.id : f.requester === user.id)).filter(f => friendProfile(f).username.toLowerCase().includes(search.value.toLowerCase()));
+        const query=friendQuery.trim().toLowerCase();
+        const filtered = friends.filter(f => (friendTab === 'all' || friendTab === 'online') ? f.state === 'accepted' && (friendTab === 'all' || ['available','away','busy'].includes(displayPresence(friendProfile(f)))) : f.state === 'pending' && (friendTab === 'pending' ? f.recipient === user.id : f.requester === user.id)).filter(f => friendProfile(f).username.toLowerCase().includes(query));
         for (const f of filtered) {
             const p = friendProfile(f), r = el('div', 'friend-row'), name = btn('', () => openProfile(p), 'friend-name');
             name.append(el('strong', '', p.username), el('small', '', f.state === 'accepted' ? presenceLabel(displayPresence(p)) + (p.status_text && p.presence !== 'invisible' ? ' · ' + p.status_text : '') : friendTab === 'pending' ? 'Incoming request' : 'Request sent'));
@@ -2678,13 +2762,16 @@ function drawFriendsHome(m) {
                 r.append(nxIconButton(btn('Message', () => guarded(() => openDM(f.id)), 'ghost'),'chat','Message '+p.username,true));
             if (f.state === 'pending' && f.recipient === user.id)
                 r.append(nxIconButton(btn('Accept', () => guarded(() => friendAction(f, 'accept')), 'primary'),'check','Accept '+p.username,true));
-            r.append(btn(f.state === 'accepted' ? '⋯' : '×', () => f.state === 'accepted' ? openFriendOptions(f) : guarded(() => friendAction(f, 'remove')), 'ghost'));
+            const more=f.state==='accepted';
+            const label=more?'Friend options for '+p.username:(f.recipient===user.id?'Decline request from ':'Cancel request to ')+p.username;
+            r.append(nxIconButton(btn(label,()=>more?openFriendOptions(f):guarded(()=>friendAction(f,'remove')),'ghost'),more?'more':'close',label,true));
             list.append(r);
         }
         if (!filtered.length) {
             const empty = el('div', 'empty-state');
-            empty.append(el('div', 'symbol', '✧'), el('h3', '', search.value ? 'No matching friends' : friendTab === 'all' ? 'Your circle starts here' : friendTab === 'online' ? 'No friends online' : 'Nothing here yet'), el('p', '', friendTab === 'all' ? 'Share your friend code or meet people in a server.' : friendTab === 'online' ? 'Friends will appear here when they connect.' : 'New requests will appear here.'));
-            if (friendTab === 'all' && !search.value)
+            empty.append(el('h3','',query?'No matching friends':friendTab==='all'?'No friends yet':friendTab==='online'?'No friends online':'No friend requests'));
+            if(query)empty.append(el('p','','Try another name.'));
+            if (friendTab === 'all' && !query)
                 empty.append(btn('Add a friend', openAddFriend, 'primary'));
             list.append(empty);
         }
@@ -2835,6 +2922,7 @@ async function loadDM(force) {
         h.append(d);
     }
     if (force || near) h.scrollTop = h.scrollHeight;
+    nxUpdateChatJump();
     }
     const stillCurrent=()=>token===epoch&&seq===loadSeq&&chatMatches(true,id);
     const extras=nxMEnhanceRows(rows,'dm',id,stillCurrent);
@@ -3449,8 +3537,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 170406;
-const NX_VERSION = "17.4.6";
+const NX_BUILD = 170500;
+const NX_VERSION = "17.5.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

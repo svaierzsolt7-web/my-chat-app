@@ -53,8 +53,21 @@ function nxDrawGroup(m) {
     const top=el('div','nx-group-top');top.append(el('h2','',g.name),btn('Members & settings',()=>guarded(()=>nxManageGroup(g.id),dialogError),'ghost'));
     const nav=el('div','nx-group-top nx-group-pagination');
     const older=btn('Older messages',()=>guarded(async()=>{if(!nxGroupRows.length)return;const r=nxGroupRows[0];nxGroupBefore={at:r.created_at,id:r.id};await nxLoadGroup(true);}), 'ghost');older.id='nxGroupOlder';
-    const latest=btn('Latest',()=>guarded(async()=>{nxGroupBefore=null;await nxLoadGroup(true);}), 'ghost');latest.id='nxGroupLatest';nav.append(older,latest);
+    const latest=btn('Jump to latest',()=>guarded(async()=>{
+        if(!history.isConnected||nxGroupId!==g.id||latest.disabled)return;
+        if(nxGroupBefore){
+            const previous=nxGroupBefore;
+            latest.disabled=true;
+            try{nxGroupBefore=null;await nxLoadGroup(true);}
+            catch(e){if(history.isConnected&&nxGroupId===g.id)nxGroupBefore=previous;throw e;}
+            finally{if(history.isConnected)nxGroupUpdateLatest(history,latest);}
+        }else{
+            history.scrollTop=history.scrollHeight;
+            nxGroupUpdateLatest(history,latest);
+        }
+    }), 'ghost');latest.id='nxGroupLatest';latest.disabled=true;nav.append(older,latest);
     const history=el('div','nx-group-history');history.append(el('p','muted nx-loading-chat','Loading messages…'));history.id='nxGroupHistory';history.setAttribute('aria-live','polite');
+    history.addEventListener('scroll',()=>nxGroupUpdateLatest(history,latest),{passive:true});
     const reply=el('div','nx-group-reply');reply.id='nxGroupReply';reply.hidden=true;
     const composer=el('form','nx-group-composer');const input=el('textarea');input.id='nxGroupInput';input.maxLength=nxMessageLimit();input.placeholder='Message '+g.name;input.setAttribute('aria-label','Group message');input.rows=2;
     const send=el('button','primary','Send');send.type='submit';send.id='nxGroupSend';nxIconButton(send,'send','Send group message',true);composer.append(nxMButton('Group messaging tools','plus',nxMTools,true),input,send);
@@ -65,6 +78,9 @@ function nxDrawGroup(m) {
     shell.addEventListener('dragover',e=>{if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();});shell.addEventListener('drop',e=>{if(!e.dataTransfer?.files.length)return;e.preventDefault();if(e.dataTransfer.files.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},e.dataTransfer.files[0]);});input.addEventListener('paste',e=>{const f=e.clipboardData?.files;if(!f?.length)return;e.preventDefault();if(f.length!==1){notice('Choose one file per message.');return;}nxMGroupFile({kind:'group',scope:g.id},f[0]);});
     shell.append(top,nav,history,typing,reply,composer,el('small','muted','Private group · Shared history'));
     m.append(shell);nxRestoreAutoDraft({kind:'group',scope:g.id},input);return nxLoadGroup(true);
+}
+function nxGroupUpdateLatest(history,latest) {
+    latest.disabled=!nxGroupBefore&&history.scrollHeight-history.scrollTop-history.clientHeight<=160;
 }
 async function nxLoadGroup(force=false) {
     const id=nxGroupId, token=epoch, history=$('nxGroupHistory');
@@ -91,7 +107,7 @@ async function nxLoadGroup(force=false) {
         }
         nxGroupStamp=stamp;history.scrollTop=before?0:force||nearBottom?history.scrollHeight:oldTop;
     }
-    $('nxGroupOlder').disabled=nxGroupRows.length<100;$('nxGroupLatest').disabled=!before;
+    $('nxGroupOlder').disabled=nxGroupRows.length<100;nxGroupUpdateLatest(history,$('nxGroupLatest'));
     const current=()=>view==='group'&&id===nxGroupId&&token===epoch&&seq===nxGroupRequest;
     const extras=nxMEnhanceRows(nxGroupRows,'group',id,current);nxMGTyping(id);
     const readKey=epoch+':'+id+':'+nxGroupRows.at(-1)?.id;

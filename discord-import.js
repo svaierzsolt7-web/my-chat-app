@@ -14,17 +14,16 @@ async function nxDiscordImportError(error) {
     const status=Number(response?.status)||0;
     let payload; try { payload=await response?.json(); } catch {}
     const detail=typeof payload?.error==='string'?payload.error.slice(0,300):typeof payload?.message==='string'?payload.message.slice(0,300):'';
-    if(status===401) return 'HTTP 401: Authentication rejected. Sign out and back in. If it persists, check the Edge Function JWT configuration.';
+    if(status===401) return 'Your session could not be verified. Sign out and sign back in before retrying.';
     if(status===404) {
-        if(/function.*not found/i.test(detail)) return 'HTTP 404: Supabase could not find rapid-responder. Check the deployed function slug.';
-        if(/template/i.test(detail)) return 'HTTP 404: '+detail;
-        return 'HTTP 404: Import endpoint or template not found. Check the template link and the deployed rapid-responder function.';
+        if(/function.*not found/i.test(detail)) return 'Server imports are temporarily unavailable. Please try again later.';
+        return 'Template not found. Check the link or generate a new one in Discord.';
     }
-    if(status===403) return 'HTTP 403: '+(detail||'Access denied. Check account permissions and function configuration.');
+    if(status===403) return detail||'Your account does not have access to import this template.';
     if(status===429) return detail||'Preview limit reached. Try again later.';
     if(status===503) return detail||'Import service temporarily unavailable. Please try again later.';
-    if(status) return 'HTTP '+status+': '+(detail||'Import service failed. Check the Supabase function logs.');
-    return 'Cannot reach the import service (rapid-responder). Check internet, function deployment and CORS settings in Supabase.';
+    if(status) return 'Could not load the template. Please try again later.';
+    return 'Could not reach the import service. Check your connection and try again.';
 }
 
 function nxValidateDiscordPreview(data) {
@@ -41,7 +40,7 @@ function nxValidateDiscordPreview(data) {
         !within(plan?.name,2,60) || !within(plan?.description??'',0,300) || !validChannels || !validRoles ||
         (data.warnings != null && !Array.isArray(data.warnings)) ||
         (data.skipped != null && !Array.isArray(data.skipped))) {
-        throw Error('The rapid-responder function responded, but it did not return a Discord import preview. Check that the deployed function contains the template importer.');
+        throw Error('Nexus did not receive a valid template preview. Try again or use a new template link.');
     }
 }
 
@@ -78,6 +77,9 @@ function nxOpenDiscordImport() {
     const enable=()=>{lookup.disabled=!confirm.checked||!input.value.trim();};
     const reset=()=>{review.replaceChildren();dialogError('');status.textContent='';steps.children[0].classList.add('active');steps.children[1].classList.remove('active');steps.children[2].classList.remove('active');enable();};
     input.addEventListener('input',reset);confirm.addEventListener('change',reset);
+    input.addEventListener('keydown',event=>{
+        if(event.key==='Enter'&&!event.isComposing){event.preventDefault();lookup.click();}
+    });
     shell.insertBefore(lookup,status);
     const back=btn('Back to create server',openCreate,'ghost');nxIconButton(back,'back','Back to create server');shell.append(back);
 }

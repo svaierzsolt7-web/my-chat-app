@@ -218,12 +218,26 @@ function nxUiInstall() {
         $('sidebarBtn').setAttribute('aria-expanded',String(!mobile.matches||opened));
         $('app').classList.toggle('nx-nav-open',mobile.matches&&opened);
     };
-    openSidebar=function(){oldOpen();sync();};
-    closeSidebar=function(){oldClose();sync();};
+    openSidebar=function(){
+        oldOpen();sync();
+        if(mobile.matches)$('closeSide').focus({preventScroll:true});
+    };
+    closeSidebar=function(){
+        const active=document.activeElement;
+        const restore=mobile.matches&&side.classList.contains('open')&&(rail.contains(active)||side.contains(active));
+        oldClose();sync();
+        if(restore&&!$('dialog').open)$('sidebarBtn').focus({preventScroll:true});
+    };
     $('sidebarBtn').onclick=()=>side.classList.contains('open')?closeSidebar():openSidebar();
     $('overlay').onclick=closeSidebar;$('closeSide').onclick=closeSidebar;
     $('sidebarBtn').setAttribute('aria-controls','side');
     mobile.addEventListener('change',()=>{if(!mobile.matches)closeSidebar();sync();});
+    document.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&mobile.matches&&side.classList.contains('open')&&!document.querySelector('dialog[open]')){
+            event.preventDefault();
+            closeSidebar();
+        }
+    });
     const more=nxIconButton(btn('Conversation tools',nxUiMobileTools,'nx-tool'),'more','Conversation tools',true);
     more.id='nxMobileTools';$('sidebarBtn').before(more);
     sync();
@@ -236,7 +250,7 @@ function nxUiInstall() {
 }
 
 // Per-account, per-device server organization. Never changes server membership or access.
-let nxDiscoverFilter='all',nxDiscoverSort='default',nxInboxUnreadOnly=false;
+let nxDiscoverQuery='',nxDiscoverFilter='all',nxDiscoverSort='default',nxInboxUnreadOnly=false;
 function nxOrganization(){
     const empty={order:[],folders:[],assign:{},closed:[]};if(!user)return empty;
     try{const x=JSON.parse(localStorage.getItem('nx-server-organization:'+user.id)||'null');if(!x)return empty;
