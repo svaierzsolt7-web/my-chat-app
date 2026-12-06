@@ -58,7 +58,7 @@ function nxUiSettingsHub(title, sections, active = 0) {
     const mobile=matchMedia('(max-width:720px)');
     function render(index){
         active=index;
-        const query=search.value.trim(),searching=!!query,stacked=mobile.matches;
+        const query=search.value.trim(),searching=!!query,stacked=mobile.matches&&title!=='Nexus settings';
         buttons.forEach((b,i)=>{b.classList.toggle('active',!searching&&i===index);if(!searching&&i===index)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
         content.replaceChildren();if(!stacked)content.append(el('h3','nx-settings-heading',searching?'Search results':sections[index].name),el('p','muted nx-settings-description',searching?'Find a setting across all categories.':sections[index].description));
         const visible=(searching||stacked)?sections.map((s,i)=>({s,i,items:s.items.filter(item=>nxSettingsMatches(s,item,query))})).filter(x=>x.items.length):[{s:sections[index],i:index,items:sections[index].items}];
@@ -74,7 +74,7 @@ function nxUiSettingsHub(title, sections, active = 0) {
     sections.forEach((s,i)=>{const b=nxIconButton(btn(s.name,()=>{search.value='';render(i);},'nx-settings-tab'),s.icon,s.name);buttons.push(b);links.append(b);});
     search.addEventListener('input',()=>render(active));
     mobile.addEventListener('change',()=>{if(shell.isConnected)render(active);},{signal:nxUiSettingsAbort.signal});
-    shell.append(nav,content);d.append(shell);render(Math.max(0,Math.min(active,sections.length-1)));
+    if(title==='Nexus settings')shell.classList.add('nx-clean-settings');shell.append(nav,content);d.append(shell);render(Math.max(0,Math.min(active,sections.length-1)));
 }
 function nxUiServerHub() {
     if (view !== 'server' || role() !== 'owner') return;
