@@ -46,3 +46,20 @@ assert.throws(()=>drafts.nxBracketRestore({version:2}));
 assert.throws(()=>drafts.nxBracketRestore({version:1,names:['A','B'],winners:[['C']]}));
 assert.throws(()=>drafts.nxBracketRestore({version:1,names:['A','B','C'],winners:[[null,null],[null]]}));
 console.log('Tournament draft round-trip and malformed data checks passed.');
+
+const directory=read('nexus-community-hub.js');
+new Function(directory);
+assert.match(app,/btn\('Explore Nexus',nxExploreHub/);
+assert.match(app,/btn\('Server tools',nxServerTools/);
+assert.doesNotMatch(app,/const hub=el\('div','nx-home-shortcuts'\)/);
+const side=app.slice(app.indexOf('function drawSidebar()'),app.indexOf('const groups = new Map()',app.indexOf('function drawSidebar()')));
+for(const label of ['Find teammates','Community events','Support tickets','Community feed','Gaming & live rooms','Manage roles','Audit log','Active timeouts','Welcome','Leaderboard','Server ownership','Create voice channel','Invite members'])assert(!side.includes(label));
+const nxNoteRows=new Function(directory+';return nxNoteRows;')();
+assert.deepEqual(nxNoteRows([null,{id:'1',title:'Title',body:'Content',updated:1},{id:'2',title:'',body:'',updated:2}]).map(x=>x.id),['1']);
+assert.equal(nxNoteRows([{id:'x',title:'A',body:'x'.repeat(12001),updated:1}]).length,0);
+assert.equal(nxNoteRows(Array.from({length:55},(_,i)=>({id:String(i),title:'A',body:'B',updated:i}))).length,50);
+const menu=new Function('let view="server",server="s", current="member", captured;const role=()=>current,manager=()=>["owner","admin"].includes(current),openInvite=()=>{},nxTournamentPlanner=()=>{};'+directory+';nxHubDirectory=(title,groups,scope)=>{captured={groups,scope};};return {run(r){current=r;nxServerTools();return captured.groups.flatMap(x=>x[1].map(e=>e[0]));},scope(){return captured.scope();},leave(){server="different";}};')();
+for(const role of ['member','admin','owner']){const labels=menu.run(role);assert(labels.includes('Community feed'));assert.equal(labels.includes('Create text channel'),role!=='member');assert.equal(labels.includes('Manage roles'),role==='owner');}
+assert(menu.scope());menu.leave();assert(!menu.scope());
+assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
+console.log('Navigation separation, role visibility and personal note validation checks passed.');
