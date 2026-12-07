@@ -155,9 +155,25 @@ function nxLoopDecorationSource(frame,still){
  const {file,format}=nxLoopDecorationSpec(frame);
  return './assets/decorations/'+file+(still?'-still':'')+'.'+format;
 }
+// Decode animated overlays only while visible; keep the exact matching still elsewhere.
+const nxLoopVisibility=new WeakMap();
+const nxLoopObserver=typeof IntersectionObserver==='function'&&typeof MutationObserver==='function'?new IntersectionObserver(entries=>{
+ for(const entry of entries){
+  if(!entry.target.isConnected){nxLoopObserver.unobserve(entry.target);nxLoopVisibility.delete(entry.target);continue;}
+  nxLoopVisibility.set(entry.target,entry.isIntersecting);
+  nxLoopDecorationMotion(entry.target,nxCosmeticReduced());
+ }
+}):null;
 function nxLoopDecorationMotion(image,still){
- const src=nxLoopDecorationSource(image.dataset.nxDecoration,still);
+ const useStill=still||document.hidden||image.dataset.nxLoopFailed==='true'||(nxLoopObserver&&!nxLoopVisibility.get(image));
+ const src=nxLoopDecorationSource(image.dataset.nxDecoration,useStill);
  if(image.getAttribute('src')!==src)image.src=src;
+}
+function nxLoopWatch(image){
+ if(!nxLoopObserver)return;
+ nxLoopVisibility.set(image,false);
+ nxLoopObserver.observe(image);
+ nxLoopDecorationMotion(image,nxCosmeticReduced());
 }
 function nxLoopDecoration(frame){
  const art=el('span','nx-loop-decoration');
@@ -165,11 +181,31 @@ function nxLoopDecoration(frame){
  const image=el('img');
  image.alt='';image.draggable=false;image.decoding='async';image.loading='lazy';
  image.dataset.nxDecoration=frame;
- image.addEventListener('error',()=>nxLoopDecorationMotion(image,true));
+ image.addEventListener('error',()=>{
+  if(image.getAttribute('src')===nxLoopDecorationSource(frame,false)){
+   image.dataset.nxLoopFailed='true';nxLoopDecorationMotion(image,true);
+  }
+ });
  nxLoopDecorationMotion(image,nxCosmeticReduced());
  art.append(image);
  return art;
 }
+// Observe only attached overlays. Handle recycled and moved message rows without retaining removed nodes.
+if(nxLoopObserver&&typeof MutationObserver==='function'){
+ const selector='.nx-loop-decoration > img';
+ const imagesIn=node=>node.nodeType===1?[...(node.matches(selector)?[node]:[]),...node.querySelectorAll(selector)]:[];
+ new MutationObserver(records=>{
+  for(const record of records)for(const node of record.removedNodes)for(const image of imagesIn(node)){
+   if(!image.isConnected){nxLoopObserver.unobserve(image);nxLoopVisibility.delete(image);}
+  }
+  for(const record of records)for(const node of record.addedNodes)for(const image of imagesIn(node)){
+   if(image.isConnected&&!nxLoopVisibility.has(image))nxLoopWatch(image);
+  }
+ }).observe(document.documentElement,{childList:true,subtree:true});
+}
+document.addEventListener('visibilitychange',()=>{
+ for(const image of document.querySelectorAll('.nx-loop-decoration > img'))nxLoopDecorationMotion(image,nxCosmeticReduced());
+});
 function nxLoopDecorationPreview(frame){
  const preview=el('span','nx-loop-decoration-preview');
  const avatar=el('span','nx-loop-decoration-preview-avatar');
