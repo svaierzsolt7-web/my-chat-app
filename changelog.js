@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.15.0","Cinematic effects and clearer profiles",[
+ "Solar Crown and Snow Bloom Frost have new eight-second effects rendered offline in Blender Cycles. The other collections keep their existing artwork and use the repaired effect player.",
+ "Profile frames use separate, proportionally sized crests. Nameplates give long and right-to-left usernames a dedicated, readable space. Store details show the full bundle on a real Nexus profile.",
+ "Compact identity rows use smaller animated WebP files with a visible playback limit. Hidden tabs and reduced-motion settings use stills. Effect replay starts from frame one and releases the temporary decoder when the profile closes.",
+ "Brief signaling interruptions keep calls open for reconnection. Server-reported access removal or expiry still ends the call immediately."
+ ]],
  ["17.14.0","Articulated cosmetics and profile fit",[
  "Nameplates reserve a separate safe text area and wrap long usernames. Profile frames connect the top rail and side edges, with a separately sized crest.",
  "Seven collection reveals use transparent 120-frame APNGs with independently moving, shaded butterflies, crystals, flames, energy shards, bubbles and hearts. Replay starts the animation again; motion is loaded only on demand.",
@@ -640,6 +646,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.15.0":[["assets/releases/17.15.0/solar-reveal.webp","Solar Crown eclipse","A frame from the new offline render inside the Nexus Store preview."],["assets/releases/17.15.0/nameplate-comparison.webp","A readable nameplate","The mobile frame and nameplate before and after the upgrade."]],
  "17.12.0":[["assets/nexus-conversations-720.webp","A place to hang out","Original Nexus artwork for the welcome page and its dimensional workspace."],["assets/decorations/violet-orbit-still.png","Transparent avatar decorations","Looping decorations appear on profiles and in the workspace, with stills for reduced motion."]],
  "17.11.0":[["generated:review","Community protection","Server join controls, mention limits and delegated support access."]],
  "17.10.0":[["generated:living","Complete collection environments","Matching illustrated backgrounds, atmospheric depth and five-piece bundle previews."]],
@@ -846,7 +853,9 @@ function nxOpenReleaseNotes(automatic=false){
    const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Your version'));
    section.append(head,el('h3','nx-release-title',title));
    for(const item of NX_RELEASE_ART[version]||[['generated:',title,notes[0]||'Release illustration']])section.append(nxReleaseFeature(...item,version));
-   const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);list.append(section);
+   const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);
+   if(version==='17.15.0'){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
+   list.append(section);
   }
   if(!showHistory&&visible[0]?.[0]==='15.4'){
    const recent=el('section','nx-release-recent');recent.append(el('h3','','In case you missed it'));

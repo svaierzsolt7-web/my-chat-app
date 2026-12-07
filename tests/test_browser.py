@@ -714,9 +714,9 @@ class NexusBrowserTests(unittest.TestCase):
         expect(studio.get_by_text("Profile saved", exact=True)).to_be_visible()
         self.assertEqual(self.cosmetics["frame"], "prism")
         account = self.page.locator("#avatar .nx-loop-decoration img")
-        expect(account).to_have_attribute("src", "./assets/decorations/mint-aurora-still.webp")
+        expect(account).to_have_attribute("src", "./assets/decorations/mint-aurora-compact-still.webp")
         self.page.emulate_media(reduced_motion="no-preference")
-        expect(account).to_have_attribute("src", "./assets/decorations/mint-aurora.webp")
+        expect(account).to_have_attribute("src", "./assets/decorations/mint-aurora-compact.webp")
 
         self.page.get_by_role("button", name="Close dialog").click()
         self.page.evaluate("""() => {
@@ -730,13 +730,13 @@ class NexusBrowserTests(unittest.TestCase):
         }""")
         dm = self.page.get_by_role("button", name="Open profile of Ray")
         expect(dm.locator(".nx-loop-decoration img")).to_have_attribute(
-            "src", "./assets/decorations/mint-aurora.webp"
+            "src", "./assets/decorations/mint-aurora-compact.webp"
         )
         title = self.page.locator("#title")
         expect(title.locator(".nx-worn-plate-motion")).to_have_attribute("data-theme", "snow_bloom")
         voice = self.page.locator(".voice-person")
         expect(voice.locator(".nx-loop-decoration img")).to_have_attribute(
-            "src", "./assets/decorations/mint-aurora.webp"
+            "src", "./assets/decorations/mint-aurora-compact.webp"
         )
         expect(voice.locator(".nx-worn-plate-motion")).to_have_attribute("data-theme", "snow_bloom")
         self.page.evaluate("""() => { view = 'friends'; dmId = null; drawSidebar(); }""")
@@ -805,6 +805,114 @@ class NexusBrowserTests(unittest.TestCase):
         self.page.wait_for_function("!nxLoopVisibility.has(window.nxTestDetachedHost.querySelector('img'))")
         self.page.evaluate("document.body.append(window.nxTestDetachedHost)")
         expect(img).to_have_attribute("src", "./assets/decorations/mint-aurora.webp")
+        self.assertEqual(self.errors, [])
+
+    def test_every_bundle_uses_its_own_playable_scene(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id:'test-user'};
+            me = {id:user.id, username:'A_Long_Username_For_Every_Collection', bio:'Profile readability'};
+            $('auth').hidden=true;
+            $('app').hidden=false;
+            nxStyleGallery();
+        }""")
+        themes = self.page.evaluate(
+            "Object.entries(NX_PREMIUM_THEMES).map(([id, theme]) => [id, theme.name])"
+        )
+        for theme, title in themes:
+            with self.subTest(theme=theme):
+                self.page.get_by_role("button", name=f"Preview {title} Bundle").click()
+                preview = self.page.locator(".nx-store-live-preview")
+                effect = preview.locator(".nx-full-profile-effect")
+                expect(effect).to_have_attribute("data-theme", theme)
+                image = effect.locator(".nx-articulated-reveal")
+                expect(image).to_have_attribute("src", re.compile(r"^blob:"))
+                expect(effect).not_to_have_class(re.compile(r"nx-effect-loading"))
+                self.assertGreater(image.evaluate("(image) => image.naturalWidth"), 100)
+                expect(preview.locator(".nx-nameplate-trim")).to_have_attribute("data-theme", theme)
+                expect(preview.locator(".nx-illustrated-trim")).to_have_attribute("data-theme", theme)
+                expect(preview.locator(".nx-bundle-cover")).to_be_visible()
+                expect(preview.locator(".avatar .nx-loop-decoration")).to_have_attribute("data-theme", theme)
+                self.assertTrue(preview.evaluate("""card => {
+                    const plate = card.querySelector('.nx-profile-nameplate');
+                    const name = plate.querySelector('bdi');
+                    const crest = getComputedStyle(card.querySelector('.nx-illustrated-trim'), '::after');
+                    return plate.scrollWidth === plate.clientWidth && name.scrollWidth === name.clientWidth &&
+                        crest.backgroundImage.includes('frame-crest-') &&
+                        getComputedStyle(card.querySelector('.nx-profile-heading')).display === 'flex';
+                }"""))
+                self.page.get_by_role("button", name="Back to store").click()
+                expect(effect).to_have_count(0)
+                self.page.wait_for_function("nxActiveIntros.size === 0")
+        self.assertEqual(self.errors, [])
+
+    def test_effect_replay_falls_back_and_releases_decoder(self):
+        self.load()
+        self.page.evaluate("""() => {
+            window.revokedIntros = [];
+            const revoke = URL.revokeObjectURL.bind(URL);
+            URL.revokeObjectURL = url => { window.revokedIntros.push(url); revoke(url); };
+            user = {id:'test-user'};
+            me = {id:user.id,username:'Sol'};
+            $('auth').hidden=true;
+            $('app').hidden=false;
+            nxStyleGallery();
+        }""")
+        self.page.get_by_role("button", name="Preview Solar Crown Bundle").click()
+        effect = self.page.locator(".nx-store-live-preview .nx-full-profile-effect")
+        media = effect.locator(".nx-articulated-reveal")
+        expect(media).to_have_attribute("src", re.compile(r"^blob:"))
+        first = media.get_attribute("src")
+        replay = self.page.get_by_role("button", name="Replay effect · 8 seconds")
+        replay.click()
+        expect(media).to_have_attribute("src", re.compile(r"^blob:"))
+        self.assertNotEqual(media.get_attribute("src"), first)
+        self.assertIn(first, self.page.evaluate("window.revokedIntros"))
+        self.page.context.route("**/cycles-solar-crown.webp", lambda route: route.abort())
+        replay.click()
+        still = effect.locator(".nx-effect-still")
+        expect(still).to_have_attribute("src", "./assets/decorations/cycles-solar-crown-still.webp")
+        expect(still).to_be_visible()
+        self.page.get_by_role("button", name="Close dialog").click()
+        expect(effect).to_have_count(0)
+        self.assertEqual(self.page.evaluate("nxActiveIntros.size"), 0)
+        self.assertEqual(self.errors, [])
+
+    def test_compact_animations_suspend_when_tab_is_hidden(self):
+        self.load()
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.page.evaluate("""() => {
+            const container = document.createElement('div');
+            container.id = 'motion-fixture';
+            container.style.cssText = 'position:fixed;top:0;left:0;display:grid;grid-template-columns:repeat(6,64px);z-index:99999';
+            for (let i = 0; i < 24; i++) {
+                const avatar = document.createElement('div');
+                avatar.className = 'avatar';
+                avatar.style.cssText = 'position:relative;width:44px;height:44px';
+                nxWearPaint(avatar, 'avatar', {frame:'snow_bloom'});
+                container.append(avatar);
+            }
+            document.body.append(container);
+        }""")
+        active = self.page.locator('#motion-fixture img[src$="-compact.webp"]')
+        self.page.wait_for_function(
+            """() => document.querySelectorAll('#motion-fixture img[src$="-compact.webp"]').length
+                === (navigator.connection?.saveData || navigator.deviceMemory <= 4 ? 3 : 8)"""
+        )
+        self.page.evaluate("""() => {
+            Object.defineProperty(document, 'hidden', {value:true, configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        expect(active).to_have_count(0)
+        expect(self.page.locator('#motion-fixture img[src$="-compact-still.webp"]')).to_have_count(24)
+        self.page.evaluate("""() => {
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        self.page.wait_for_function(
+            """() => document.querySelectorAll('#motion-fixture img[src$="-compact.webp"]').length > 0"""
+        )
         self.assertEqual(self.errors, [])
 
     def test_local_webrtc_delivery(self):

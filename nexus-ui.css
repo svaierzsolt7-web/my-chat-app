@@ -1321,35 +1321,75 @@ html[data-reduce-motion=true] .nx-art-frame-glint,html[data-profile-motion=false
 @media(prefers-reduced-motion:reduce){.nx-cinematic-intro .nx-cinematic-fx-back{animation:none!important;opacity:0}}
 html[data-reduce-motion=true] .nx-cinematic-intro .nx-cinematic-fx-back,html[data-profile-motion=false] .nx-cinematic-intro .nx-cinematic-fx-back{animation:none!important;opacity:0}
 
-/* 17.14: nameplate safe text channel, joined perimeter and separately sized crest. */
-.nx-cosmetic-profile .nx-profile-heading{max-inline-size:100%;min-inline-size:0;}
+/* Fixed-size crest artwork sits above a separate, flexible name channel. */
+.nx-cosmetic-profile .nx-profile-heading{
+ max-inline-size:100%;
+ min-inline-size:0;
+}
 .nx-cosmetic-profile .nx-profile-nameplate:has(>.nx-premium-art){
- inline-size:fit-content;min-inline-size:min(180px,100%);max-inline-size:100%;
- padding:clamp(24px,8vw,32px) clamp(25px,8vw,36px) clamp(14px,4.5vw,19px);
- display:inline-flex;justify-content:center;align-items:center;overflow:hidden;
- font-size:clamp(14px,4.4vw,20px);line-height:1.18;flex-shrink:1;
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ flex:0 1 auto;
+ inline-size:fit-content;
+ min-inline-size:min(148px,100%);
+ max-inline-size:100%;
+ min-block-size:46px;
+ padding:10px clamp(19px,5.8vw,31px);
+ font:700 clamp(15px,4.7vw,18px)/1.25 system-ui,sans-serif;
 }
 .nx-cosmetic-profile .nx-profile-nameplate>bdi{
- display:block;min-inline-size:0;max-inline-size:100%;white-space:normal;
- overflow-wrap:anywhere;word-break:normal;text-align:center;line-height:1.18;
+ display:block;
+ min-inline-size:0;
+ max-inline-size:100%;
+ white-space:normal;
+ overflow-wrap:anywhere;
+ text-align:center;
 }
-.nx-profile-nameplate>.nx-nameplate-trim{border-width:clamp(24px,8vw,32px) clamp(25px,8vw,36px) clamp(14px,4.5vw,19px);border-image-slice:45% 23% 25% 23% fill;}
+.nx-profile-nameplate>.nx-nameplate-trim,.nx-profile-nameplate>.nx-nameplate-trim[data-theme=snow_bloom]{
+ inset:0;
+ border-width:6px clamp(16px,5vw,27px) 7px;
+ border-image-slice:43% 24% 30%;
+ border-radius:inherit;
+ mask-image:none;
+}
+.nx-profile-nameplate>.nx-nameplate-trim::after{
+ content:"";
+ position:absolute;
+ inset-inline:0;
+ inset-block-start:-22px;
+ block-size:23px;
+ background:var(--nx-plate-crest) center bottom / contain no-repeat;
+}
 .profile-hero.nx-premium-card:has(>.nx-illustrated-trim){
- --nx-frame-side:clamp(16px,5.5vw,26px);--nx-frame-top:clamp(48px,14vw,62px);--nx-frame-bottom:clamp(20px,6.5vw,30px);
+ --nx-frame-side:clamp(15px,4.5vw,24px);
+ --nx-frame-top:clamp(42px,12vw,58px);
+ --nx-frame-bottom:clamp(16px,5.5vw,26px);
 }
 .profile-hero.nx-premium-card>.nx-illustrated-trim{
- inset:0;border-width:0 var(--nx-frame-side) var(--nx-frame-bottom);
- border-image-width:0 1 1;border-image-slice:28% 23% 26% 23%;overflow:visible;
+ inset:0;
+ border-width:12px var(--nx-frame-side) var(--nx-frame-bottom);
+ border-image-width:1;
+ border-image-slice:25% 21% 25% 21%;
+ overflow:visible;
 }
 .nx-illustrated-trim::before{
- content:"";position:absolute;top:0;left:calc(-1 * var(--nx-frame-side));right:calc(-1 * var(--nx-frame-side));height:12px;
- border-radius:inherit;background:linear-gradient(0deg,var(--trim-ink),var(--trim-metal) 26%,var(--trim-light) 50%,var(--trim-metal) 67%,var(--trim-ink) 96%);
- box-shadow:inset 0 -1px 1px #0008,0 2px 5px color-mix(in srgb,var(--trim-metal) 55%,transparent);
+ content:"";
+ position:absolute;
+ inset-inline:0;
+ inset-block-start:-11px;
+ block-size:8px;
+ border-radius:inherit;
+ background:linear-gradient(180deg,var(--trim-ink),var(--trim-metal) 32%,var(--trim-light) 47%,var(--trim-metal) 68%,var(--trim-ink));
+ box-shadow:inset 0 -1px 1px #0008;
 }
 .nx-illustrated-trim::after{
- content:"";position:absolute;top:0;left:50%;translate:-50% 0;inline-size:min(134px,72%);block-size:var(--nx-frame-top);
- background:var(--nx-trim-art) center top / 185% auto no-repeat;
- mask-image:radial-gradient(ellipse 52% 78% at 50% 12%,#000 65%,transparent 100%);
+ content:"";
+ position:absolute;
+ inset-inline:0;
+ inset-block-start:-12px;
+ block-size:var(--nx-frame-top);
+ background:var(--nx-trim-crest) center top / contain no-repeat;
  pointer-events:none;
 }
 .nx-cinematic-intro.nx-articulated-intro .nx-cinematic-fx-back{
@@ -1363,3 +1403,28 @@ html[data-reduce-motion=true] .nx-cinematic-intro .nx-cinematic-fx-back,html[dat
 .nx-profile-intro-effect.nx-effect-loading{animation-play-state:paused;opacity:0;}
 @media(prefers-reduced-motion:reduce){.nx-articulated-intro{display:none!important;}}
 html[data-reduce-motion=true] .nx-articulated-intro,html[data-profile-motion=false] .nx-articulated-intro{display:none!important;}
+
+.nx-cycles-intro .nx-articulated-reveal{
+ object-position:center top;
+}
+.nx-static-intro .nx-effect-still{
+ width:100%;
+ height:100%;
+ object-fit:contain;
+ object-position:center top;
+}
+html[data-nx-cosmetic-hidden] :is(.nx-cosmetic-profile,.nx-store-art,.nx-worn-plate,.nx-worn-avatar-host),
+html[data-nx-cosmetic-hidden] :is(.nx-cosmetic-profile,.nx-store-art,.nx-worn-plate,.nx-worn-avatar-host) *,
+html[data-nx-cosmetic-hidden] :is(.nx-cosmetic-profile,.nx-store-art,.nx-worn-plate,.nx-worn-avatar-host) *::before,
+html[data-nx-cosmetic-hidden] :is(.nx-cosmetic-profile,.nx-store-art,.nx-worn-plate,.nx-worn-avatar-host) *::after{
+ animation-play-state:paused!important;
+}
+.nx-store-rendered-still .nx-store-artwork{
+ object-fit:contain;
+}
+.nx-release-detail-link{
+ display:inline-block;
+ padding-block:6px;
+ color:var(--text);
+ text-underline-offset:4px;
+}

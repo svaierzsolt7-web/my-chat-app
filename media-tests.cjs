@@ -33,7 +33,7 @@ Object.assign(inbound, {bytesReceived: 50, timestamp: 3000, packetsReceived: 1, 
 run('nxReadMediaStats(rx, inboundReports)');
 assert.doesNotMatch(run('rx.mediaStats[0]'), /packet loss|Mbps/);
 
-vm.runInContext(take('async function nxTuneSender(', 'async function nxApplyVideo('), ctx);
+vm.runInContext(take('async function nxTuneSender(', 'function nxApplyVideo('), ctx);
 async function verifyEncoderFallback() {
     const screen = {readyState: 'live'};
     const peer = {}, call = {screen, peers: new Map([['remote', peer]])}, settings = [];
@@ -112,3 +112,47 @@ const makeMixer=new Function('voice','const nxVP={ptt:false};function nxMicState
 nxTestMixerFixtures(makeMixer).then(n=>console.log('PASS: '+n+' mixer fixture checks')).catch(e=>{console.error(e);process.exitCode=1;});
 
 const combinedPlus=fs.readFileSync(path.join(__dirname,'nexus-plus.js'),'utf8');vm.runInContext(combinedPlus.slice(combinedPlus.indexOf('function nxRestorePlan('),combinedPlus.indexOf('function nxOpenConfigRestore(')),ctx);vm.runInContext(take('function nxAudioGain(','async function nxVoiceSettings('),ctx);assert.equal(ctx.nxAudioGain(2),1);assert.equal(ctx.nxAudioGain(-1),0);assert.equal(ctx.nxQualityPreset('studio').audioBitrate,510);assert.equal(ctx.nxQualityPreset('gaming').audioBitrate,0);const restoreFixture={"format":"nexus-config-inventory","version":1,"server":{"name":"Test","description":"Demo","isPublic":true},"roles":[{"name":"Admin","color":"#123456"},{"name":"Players","color":"#ABCDEF"},{"name":"players","color":"#abcdef"}],"channels":[{"name":"general","category":"Text","kind":"text"},{"name":"games","category":"Play","kind":"voice","private":false},{"name":"rules","category":"Info","kind":"rules"},{"name":"old","category":"Text","kind":"text","archived":true}]};assert.equal(ctx.nxRestorePlan(restoreFixture).plan.roles.length,1);assert.equal(ctx.nxRestorePlan(restoreFixture).plan.channels.length,1);assert.equal(ctx.nxRestorePlan(restoreFixture).skipped.length,5);assert.throws(()=>ctx.nxRestorePlan({...restoreFixture,channels:Array(101).fill({})}));console.log('PASS: configuration restore and call presets');
+
+vm.runInContext(take('function nxVoicePollEnded(', 'async function voiceSignal('), ctx);
+assert.equal(run("nxVoicePollEnded(Error('Service temporarily unavailable'),0,5000)"),false);
+assert.equal(run("nxVoicePollEnded(Error('Voice session expired or access removed'),0,5000)"),true);
+assert.equal(run("nxVoicePollEnded(Error('Failed to fetch'),0,38000)"),true);
+console.log('PASS: voice outage grace period and immediate authorization loss');
+
+vm.runInContext(take('function nxApplyVideo(', 'async function nxRetuneVideo('),ctx);
+ctx.verifyVideoOrder = async (apply, setVoice, setup) => {
+    let releaseFirstTrack;
+    const firstTrackQueued = new Promise(resolve => { setup(resolve); });
+    const gate = new Promise(resolve => { releaseFirstTrack = resolve; });
+    const camera = {readyState:'live'};
+    const call = {camera};
+    const slots = [{
+        sender: {
+            track:null,
+            async replaceTrack(track) {
+                if (track === camera) {
+                    ctx.firstTrackQueued();
+                    await gate;
+                }
+                this.track = track;
+            }
+        }
+    }];
+    const peer = {pc:{connectionState:'connected'}, slots};
+    setVoice(call);
+    const first = apply(call,peer);
+    await firstTrackQueued;
+    call.camera = null;
+    const second = apply(call,peer);
+    releaseFirstTrack();
+    await Promise.all([first,second]);
+    assert.equal(slots[0].sender.track,null);
+    assert.equal(peer.videoApply,null);
+};
+run(`let voice;
+function nxTuneAudio(){}
+function nxTuneSender(){}
+function nxVideoSlots(peer){return peer.slots;}
+verifyVideoOrder(nxApplyVideo, call=>{voice=call;}, resolve=>{globalThis.firstTrackQueued=resolve;})`)
+ .then(()=>console.log('PASS: overlapping video updates cannot restore a stopped track'))
+ .catch(error=>{console.error(error);process.exitCode=1;});

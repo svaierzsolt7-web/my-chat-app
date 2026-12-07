@@ -136,24 +136,16 @@ assert.match(app,/Replay profile effects/);
 console.log('Independent trim layout, banner animation and replay wiring passed.');
 
 const introSource=cosmetics.slice(cosmetics.indexOf('const NX_INTRO_DURATION'),cosmetics.indexOf('function nxClearIntro'));
-const intro=new Function(storePre+artSource+introSource+';return {nxIntroArt,NX_INTRO_DURATION,NX_INTRO_SCENES};')();
-assert.equal(intro.NX_INTRO_DURATION,8000);
-assert.equal(Object.keys(intro.NX_INTRO_SCENES).length,7);
-const scenes=premium.map(b=>intro.nxIntroArt(b.patch.effect,'test'));
-assert.equal(new Set(scenes).size,7);
-for(const scene of scenes){assert(scene.startsWith('<svg'));assert(scene.endsWith('</svg>'));assert(scene.includes('nx-fx-actor'));assert(!scene.includes('<script'));}
-assert.equal(intro.nxIntroArt('unknown'),'');
-const fxCode=cosmetics.slice(cosmetics.indexOf('function nxClearIntro'),cosmetics.indexOf('function nxPremiumReplay'));
-let timers=new Map(),seq=0,reduced=false;
-const card={isConnected:true,nodes:[],querySelectorAll(){return this.nodes.filter(n=>!n.removed)},append(n){this.nodes.push(n)}};
-card.querySelector=selector=>selector==='.profile-banner'?{isConnected:true,append:n=>card.append(n)}:null;
-const make=()=>({dataset:{},setAttribute(){},append(){},addEventListener(name,fn){this.end=fn},remove(){this.removed=true}});
-const fx=new Function('el','document','setTimeout','clearTimeout','nxCosmeticReduced','nxIntroArt','nxLivingOrnaments','NX_INTRO_SCENES','NX_INTRO_DURATION','let nxPremiumSerial=0;'+fxCode+';return {nxPlayIntroEffect,nxClearIntro};')(make,{createElement(){return {content:{firstElementChild:{}}}}},(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},id=>timers.delete(id),()=>reduced,intro.nxIntroArt,make,intro.NX_INTRO_SCENES,8000);
-for(const id of Object.keys(intro.NX_INTRO_SCENES)){assert(fx.nxPlayIntroEffect(card,id));assert.equal(card.querySelectorAll().length,1);assert.equal(timers.size,1);}
-let timer=[...timers.values()][0];assert.equal(timer.ms,8150);timer.fn();assert.equal(card.querySelectorAll().length,0);assert.equal(timers.size,0);
-assert(fx.nxPlayIntroEffect(card,'outlaw_heat'));reduced=true;assert(!fx.nxPlayIntroEffect(card,'outlaw_heat'));assert.equal(card.querySelectorAll().length,0);
+const {nxIntroMedia,NX_INTRO_DURATION}=new Function(introSource+';return {nxIntroMedia,NX_INTRO_DURATION};')();
+assert.equal(NX_INTRO_DURATION,8000);
+assert.equal(new Set(premium.map(bundle=>nxIntroMedia(bundle.patch.effect).motion)).size,7);
+for(const bundle of premium){
+ const media=nxIntroMedia(bundle.patch.effect);
+ assert(fs.existsSync(media.motion));
+ if(media.still)assert(fs.existsSync(media.still));
+}
 assert.match(read('nexus-ui.css'),/animation:nxIntroLifetime 8s linear both/);
-console.log('Seven distinct scenes, duration, replay replacement, cleanup and reduced-motion behavior passed.');
+console.log('Seven distinct packaged effect sources and duration verified. Browser tests cover replay and cleanup.');
 
 const authCopy=new Function(app.slice(app.indexOf('function nxAuthMessage'),app.indexOf('let verificationEmail'))+';return nxAuthMessage;')();
 assert.match(authCopy({code:'email_address_not_authorized'}),/could not send/);
