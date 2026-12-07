@@ -192,7 +192,7 @@ function nxLoopDecoration(frame){
 }
 // Observe only attached overlays. Handle recycled and moved message rows without retaining removed nodes.
 if(nxLoopObserver&&typeof MutationObserver==='function'){
- const selector='.nx-loop-decoration > img';
+ const selector='img[data-nx-decoration]';
  const imagesIn=node=>node.nodeType===1?[...(node.matches(selector)?[node]:[]),...node.querySelectorAll(selector)]:[];
  new MutationObserver(records=>{
   for(const record of records)for(const node of record.removedNodes)for(const image of imagesIn(node)){
