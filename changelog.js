@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.12.1","Spatial motion and performance",[
+ "Refined spatial lighting, material depth and keyboard focus across the workspace.",
+ "Existing transparent avatar decorations use matching still images when offscreen, in background tabs or with reduced motion, and resume when visible.",
+ "Added a browser regression test for animation visibility. Full real-device performance and integration verification remain outstanding."
+ ]],
  ["17.12.0","A deeper Nexus",[
  "The welcome page has original 3D artwork, and spatial depth gives the signed-in workspace clearer layers and raised controls.",
  "Orbit, Prism and the seven collection decorations use transparent APNG and animated WebP loops. Reduced motion uses a still image.",
