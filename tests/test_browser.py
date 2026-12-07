@@ -741,6 +741,38 @@ class NexusBrowserTests(unittest.TestCase):
         expect(self.page.locator('.nx-store-product img[src*="-still."]')).to_have_count(9)
         self.assertEqual(self.errors, [])
 
+    def test_decoration_visibility_and_reduced_motion(self):
+        self.load()
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.page.evaluate("""() => {
+            document.documentElement.dataset.profileMotion = 'true';
+            document.documentElement.dataset.reduceMotion = 'false';
+            const host = document.createElement('div');
+            host.id = 'nx-loop-visibility-test';
+            host.style.cssText = 'position:fixed;left:10px;top:10px;width:64px;height:64px;z-index:99999';
+            host.append(nxLoopDecoration('prism'));
+            document.body.append(host);
+        }""")
+        img = self.page.locator("#nx-loop-visibility-test img")
+        expect(img).to_have_attribute("src", "./assets/decorations/mint-aurora.webp")
+        self.page.evaluate("document.getElementById('nx-loop-visibility-test').style.top = '-1000px'")
+        expect(img).to_have_attribute("src", "./assets/decorations/mint-aurora-still.webp")
+        self.page.evaluate("document.getElementById('nx-loop-visibility-test').style.top = '10px'")
+        expect(img).to_have_attribute("src", "./assets/decorations/mint-aurora.webp")
+        self.page.emulate_media(reduced_motion="reduce")
+        expect(img).to_have_attribute("src", "./assets/decorations/mint-aurora-still.webp")
+        self.page.emulate_media(reduced_motion="no-preference")
+        expect(img).to_have_attribute("src", "./assets/decorations/mint-aurora.webp")
+        self.page.evaluate("""() => {
+            const host = document.getElementById('nx-loop-visibility-test');
+            host.remove();
+            window.nxTestDetachedHost = host;
+        }""")
+        self.page.wait_for_function("!nxLoopVisibility.has(window.nxTestDetachedHost.querySelector('img'))")
+        self.page.evaluate("document.body.append(window.nxTestDetachedHost)")
+        expect(img).to_have_attribute("src", "./assets/decorations/mint-aurora.webp")
+        self.assertEqual(self.errors, [])
+
     def test_local_webrtc_delivery(self):
         self.load()
         # A loopback TURN/TCP fixture also supports browsers managed to disable direct UDP.
