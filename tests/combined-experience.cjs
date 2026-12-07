@@ -83,7 +83,8 @@ assert(!matches({name:'App settings',description:'Customize Nexus'},{name:'Voice
 assert.match(ui,/\(searching\|\|stacked\)\?sections\.map/);
 assert.match(ui,/nx-profile-v2-dialog/);
 assert.match(app,/classList\.add\('nx-profile-v2-dialog'\)/);
-assert.match(workspace,/run:nxStyleGallery/);
+assert.match(hub,/\['Nexus Store'[^\n]+nxStyleGallery\]/);
+assert.match(app,/\['Store','image',nxStyleGallery\]/);
 assert.match(cosmetics,/function nxStyleGallery\(/);
 console.log('Mobile settings, profile and gallery wiring checks passed.');
 
@@ -92,7 +93,7 @@ const storeClean=cosmetics.slice(cosmetics.indexOf('function nxCosmeticImage'),c
 const storeLogic=cosmetics.slice(cosmetics.indexOf('const NX_STORE_BUNDLES'),cosmetics.indexOf('function nxStoreArt'));
 const store=new Function("const PLATFORM_OWNER='owner';"+storePre+storeClean+storeLogic+";return {nxStoreCatalogue,nxStorePatch,nxStoreMatches};")();
 const pub=store.nxStoreCatalogue('member'),owner=store.nxStoreCatalogue('owner');
-assert.equal(pub.length,35);assert.equal(owner.length,44);
+assert.equal(pub.length,44);assert.equal(owner.length,53);
 assert.equal(new Set(pub.map(x=>x.id)).size,pub.length);
 assert.equal(pub.filter(x=>x.kind==='bundle').length,7);
 for(const item of pub){
@@ -117,10 +118,10 @@ assert.match(app,/function nxDiscoveryPreview/);assert.match(app,/function nxInt
 console.log('Profile scene selection, preview and accessibility wiring passed.');
 
 const premium=pub.filter(x=>x.kind==='bundle');assert.equal(premium.length,7);
-for(const b of premium){assert.deepEqual(Object.keys(b.patch),['frame','nameplate','effect','profile_frame']);for(const k of Object.keys(b.patch))assert(pub.some(x=>x.id===k+':'+b.patch[k]));}
+for(const b of premium){assert.deepEqual(Object.keys(b.patch),['frame','nameplate','effect','profile_frame','gradient']);for(const k of Object.keys(b.patch))assert(pub.some(x=>x.id===k+':'+b.patch[k]));}
 const artSource=cosmetics.slice(cosmetics.indexOf('function nxPremiumMotif'),cosmetics.indexOf('function nxPremiumNode'));
 const drawArt=new Function(storePre+artSource+';return nxPremiumMarkup;')();
-for(const b of premium)for(const k of Object.keys(b.patch)){const markup=drawArt(b.patch[k],k,'test');assert(markup.startsWith('<svg'));assert(markup.endsWith('</svg>'));assert(!markup.includes('<script'));}
+for(const b of premium)for(const k of ['frame','nameplate','effect','profile_frame']){const markup=drawArt(b.patch[k],k,'test');assert(markup.startsWith('<svg'));assert(markup.endsWith('</svg>'));assert(!markup.includes('<script'));}
 assert.equal(drawArt('unknown','frame','test'),'');
 assert.match(cosmetics,/p_profile_frame:c.profile_frame/);
 assert.match(cosmetics,/nxPaintPremium\(card,c\)/);
@@ -147,9 +148,9 @@ let timers=new Map(),seq=0,reduced=false;
 const card={isConnected:true,nodes:[],querySelectorAll(){return this.nodes.filter(n=>!n.removed)},append(n){this.nodes.push(n)}};
 card.querySelector=selector=>selector==='.profile-banner'?{isConnected:true,append:n=>card.append(n)}:null;
 const make=()=>({dataset:{},setAttribute(){},append(){},addEventListener(name,fn){this.end=fn},remove(){this.removed=true}});
-const fx=new Function('el','document','setTimeout','clearTimeout','nxCosmeticReduced','nxIntroArt','NX_INTRO_SCENES','NX_INTRO_DURATION','let nxPremiumSerial=0;'+fxCode+';return {nxPlayIntroEffect,nxClearIntro};')(make,{createElement(){return {content:{firstElementChild:{}}}}},(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},id=>timers.delete(id),()=>reduced,intro.nxIntroArt,intro.NX_INTRO_SCENES,4000);
+const fx=new Function('el','document','setTimeout','clearTimeout','nxCosmeticReduced','nxIntroArt','nxLivingOrnaments','NX_INTRO_SCENES','NX_INTRO_DURATION','let nxPremiumSerial=0;'+fxCode+';return {nxPlayIntroEffect,nxClearIntro};')(make,{createElement(){return {content:{firstElementChild:{}}}}},(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},id=>timers.delete(id),()=>reduced,intro.nxIntroArt,make,intro.NX_INTRO_SCENES,4000);
 for(const id of Object.keys(intro.NX_INTRO_SCENES)){assert(fx.nxPlayIntroEffect(card,id));assert.equal(card.querySelectorAll().length,1);assert.equal(timers.size,1);}
-let timer=[...timers.values()][0];assert.equal(timer.ms,4080);timer.fn();assert.equal(card.querySelectorAll().length,0);assert.equal(timers.size,0);
+let timer=[...timers.values()][0];assert.equal(timer.ms,4150);timer.fn();assert.equal(card.querySelectorAll().length,0);assert.equal(timers.size,0);
 assert(fx.nxPlayIntroEffect(card,'outlaw_heat'));reduced=true;assert(!fx.nxPlayIntroEffect(card,'outlaw_heat'));assert.equal(card.querySelectorAll().length,0);
 assert.match(read('nexus-ui.css'),/animation:nxIntroLifetime 4s linear both/);
 console.log('Seven distinct scenes, duration, replay replacement, cleanup and reduced-motion behavior passed.');

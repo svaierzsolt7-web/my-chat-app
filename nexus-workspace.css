@@ -312,19 +312,103 @@ html[data-reduce-motion=true] #nxSafetyNoticeDialog[open]{animation:none;}
 .nx-official-empty{padding:15px;text-align:center;}
 @media(max-width:550px){.nx-official-header{padding:12px;gap:10px;}.nx-official-heading h2{font-size:17px;}.nx-official-card{padding:11px;}.nx-official-card-top small{font-size:10px;}.nx-official-tabs button{font-size:12px;padding:5px 8px;}}
 
-/* Spatial depth: opt-out on this device; no layout or pointer target changes. */
+/* Raised surfaces share the selected palette. Only inner icons tilt on hover. */
 .nx-spatial-ornament{display:block;width:100%;height:100%;}
-html[data-nx-spatial-depth=true] #app :is(.top,.sidehead,.nx-context-head){
- background-image:linear-gradient(180deg,#ffffff07,transparent 65%);box-shadow:inset 0 1px #ffffff0b,0 4px 10px #00000017;
+html[data-nx-spatial-depth=true] #app {
+ --nx-rim:color-mix(in srgb,var(--line),var(--accent) 12%);
+ --nx-sheen:color-mix(in srgb,var(--text) 9%,transparent);
+ --nx-cast:color-mix(in srgb,var(--rail) 45%,#0000);
+ --nx-surface-light:linear-gradient(155deg,color-mix(in srgb,var(--accent) 7%,transparent),transparent 38%);
+ background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--accent) 15%,var(--rail)),var(--rail) 72%);
 }
-html[data-nx-spatial-depth=true] #app :is(.rail,.side,.nx-context){box-shadow:inset -1px 0 #ffffff0a,inset -5px 0 15px #0000000d;}
-html[data-nx-spatial-depth=true] #app .rail :is(#homeBtn,#createBtn,#discoverBtn,#joinBtn,#platformBtn,#settingsBtn,.server-mark){
- background-image:linear-gradient(145deg,#ffffff12,transparent 55%,#00000019);box-shadow:inset 0 1px 1px #ffffff21,inset 0 -2px 2px #00000025,0 3px 6px #00000027;
+html[data-nx-spatial-depth=true] #app :is(.top,.sidehead,.nx-context-head) {
+ background-image:linear-gradient(155deg,var(--nx-sheen),transparent 72%);
+ box-shadow:inset 0 1px var(--nx-sheen),0 4px 12px #0001;
 }
-html[data-nx-spatial-depth=true] #app .sidebody :is(.channel,.nav,.dm-nav).active{
- background-image:linear-gradient(135deg,#ffffff09,transparent);box-shadow:inset 0 1px #ffffff0d,0 2px 4px #00000012;
+html[data-nx-spatial-depth=true] #app :is(.rail,.side,.nx-context,.account,.middle) {
+ background-image:var(--nx-surface-light);
 }
-html[data-nx-spatial-depth=true] #app .composerbox{box-shadow:inset 0 1px 1px #ffffff12,0 5px 14px #00000019;}
+html[data-nx-spatial-depth=true] #app .rail .nx-brand-mark {
+ display:grid;
+ place-items:center;
+ padding:0;
+}
+html[data-nx-spatial-depth=true] #app .rail .nx-brand-mark svg {width:31px;height:31px;}
+html[data-nx-spatial-depth=true] #app .rail .nx-brand-mark span {display:none;}
+html[data-nx-spatial-depth=true] #app .rail :is(#homeBtn,#createBtn,#discoverBtn,#joinBtn,#platformBtn,#settingsBtn,.server-mark) {
+ border-radius:var(--nx-radius);
+ box-shadow:inset 0 1px var(--nx-sheen),inset 0 -2px #0002,0 3px 7px #0002;
+}
+html[data-nx-spatial-depth=true] #app .rail :is(#homeBtn,#createBtn,#discoverBtn,#joinBtn,#platformBtn,#settingsBtn) {
+ background-image:linear-gradient(150deg,var(--nx-sheen),transparent 55%,#0001);
+}
+html[data-nx-spatial-depth=true] #app .rail :is(.server-nav,#homeBtn)::before {
+ left:-6px;
+ width:3px;
+ border-radius:4px;
+ background:var(--accent);
+}
+html[data-nx-spatial-depth=true] #app .rail :is(.server-nav,#homeBtn).active::before {height:26px;}
+html[data-nx-spatial-depth=true] #app .rail .server-nav.active .server-mark {
+ box-shadow:inset 0 0 0 1px var(--nx-sheen),0 0 0 1px var(--accent),0 4px 10px var(--nx-cast);
+}
+html[data-nx-spatial-depth=true] #app .sidebody :is(.channel,.nav,.dm-nav,.nx-server-tools) {border-radius:var(--nx-radius-sm);}
+html[data-nx-spatial-depth=true] #app .sidebody :is(.channel,.nav,.dm-nav).active {
+ background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 25%,var(--card)),var(--card));
+ box-shadow:inset 2px 0 var(--accent),inset 0 1px var(--nx-sheen),0 2px 5px #0002;
+}
+html[data-nx-spatial-depth=true] #app :is(.friend-row,.voice-room .voice-hero,.nx-group-top) {
+ background-image:var(--nx-surface-light);
+}
+html[data-nx-spatial-depth=true] #app .composer {background:none;}
+html[data-nx-spatial-depth=true] #app .composerbox {
+ border:1px solid var(--nx-rim);
+ border-radius:var(--nx-radius);
+ background-image:linear-gradient(155deg,var(--nx-sheen),transparent 55%);
+ box-shadow:inset 0 1px var(--nx-sheen),0 7px 16px var(--nx-cast);
+}
+html[data-nx-spatial-depth=true] #app .composerbox:focus-within {border-color:var(--nx-focus);}
+html[data-nx-spatial-depth=true] #app #sendBtn {box-shadow:inset 0 1px var(--nx-sheen),inset 0 -2px #0002;}
+
+@media(min-width:1001px) {
+ html[data-nx-spatial-depth=true] #app {column-gap:9px;padding:10px;}
+ html[data-nx-spatial-depth=true] #app > :is(.rail,.side,.nx-context,.account,.middle) {
+  border:1px solid var(--nx-rim);
+  box-shadow:inset 0 1px var(--nx-sheen),0 5px 16px var(--nx-cast);
+ }
+ html[data-nx-spatial-depth=true] #app > :is(.rail,.nx-context,.middle) {border-radius:var(--nx-radius-lg);}
+ html[data-nx-spatial-depth=true] #app > .side {
+  border-block-end:0;
+  border-start-start-radius:var(--nx-radius-lg);
+  border-start-end-radius:var(--nx-radius-lg);
+ }
+ html[data-nx-spatial-depth=true] #app > .account {
+  border-end-start-radius:var(--nx-radius-lg);
+  border-end-end-radius:var(--nx-radius-lg);
+ }
+ html[data-nx-spatial-depth=true] #app :is(.top,.sidehead,.nx-context-head) {
+  height:54px;
+  border-start-start-radius:var(--nx-radius-lg);
+  border-start-end-radius:var(--nx-radius-lg);
+ }
+ html[data-nx-spatial-depth=true] #app > .account:not(:has(.nx-call-button:not([hidden]))) .identity {flex:1;min-width:0;}
+ html[data-nx-spatial-depth=true] #app > .account:not(:has(.nx-call-button:not([hidden]))) > button:not(.identity) {flex:none;}
+}
+
+@media(max-width:1000px) {
+ html[data-nx-spatial-depth=true] #app .side {box-shadow:8px 0 28px #0004;}
+ html[data-nx-spatial-depth=true] #app .nx-context {box-shadow:-9px 0 30px #0006;}
+}
+
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+ html[data-nx-spatial-depth=true]:not([data-reduce-motion=true]) #app .rail :is(button > .nav-icon,.server-mark) {
+  transition:transform .17s ease-out;
+ }
+ html[data-nx-spatial-depth=true]:not([data-reduce-motion=true]) #app .rail button:hover > :is(.nav-icon,.server-mark) {
+  transform:perspective(180px) translateZ(7px) rotateX(8deg) rotateY(-9deg);
+ }
+}
+
 html[data-nx-spatial-depth=true] :is(.nx-mod-card,.nx-official-card,.nx-settings-page-group,.nx-store-card){
  background-image:linear-gradient(155deg,#ffffff05,transparent 55%);box-shadow:inset 0 1px #ffffff0b,0 4px 12px #00000018;
 }
@@ -343,7 +427,6 @@ html[data-nx-spatial-depth=true] .nx-spatial-ornament svg{backface-visibility:vi
 }
 @media(hover:hover) and (pointer:fine){
  html[data-nx-spatial-depth=true] .nx-store-art:hover .nx-spatial-ornament{animation-duration:2.8s;}
- html[data-nx-spatial-depth=true] #app .rail :is(.server-mark,#homeBtn,#createBtn,#discoverBtn,#joinBtn,#platformBtn,#settingsBtn):active{transform:translateY(1px);}
 }
 html[data-nx-spatial-depth=true][data-profile-motion=false] .nx-spatial-ornament,
 html[data-nx-spatial-depth=true][data-reduce-motion=true] .nx-spatial-ornament{animation:none!important;transform:none;}

@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.12.0","A deeper Nexus",[
+ "The welcome page has original 3D artwork, and spatial depth gives the signed-in workspace clearer layers and raised controls.",
+ "Orbit, Prism and the seven collection decorations use transparent APNG and animated WebP loops. Reduced motion uses a still image.",
+ "Switching conversations preserves the correct draft, mobile members are easier to navigate by keyboard, and support replies open their linked ticket."
+ ]],
  ["17.11.0","Community safety and support staff",[
  "CEO can appoint or revoke dedicated support agents. Their authority is limited to ordinary support tickets; safety appeals and platform enforcement remain CEO-only.",
  "Server owners and admins can pause new joins, set minimum account age and limit distinct mentions per message. Existing phrase filters and slow mode remain available.",
@@ -620,6 +625,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "17.12.0":[["assets/nexus-conversations-720.webp","A place to hang out","Original Nexus artwork for the welcome page and its dimensional workspace."],["assets/decorations/violet-orbit-still.png","Transparent avatar decorations","Looping decorations appear on profiles and in the workspace, with stills for reduced motion."]],
  "17.11.0":[["generated:review","Community protection","Server join controls, mention limits and delegated support access."]],
  "17.10.0":[["generated:living","Complete collection environments","Matching illustrated backgrounds, atmospheric depth and five-piece bundle previews."]],
  "17.9.2":[["generated:living","Spatial cosmetics","Layered profile art, perspective motion and dimensional surfaces."]],
@@ -840,7 +846,7 @@ function nxOpenReleaseNotes(automatic=false){
  $('nxReleaseDone').focus({preventScroll:true});nxMarkReleaseSeen();return true;
 }
 function nxMaybeShowReleaseNotes(){
- if(!nxReleaseNotesReady||nxReleaseAlreadySeen()||nxPendingVersion||nxUpdateNavigating||!nxCanUpdate())return;
+ if(!user||!nxReleaseNotesReady||nxReleaseAlreadySeen()||nxPendingVersion||nxUpdateNavigating||!nxCanUpdate())return;
  if(document.activeElement?.matches('input,textarea,[contenteditable=true]'))return;
  nxOpenReleaseNotes(true);
 }
@@ -851,6 +857,6 @@ function nxInstallReleaseNotes(){
  const list=el('section','nx-release-list');list.id='nxReleaseList';list.setAttribute('aria-label','Release notes');
  const footer=el('div','nx-release-footer');const history=btn('View all updates',null,'ghost');history.id='nxReleaseHistory';const latest=btn('Latest highlights',null,'ghost');latest.id='nxReleaseLatest';const done=btn('Got it',()=>dialog.close(),'primary');done.id='nxReleaseDone';footer.append(history,latest,done);
  dialog.append(top,intro,search,list,footer);document.body.append(dialog);
- const login=nxIconButton(btn('Update history',()=>nxOpenReleaseNotes(),'ghost nx-release-login'),'clock','Update history');login.id='nxReleaseLogin';$('authError').before(login);
+ $('nxReleaseLogin')?.addEventListener('click',()=>nxOpenReleaseNotes());
  setInterval(nxMaybeShowReleaseNotes,1000);
 }

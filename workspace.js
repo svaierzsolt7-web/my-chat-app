@@ -27,7 +27,11 @@ function installWorkspace() {
     catch {
     }
     let mobileContext = false, ctxStamp = '';
-    const mobile = () => matchMedia('(max-width:1000px)').matches;
+    const mobileViewport = matchMedia('(max-width:1000px)');
+    const mobile = () => mobileViewport.matches;
+    const contextPanel = $('nxContext');
+    const contextToggle = $('nxContextToggle');
+    const contextClose = $('nxContextClose');
     function apply() {
         if (!['dark', 'light', 'ash', 'onyx'].includes(prefs.theme))
             prefs.theme = 'dark';
@@ -73,11 +77,14 @@ function installWorkspace() {
     }
     function updateContextVisibility() {
         const visible = mobile() ? mobileContext : prefs.context !== false;
-        $('nxContext').hidden = !visible;
+        if (!visible && contextPanel.contains(document.activeElement))
+            contextToggle.focus({preventScroll:true});
+        contextPanel.hidden = !visible;
         $('app').classList.toggle('nx-hide-context', !visible);
-        $('nxContextToggle').setAttribute('aria-expanded', String(visible));
+        contextToggle.setAttribute('aria-expanded', String(visible));
     }
     function toggleContext(force) {
+        const wasHidden = contextPanel.hidden;
         if (mobile()) {
             mobileContext = force === undefined ? !mobileContext : force;
             if (mobileContext)
@@ -92,14 +99,26 @@ function installWorkspace() {
             }
         }
         updateContextVisibility();
+        if (mobile() && mobileContext && wasHidden)
+            contextClose.focus({preventScroll:true});
     }
-    $('nxContextToggle').onclick = () => toggleContext();
-    $('nxContextClose').onclick = () => toggleContext(false);
+    contextToggle.setAttribute('aria-controls', contextPanel.id);
+    contextToggle.onclick = () => toggleContext();
+    contextClose.onclick = () => toggleContext(false);
     $('sidebarBtn').addEventListener('click', () => {
         if (mobile())
             toggleContext(false);
     });
-    window.addEventListener('resize', updateContextVisibility);
+    mobileViewport.addEventListener('change', () => {
+        mobileContext = false;
+        updateContextVisibility();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && mobile() && mobileContext && !document.querySelector('dialog[open]')) {
+            event.preventDefault();
+            toggleContext(false);
+        }
+    });
     function memberRow(p, r) {
         const b = btn('', () => {
             if (mobile())
@@ -117,9 +136,10 @@ function installWorkspace() {
     function renderContext() {
         const inServer = view === 'server';
         const label = inServer ? 'Members' : 'Friends';
-        $('nxContextToggle').querySelector('.nav-label').textContent = label;
-        $('nxContextToggle').title = inServer ? 'Show or hide server members' : 'Show or hide friends';
-        $('nxContextToggle').setAttribute('aria-label', $('nxContextToggle').title);
+        contextToggle.querySelector('.nav-label').textContent = label;
+        contextToggle.title = inServer ? 'Show or hide server members' : 'Show or hide friends';
+        contextToggle.setAttribute('aria-label', contextToggle.title);
+        contextClose.setAttribute('aria-label', inServer ? 'Close member panel' : 'Close friends panel');
         $('nxSearch').hidden = !(view === 'dm' && dmId || inServer && selectedChannel() && selectedChannel().kind !== 'voice');
         $('nxEmoji').disabled = $('message').disabled;
         if($('nxMediaQuick'))$('nxMediaQuick').disabled=$('message').disabled;

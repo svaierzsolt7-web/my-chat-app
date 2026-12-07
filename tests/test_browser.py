@@ -63,6 +63,14 @@ class NexusBrowserTests(unittest.TestCase):
         self.commit_result = {"data": "test-server"}
         self.cosmetics = {"gradient": "ocean", "frame": "orbit"}
         self.cosmetic_save_error = False
+        self.tickets = [
+            {"id": "other-ticket", "subject": "Other support request", "kind": "support",
+             "state": "open", "message": "A separate request", "created_at": "2026-12-06T11:00:00Z"},
+            {"id": "linked-ticket", "subject": "A linked support request", "kind": "support",
+             "state": "closed", "message": "The original request", "response": "A reply from support",
+             "created_at": "2026-12-06T10:00:00Z"},
+        ]
+        self.support_reply = None
 
     def serve(self, route):
         url = urlparse(route.request.url)
@@ -80,6 +88,18 @@ class NexusBrowserTests(unittest.TestCase):
                 return route.fulfill(json={"data": self.cosmetics})
             if url.path == "/fixture/rpc/nx_badges_get":
                 return route.fulfill(json={"data": []})
+            if url.path == "/fixture/rpc/nx_notice_list":
+                return route.fulfill(json={"data": [self.support_reply] if self.support_reply else []})
+            if url.path == "/fixture/rpc/nx_notice_ack":
+                if self.support_reply:
+                    self.support_reply["acknowledged_at"] = "2026-12-06T12:01:00Z"
+                return route.fulfill(json={"data": None})
+            if url.path == "/fixture/rpc/nx_official_counts":
+                return route.fulfill(json={"data": {"unread": 1, "open_tickets": 1}})
+            if url.path == "/fixture/rpc/nx_support_list":
+                return route.fulfill(json={"data": self.tickets})
+            if url.path == "/fixture/rpc/nx_staff_access":
+                return route.fulfill(json={"data": {"support": False}})
             if url.path == "/fixture/rpc/nx_cosmetics_save_v2":
                 if self.cosmetic_save_error:
                     return route.fulfill(json={"error": {"message": "Temporary failure"}})
@@ -90,8 +110,8 @@ class NexusBrowserTests(unittest.TestCase):
                 return route.fulfill(json={"data": None})
             return route.fulfill(status=404, json={"error": "Unexpected API call"})
         self.loaded.append(url)
-        path = ROOT / (url.path.strip("/") or "index.html")
-        if path.is_file() and path.parent == ROOT:
+        path = (ROOT / (url.path.strip("/") or "index.html")).resolve()
+        if path.is_relative_to(ROOT) and path.is_file():
             return route.fulfill(path=path)
         return route.fulfill(status=404)
 
@@ -154,6 +174,59 @@ class NexusBrowserTests(unittest.TestCase):
         expect(self.page.get_by_role("button", name="Register", exact=True)).to_have_attribute("aria-pressed", "true")
         self.assertEqual(self.errors, [])
 
+    def open_support_reply(self, restricted=False):
+        self.support_reply = {
+            "id": "reply-notice", "action": "support_reply", "reason": "Support replied",
+            "created_at": "2026-12-06T12:00:00Z", "acknowledged_at": None,
+            "details": {"ticket_id": "linked-ticket", "ticket_subject": "A linked support request",
+                        "response": "A reply from support"},
+        }
+        self.load()
+        self.page.evaluate("""restricted => {
+            user = {id:'test-user'};
+            $('app').hidden = restricted;
+            $('auth').hidden = !restricted;
+            if (restricted) nxRestrictedUid = user.id;
+        }""", restricted)
+        if restricted:
+            self.page.evaluate("message => nxNoticeShow(message)", self.support_reply)
+        else:
+            self.page.evaluate("nxOpenNoticeHistory()")
+            self.page.get_by_role("button", name="View message").click()
+        self.page.get_by_role("button", name="View support ticket", exact=True).click()
+
+    def test_support_reply_opens_the_linked_ticket(self):
+        self.open_support_reply()
+        dialog = self.page.locator("#dialog")
+        expect(dialog.get_by_text("The original request", exact=True)).to_be_visible()
+        expect(dialog.get_by_text("A reply from support", exact=True)).to_be_visible()
+        expect(dialog.get_by_text("Other support request", exact=True)).to_have_count(0)
+        self.assertIn(("/fixture/rpc/nx_notice_ack", {"p_case": "reply-notice"}), self.invocations)
+        self.assertIn(("/fixture/rpc/nx_support_list", {"p_staff": False}), self.invocations)
+
+        dialog.get_by_role("button", name="All support tickets").click()
+        expect(dialog.get_by_text("Other support request", exact=True)).to_be_visible()
+        self.assertEqual(self.errors, [])
+
+    def test_restricted_support_reply_opens_the_linked_ticket(self):
+        self.open_support_reply(restricted=True)
+        dialog = self.page.locator("#nxSafetyNoticeDialog")
+        expect(dialog.get_by_role("heading", name="Support ticket", exact=True)).to_be_visible()
+        expect(dialog.get_by_text("The original request", exact=True)).to_be_visible()
+        expect(dialog.get_by_text("Other support request", exact=True)).to_have_count(0)
+        dialog.get_by_role("button", name="Continue conversation").click()
+        expect(dialog.get_by_text("Original ticket: A linked support request")).to_be_visible()
+        expect(self.page.locator("#app")).to_be_hidden()
+        self.assertEqual(self.errors, [])
+
+    def test_missing_linked_ticket_falls_back_to_recent_requests(self):
+        self.tickets.pop()
+        self.open_support_reply()
+        dialog = self.page.locator("#dialog")
+        expect(dialog.get_by_text("This ticket is unavailable in your recent requests.")).to_be_visible()
+        expect(dialog.get_by_text("Other support request", exact=True)).to_be_visible()
+        self.assertEqual(self.errors, [])
+
     def test_mobile_navigation_and_discovery_filters(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.load()
@@ -173,6 +246,15 @@ class NexusBrowserTests(unittest.TestCase):
         self.page.keyboard.press("Escape")
         expect(opener).to_be_focused()
         expect(opener).to_have_attribute("aria-expanded", "false")
+        context_toggle = self.page.locator("#nxContextToggle")
+        expect(context_toggle).to_have_attribute("aria-controls", "nxContext")
+        context_toggle.click()
+        expect(self.page.locator("#nxContextClose")).to_be_focused()
+        expect(context_toggle).to_have_attribute("aria-expanded", "true")
+        self.page.keyboard.press("Escape")
+        expect(context_toggle).to_be_focused()
+        expect(context_toggle).to_have_attribute("aria-expanded", "false")
+        expect(self.page.locator("#nxContext")).to_be_hidden()
         opener.click()
         self.page.get_by_role("button", name="Discover servers").click()
 
@@ -271,6 +353,72 @@ class NexusBrowserTests(unittest.TestCase):
         expect(jump).to_be_disabled()
         self.assertEqual(self.errors, [])
 
+    def test_opening_server_restores_only_its_channel_draft(self):
+        self.load()
+        self.page.evaluate("""async () => {
+            user = {id:'test-user'};
+            me = {id:user.id, username:'Luna'};
+            $('auth').hidden = true; $('app').hidden = false;
+            const serverId = 'fixture-server';
+            const channelId = '8363e6c5-ae34-4dff-9423-8762a1783a29';
+            const dm = 'b8c24f07-1232-47ca-8dca-2961501ec65e';
+            servers = [{id:serverId, name:'Friends'}];
+            memberships = [{server_id:serverId, role:'owner'}];
+            friends = [{id:dm, requester:user.id, recipient:'alex', state:'accepted'}];
+            friendProfiles = new Map([['alex',{id:'alex', username:'Alex'}]]);
+            db.from = table => {
+                const query = {
+                    select:() => query, eq:() => query, order:() => query,
+                    then: resolve => resolve({data:table === 'nx_channels'
+                        ? [{id:channelId, name:'general', kind:'text', category:'Chat'}] : []})
+                };
+                return query;
+            };
+            db.channel = () => { const sub = {on:() => sub, subscribe:() => sub}; return sub; };
+            db.removeChannel = () => {};
+            rpc = async () => null;
+            loadMessages = loadDM = async () => {};
+            nxWriteLocal('auto-draft-enabled',user.id,true);
+            nxWriteLocal('auto-drafts',user.id,[{key:'server:'+channelId,text:'Server draft',at:1}]);
+            await openDM(dm);
+            $('message').value = 'Private DM draft';
+            $('message').dispatchEvent(new Event('input',{bubbles:true}));
+            await openServer(serverId);
+        }""")
+        expect(self.page.locator("#title")).to_have_text("# general")
+        expect(self.page.locator("#message")).to_have_value("Server draft")
+        self.page.evaluate("openDM(friends[0].id)")
+        expect(self.page.locator("#message")).to_have_value("Private DM draft")
+        self.assertEqual(self.errors, [])
+
+    def test_reopened_conversation_subscribes_once(self):
+        self.load()
+        subscriptions = self.page.evaluate("""async () => {
+            user = {id:'test-user'};
+            me = {id:user.id, username:'Luna'};
+            $('auth').hidden = true; $('app').hidden = false;
+            friends = [{id:'friendship', requester:user.id, recipient:'alex', state:'accepted'}];
+            friendProfiles = new Map([['alex',{id:'alex', username:'Alex'}]]);
+            const subscriptions = [];
+            db.channel = name => {
+                const sub = {on:() => sub, subscribe:() => { subscriptions.push(name); return sub; }};
+                return sub;
+            };
+            let finish;
+            loadDM = () => new Promise(resolve => { finish = resolve; });
+            const old = openDM('friendship');
+            const finishOld = finish;
+            await setView('home');
+            const current = openDM('friendship');
+            finish();
+            await current;
+            finishOld();
+            await old;
+            return subscriptions.length;
+        }""")
+        self.assertEqual(subscriptions, 1)
+        self.assertEqual(self.errors, [])
+
     def test_store_previews_and_equips_profile_cosmetics(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.emulate_media(reduced_motion="no-preference")
@@ -287,7 +435,7 @@ class NexusBrowserTests(unittest.TestCase):
         bundle.click()
         self.assertEqual(self.page.locator("#dialogBody").evaluate("(body) => body.scrollTop"), 0)
         preview = self.page.locator(".nx-store-live-preview")
-        intro = preview.locator(".profile-banner > .nx-profile-intro-effect")
+        intro = preview.locator(".nx-full-profile-effect")
         expect(intro).to_have_attribute("data-theme", "ocean_bloom")
         expect(intro.locator(".nx-illustrated-fx")).to_have_count(1)
         expect(intro.locator(".nx-illustrated-fx")).to_have_css("animation-name", "nxArtOcean")
@@ -327,7 +475,7 @@ class NexusBrowserTests(unittest.TestCase):
         self.page.emulate_media(reduced_motion="no-preference")
         self.page.locator("#myProfileBtn").click()
         actual_profile = self.page.locator(".nx-profile-v2")
-        expect(actual_profile.locator(".profile-banner > .nx-profile-intro-effect")).to_have_attribute(
+        expect(actual_profile.locator(".nx-full-profile-effect")).to_have_attribute(
             "data-theme", "ocean_bloom"
         )
         expect(actual_profile.get_by_role("button", name="Edit profile")).to_be_visible()
@@ -431,7 +579,7 @@ class NexusBrowserTests(unittest.TestCase):
         expect(preview.locator(".nx-profile-bio")).to_have_text(long_bio)
         self.assertTrue(preview.evaluate("""card => {
             const content = card.querySelector('.profile-content');
-            const art = card.querySelector('.avatar .nx-illustrated-layer').getBoundingClientRect();
+            const art = card.querySelector('.avatar .nx-loop-decoration').getBoundingClientRect();
             const plate = card.querySelector('.nx-profile-nameplate').getBoundingClientRect();
             const name = card.querySelector('bdi');
             return content.scrollWidth === content.clientWidth && art.bottom <= plate.top + 1 &&
@@ -524,6 +672,73 @@ class NexusBrowserTests(unittest.TestCase):
         self.page.get_by_role("button", name="Import private server").click()
         self.page.wait_for_function("user === null")
         self.assertIsNone(self.page.evaluate("window.openedServer"))
+        self.assertEqual(self.errors, [])
+
+    def test_transparent_avatar_decorations_follow_motion_preferences(self):
+        self.page.set_viewport_size({"width": 1440, "height": 960})
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.load()
+        self.cosmetics.update({"nameplate": "snow_bloom"})
+        self.page.evaluate("""() => {
+            user = {id: '2270a286-ce5a-466e-894d-441181f58c2e'};
+            me = {id: user.id, username: 'Luna', avatar_style: 'game'};
+            $('auth').hidden = true;
+            $('app').hidden = false;
+            updateIdentity();
+            nxOpenProfileEditor('styles');
+        }""")
+        studio = self.page.locator(".nx-profile-studio")
+        preview = studio.locator(".nx-studio-preview .avatar .nx-loop-decoration img")
+        expect(preview).to_have_attribute("src", "./assets/decorations/violet-orbit.png")
+        self.page.wait_for_function("""() => document.querySelector(
+            '.nx-studio-preview .nx-loop-decoration img')?.naturalWidth === 112""")
+        studio.get_by_role("button", name="Halo", exact=True).click()
+        expect(preview).to_have_attribute("src", "./assets/decorations/solar-crown.webp")
+        studio.get_by_role("button", name="Prism", exact=True).click()
+        expect(preview).to_have_attribute("src", "./assets/decorations/mint-aurora.webp")
+        self.page.emulate_media(reduced_motion="reduce")
+        expect(preview).to_have_attribute("src", "./assets/decorations/mint-aurora-still.webp")
+        studio.get_by_role("button", name="Save changes").click()
+        expect(studio.get_by_text("Profile saved", exact=True)).to_be_visible()
+        self.assertEqual(self.cosmetics["frame"], "prism")
+        account = self.page.locator("#avatar .nx-loop-decoration img")
+        expect(account).to_have_attribute("src", "./assets/decorations/mint-aurora-still.webp")
+        self.page.emulate_media(reduced_motion="no-preference")
+        expect(account).to_have_attribute("src", "./assets/decorations/mint-aurora.webp")
+
+        self.page.get_by_role("button", name="Close dialog").click()
+        self.page.evaluate("""() => {
+            const peer = {id: '2b7deb7a-ef77-4fa0-a58e-75d1036505b1', username: 'Ray'};
+            friends = [{id: 'dm', requester: user.id, recipient: peer.id, state: 'accepted'}];
+            friendProfiles.set(peer.id, peer);
+            view = 'dm'; dmId = 'dm';
+            $('title').textContent = '@ ' + peer.username;
+            drawSidebar();
+            nxCallPeople({peers: new Map()}, $('main'));
+        }""")
+        dm = self.page.get_by_role("button", name="Open profile of Ray")
+        expect(dm.locator(".nx-loop-decoration img")).to_have_attribute(
+            "src", "./assets/decorations/mint-aurora.webp"
+        )
+        title = self.page.locator("#title")
+        expect(title.locator(".nx-worn-plate-motion")).to_have_attribute("data-theme", "snow_bloom")
+        voice = self.page.locator(".voice-person")
+        expect(voice.locator(".nx-loop-decoration img")).to_have_attribute(
+            "src", "./assets/decorations/mint-aurora.webp"
+        )
+        expect(voice.locator(".nx-worn-plate-motion")).to_have_attribute("data-theme", "snow_bloom")
+        self.page.evaluate("""() => { view = 'friends'; dmId = null; drawSidebar(); }""")
+        expect(title.locator(".nx-worn-plate-motion")).to_have_count(0)
+
+        self.page.evaluate("nxStyleGallery()")
+        self.page.get_by_role("button", name="Decorations", exact=True).click()
+        thumbnails = self.page.locator(".nx-store-product .nx-loop-decoration img")
+        expect(thumbnails).to_have_count(9)
+        self.page.evaluate("""() => {
+            document.documentElement.dataset.profileMotion = 'false';
+            nxRefreshProfileMotion();
+        }""")
+        expect(self.page.locator('.nx-store-product img[src*="-still."]')).to_have_count(9)
         self.assertEqual(self.errors, [])
 
     def test_local_webrtc_delivery(self):

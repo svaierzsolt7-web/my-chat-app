@@ -82,15 +82,64 @@ function nxOpenSupportFollowup(r,restricted=false){
  if(restricted){const f=el('div','nx-notice-footer');f.append(el('p','nx-notice-error'));d.append(f);nxNoticeButton(f,'Submit follow-up',submit,true);nxNoticeButton(f,'Cancel',back);}
  else{action(d,'Submit follow-up',submit);action(d,'Cancel',back);}
 }
-async function nxOpenSupport(staff=false){
+function nxSupportTicketCard(r,staff=false,restricted=false){
+ const card=el('article',restricted?'nx-notice-detail':'nx-mod-card');
+ card.append(el('strong','',r.subject),el('small','muted',r.kind+' · '+r.state+' · '+new Date(r.created_at).toLocaleString()),el('p','',r.message));
+ if(r.case_id)card.append(el('small','muted','Safety case: '+r.case_id));
+ if(r.parent_ticket_id)card.append(el('small','muted','Follow-up to: '+r.parent_ticket_id));
+ if(staff)card.append(el('small','muted','Account: '+r.user_id));
+ if(r.response)card.append(el('strong','','Staff response'),el('p','',r.response));
+ if(!staff&&r.state==='closed'){
+  if(restricted)nxNoticeButton(card,'Continue conversation',()=>nxOpenSupportFollowup(r,true));
+  else action(card,'Continue conversation',()=>nxOpenSupportFollowup(r));
+ }
+ if(staff&&r.state==='open'&&(isPlatform()||r.user_id!==user.id)){
+  const reply=nxSafetyText(card,'Staff response',2000);
+  if(r.kind==='appeal'&&r.case_id){
+   reply.maxLength=300;
+   for(const [label,overturn] of [['Approve appeal & revoke action',true],['Deny appeal & uphold action',false]])action(card,label,async()=>{
+    if(!confirm(label+'?'))return;
+    const result=await rpc('nx_safety_review_appeal',{p_ticket:r.id,p_overturn:overturn,p_reason:reply.value.trim()});
+    notice(result.outcome);await nxOpenSupport(true);
+   });
+   action(card,'Review account cases',()=>nxOpenSafetyStanding(r.user_id,true));
+  }else action(card,'Respond and close',async()=>{
+   if(!confirm('Send this response and close the ticket?'))return;
+   await rpc('nx_support_resolve',{p_ticket:r.id,p_response:reply.value.trim()});await nxOpenSupport(true);
+  });
+ }
+ return card;
+}
+async function nxOpenSupport(staff=false,ticketId=null){
  if(!user)return;
  if(staff&&!isPlatform()){const uid=user.id,access=await rpc('nx_staff_access',{});if(uid!==user?.id||!access.support)throw Error('Support access unavailable');}
- const d=modal(staff?'Trust & Safety · Support queue':'Help & support'),uid=user.id,scope=epoch;
- d.append(el('p','muted',staff?'Review submitted support requests and safety appeals. Only submitted ticket content is visible here.':'Submit a request and view the response here. Do not send passwords or authentication codes.'));
- if(!staff){action(d,'Create support ticket',()=>nxOpenSupportCreate());try{const access=await rpc('nx_staff_access',{});if(access.support&&uid===user?.id&&d.isConnected&&$('dialog').open)action(d,'Open staff support desk',()=>nxOpenSupport(true));}catch(_){}}
- const rows=await rpc('nx_support_list',{p_staff:staff});if(!d.isConnected||!$('dialog').open||uid!==user?.id||scope!==epoch)return;
+ const d=modal(staff?'Trust & Safety · Support queue':ticketId?'Support ticket':'Help & support'),uid=user.id,scope=epoch;
+ const intro=el('p','muted',staff?'Review submitted support requests and safety appeals. Only submitted ticket content is visible here.':'Submit a request and view the response here. Do not send passwords or authentication codes.');
+ const isCurrent=()=>d.contains(intro)&&$('dialog').open&&uid===user?.id&&scope===epoch;
+ d.append(intro);
+ const addSupportActions=async()=>{
+  action(d,'Create support ticket',()=>nxOpenSupportCreate());
+  try{const access=await rpc('nx_staff_access',{});if(access.support&&isCurrent())action(d,'Open staff support desk',()=>nxOpenSupport(true));}catch(_){}
+ };
+ if(!staff&&!ticketId)await addSupportActions();
+ if(!isCurrent())return;
+ const rows=await rpc('nx_support_list',{p_staff:staff});if(!isCurrent())return;
+ if(ticketId&&!staff){
+  const ticket=rows.find(row=>row.id===ticketId);
+  if(ticket){d.append(nxSupportTicketCard(ticket));action(d,'All support tickets',()=>nxOpenSupport());return;}
+  $('dialogTitle').textContent='Help & support';
+  d.append(el('p','muted','This ticket is unavailable in your recent requests.'));
+  await addSupportActions();
+ }
+ if(!isCurrent())return;
  const filter=nxSafetySelect(d,'Ticket status',[['all','All tickets'],['open','Open'],['closed','Closed']]),search=field(d,'Search tickets','',100),list=el('div');d.append(list);if(staff)filter.value='open';
- function render(){list.replaceChildren();const filtered=rows.filter(r=>(filter.value==='all'||filter.value===r.state)&&[r.subject,r.id,r.kind].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())).sort((a,b)=>Number(b.state==='open')-Number(a.state==='open'));for(const r of filtered){const card=el('article','nx-mod-card');card.append(el('strong','',r.subject),el('small','muted',r.kind+' · '+r.state+' · '+new Date(r.created_at).toLocaleString()),el('p','',r.message));if(r.case_id)card.append(el('small','muted','Safety case: '+r.case_id));if(r.parent_ticket_id)card.append(el('small','muted','Follow-up to: '+r.parent_ticket_id));if(!staff&&r.state==='closed')action(card,'Continue conversation',()=>nxOpenSupportFollowup(r));if(staff)card.append(el('small','muted','Account: '+r.user_id));if(r.response)card.append(el('strong','','Staff response'),el('p','',r.response));if(staff&&r.state==='open'&&(isPlatform()||r.user_id!==user.id)){const reply=nxSafetyText(card,'Staff response',2000);if(r.kind==='appeal'&&r.case_id){reply.maxLength=300;for(const [label,overturn] of [['Approve appeal & revoke action',true],['Deny appeal & uphold action',false]])action(card,label,async()=>{if(!confirm(label+'?'))return;const result=await rpc('nx_safety_review_appeal',{p_ticket:r.id,p_overturn:overturn,p_reason:reply.value.trim()});notice(result.outcome);await nxOpenSupport(true);});action(card,'Review account cases',()=>nxOpenSafetyStanding(r.user_id,true));}else action(card,'Respond and close',async()=>{if(!confirm('Send this response and close the ticket?'))return;await rpc('nx_support_resolve',{p_ticket:r.id,p_response:reply.value.trim()});await nxOpenSupport(true);});}list.append(card);}if(!filtered.length)list.append(el('p','muted','No matching tickets.'));}
+ function render(){
+  list.replaceChildren();
+  const query=search.value.trim().toLowerCase();
+  const filtered=rows.filter(r=>(filter.value==='all'||filter.value===r.state)&&[r.subject,r.id,r.kind].join(' ').toLowerCase().includes(query)).sort((a,b)=>Number(b.state==='open')-Number(a.state==='open'));
+  for(const r of filtered)list.append(nxSupportTicketCard(r,staff));
+  if(!filtered.length)list.append(el('p','muted','No matching tickets.'));
+ }
  filter.onchange=render;search.oninput=render;render();
 }
 async function nxOpenPlatformAudit(offset=0){

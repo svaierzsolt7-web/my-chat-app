@@ -65,7 +65,13 @@ function nxNoticeShow(r,history=false){
  const footer=el('div','nx-notice-footer');footer.append(el('p','nx-notice-error'));d.append(footer);
  const ack=async()=>{if(!r.acknowledged_at){await rpc('nx_notice_ack',{p_case:r.id});r.acknowledged_at=new Date().toISOString();nxNoticeBadge();}};
  nxNoticeButton(footer,'Community safety rules',()=>nxNoticeGuidelines(()=>nxNoticeShow(r,history)));
- if(r.details?.ticket_id)nxNoticeButton(footer,'View support tickets',async()=>{await ack();if(nxRestrictedUid){await nxRestrictedSupport(null);return;}d.close();nxNoticeShown='';await nxOpenSupport(false);});
+ const ticketId=r.details?.ticket_id;
+ if(ticketId)nxNoticeButton(footer,'View support ticket',async()=>{
+  await ack();
+  if(uid!==(user?.id||nxRestrictedUid)||nxNoticeShown!==r.id)return;
+  if(nxRestrictedUid){await nxRestrictedSupport(null,ticketId);return;}
+  d.close();nxNoticeShown='';await guarded(()=>nxOpenSupport(false,ticketId),dialogError);
+ });
  if(nxCanRevokeCase(r))nxNoticeButton(footer,'Request a review',async()=>{await ack();if(nxRestrictedUid){nxRestrictedSupport(r.id);return;}d.close();nxNoticeShown='';nxOpenSupportCreate('appeal',r.id);});
  nxNoticeButton(footer,history?'Back to notices':'Acknowledge',async()=>{await ack();d.close();nxNoticeShown='';if(nxRestrictedUid){nxRestrictedHome();return;}if(history){nxOpenNoticeHistory();return;}nxNoticePresent();},true);
  if(!d.open)d.showModal();
@@ -122,14 +128,29 @@ function nxRestrictedHome(status){
  nxNoticeButton(f,'Sign out',async()=>{await unwrap(db.auth.signOut({scope:'local'}));await start(null);});
  if(!d.open)d.showModal();
 }
-async function nxRestrictedSupport(caseId=null){
+async function nxRestrictedSupport(caseId=null,ticketId=null){
  if(!nxRestrictedUid)return;const uid=nxRestrictedUid,d=nxNoticeHost();d.replaceChildren();d.dataset.kind='profile';
  const h=el('h2','','Help & support');h.id='nxSafetyNoticeTitle';d.append(h,el('p','nx-notice-summary','Your account stays restricted while you submit or view a request.'));
+ const f=el('div','nx-notice-footer'),error=el('p','nx-notice-error');
+ f.append(error);d.append(f);
+ const back=nxNoticeButton(f,'Back to account notice',()=>nxRestrictedHome());
+ let rows;
+ if(ticketId){
+  try{rows=await rpc('nx_support_list',{p_staff:false});}catch(e){error.textContent=e?.message||String(e);return;}
+  if(uid!==nxRestrictedUid||!d.contains(h))return;
+  const ticket=rows.find(row=>row.id===ticketId);
+  if(ticket){
+   h.textContent='Support ticket';d.insertBefore(nxSupportTicketCard(ticket,false,true),f);
+   nxNoticeButton(f,'All support tickets',()=>nxRestrictedSupport());return;
+  }
+  d.insertBefore(el('p','nx-notice-summary','This ticket is unavailable in your recent requests.'),f);
+ }
  const subject=field(d,'Subject',caseId?'Review of account restriction':'',100),msg=nxSafetyText(d,'Explain why you are contacting support',2000);
- const f=el('div','nx-notice-footer');f.append(el('p','nx-notice-error'));d.append(f);
- nxNoticeButton(f,'Submit '+(caseId?'appeal':'ticket'),async()=>{await rpc('nx_support_create',{p_kind:caseId?'appeal':'support',p_subject:subject.value.trim(),p_message:msg.value.trim(),p_case:caseId});await nxRestrictedSupport(caseId);},true);
- nxNoticeButton(f,'Back to account notice',()=>nxRestrictedHome());
- const rows=await rpc('nx_support_list',{p_staff:false});if(uid!==nxRestrictedUid||!d.contains(h))return;
+ d.append(f);
+ const submit=nxNoticeButton(f,'Submit '+(caseId?'appeal':'ticket'),async()=>{await rpc('nx_support_create',{p_kind:caseId?'appeal':'support',p_subject:subject.value.trim(),p_message:msg.value.trim(),p_case:caseId});await nxRestrictedSupport(caseId);},true);
+ f.insertBefore(submit,back);
+ try{rows??=await rpc('nx_support_list',{p_staff:false});}catch(e){error.textContent=e?.message||String(e);return;}
+ if(uid!==nxRestrictedUid||!d.contains(h))return;
  for(const r of rows){const c=el('section','nx-notice-detail');c.append(el('strong','',r.subject),el('p','',r.state+' · '+new Date(r.created_at).toLocaleString()),el('p','',r.response||'Awaiting a response'));if(r.state==='closed')nxNoticeButton(c,'Continue conversation',()=>nxOpenSupportFollowup(r,true));d.append(c);}
 }
 async function nxEnterRestricted(status){
