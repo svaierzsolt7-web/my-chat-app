@@ -476,3 +476,47 @@ html[data-profile-motion=false] :is(.nx-bundle-backdrop,.nx-bundle-cover,.nx-bun
 @keyframes nxBundleMote{0%{transform:translate3d(-8px,15px,var(--mz)) scale(.7);opacity:.2;}100%{transform:translate3d(12px,-30px,calc(var(--mz) + 34px)) scale(1.3);opacity:.88;}}
 html[data-profile-motion=false] .nx-bundle-mote,html[data-reduce-motion=true] .nx-bundle-mote{animation:none!important;transform:none!important;}
 @media(prefers-reduced-motion:reduce){.nx-bundle-mote{animation:none!important;transform:none!important;}}
+
+/* Spatial material system: depth from lighting, not a continuous 3D renderer.
+   Keep text, profile art and pointer targets on their existing layout planes. */
+html[data-nx-spatial-depth=true] {
+ --nx-material-edge:color-mix(in srgb,var(--text) 13%,var(--line));
+ --nx-material-light:color-mix(in srgb,var(--text) 9%,transparent);
+ --nx-material-shadow:rgba(0,0,0,.19);
+}
+html[data-nx-spatial-depth=true] #app :is(.friend-row,.nx-member,.subtabs button.active) {
+ border:1px solid transparent;
+}
+html[data-nx-spatial-depth=true] #app :is(.friend-row,.nx-member):hover,
+html[data-nx-spatial-depth=true] #app .subtabs button.active {
+ background-image:linear-gradient(150deg,var(--nx-material-light),transparent 65%);
+ border-color:var(--nx-material-edge);
+ box-shadow:inset 0 1px var(--nx-material-light),0 3px 7px var(--nx-material-shadow);
+}
+html[data-nx-spatial-depth=true] :is(.nx-store-product,.nx-store-card,.nx-settings-page-group,.nx-mod-card,.nx-official-card) {
+ border-color:var(--nx-material-edge);
+ box-shadow:inset 0 1px var(--nx-material-light),0 4px 9px var(--nx-material-shadow);
+}
+html[data-nx-spatial-depth=true] #app :is(.top,.sidehead,.nx-context-head) {
+ background-image:linear-gradient(160deg,var(--nx-material-light),transparent 55%),linear-gradient(0deg,#0000000a,transparent 45%);
+}
+html[data-nx-spatial-depth=true] #app .composerbox {
+ box-shadow:inset 0 1px var(--nx-material-light),inset 0 -1px #00000012,0 5px 13px var(--nx-material-shadow);
+}
+html[data-nx-spatial-depth=true] #app .composerbox:focus-within {
+ box-shadow:inset 0 1px var(--nx-material-light),0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent),0 5px 13px var(--nx-material-shadow);
+}
+html[data-nx-spatial-depth=true] :is(#app,#dialog) button:focus-visible {
+ outline:2px solid var(--accent);outline-offset:2px;
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ html[data-nx-spatial-depth=true]:not([data-reduce-motion=true]) #app :is(#sendBtn,.top button,.nx-member,.friend-row) {
+  transition:box-shadow .15s ease,background-color .15s ease;
+ }
+ html[data-nx-spatial-depth=true]:not([data-reduce-motion=true]) #app :is(#sendBtn,.top button):active {
+  box-shadow:inset 0 2px 5px var(--nx-material-shadow);
+ }
+}
+@media(forced-colors:active){
+ html[data-nx-spatial-depth=true] :is(#app,#dialog) button:focus-visible {outline-color:Highlight;}
+}
