@@ -207,5 +207,5 @@ const motion=new Function(motionSource+';return NX_ART_MOTION;')();
 assert.equal(Object.keys(motion).length,7);
 assert.equal(new Set(Object.values(motion).map(x=>x.objects.join(','))).size,7);
 for(const spec of Object.values(motion))for(const obj of spec.objects)assert(read('nexus-ui.css').includes('.nx-art-object-'+obj));
-assert.match(cosmetics,/nxArtMotionLayers\(layer,id\)/);
+assert.match(cosmetics,/reveal-.*replaceAll/);assert.match(cosmetics,/URL\.createObjectURL\(blob\)/);
 console.log('Seven distinct illustrated motion configurations verified.');

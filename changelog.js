@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.14.0","Articulated cosmetics and profile fit",[
+ "Nameplates reserve a separate safe text area and wrap long usernames. Profile frames connect the top rail and side edges, with a separately sized crest.",
+ "Seven collection reveals use transparent 120-frame APNGs with independently moving, shaded butterflies, crystals, flames, energy shards, bubbles and hearts. Replay starts the animation again; motion is loaded only on demand.",
+ "Seven avatar loops now contain independently moving themed objects; nameplates and frames use traveling reflections and banners gain a transparent motion layer. Existing original artwork and reduced-motion fallbacks are preserved. Device and visual regression checks remain required."
+ ]],
  ["17.13.0","Cinematic collection restoration",[
  "Seven collection avatar decorations restore their original illustrated designs with independent transparent APNG highlights and matching still fallbacks.",
  "Profile opening effects use eight-second layered illustrated reveals, without simple floating SVG shapes over the illustrated scenes.",

@@ -1320,3 +1320,46 @@ html[data-reduce-motion=true] .nx-art-frame-glint,html[data-profile-motion=false
 @keyframes nxCinematicDepth{0%{transform:scale(1.06);opacity:0}22%{opacity:.65}75%{opacity:.54}100%{transform:scale(1.23);opacity:0}}
 @media(prefers-reduced-motion:reduce){.nx-cinematic-intro .nx-cinematic-fx-back{animation:none!important;opacity:0}}
 html[data-reduce-motion=true] .nx-cinematic-intro .nx-cinematic-fx-back,html[data-profile-motion=false] .nx-cinematic-intro .nx-cinematic-fx-back{animation:none!important;opacity:0}
+
+/* 17.14: nameplate safe text channel, joined perimeter and separately sized crest. */
+.nx-cosmetic-profile .nx-profile-heading{max-inline-size:100%;min-inline-size:0;}
+.nx-cosmetic-profile .nx-profile-nameplate:has(>.nx-premium-art){
+ inline-size:fit-content;min-inline-size:min(180px,100%);max-inline-size:100%;
+ padding:clamp(24px,8vw,32px) clamp(25px,8vw,36px) clamp(14px,4.5vw,19px);
+ display:inline-flex;justify-content:center;align-items:center;overflow:hidden;
+ font-size:clamp(14px,4.4vw,20px);line-height:1.18;flex-shrink:1;
+}
+.nx-cosmetic-profile .nx-profile-nameplate>bdi{
+ display:block;min-inline-size:0;max-inline-size:100%;white-space:normal;
+ overflow-wrap:anywhere;word-break:normal;text-align:center;line-height:1.18;
+}
+.nx-profile-nameplate>.nx-nameplate-trim{border-width:clamp(24px,8vw,32px) clamp(25px,8vw,36px) clamp(14px,4.5vw,19px);border-image-slice:45% 23% 25% 23% fill;}
+.profile-hero.nx-premium-card:has(>.nx-illustrated-trim){
+ --nx-frame-side:clamp(16px,5.5vw,26px);--nx-frame-top:clamp(48px,14vw,62px);--nx-frame-bottom:clamp(20px,6.5vw,30px);
+}
+.profile-hero.nx-premium-card>.nx-illustrated-trim{
+ inset:0;border-width:0 var(--nx-frame-side) var(--nx-frame-bottom);
+ border-image-width:0 1 1;border-image-slice:28% 23% 26% 23%;overflow:visible;
+}
+.nx-illustrated-trim::before{
+ content:"";position:absolute;top:0;left:calc(-1 * var(--nx-frame-side));right:calc(-1 * var(--nx-frame-side));height:12px;
+ border-radius:inherit;background:linear-gradient(0deg,var(--trim-ink),var(--trim-metal) 26%,var(--trim-light) 50%,var(--trim-metal) 67%,var(--trim-ink) 96%);
+ box-shadow:inset 0 -1px 1px #0008,0 2px 5px color-mix(in srgb,var(--trim-metal) 55%,transparent);
+}
+.nx-illustrated-trim::after{
+ content:"";position:absolute;top:0;left:50%;translate:-50% 0;inline-size:min(134px,72%);block-size:var(--nx-frame-top);
+ background:var(--nx-trim-art) center top / 185% auto no-repeat;
+ mask-image:radial-gradient(ellipse 52% 78% at 50% 12%,#000 65%,transparent 100%);
+ pointer-events:none;
+}
+.nx-cinematic-intro.nx-articulated-intro .nx-cinematic-fx-back{
+ opacity:.14;filter:none;transform:none;animation:none!important;mix-blend-mode:screen;object-fit:cover;z-index:0;
+}
+.nx-cinematic-intro.nx-articulated-intro .nx-articulated-reveal{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:1;
+ transform:none;filter:none;animation:none!important;mix-blend-mode:normal!important;z-index:2;
+}
+.nx-cinematic-intro.nx-articulated-intro::after{display:none;}
+.nx-profile-intro-effect.nx-effect-loading{animation-play-state:paused;opacity:0;}
+@media(prefers-reduced-motion:reduce){.nx-articulated-intro{display:none!important;}}
+html[data-reduce-motion=true] .nx-articulated-intro,html[data-profile-motion=false] .nx-articulated-intro{display:none!important;}

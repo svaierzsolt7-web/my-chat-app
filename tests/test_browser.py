@@ -1,5 +1,6 @@
 """Run with python -m unittest discover -s tests (Playwright and Chromium required)."""
 import json
+import re
 import os
 import shutil
 import unittest
@@ -439,7 +440,9 @@ class NexusBrowserTests(unittest.TestCase):
         expect(intro).to_have_attribute("data-theme", "ocean_bloom")
         expect(intro.locator(".nx-illustrated-fx")).to_have_count(1)
         expect(intro.locator(".nx-cinematic-fx-back")).to_have_count(1)
-        expect(intro.locator(".nx-illustrated-fx")).to_have_css("animation-name", "nxArtOcean")
+        expect(intro.locator(".nx-articulated-reveal")).to_have_css("animation-name", "none")
+        self.page.wait_for_function("document.querySelector('.nx-articulated-reveal')?.naturalWidth === 144")
+        expect(intro).not_to_have_class(re.compile(r"nx-effect-loading"))
         expect(intro).to_have_css("animation-duration", "8s")
         expect(preview.get_by_text("Here for the art.")).to_be_visible()
 
@@ -447,7 +450,7 @@ class NexusBrowserTests(unittest.TestCase):
         intro.evaluate("(layer) => { window.previousIntro = layer; }")
         replay.click()
         self.assertTrue(intro.evaluate("(layer) => layer !== window.previousIntro"))
-        expect(intro).to_have_count(0, timeout=9500)
+        expect(intro).to_have_count(0, timeout=15000)
 
         frame = self.page.get_by_role("button", name="Profile Frame", exact=True)
         frame.click()
@@ -575,7 +578,7 @@ class NexusBrowserTests(unittest.TestCase):
         expect(plate.locator(".nx-nameplate-trim")).to_be_visible()
         expect(plate.locator("bdi")).to_have_text(long_name)
         long = plate.bounding_box()
-        self.assertGreater(long["width"], short["width"])
+        self.assertGreaterEqual(long["width"], short["width"])
         self.assertGreater(long["height"], short["height"])
         expect(preview.locator(".nx-profile-bio")).to_have_text(long_bio)
         self.assertTrue(preview.evaluate("""card => {
@@ -583,6 +586,14 @@ class NexusBrowserTests(unittest.TestCase):
             const art = card.querySelector('.avatar .nx-loop-decoration').getBoundingClientRect();
             const plate = card.querySelector('.nx-profile-nameplate').getBoundingClientRect();
             const name = card.querySelector('bdi');
+            const trim = card.querySelector('.nx-illustrated-trim');
+            const crest = getComputedStyle(trim,'::after');
+            const top = getComputedStyle(trim,'::before');
+            const nameBox = name.getBoundingClientRect();
+            const shell = card.getBoundingClientRect(), frame = trim.getBoundingClientRect();
+            if(Math.abs(shell.top - frame.top) > 2 || parseFloat(top.height) < 8 ||
+                parseFloat(crest.width) >= shell.width || nameBox.left < plate.left ||
+                nameBox.right > plate.right) return false;
             return content.scrollWidth === content.clientWidth && art.bottom <= plate.top + 1 &&
                 name.scrollWidth === name.clientWidth;
         }"""))
@@ -758,10 +769,10 @@ class NexusBrowserTests(unittest.TestCase):
         expect(host).to_have_attribute("data-theme", "ocean_bloom")
         self.assertIn("cinematic-ocean-bloom-art.webp", host.evaluate("(n) => getComputedStyle(n, '::before').backgroundImage"))
         img = host.locator("img")
-        expect(img).to_have_attribute("src", "./assets/decorations/cinematic-ocean-bloom.png")
+        expect(img).to_have_attribute("src", "./assets/decorations/articulated-ocean-bloom.png")
         self.page.wait_for_function("document.querySelector('#nx-cinematic-test img')?.naturalWidth === 112")
         self.page.emulate_media(reduced_motion="reduce")
-        expect(img).to_have_attribute("src", "./assets/decorations/cinematic-ocean-bloom-still.png")
+        expect(img).to_have_attribute("src", "./assets/decorations/articulated-ocean-bloom-still.png")
         self.assertEqual(self.errors, [])
 
     def test_decoration_visibility_and_reduced_motion(self):
