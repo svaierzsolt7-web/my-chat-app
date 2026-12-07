@@ -438,15 +438,16 @@ class NexusBrowserTests(unittest.TestCase):
         intro = preview.locator(".nx-full-profile-effect")
         expect(intro).to_have_attribute("data-theme", "ocean_bloom")
         expect(intro.locator(".nx-illustrated-fx")).to_have_count(1)
+        expect(intro.locator(".nx-cinematic-fx-back")).to_have_count(1)
         expect(intro.locator(".nx-illustrated-fx")).to_have_css("animation-name", "nxArtOcean")
-        expect(intro).to_have_css("animation-duration", "4s")
+        expect(intro).to_have_css("animation-duration", "8s")
         expect(preview.get_by_text("Here for the art.")).to_be_visible()
 
-        replay = self.page.get_by_role("button", name="Replay effect · 4 seconds")
+        replay = self.page.get_by_role("button", name="Replay effect · 8 seconds")
         intro.evaluate("(layer) => { window.previousIntro = layer; }")
         replay.click()
         self.assertTrue(intro.evaluate("(layer) => layer !== window.previousIntro"))
-        expect(intro).to_have_count(0, timeout=5000)
+        expect(intro).to_have_count(0, timeout=9500)
 
         frame = self.page.get_by_role("button", name="Profile Frame", exact=True)
         frame.click()
@@ -739,6 +740,28 @@ class NexusBrowserTests(unittest.TestCase):
             nxRefreshProfileMotion();
         }""")
         expect(self.page.locator('.nx-store-product img[src*="-still."]')).to_have_count(9)
+        self.assertEqual(self.errors, [])
+
+    def test_cinematic_collection_avatar(self):
+        self.load()
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.page.evaluate("""() => {
+            document.documentElement.dataset.profileMotion = 'true';
+            document.documentElement.dataset.reduceMotion = 'false';
+            const host = document.createElement('div');
+            host.id = 'nx-cinematic-test';
+            host.style.cssText = 'position:fixed;left:20px;top:20px;width:80px;height:80px;z-index:99999';
+            host.append(nxLoopDecoration('ocean_bloom'));
+            document.body.append(host);
+        }""")
+        host = self.page.locator("#nx-cinematic-test .nx-cinematic-decoration")
+        expect(host).to_have_attribute("data-theme", "ocean_bloom")
+        self.assertIn("cinematic-ocean-bloom-art.webp", host.evaluate("(n) => getComputedStyle(n, '::before').backgroundImage"))
+        img = host.locator("img")
+        expect(img).to_have_attribute("src", "./assets/decorations/cinematic-ocean-bloom.png")
+        self.page.wait_for_function("document.querySelector('#nx-cinematic-test img')?.naturalWidth === 112")
+        self.page.emulate_media(reduced_motion="reduce")
+        expect(img).to_have_attribute("src", "./assets/decorations/cinematic-ocean-bloom-still.png")
         self.assertEqual(self.errors, [])
 
     def test_decoration_visibility_and_reduced_motion(self):

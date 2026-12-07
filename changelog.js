@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.13.0","Cinematic collection restoration",[
+ "Seven collection avatar decorations restore their original illustrated designs with independent transparent APNG highlights and matching still fallbacks.",
+ "Profile opening effects use eight-second layered illustrated reveals, without simple floating SVG shapes over the illustrated scenes.",
+ "Existing bundles, avatar choices and reduced-motion settings remain available. Real-device performance and visual checks are still required."
+ ]],
  ["17.12.1","Spatial motion and performance",[
  "Refined spatial lighting, material depth and keyboard focus across the workspace.",
  "Existing transparent avatar decorations use matching still images when offscreen, in background tabs or with reduced motion, and resume when visible.",

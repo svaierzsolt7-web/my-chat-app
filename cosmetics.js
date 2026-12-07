@@ -151,7 +151,10 @@ function nxLoopDecorationSpec(frame){
  const key=Object.hasOwn(NX_LOOP_DECORATIONS,frame)?frame:nxArtTheme(frame,'frame');
  return NX_LOOP_DECORATIONS[key];
 }
+function nxCinematicDecorationTheme(frame){return Object.hasOwn(NX_PREMIUM_THEMES,frame)?frame:'';}
 function nxLoopDecorationSource(frame,still){
+ const theme=nxCinematicDecorationTheme(frame);
+ if(theme)return './assets/decorations/cinematic-'+theme.replaceAll('_','-')+(still?'-still':'')+'.png';
  const {file,format}=nxLoopDecorationSpec(frame);
  return './assets/decorations/'+file+(still?'-still':'')+'.'+format;
 }
@@ -178,6 +181,8 @@ function nxLoopWatch(image){
 function nxLoopDecoration(frame){
  const art=el('span','nx-loop-decoration');
  art.setAttribute('aria-hidden','true');
+ const theme=nxCinematicDecorationTheme(frame);
+ if(theme){art.classList.add('nx-cinematic-decoration');art.dataset.theme=theme;art.style.setProperty('--nx-cinematic-avatar','url("./assets/decorations/cinematic-'+theme.replaceAll('_','-')+'-art.webp")');}
  const image=el('img');
  image.alt='';image.draggable=false;image.decoding='async';image.loading='lazy';
  image.dataset.nxDecoration=frame;
@@ -203,7 +208,7 @@ if(nxLoopObserver&&typeof MutationObserver==='function'){
   }
  }).observe(document.documentElement,{childList:true,subtree:true});
 }
-document.addEventListener('visibilitychange',()=>{
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
  for(const image of document.querySelectorAll('.nx-loop-decoration > img'))nxLoopDecorationMotion(image,nxCosmeticReduced());
 });
 function nxLoopDecorationPreview(frame){
@@ -290,7 +295,7 @@ function nxPremiumMotion(id,kind){
 }
 
 /* Original short-form profile effects. Each theme has separate silhouettes, staging and motion. */
-const NX_INTRO_DURATION=4000;
+const NX_INTRO_DURATION=8000;
 const NX_INTRO_SCENES={
  midnight_hare:{kind:'moon',count:6},
  snow_bloom:{kind:'winter',count:16},
@@ -355,13 +360,14 @@ function nxPlayIntroEffect(card,id){
  const picture=typeof nxIllustratedAsset==='function'?nxIllustratedAsset(id,'effect'):'';
  if(picture){
   layer.prepend(nxIllustratedImage(picture,'nx-illustrated-fx'));
-  layer.classList.add('nx-illustrated-intro','nx-multilayer-intro');
-  nxArtMotionLayers(layer,id);
+  layer.prepend(nxIllustratedImage(picture,'nx-cinematic-fx-back'));
+  layer.classList.add('nx-illustrated-intro','nx-multilayer-intro','nx-cinematic-intro');
+  // Preserve the original illustration instead of laying flat SVG props over it.
   const light=el('span','nx-fx-lens');light.style.setProperty('--nx-fx-color',NX_PREMIUM_THEMES[id].accent);layer.append(light);
  }
  const cleanup=()=>{clearTimeout(layer._nxIntroTimer);layer.remove();};
  layer.addEventListener('animationend',e=>{if(e.target===layer&&e.animationName==='nxIntroLifetime')cleanup();});
- layer.append(nxLivingOrnaments(id,'effect'));card.append(layer);layer._nxIntroTimer=setTimeout(cleanup,NX_INTRO_DURATION+150);return true;
+ if(!picture)layer.append(nxLivingOrnaments(id,'effect'));card.append(layer);layer._nxIntroTimer=setTimeout(cleanup,NX_INTRO_DURATION+150);return true;
 }
 
 
@@ -1031,9 +1037,9 @@ function nxStyleGallery(){
   const actions=el('div','nx-store-detail-actions');
   const picks=el('div','nx-store-picks');
   const all=btn('Full bundle',()=>select('all'),'ghost nx-store-all');
-  const replay=btn('Replay effect · 4 seconds',()=>{
+  const replay=btn('Replay effect · 8 seconds',()=>{
    if(!active()||!current||busy)return;
-   status.textContent=nxPremiumReplay(preview)?'Playing the 4-second effect.':nxPremiumMotionMessage();
+   status.textContent=nxPremiumReplay(preview)?'Playing the 8-second effect.':nxPremiumMotionMessage();
   },'ghost');
   const equip=btn('Equip for free',async()=>{
    if(!active()||busy||!current||isEquipped())return;
