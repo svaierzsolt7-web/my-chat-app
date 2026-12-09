@@ -681,3 +681,15 @@ html[data-nx-chat-font=readable] :is(#app .message .body,#app .composerrow #mess
  #app .nx-discover-create-card small{display:none;}
  #app .nx-discover-create-card:last-child{grid-column:1/-1;}
 }
+
+/* Reading controls deliberately remain personal and never alter server permissions. */
+html #app :is(.message .body,.composerrow #message,.nx-group-message,#nxGroupInput){font-size:var(--ui-size,15px);overflow-wrap:anywhere;}
+html[data-nx-line-spacing=relaxed] #app :is(.message .body,.nx-group-message,.composerrow #message,#nxGroupInput){line-height:1.75;}
+html[data-nx-line-spacing=wide] #app :is(.message .body,.nx-group-message,.composerrow #message,#nxGroupInput){line-height:2;}
+html[data-nx-chat-width=comfortable] #app :is(.message .body,.nx-group-message){max-inline-size:min(100%,76ch);}
+html[data-nx-strong-focus=true] :is(button,input,textarea,select,a,summary,[tabindex]):focus-visible{outline:3px solid var(--text)!important;outline-offset:3px!important;}
+html[data-nx-underline-links=true] #app :is(.message .body,.nx-group-message) a{text-decoration:underline!important;text-underline-offset:3px;}
+html[data-nx-backdrop=diagonal][data-nx-conversation-background=default] :is(#history,.nx-group-history),html[data-nx-backdrop=diagonal]:not([data-nx-conversation-background]) :is(#history,.nx-group-history){background-image:repeating-linear-gradient(135deg,transparent 0 22px,color-mix(in srgb,var(--accent) 5%,transparent) 22px 23px);}
+html[data-nx-backdrop=gradient][data-nx-conversation-background=default] :is(#history,.nx-group-history),html[data-nx-backdrop=gradient]:not([data-nx-conversation-background]) :is(#history,.nx-group-history){background-image:linear-gradient(160deg,color-mix(in srgb,var(--accent) 9%,transparent),transparent 58%,color-mix(in srgb,var(--accent) 5%,transparent));}
+.nx-dev details summary{cursor:pointer;min-height:32px;line-height:1.6;}
+.nx-dev-output{overflow-wrap:anywhere;}
