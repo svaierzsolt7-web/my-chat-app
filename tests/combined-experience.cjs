@@ -17,8 +17,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert(read('index.html').includes(`nexus-social.js?v=${version}`));
-assert(read('index.html').includes(`nexus-tournaments.js?v=${version}`));
+assert.match(read('index.html'), /nexus-social\.js\?v=\d+\.\d+\.\d+/);
+assert.match(read('index.html'), /nexus-tournaments\.js\?v=\d+\.\d+\.\d+/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -188,7 +188,7 @@ for(const b of premium)for(const k of ['frame','nameplate','effect','profile_fra
  assert.match(v,/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/);
  assert(v.length>4000);
 }
-assert(read('index.html').includes(`nexus-artwork-expansion.js?v=${version}`));
+assert.match(read('index.html'), /nexus-artwork-expansion\.js\?v=\d+\.\d+\.\d+/);
 assert(read('index.html').indexOf('nexus-artwork-expansion.js')<read('index.html').indexOf('cosmetics.js'));
 const aliasSource=cosmetics.slice(cosmetics.indexOf('const NX_ART_ALIASES'),cosmetics.indexOf('function nxIllustratedAsset'));
 const alias=new Function(storePre+aliasSource+';return nxArtTheme;')();

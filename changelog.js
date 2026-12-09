@@ -831,7 +831,6 @@ function nxMarkReleaseSeen(){
 }
 function nxReleaseEntries(){
  const rows=NX_CHANGELOG.filter(r=>nxCompareReleaseVersions(r[0],NX_VERSION)<=0);
- if(!rows.some(r=>nxCompareReleaseVersions(r[0],NX_VERSION)===0))rows.push([NX_VERSION,'Release notes unavailable',['This version has been installed, but detailed notes have not been published yet.']]);
  return rows.sort((a,b)=>nxCompareReleaseVersions(b[0],a[0]));
 }
 function nxReleaseIllustration(version,label,kind){
@@ -900,7 +899,7 @@ function nxOpenReleaseNotes(automatic=false){
   intro.textContent=showHistory?'Find out how Nexus has grown, one update at a time.':'Here’s what’s changed and what you can try next.';
   history.hidden=showHistory;latest.hidden=!showHistory;search.hidden=!showHistory;
   list.replaceChildren();
-  const visible=showHistory?entries.filter(row=>nxReleaseMatches(row,search.value)):entries.filter(row=>nxCompareReleaseVersions(row[0],NX_VERSION)===0);
+  const visible=showHistory?entries.filter(row=>nxReleaseMatches(row,search.value)):entries.slice(0,1);
   for(const [version,title,notes] of visible){
    const current=nxCompareReleaseVersions(version,NX_VERSION)===0;
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
@@ -925,6 +924,7 @@ function nxOpenReleaseNotes(automatic=false){
 }
 function nxMaybeShowReleaseNotes(){
  if(!user||!nxReleaseNotesReady||nxReleaseAlreadySeen()||nxPendingVersion||nxUpdateNavigating||!nxCanUpdate())return;
+ if(!NX_CHANGELOG.some(row=>nxCompareReleaseVersions(row[0],NX_VERSION)===0))return;
  if(document.activeElement?.matches('input,textarea,[contenteditable=true]'))return;
  nxOpenReleaseNotes(true);
 }
