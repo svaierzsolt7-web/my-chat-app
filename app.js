@@ -1477,7 +1477,7 @@ function nxDiscoveryPreview(id){
  const d=modal('Community preview');d.append(tile(s,false));d.append(el('p','muted','Join this community to see its channels and members.'));
 }
 function nxDiscoveryCreatePanel(){
- const panel=el('section','nx-discover-create');panel.append(el('h2','','Bring your community to Nexus'));
+ const panel=el('section','nx-discover-create');panel.append(el('h2','','Join or create a server'));
  const cards=el('div','nx-discover-create-cards');
  for(const [title,detail,icon,fn] of [['Create a server','Set up channels for your community','plus',openCreate],['Join with an invite','Open a server with an invite link or code','invite',openJoin],['Import a server template','Bring channels and roles over from Discord','folder',nxOpenDiscordImport]]){
   const b=btn('',fn,'nx-discover-create-card');b.append(nxUiIcon(icon),el('strong','',title),el('small','muted',detail));cards.append(b);
@@ -1496,7 +1496,7 @@ async function drawMain() {
         return;
     }
     if (view === 'discover') {
-        const hero=el('section','nx-discovery-hero');hero.append(el('h1','','Find your community'),el('p','muted','Explore public Nexus servers by name or interest.'));m.append(hero);
+        const hero=el('section','nx-discovery-hero');hero.append(el('h1','','Find your community'),el('p','muted','Explore public Nexus servers by name or interest.'));m.append(hero,nxDiscoveryCreatePanel());
         const controls=el('div','nx-discover-controls');
         const search = el('input');
         search.id='discoverSearch';search.type='search';search.placeholder='Search public servers';search.value=nxDiscoverQuery;search.setAttribute('aria-label','Search public servers');
@@ -1511,7 +1511,7 @@ async function drawMain() {
             search.focus();render();
         },'ghost');
         const summary=el('div','nx-discover-summary');summary.append(count,clearFilters);m.append(summary);
-        const g=el('div','grid nx-discover-grid');m.append(g,nxDiscoveryCreatePanel());
+        const g=el('div','grid nx-discover-grid');m.append(g);
         const render=()=>{
             nxDiscoverQuery=search.value;nxDiscoverFilter=filter.value;nxDiscoverSort=sort.value;
             const terms=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -1529,7 +1529,7 @@ async function drawMain() {
             if(count.textContent!==label)count.textContent=label;
             if(g.dataset.stamp===stamp)return;g.dataset.stamp=stamp;g.replaceChildren();
             for(const s of rows)g.append(tile(s,true));
-            if(!rows.length){const empty=el('div','nx-discover-empty');empty.append(nxUiIcon('eye'),el('h2','',filtersOn?'No matching communities':'No public communities yet'),el('p','muted',filtersOn?'Try another search or clear your filters.':'You can create a server or join one with an invite below.'));g.append(empty);}
+            if(!rows.length){const empty=el('div','nx-discover-empty');empty.append(nxUiIcon('eye'),el('h2','',filtersOn?'No matching communities':'No public communities yet'),el('p','muted',filtersOn?'Try another search or clear your filters.':'You can create a server or join one with an invite above.'));g.append(empty);}
         };
         search.oninput=render;filter.onchange=render;sort.onchange=render;render();
         return;
@@ -1556,7 +1556,7 @@ async function drawMain() {
         const list=el('div');list.id='platformReports';reports.append(el('h2','','Message and user reports'),list);
         const show=(key)=>{directory.hidden=key!=='servers';reports.hidden=key!=='reports';for(const b of tabs.querySelectorAll('[data-pane]')){const on=b.dataset.pane===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}};
         for(const [key,label,icon] of [['servers','Servers','people'],['reports','Guardian','report']]){const b=nxIconButton(btn(label,()=>show(key),'nx-admin-tab'),icon,label);b.dataset.pane=key;tabs.append(b);}
-        tabs.append(nxIconButton(btn('Staff management',()=>guarded(nxOpenStaffManagement,dialogError),'nx-admin-tab'),'people','Manage support staff'),nxIconButton(btn('Case review',()=>guarded(()=>nxOpenSafetyQueue(),dialogError),'nx-admin-tab'),'report','Review and revoke moderation cases'),nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'),nxIconButton(btn('Support queue',()=>guarded(()=>nxOpenSupport(true),dialogError),'nx-admin-tab'),'report','Support queue'),nxIconButton(btn('Platform audit',()=>guarded(()=>nxOpenPlatformAudit(),dialogError),'nx-admin-tab'),'clock','Platform audit'));
+        tabs.append(nxIconButton(btn('Developer reviews',()=>nxDeveloperStudio('review'),'nx-admin-tab'),'folder','Review bot submissions'),nxIconButton(btn('Staff management',()=>guarded(nxOpenStaffManagement,dialogError),'nx-admin-tab'),'people','Manage support staff'),nxIconButton(btn('Case review',()=>guarded(()=>nxOpenSafetyQueue(),dialogError),'nx-admin-tab'),'report','Review and revoke moderation cases'),nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'),nxIconButton(btn('Support queue',()=>guarded(()=>nxOpenSupport(true),dialogError),'nx-admin-tab'),'report','Support queue'),nxIconButton(btn('Platform audit',()=>guarded(()=>nxOpenPlatformAudit(),dialogError),'nx-admin-tab'),'clock','Platform audit'));
         m.append(title,head,overview,tabs,directory,reports);show('servers');renderPlatformDirectory();
         bindPlatformReports();
         await renderPlatformReports(list);
@@ -2774,7 +2774,7 @@ function drawFriendsSidebar(b) {
     if (!friends.some(x => x.state === 'accepted'))
         b.append(el('p', 'muted', 'Add friends to start a conversation.'));
     nxGroupSidebar(b);
-    b.append(el('div', 'category nx-side-community', 'COMMUNITY'), btn('⌕  Discover communities', () => guarded(() => setView('discover')), 'nav ' + (view === 'discover' ? 'active' : '')), btn('↗  Join with invite', openJoin, 'nav'), btn('+  Create server', openCreate, 'nav'));
+    b.append(el('div', 'category nx-side-community', 'COMMUNITY'), btn('⌕  Discover communities', () => guarded(() => setView('discover')), 'nav ' + (view === 'discover' ? 'active' : '')), btn('↗  Join with invite', openJoin, 'nav nx-desktop-secondary'), btn('+  Create server', openCreate, 'nav nx-desktop-secondary'));
     if (isPlatform()) b.append(el('div', 'category nx-side-community', 'PLATFORM'), btn('♢  Platform moderation', () => guarded(() => setView('platform')), 'nav'));
 
 }
@@ -3571,8 +3571,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 171900;
-const NX_VERSION = "17.19.0";
+const NX_BUILD = 180000;
+const NX_VERSION = "18.0.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
