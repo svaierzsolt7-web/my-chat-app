@@ -223,3 +223,12 @@ Long-message preflight: six live message length constraints found (five current 
 Follow-up inspection replaced the generic action wrapper for profile saving so its disabled state follows dirty/busy state, and added discard confirmation on settings navigation and close/Escape. Added polish for existing friend rows, composer, reply preview and call tiles. No browser execution performed.
 
 Visual changelog: 9 isolated data/search checks passed, JavaScript parsed and original artwork references checked. Added browser regression covering highlights/history navigation and version search; browser and real mobile layout not executed here.
+
+## 19.0.1 stability cycle
+
+- Baseline: 19.0.0 at Git commit `08a46a3`. GitHub Pages reported build 190000 before this patch.
+- Reviewed the static Pages entry point, version updater, service worker and manifest, plus the 19.0.0 Creator, Developer Studio, dictation, streaming settings and Supabase migration wiring. Older feature tracker entries describe their original release and are historical.
+- Chromium fixtures verified pending dictation cancellation, manual transcript insertion, catalogue retry, and management controls for incompatible templates. The mobile importer test now follows Discovery, and the realtime fixture checks that reopening a DM leaves one active subscription.
+- Node syntax checks and the checked-in Node fixture scripts passed. Chromium's local media test could not establish ICE with the environment's managed non-proxied UDP restriction. The repository's TCP TURN fixture requires a local relay.
+- Live account sessions, cross-account messaging and access control, microphone language packs, physical-device capture and cross-network calls remain unverified. The browser tests use fixture account and API responses. Production Supabase policy tests require an authorized staging project or designated test accounts. This patch requires no new SQL migration.
+- The bot builder remains simulation-only. Paid sales and payouts, hosted bot execution, native installers, broader Discord transfer and Guardian investigation tooling remain outside this patch.

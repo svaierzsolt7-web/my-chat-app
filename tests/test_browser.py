@@ -26,6 +26,7 @@ TEMPLATE = {
 CLIENT = """
 window.supabase = {createClient: () => ({
     auth: {getSession: async () => ({data: {session: null}}), onAuthStateChange() {}},
+    async removeChannel() {},
     functions: {async invoke(name, {body}) {
         const response = await fetch('/fixture/functions/' + name, {method: 'POST', body: JSON.stringify(body)});
         return response.ok ? {data: await response.json()} : {error: {context: response}};
@@ -72,6 +73,7 @@ class NexusBrowserTests(unittest.TestCase):
              "created_at": "2026-12-06T10:00:00Z"},
         ]
         self.support_reply = None
+        self.creator_catalogue = {"data": []}
 
     def serve(self, route):
         url = urlparse(route.request.url)
@@ -83,6 +85,8 @@ class NexusBrowserTests(unittest.TestCase):
             self.invocations.append((url.path, route.request.post_data_json))
             if url.path == "/fixture/functions/rapid-responder":
                 return route.fulfill(status=self.preview_status, json=self.preview)
+            if url.path == "/fixture/rpc/nx_creator_list":
+                return route.fulfill(json=self.creator_catalogue)
             if url.path == "/fixture/rpc/nx_import_commit":
                 return route.fulfill(json=self.commit_result)
             if url.path == "/fixture/rpc/nx_cosmetics_get":
@@ -134,8 +138,8 @@ class NexusBrowserTests(unittest.TestCase):
         }""")
         if self.page.locator("#sidebarBtn").is_visible():
             self.page.locator("#sidebarBtn").click()
-        self.page.locator("#createBtn").click()
-        self.page.get_by_role("button", name="Import a Discord server").click()
+        self.page.get_by_role("button", name="Discover servers").click()
+        self.page.get_by_role("button", name="Import a server template").click()
         self.page.get_by_label("Discord template link or code").fill("https://discord.new/Friends")
         self.page.get_by_label("I have permission").check()
         return self.page.get_by_role("button", name="Preview template")
@@ -289,6 +293,69 @@ class NexusBrowserTests(unittest.TestCase):
         expect(self.page.get_by_role("button", name="Cancel request to Alex")).to_be_visible()
         self.assertEqual(self.errors, [])
 
+    def test_creator_catalogue_retry_keeps_incompatible_listing_manageable(self):
+        self.load()
+        self.creator_catalogue = {"error": {"message": "Catalogue temporarily unavailable"}}
+        self.page.evaluate("user = {id: 'test-user'}; nxCreatorMarket()")
+        expect(self.page.get_by_text("Could not load templates.")).to_be_visible()
+        self.creator_catalogue = {"data": [
+            {"id": "fixture-listing", "title": "Older example", "summary": "A legacy template.",
+             "creator": "Luna", "mine": True, "visual_rule": "{}", "permissions": []},
+        ]}
+        self.page.get_by_role("button", name="Refresh catalogue").click()
+        expect(self.page.get_by_text("Older example")).to_be_visible()
+        expect(self.page.get_by_role("button", name="Report listing")).to_be_visible()
+        expect(self.page.get_by_role("button", name="Remove listing")).to_be_visible()
+        expect(self.page.get_by_role("button", name="Copy into my private draft")).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
+    def test_dictation_cancels_pending_start_and_preserves_draft(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id: 'test-user'};
+            view = 'dm';
+            dmId = 'test-friend';
+            $('auth').hidden = true;
+            $('app').hidden = false;
+            $('chat').hidden = false;
+            $('message').disabled = false;
+            $('message').value = 'Hello world';
+            $('message').setSelectionRange(5, 5);
+            window.dictationStarts = 0;
+            window.dictationAborts = 0;
+            window.SpeechRecognition = class {
+                get processLocally() { return this.local; }
+                set processLocally(value) { this.local = value; }
+                static available() {
+                    return new Promise(resolve => { window.resolveSpeech = resolve; });
+                }
+                start() {
+                    if (!this.processLocally) throw Error('Expected on-device recognition');
+                    window.dictationStarts++;
+                }
+                abort() { window.dictationAborts++; }
+            };
+        }""")
+        self.page.evaluate("nxMTools()")
+        self.page.get_by_role("button", name="On-device dictation", exact=True).click()
+        start = self.page.get_by_role("button", name="Start microphone dictation")
+        start.click()
+        expect(self.page.get_by_text("Checking on-device language support…")).to_be_visible()
+        self.page.get_by_role("button", name="Stop microphone").click()
+        self.page.evaluate("window.resolveSpeech('available')")
+        expect(start).to_be_enabled()
+        self.assertEqual(self.page.evaluate("window.dictationStarts"), 0)
+
+        start.click()
+        self.page.evaluate("window.resolveSpeech('available')")
+        expect(self.page.get_by_text("Listening locally…")).to_be_visible()
+        self.page.get_by_role("textbox", name="Editable dictated text").fill("Nexus")
+        self.page.get_by_role("button", name="Insert into draft").click()
+        expect(self.page.locator("#message")).to_have_value("Hello Nexus world")
+        self.assertEqual(self.page.evaluate("window.dictationAborts"), 1)
+        self.assertEqual(self.errors, [])
+
     def test_chat_jump_to_latest(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.load()
@@ -400,11 +467,17 @@ class NexusBrowserTests(unittest.TestCase):
             $('auth').hidden = true; $('app').hidden = false;
             friends = [{id:'friendship', requester:user.id, recipient:'alex', state:'accepted'}];
             friendProfiles = new Map([['alex',{id:'alex', username:'Alex'}]]);
+            const active = new Set();
             const subscriptions = [];
             db.channel = name => {
-                const sub = {on:() => sub, subscribe:() => { subscriptions.push(name); return sub; }};
+                const sub = {on:() => sub, subscribe:() => {
+                    active.add(sub);
+                    subscriptions.push(name);
+                    return sub;
+                }};
                 return sub;
             };
+            db.removeChannel = sub => { active.delete(sub); };
             let finish;
             loadDM = () => new Promise(resolve => { finish = resolve; });
             const old = openDM('friendship');
@@ -415,9 +488,9 @@ class NexusBrowserTests(unittest.TestCase):
             await current;
             finishOld();
             await old;
-            return subscriptions.length;
+            return {total: subscriptions.length, active: active.size};
         }""")
-        self.assertEqual(subscriptions, 1)
+        self.assertEqual(subscriptions, {"total": 2, "active": 1})
         self.assertEqual(self.errors, [])
 
     def test_store_previews_and_equips_profile_cosmetics(self):
