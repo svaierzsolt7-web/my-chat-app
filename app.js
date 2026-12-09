@@ -672,6 +672,7 @@ new ResizeObserver(nxUpdateChatJump).observe($('history'));
 let nxChatRender=null,nxChatLoading=null;
 let nxChatNavigation = 0;
 function resetChatActivity() {
+    nxStopReading();
     nxChatRender=null;
     nxHistoryPages=[null];
     nxHistoryRequest=null;
@@ -915,6 +916,7 @@ $('nxInbox').onclick=()=>guarded(openMentionInbox);
 function stop() {
     nxCancelRecording();nxReleasePreview();if($('dialog').open)$('dialog').close();
     nxStopPresence(); resetChatActivity(); chatUnread.clear(); paintMentionCount(0);
+    nxBackgroundFailures=0;nxBackgroundRetryAt=0;nxSetConnection('');
     voiceRelayCache = null;
     clearReply();
     leaveVoice(); $('nxCallEntry').hidden=true;
@@ -1001,7 +1003,7 @@ async function start(session) {
         await refresh(true);
         if (token !== epoch)
             return;
-        poll = setInterval(() => { if (!document.hidden) guarded(() => refresh(false)); }, 5000);
+        poll = setInterval(nxBackgroundRefresh, 5000);
         nxStartPresence();
         nxNoticePoll();
         nxOfferInviteLink();
@@ -1015,16 +1017,33 @@ async function start(session) {
         }
     }
 }
+// Background sync never clears a user's action error or reloads a draft.
+let nxBackgroundFailures=0,nxBackgroundRetryAt=0,nxBackgroundBusy=false;
+function nxSetConnection(label){const node=$('connection');if(node.textContent!==label)node.textContent=label;}
+async function nxBackgroundRefresh(immediate=false){
+    if(!user||$('app').hidden||document.hidden||nxBackgroundBusy)return;
+    if(navigator.onLine===false){nxSetConnection('Offline');return;}
+    if(!immediate&&Date.now()<nxBackgroundRetryAt)return;
+    const token=epoch;
+    nxBackgroundBusy=true;
+    try{await refresh(false);if(token===epoch){nxBackgroundFailures=0;nxBackgroundRetryAt=0;}}
+    catch(e){if(token===epoch){
+        nxBackgroundFailures++;
+        nxBackgroundRetryAt=Date.now()+Math.min(30000,5000*2**Math.min(nxBackgroundFailures-1,3));
+        nxSetConnection(navigator.onLine===false?'Offline':'Reconnecting…');
+    }}finally{nxBackgroundBusy=false;}
+}
 async function refresh(force = false) {
     if (!user)
         return;
     if (refreshJob) {
+        const waitingEpoch=epoch;
         if (force) {
             await refreshJob.catch(() => {
             });
-            if (user)
+            if (user&&waitingEpoch===epoch)
                 return refresh(true);
-        }
+        } else { await refreshJob; }
         return;
     }
     const token = epoch;
@@ -1076,7 +1095,7 @@ async function refresh(force = false) {
                 await drawMain();
         }
         if (token === epoch)
-            $('connection').textContent = 'Connected';
+            nxSetConnection(navigator.onLine===false?'Offline':'Connected');
     })();
     refreshJob = job;
     try {
@@ -1727,6 +1746,27 @@ function nxCanPostFor(c, baseRole, assignedIds) {
 function canPost(c) {
     return !nxCurrentTimeout() && nxCanPostFor(c, role(), customRolesFor(user?.id).map(r => r.id));
 }
+// Coalesce bursts while guaranteeing an extra read after an in-flight history request.
+function nxRealtimeCatchup(current,load,getPending){
+    let dirty=false,running=false,timer=null;
+    async function drain(){
+        timer=null;
+        if(!current()||running||!dirty)return;
+        running=true;dirty=false;
+        try{
+            const pending=getPending();
+            if(pending)await pending.catch(()=>{});
+            if(current())await load();
+        }catch(e){if(current())nxSetConnection(navigator.onLine===false?'Offline':'Reconnecting…');}
+        finally{running=false;if(dirty&&current())schedule();}
+    }
+    function schedule(){
+        if(!current())return;
+        dirty=true;
+        if(!running&&timer===null)timer=setTimeout(drain,120);
+    }
+    return schedule;
+}
 async function activateChannel(id) {
     if (view !== 'server')
         return;
@@ -1766,14 +1806,11 @@ async function activateChannel(id) {
         return;
     }
     $('history').append(el('p','muted nx-loading-chat','Loading messages…'));
-    await loadMessages(true);
-    if (!current())
-        return;
+    const catchup=nxRealtimeCatchup(current,()=>loadMessages(false),()=>nxChatLoading?.promise);
     realtime = db.channel('nx-' + id + '-' + crypto.randomUUID()).on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'nx_messages', filter: 'channel_id=eq.' + id
-    }, () => {
-        if (current()) guarded(() => loadMessages(false));
-    }).subscribe();
+    },catchup).subscribe(status=>{if(status==='SUBSCRIBED')catchup();});
+    await loadMessages(true);
 }
 function messageTimestamp(r) {
     const date = new Date(r.created_at);
@@ -2353,6 +2390,29 @@ function appendReplyQuote(body, row, quotes, dm) {
 }
 
 // Message actions
+// Read only on request, using explicitly local speech voices. Never send text to a remote voice.
+function nxLocalSpeechVoices(){
+    try{return (window.speechSynthesis?.getVoices()||[]).filter(v=>v.localService===true);}
+    catch{return [];}
+}
+function nxStopReading(){try{if(window.speechSynthesis?.speaking||window.speechSynthesis?.pending)window.speechSynthesis.cancel();}catch{}}
+function nxReadMessageAloud(text){
+    const voices=nxLocalSpeechVoices();
+    if(!voices.length||typeof SpeechSynthesisUtterance!=='function')throw Error('No on-device speech voice is available in this browser. Enable or install a local system voice and try again.');
+    const lang=(navigator.language||'en').toLowerCase();
+    const voice=voices.find(v=>v.lang.toLowerCase()===lang)||voices.find(v=>v.lang.toLowerCase().split('-')[0]===lang.split('-')[0])||voices[0];
+    const message=String(text||'').trim();if(!message)return;
+    nxStopReading();
+    const utterance=new SpeechSynthesisUtterance(message);
+    utterance.voice=voice;utterance.lang=voice.lang;
+    utterance.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))notice('On-device speech could not read this message.');};
+    window.speechSynthesis.speak(utterance);
+}
+function nxAddReadingActions(d,text){
+    if(!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function')return;
+    if(text&&String(text).trim()&&!['[image]','[attachment]'].includes(text))action(d,'Read aloud (on-device)',()=>nxReadMessageAloud(text));
+    if(window.speechSynthesis.speaking||window.speechSynthesis.pending)action(d,'Stop reading',nxStopReading);
+}
 function messageMenu(r, dm) {
     const b = btn('More', () => openMessageMenu(r, dm), 'ghost message-menu');
     navDecor(b, 'more', 'More', 'Message actions');
@@ -2370,6 +2430,7 @@ function openMessageMenu(r, dm) {
         if(canManagePins(dm)){const pinned=chatActivity.data.pins?.includes(r.id);action(d,pinned?'Unpin message':'Pin message',async()=>{await setChatPin(dm,scope,r,!pinned);$('dialog').close();});}
     }
     if (r.body !== '[image]' && r.body !== '[attachment]') action(d, 'Copy text', async () => { await navigator.clipboard.writeText(readableMessage(r.body,dm)); dialogError('Copied'); });
+    nxAddReadingActions(d,readableMessage(r.body,dm));
     if (mine)
         action(d, 'Edit message', () => {
             const e = modal('Edit message'), input = el('textarea');
@@ -2886,13 +2947,11 @@ async function openDM(id) {
     nxRestoreAutoDraft({kind:'dm',scope:id},$('message'));
     $('nxMention').disabled = false;
     $('sendBtn').disabled = false;
-    await loadDM(true);
-    if (!current()) return;
+    const catchup=nxRealtimeCatchup(current,()=>loadDM(false),()=>nxChatLoading?.promise);
     realtime = db.channel('nx-dm-' + id + '-' + crypto.randomUUID()).on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'nx_dm_messages', filter: 'friendship_id=eq.' + id
-    }, () => {
-        if (current()) guarded(() => loadDM(false));
-    }).subscribe();
+    },catchup).subscribe(status=>{if(status==='SUBSCRIBED')catchup();});
+    await loadDM(true);
 }
 async function loadDM(force) {
     const id = dmId, token = epoch;
@@ -3540,8 +3599,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 171501;
-const NX_VERSION = "17.15.1";
+const NX_BUILD = 171600;
+const NX_VERSION = "17.16.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3569,9 +3628,10 @@ async function nxApplyPresence(profiles,token) {
     for(const p of profiles)p.effective_presence=statuses.get(p.id)||'offline';
 }
 for(const type of ['pointerdown','keydown','touchstart','scroll']) document.addEventListener(type,()=>{const was=nxIsActive();nxLastActivity=Date.now();if(!was&&user)nxHeartbeat(true);},{passive:true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){nxLastActivity=Date.now();if(user)guarded(()=>refresh(false));}nxHeartbeat(true);nxCheckUpdate();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){nxLastActivity=Date.now();if(user)nxBackgroundRefresh(true);}else nxStopReading();nxHeartbeat(true);nxCheckUpdate();});
 window.addEventListener('focus',()=>{nxLastActivity=Date.now();nxHeartbeat(true);nxCheckUpdate();});
-window.addEventListener('online',()=>{nxHeartbeat(true);nxCheckUpdate();});
+window.addEventListener('offline',()=>{if(user)nxSetConnection('Offline');});
+window.addEventListener('online',()=>{if(user){nxSetConnection('Reconnecting…');nxBackgroundRetryAt=0;nxBackgroundRefresh(true);}nxHeartbeat(true);nxCheckUpdate();});
 function nxPublicKey(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'='));return Uint8Array.from(b,c=>c.charCodeAt(0));}
 async function nxPushRegistration(){if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw Error('Push notifications are not supported here. On iPhone, install Nexus to the Home Screen first.');const r=await navigator.serviceWorker.getRegistration('./');if(!r?.active)throw Error('The app service worker is not ready. Reopen Nexus and try again.');return r;}
 async function nxEnablePush(){
