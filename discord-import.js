@@ -202,7 +202,7 @@ function nxRenderDiscordReview(parent,data,active,sameSession,steps,lockPreview)
         let created=false;
         try{
             const id=await rpc('nx_import_commit',{p_attempt:data.attempt,p_plan:payload});created=true;
-            if(sameSession()){try{nxMigrationSave(user.id,{id,name:payload.name,at:Date.now(),channels:payload.channels.length,roles:payload.roles.length,done:[]});}catch{}}
+            if(sameSession()){try{const previous=nxMigrationRecords(user.id).find(x=>x.id===id);nxMigrationSave(user.id,{id,name:payload.name,at:previous?.at||Date.now(),channels:payload.channels.length,roles:payload.roles.length,done:previous?.done||[]});}catch{}}
             if(!active()||!parent.isConnected)return;
             state.textContent='Private server created. Review its channel permissions before inviting members.';
             $('dialog').close();
