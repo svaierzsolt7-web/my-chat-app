@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.15.1","Optional onboarding and easy reading",[
+ "A skippable tour introduces friends, communities, calls and settings. Replay it from Settings → Advanced → Getting started.",
+ "Appearance & accessibility includes an Easy reading chat font with wider letter, word and line spacing.",
+ "Tutorial choices stay on this browser and account. No changes to message storage or permissions."
+ ]],
  ["17.15.0","Cinematic effects and clearer profiles",[
  "Solar Crown and Snow Bloom Frost have new eight-second effects rendered offline in Blender Cycles. The other collections keep their existing artwork and use the repaired effect player.",
  "Profile frames use separate, proportionally sized crests. Nameplates give long and right-to-left usernames a dedicated, readable space. Store details show the full bundle on a real Nexus profile.",
