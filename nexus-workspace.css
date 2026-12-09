@@ -658,3 +658,26 @@ html[data-nx-chat-font=readable] :is(#app .message .body,#app .composerrow #mess
  html #app .rail .nx-rail-personal #servers{gap:6px;}
  #app .nx-desktop-secondary{display:none!important;}
 }
+
+/* Developer Studio: compact forms and safe text-only code review. */
+.nx-dev{display:grid;gap:12px;min-width:0;}
+.nx-dev-hero,.nx-dev-panel,.nx-dev-test{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);}
+.nx-dev-hero h3,.nx-dev-panel h3,.nx-dev-hero p,.nx-dev-panel p{margin:0;overflow-wrap:anywhere;}
+.nx-dev-nav{display:flex;flex-wrap:wrap;gap:8px;}
+.nx-dev-nav button{min-height:44px;flex:1 1 auto;}
+.nx-dev-nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 22%,var(--panel));border-color:var(--accent);}
+.nx-dev textarea,.nx-dev input,.nx-dev select{min-width:0;max-width:100%;box-sizing:border-box;}
+.nx-dev textarea{width:100%;resize:vertical;}
+.nx-dev-panel[hidden]{display:none!important;}
+.nx-dev-code,.nx-dev-code-view{font-family:ui-monospace,monospace;font-size:13px;line-height:1.5;tab-size:2;}
+.nx-dev-code-view,.nx-dev-output{white-space:pre-wrap;overflow-wrap:anywhere;}
+.nx-dev-code-view{max-height:360px;overflow:auto;background:var(--bg);padding:10px;border:1px solid var(--line);border-radius:8px;margin:0;}
+.nx-dev-panel label{overflow-wrap:anywhere;}
+@media(max-width:1000px){
+ #app .nx-discover-create{margin:0 0 12px;}
+ #app .nx-discover-create-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+ #app .nx-discover-create-card{min-height:52px;padding:8px;gap:4px;min-width:0;text-align:center;}
+ #app .nx-discover-create-card .nx-ui-icon{width:20px;height:20px;}
+ #app .nx-discover-create-card small{display:none;}
+ #app .nx-discover-create-card:last-child{grid-column:1/-1;}
+}
