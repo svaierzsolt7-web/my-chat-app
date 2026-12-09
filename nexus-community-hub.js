@@ -14,7 +14,7 @@ function nxDesignLibrary(){
  const ctx=nxHubPanel('Design collection');if(!ctx)return;const {uid,root,valid}=ctx;
  const read=()=>nxHubRows('design-library',uid,r=>r&&typeof r.name==='string'&&typeof r.id==='string'&&nxValidateDesignPreset(r.preset),30);
  root.append(el('p','muted','Save your own designs, import safe presets, and share designs through server channels. No third-party scripts or remote stylesheets.'));
- action(root,'Browse Nexus Design Store',()=>nxSocialOpen('design'));
+ action(root,'Browse Nexus Design Store',()=>nxCreatorThemes());
  const name=field(root,'Name your current design','',40),list=el('div','nx-hub-grid');
  action(root,'Save current design',()=>{if(!valid())return;const n=name.value.trim(),rows=read();if(!n||rows.length>=30)throw Error('Enter a name; maximum 30 saved designs.');rows.unshift({id:crypto.randomUUID(),name:n,preset:nxGetDesignPreset()});nxWriteLocal('design-library',uid,rows);name.value='';render();});
  const input=el('textarea');input.rows=3;input.maxLength=1600;input.placeholder='Paste appearance preset JSON';input.setAttribute('aria-label','Import design');root.append(input);
@@ -150,10 +150,10 @@ function nxHubDirectory(title,groups,scope=()=>true){
 }
 function nxExploreHub(){
  nxHubDirectory('Explore Nexus',[
-  ['Apps & development',[['Developer Studio','Build bot designs and track submissions','folder',()=>nxDeveloperStudio()],['Creator Marketplace','Browse approved free bot templates and estimate future fees','folder',nxCreatorMarket],['Install Nexus','Install the web app on your devices','download',nxInstallCentre],['Private Finance','Open your private budget planner','gear',nxFinance]]],
+  ['Apps & development',[['Developer Studio','Build bot designs and track submissions','folder',()=>nxDeveloperStudio()],['Creator Marketplace','Browse free bot templates and themes; estimate future fees','folder',nxCreatorMarket],['Install Nexus','Install the web app on your devices','download',nxInstallCentre],['Private Finance','Open your private budget planner','gear',nxFinance]]],
   ['Community feedback',[['Suggestions','Submit ideas and vote yes or no','chat',()=>nxFeedbackOpen('all')],['Development roadmap','Follow accepted ideas and progress','clock',()=>nxFeedbackOpen('roadmap')]]],
   ['Social',[['Moments','Updates shared with friends','image',()=>nxSocialOpen('moment')]]],
-  ['Appearance',[['Nexus Store','Free animated profile styles','image',nxStyleGallery],['Design Store','Browse community appearance presets','gear',()=>nxSocialOpen('design')],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
+  ['Appearance',[['Nexus Store','Free animated profile styles','image',nxStyleGallery],['Design Store','Browse and submit moderated free appearance presets','gear',nxCreatorThemes],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
   ['Help & safety',[['Official messages','Read support replies and account notices','report',nxOpenNoticeHistory],['Help & support','Submit tickets and read responses','chat',()=>nxOpenSupport(false)],['Safety Center','Account standing and community safety','report',nxOpenSafetyCenter],['Update history','See new releases','clock',()=>nxOpenReleaseNotes()]]],
   ['Workspace',[['Reminders','Device-local reminders','clock',nxOpenReminders],['Task board','Personal tasks on this device','check',nxPersonalBoard],['Note collection','Organize multiple notes on this device','edit',nxWorkspaceNotes],['Quick notes','Open your original saved notes','edit',()=>nxPersonalNotes()]]],
   ['Gaming',[['Tournament planner','Create and resume local brackets','people',nxTournamentPlanner]]]
