@@ -91,9 +91,10 @@ console.log('Mobile settings, profile and gallery wiring checks passed.');
 const storePre=cosmetics.slice(0,cosmetics.indexOf('const nxCosmeticRequests'));
 const storeClean=cosmetics.slice(cosmetics.indexOf('function nxCosmeticImage'),cosmetics.indexOf('function nxCosmeticsGet'));
 const storeLogic=cosmetics.slice(cosmetics.indexOf('const NX_STORE_BUNDLES'),cosmetics.indexOf('function nxStoreArt'));
-const store=new Function("const PLATFORM_OWNER='owner';"+storePre+storeClean+storeLogic+";return {nxStoreCatalogue,nxStorePatch,nxStoreMatches};")();
+const artAliases=cosmetics.slice(cosmetics.indexOf('const NX_ART_ALIASES'),cosmetics.indexOf('function nxIllustratedAsset'));
+const store=new Function("const PLATFORM_OWNER='owner';"+storePre+storeClean+artAliases+storeLogic+";return {nxStoreCatalogue,nxStorePatch,nxStoreMatches};")();
 const pub=store.nxStoreCatalogue('member'),owner=store.nxStoreCatalogue('owner');
-assert.equal(pub.length,44);assert.equal(owner.length,53);
+assert.equal(pub.length,47);assert.equal(owner.length,56);
 assert.equal(new Set(pub.map(x=>x.id)).size,pub.length);
 assert.equal(pub.filter(x=>x.kind==='bundle').length,7);
 for(const item of pub){

@@ -249,7 +249,6 @@ if(nxLoopObserver){
 }
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
  document.documentElement.toggleAttribute('data-nx-cosmetic-hidden',document.hidden);
- if(document.hidden)for(const layer of nxActiveIntros)layer._nxDispose();
  nxRefreshProfileMotion();
 });
 function nxLoopDecorationPreview(frame){
@@ -352,81 +351,114 @@ const nxActiveIntros=new Set();
 const NX_CYCLES_EFFECTS={solar_crown:'cycles-solar-crown',snow_bloom:'cycles-snow-bloom'};
 function nxIntroMedia(id){
  const base='./assets/decorations/';
+ const reveal=base+'reveal-'+id.replaceAll('_','-')+'.png';
  const cycles=NX_CYCLES_EFFECTS[id];
- if(cycles)return {motion:base+cycles+'.webp',still:base+cycles+'-still.webp',cycles:true};
- return {motion:base+'reveal-'+id.replaceAll('_','-')+'.png'};
+ return cycles
+  ? {motion:base+cycles+'.webp',alternate:reveal,still:base+cycles+'-still.webp',cycles:true}
+  : {motion:reveal};
 }
 function nxClearIntro(card){
- for(const layer of card.querySelectorAll(':scope > .nx-profile-intro-effect'))layer._nxDispose();
+ card?._nxIntro?._nxDispose();
 }
-function nxPlayIntroEffect(card,id){
- if(!card?.isConnected||!card.querySelector('.profile-banner'))return false;
+function nxPlayIntroEffect(card,effect,report=card?._nxIntroStatus){
  nxClearIntro(card);
- id=nxArtTheme(id,'effect');
- if(nxCosmeticReduced()||document.hidden||!id)return false;
+ const id=nxArtTheme(effect,'effect');
+ if(!card?.getClientRects().length||document.hidden||nxCosmeticReduced()||!id){
+  report?.(nxPremiumMotionMessage(effect));
+  return false;
+ }
  const media=nxIntroMedia(id);
  const picture=nxIllustratedAsset(id,'effect');
  const layer=el('div','nx-profile-intro-effect nx-full-profile-effect nx-illustrated-intro nx-multilayer-intro nx-cinematic-intro nx-articulated-intro nx-effect-loading');
  layer.dataset.theme=id;
  layer.setAttribute('aria-hidden','true');
- if(media.cycles)layer.classList.add('nx-cycles-intro');
- if(picture&&!media.cycles)layer.append(nxIllustratedImage(picture,'nx-cinematic-fx-back'));
- const motion=el('img','nx-illustrated-fx nx-articulated-reveal');
- motion.alt='';motion.draggable=false;motion.decoding='async';
- layer.append(motion);
- const controller=new AbortController();
- let timer,url,disposed=false;
- const dispose=()=>{
-  if(disposed)return;
-  disposed=true;
+ const image=el('img','nx-illustrated-fx nx-articulated-reveal');
+ image.alt='';image.draggable=false;image.decoding='async';
+ layer.append(image);
+ let controller,timer,url;
+ const current=()=>card._nxIntro===layer&&layer.isConnected;
+ const visible=()=>current()&&card.getClientRects().length&&!nxCosmeticReduced()&&!document.hidden;
+ function release(){
   clearTimeout(timer);
-  controller.abort();
-  motion.removeAttribute('src');
-  if(url)URL.revokeObjectURL(url);
+  controller?.abort();
+  image.onload=image.onerror=null;
+  image.removeAttribute('src');
+  if(url){URL.revokeObjectURL(url);url=null;}
+ }
+ function dispose(){
+  release();
+  if(card._nxIntro===layer)delete card._nxIntro;
   nxActiveIntros.delete(layer);
   layer.remove();
- };
+ }
  layer._nxDispose=dispose;
- function ready(duration){
-  if(disposed||!layer.isConnected||nxCosmeticReduced()||document.hidden){dispose();return;}
-  clearTimeout(timer);
-  layer.classList.remove('nx-effect-loading');
-  timer=setTimeout(dispose,duration);
- }
- function fallback(){
-  if(disposed)return;
-  controller.abort();
-  if(url){URL.revokeObjectURL(url);url=null;}
-  motion.remove();
-  layer.replaceChildren();
+ function showStill(){
+  release();
+  if(!visible()){dispose();return;}
   const still=media.still||picture;
-  if(!still){dispose();return;}
-  const image=nxIllustratedImage(still,'nx-effect-still');
-  image.addEventListener('error',dispose,{once:true});
+  if(!still){
+   report?.('Profile effect could not load. Try replaying it.');
+   dispose();
+   return;
+  }
   layer.classList.add('nx-static-intro');
-  layer.append(image);
-  ready(2200);
+  image.className='nx-effect-still';
+  const fail=()=>{
+   if(visible())report?.('Profile effect could not load. Try replaying it.');
+   dispose();
+  };
+  image.onload=()=>{
+   if(!visible()){dispose();return;}
+   clearTimeout(timer);
+   layer.classList.remove('nx-effect-loading');
+   report?.('Animation unavailable. Showing a still preview. You can replay to try again.');
+   timer=setTimeout(dispose,2200);
+  };
+  image.onerror=fail;
+  timer=setTimeout(fail,4000);
+  image.src=still;
  }
- motion.addEventListener('load',()=>ready(NX_INTRO_DURATION+150),{once:true});
- motion.addEventListener('error',fallback,{once:true});
- layer.addEventListener('animationend',event=>{
-  if(event.target===layer&&event.animationName==='nxIntroLifetime')dispose();
- });
+ function load(source,cycles,onFailure){
+  release();
+  const attempt=new AbortController();
+  controller=attempt;
+  layer.classList.toggle('nx-cycles-intro',!!cycles);
+  function fail(){
+   if(attempt.signal.aborted)return;
+   if(!visible()){dispose();return;}
+   onFailure();
+  }
+  image.onload=()=>{
+   if(attempt.signal.aborted)return;
+   if(!visible()){dispose();return;}
+   clearTimeout(timer);
+   if(!cycles&&picture)layer.prepend(nxIllustratedImage(picture,'nx-cinematic-fx-back'));
+   layer.classList.remove('nx-effect-loading');
+   card._nxIntroPlayed=effect;
+   report?.('Playing profile effect.');
+   timer=setTimeout(()=>{
+    report?.('');
+    dispose();
+   },NX_INTRO_DURATION);
+  };
+  image.onerror=fail;
+  timer=setTimeout(fail,8000);
+  // Reuse the HTTP cache. Each object URL starts a fresh decoder for replay.
+  fetch(source,{signal:attempt.signal}).then(response=>{
+   if(!response.ok)throw Error('Effect unavailable');
+   return response.blob();
+  }).then(blob=>{
+   if(attempt.signal.aborted)return;
+   if(!visible()){dispose();return;}
+   url=URL.createObjectURL(blob);
+   image.src=url;
+  }).catch(fail);
+ }
  nxActiveIntros.add(layer);
+ card._nxIntro=layer;
  card.append(layer);
- timer=setTimeout(fallback,6000);
- // The browser caches the file; the fresh object URL resets the image decoder on replay.
- fetch(media.motion,{signal:controller.signal}).then(response=>{
-  if(!response.ok)throw Error('Effect unavailable');
-  return response.blob();
- }).then(blob=>{
-  if(disposed||controller.signal.aborted)return;
-  if(!layer.isConnected){dispose();return;}
-  url=URL.createObjectURL(blob);
-  motion.src=url;
- }).catch(()=>{
-  if(!controller.signal.aborted)fallback();
- });
+ report?.('Loading profile effect…');
+ load(media.motion,media.cycles,media.alternate?()=>load(media.alternate,false,showStill):showStill);
  return true;
 }
 if(typeof MutationObserver==='function'){
@@ -458,12 +490,13 @@ function nxArtMotionLayers(layer,id){
 function nxPremiumReplay(card){
  return nxPlayIntroEffect(card,card?._nxCosmeticSnapshot?.data.effect);
 }
-function nxPremiumMotionMessage(){
+function nxPremiumMotionMessage(effect){
  const root=document.documentElement;
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return 'Your device has reduced motion enabled.';
  if(root.dataset.reduceMotion==='true')return 'Reduced motion is enabled in Nexus Appearance.';
  if(root.dataset.profileMotion==='false')return 'Profile animations are turned off in Nexus Appearance.';
- return 'No profile effect selected.';
+ if(document.hidden)return 'Return to Nexus to play the profile effect.';
+ return nxArtTheme(effect,'effect')?'Open the profile preview to play its effect.':'No profile effect selected.';
 }
 
 function nxPaintPremium(card,c){
@@ -472,7 +505,6 @@ function nxPaintPremium(card,c){
  const name=card.querySelector('.nx-profile-nameplate');
  card.classList.toggle('nx-premium-card',!!NX_PREMIUM_THEMES[c.profile_frame]);card.dataset.nxPremiumTheme=NX_PREMIUM_THEMES[c.profile_frame]?c.profile_frame:'';
  if(NX_PREMIUM_THEMES[c.profile_frame]){card.append(nxPremiumTrim(c.profile_frame));const motion=nxLivingOrnaments(c.profile_frame,'profile_frame');motion.classList.add('nx-premium-art','nx-live-frame-overlay');card.append(motion);}
- nxClearIntro(card);
  const decoration=nxArtTheme(c.frame,'frame'),plate=nxArtTheme(c.nameplate,'nameplate');
  if(name){name.style.removeProperty('--nx-plate-metal');name.style.removeProperty('--nx-plate-light');}
  if(avatar&&nxLoopDecorationSpec(c.frame)){
@@ -677,6 +709,11 @@ function nxPaintCosmetics(card,p,data) {
  const c=nxCosmeticClean(data,p.id),banner=card.querySelector('.profile-banner'),avatar=card.querySelector('.profile-content .avatar'),name=card.querySelector('.nx-profile-nameplate');
  if(!banner||!avatar||!name)return;
  const still=nxCosmeticReduced()||document.hidden;
+ if(card._nxCosmeticSnapshot?.data.effect!==c.effect){
+  nxClearIntro(card);
+  delete card._nxIntroPlayed;
+  card._nxIntroStatus?.('');
+ }
  card.classList.add('nx-cosmetic-profile');card.dataset.nxEffect=c.effect;
  card._nxCosmeticSnapshot={profile:p,data:c,still};banner.dataset.nxGradient=c.gradient;avatar.dataset.nxFrame=c.frame;name.dataset.nxNameplate=c.nameplate;
  banner.querySelector('.nx-profile-cover')?.remove();
@@ -692,14 +729,18 @@ function nxPaintCosmetics(card,p,data) {
  nxPaintProfileScene(card,c);
  nxPaintPremium(card,c);
  if(!still)for(const layer of card.querySelectorAll('.nx-motion-layer,.nx-safe-trim'))layer.classList.add('nx-motion-start');
- if(card.classList.contains('nx-profile-v2')&&!card.dataset.nxIntroOpened){card.dataset.nxIntroOpened='1';nxPlayIntroEffect(card,c.effect);}
+ if(card.classList.contains('nx-profile-v2')&&!still&&!card._nxIntro&&card._nxIntroPlayed!==c.effect&&nxArtTheme(c.effect,'effect'))nxPlayIntroEffect(card,c.effect);
 }
 function nxApplyProfileCosmetics(card,p) {
  if(!p?.id||!user?.id)return;
  const token=epoch,viewer=user.id;
  nxCosmeticsGet(p.id).then(data=>{
   if(token===epoch&&viewer===user?.id&&card.isConnected)nxPaintCosmetics(card,p,data);
- }).catch(()=>{if(token===epoch&&viewer===user?.id&&card.isConnected)nxPaintProfileScene(card,NX_COSMETIC_DEFAULTS);});
+ }).catch(()=>{
+  if(token!==epoch||viewer!==user?.id||!card.isConnected)return;
+  nxPaintProfileScene(card,NX_COSMETIC_DEFAULTS);
+  card._nxIntroStatus?.('Could not load profile appearance. Reopen this profile to retry.');
+ });
 }
 async function nxCosmeticUpload(file,key) {
  if(!file)throw Error('Choose an image first.');
@@ -759,10 +800,13 @@ function nxOpenProfileEditor(initialPage) {
  const previewHead=el('div','nx-studio-preview-head');
  previewHead.append(el('h2','','Live preview'));
  const card=profileCard({...me,...draft},null,false);
- const replay=btn('Replay effect',()=>{if(!nxPremiumReplay(card))feedback.textContent=nxPremiumMotionMessage();},'ghost');
+ const replay=btn('Replay effect',()=>nxPremiumReplay(card),'ghost');
+ const playback=el('p','muted nx-effect-status');
+ playback.setAttribute('role','status');
+ card._nxIntroStatus=message=>{playback.textContent=message;};
  replay.hidden=true;
  previewHead.append(replay);
- preview.append(previewHead,card);
+ preview.append(previewHead,card,playback);
  layout.append(fields,preview);
  const feedback=el('p','nx-studio-status muted','');
  feedback.setAttribute('role','status');
@@ -791,6 +835,7 @@ function nxOpenProfileEditor(initialPage) {
   for(const [key,tab] of Object.entries(tabs))tab.setAttribute('aria-current',key===page?'true':'false');
   if(scroll)body.scrollTop=0;
   if(page==='preview'&&!replay.hidden)nxPremiumReplay(card);
+  else if(!card.getClientRects().length){nxClearIntro(card);card._nxIntroStatus('');}
  }
 
  panels.identity.append(el('h2','','Identity'));
@@ -1005,7 +1050,7 @@ function nxOpenProfileEditor(initialPage) {
 }
 function nxRefreshProfileMotion(){
  const still=nxCosmeticReduced()||document.hidden;
- if(still)for(const layer of nxActiveIntros)layer._nxDispose();
+ if(still)for(const layer of nxActiveIntros){layer.parentElement?._nxIntroStatus?.('');layer._nxDispose();}
  for(const card of document.querySelectorAll('.nx-cosmetic-profile')){
   const snapshot=card._nxCosmeticSnapshot;
   if(snapshot&&snapshot.still!==still)nxPaintCosmetics(card,snapshot.profile,snapshot.data);
@@ -1028,7 +1073,7 @@ function nxStoreCatalogue(uid){
    items.push({id:kind+':'+value,kind,name,desc,tone,patch:{frame:value}});
    continue;
   }
-  const t=NX_PREMIUM_THEMES[value],exclusive=value.startsWith('ceo_');if(!t&&!exclusive)continue;
+  const t=NX_PREMIUM_THEMES[value],exclusive=value.startsWith('ceo_');if(!t&&!exclusive&&!(kind==='effect'&&nxArtTheme(value,kind)))continue;
   items.push({id:kind+':'+value,kind,name:t?t.name+' · '+label:name,desc:t?t.desc:label,tone:t?.tone||(value.includes('gold')||value.includes('flare')||value.includes('royal')?'gold':'violet'),theme:t?value:null,patch:{[kind]:value},exclusive});
  }
  return items;
@@ -1110,12 +1155,15 @@ function nxStyleGallery(){
   const selectedItem=()=>mode==='all'||!isBundle?item:catalogue.find(x=>x.id===mode+':'+item.patch[mode]);
   const status=el('p','muted nx-store-status','Loading your profile…');
   status.setAttribute('role','status');
+  const playback=el('p','muted nx-effect-status');
+  playback.setAttribute('role','status');
+  preview._nxIntroStatus=message=>{playback.textContent=message;};
   const actions=el('div','nx-store-detail-actions');
   const picks=el('div','nx-store-picks');
   const all=btn('Full bundle',()=>select('all'),'ghost nx-store-all');
   const replay=btn('Replay effect · 8 seconds',()=>{
    if(!active()||!current||busy)return;
-   status.textContent=nxPremiumReplay(preview)?'Playing the 8-second effect.':nxPremiumMotionMessage();
+   nxPremiumReplay(preview);
   },'ghost');
   const equip=btn('Equip for free',async()=>{
    if(!active()||busy||!current||isEquipped())return;
@@ -1164,6 +1212,8 @@ function nxStyleGallery(){
   }
   function select(key){
    if(!active()||!current||busy)return;
+   nxClearIntro(preview);
+   preview._nxIntroStatus('');
    mode=key;
    paint();
    syncControls();
@@ -1171,7 +1221,7 @@ function nxStyleGallery(){
    if(!replay.hidden)nxPremiumReplay(preview);
   }
   actions.append(equip,replay);
-  root.append(back,title,el('p','nx-store-description muted',item.desc),top,actions,status);
+  root.append(back,title,el('p','nx-store-description muted',item.desc),top,actions,playback,status);
   if(isBundle){
    const options=el('div','nx-store-options');
    options.append(el('h3','','Bundle includes 5 items'),all,picks);
