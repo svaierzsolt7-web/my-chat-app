@@ -112,7 +112,7 @@ function nxOpenDictation(){
  if(!c||!nxMWritable(c)||!target||target.disabled)throw Error('Open a writable conversation first.');
  const uid=user.id,token=epoch,original=target.value,start=target.selectionStart,end=target.selectionEnd,ctx=nxHubPanel('On-device dictation');
  if(!ctx)return;const {root,valid}=ctx,C=nxDictationConstructor();
- const same=()=>valid()&&user?.id===uid&&epoch===token&&target.isConnected&&nxMWritable(c)&&JSON.stringify(nxMContext())===JSON.stringify(c)&&!document.hidden&&!voice&&!voiceStarting;
+ const same=()=>valid()&&user?.id===uid&&epoch===token&&target.isConnected&&nxMWritable(c)&&nxMMatches(c)&&!document.hidden&&!voice&&!voiceStarting;
  root.append(el('p','muted','Speak into your microphone, review the transcript and insert it into your draft. Nothing is sent automatically. Nexus requires browser-provided on-device speech recognition and will not fall back to a cloud recogniser.'));
  if(!C){root.append(el('p','muted','This browser does not expose the required on-device speech recognition API. Use your operating system keyboard dictation if appropriate.'));return;}
  if(voice||voiceStarting){root.append(el('p','muted','Leave the active call before starting dictation.'));return;}
@@ -202,7 +202,7 @@ function nxCreatorThemes(scope='catalogue',offset=0){
   if(!valid())return;const q=search.value.trim().toLowerCase(),visible=rows.filter(x=>[x.title,x.summary,x.creator].some(v=>String(v||'').toLowerCase().includes(q)));
   status.textContent=visible.length+' themes on this page';list.replaceChildren();
   for(const item of visible){
-   const card=el('article','nx-dev-panel');card.append(el('h3','',item.title),el('small','muted',(scope==='catalogue'?'Free':NX_DEV_STATUS[item.status]||item.status)+' · '+item.creator),el('p','nx-hub-text',item.summary));
+   const card=el('article','nx-dev-panel');card.append(el('h3','',item.title),el('small','muted',(scope==='catalogue'?'Free':({submitted:'Awaiting review',approved:'Published free',declined:'Declined',withdrawn:'Withdrawn'})[item.status]||item.status)+' · '+item.creator),el('p','nx-hub-text',item.summary));
    const preset=nxValidateDesignPreset(item.preset);
    if(!preset){card.append(el('p','muted','This preset is incompatible with the current version.'));list.append(card);continue;}
    const colors=el('div','nx-hub-swatches');for(const c of [preset.palette?.bg||'#20212d',preset.palette?.card||'#2a2c3a',preset.accent,preset.bubbleTint]){const swatch=el('span');swatch.style.backgroundColor=c;colors.append(swatch);}card.append(colors);
