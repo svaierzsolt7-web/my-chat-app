@@ -73,7 +73,7 @@ function nxDevBuild(ctx){
   const simulated=nxDevSimulate({trigger:t,match:m,response:r},event.value,sample.value);
   result.textContent=simulated.matched?'Would respond: '+simulated.response:'No response: trigger did not match.';
  });
- simulation.append(result);visual.append(simulation);root.append(visual);
+ simulation.append(result);visual.append(simulation);nxDevBatchTest(visual,valid,()=>{const rule={trigger:trigger.value,match:match.value.trim(),response:response.value.trim()};if(!rule.response||(rule.trigger!=='member_join'&&!rule.match))throw Error('Complete the visual rule first.');return rule;});root.append(visual);
  const codePanel=el('section','nx-dev-panel');codePanel.append(el('h3','','Source code (review only)'),el('p','muted','Paste or write your implementation. Never include API keys, tokens, passwords, personal information or private messages. Code is stored as text and cannot run here.'));
  const code=nxSafetyText(codePanel,'Source code',12000);code.classList.add('nx-dev-code');code.rows=10;code.spellcheck=false;code.value=typeof defaults.code==='string'?defaults.code.slice(0,12000):'';
  root.append(codePanel);
@@ -140,5 +140,11 @@ async function nxDevDetail(id,page,offset){
  }else if(page==='mine'&&data.status==='submitted')action(root,'Withdraw submission',async()=>{
   if(!valid()||!confirm('Withdraw this submission?'))return;await rpc('nx_dev_withdraw',{p_id:id});if(valid())nxDeveloperStudio(page,offset);
  });
- action(root,'Back to submissions',()=>{if(valid())nxDeveloperStudio(page,offset);});
+ if(page==='mine'&&data.status==='approved'&&data.mode==='visual'){
+  action(root,'Publish free visual template',async()=>{
+   if(!valid()||!confirm('Share this approved rule, its title, summary, requested permissions and your display name with Nexus members? Never share private information.'))return;
+   await rpc('nx_creator_publish',{p_id:id,p_publish:true});if(valid())nxCreatorMarket();
+  });
+ }
+  action(root,'Back to submissions',()=>{if(valid())nxDeveloperStudio(page,offset);});
 }
