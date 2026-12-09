@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.19.0","Community migration review and handover",[
+ "Search imported channels, categories and roles. Filter text, voice and channels with source permission overrides; select visible channels by category.",
+ "Copy a migration review listing selected structure, skipped items and permission review requirements.",
+ "After a successful import, open a device-local migration checklist for channel access, roles, branding, integrations, testing and member invitations. Reopen it from Server tools.",
+ "Import still creates a new private server and uses the existing validated transaction. Member accounts, messages, attachments, bots, custom emojis and original permissions are not automatically transferred."
+ ]],
  ["17.18.0","Nexus Guardian — reporting foundation",[
  "Categorized safety reports for server messages, direct messages, groups and accounts.",
  "Guardian dashboard filters recent reports by status and source, and searches by reason, account or reference.",
