@@ -642,3 +642,42 @@ html[data-nx-chat-font=readable] :is(#app .message .body,#app .composerrow #mess
 .nx-tutorial-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px;}
 .nx-tutorial-actions button{min-height:44px;white-space:normal;}
 @media(max-width:480px){.nx-tutorial-actions>*{flex:1 1 auto;}}
+
+/* 18.0: compact consistent mobile rail; secondary destinations live in Explore/Discovery. */
+@media(max-width:1000px){
+ html #app .rail {padding:8px 5px;gap:6px;overflow-y:auto;}
+ html #app .rail :is(.nx-rail-home,.nx-rail-personal,.nx-rail-community,.nx-rail-admin){gap:6px;padding-block:6px;flex:0 0 auto;min-height:0;}
+ html #app .rail :is(#createBtn,#joinBtn,#nxFeedbackBtn,#nxFinanceBtn){display:none!important;}
+ html #app .rail :is(button,.server-nav,.server-mark){box-sizing:border-box;}
+ html #app .rail :is(#homeBtn,#discoverBtn,#platformBtn,#settingsBtn,.server-nav,.nx-apps-rail){width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important;padding:0!important;border-radius:13px;flex:none;}
+ html #app .rail .server-nav .server-mark{width:42px!important;height:42px!important;max-width:42px!important;font-size:15px;}
+ html #app .rail .nav-icon{width:21px!important;height:21px!important;flex:none;}
+ html #app .rail .nx-brand-mark svg{width:27px;height:27px;}
+ html #app .rail #settingsBtn{margin-top:4px;}
+ html #app .rail .nx-rail-caption{font-size:8px;letter-spacing:0;overflow-wrap:anywhere;}
+ html #app .rail .nx-rail-personal #servers{gap:6px;}
+ #app .nx-desktop-secondary{display:none!important;}
+}
+
+/* Developer Studio: compact forms and safe text-only code review. */
+.nx-dev{display:grid;gap:12px;min-width:0;}
+.nx-dev-hero,.nx-dev-panel,.nx-dev-test{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);}
+.nx-dev-hero h3,.nx-dev-panel h3,.nx-dev-hero p,.nx-dev-panel p{margin:0;overflow-wrap:anywhere;}
+.nx-dev-nav{display:flex;flex-wrap:wrap;gap:8px;}
+.nx-dev-nav button{min-height:44px;flex:1 1 auto;}
+.nx-dev-nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 22%,var(--panel));border-color:var(--accent);}
+.nx-dev textarea,.nx-dev input,.nx-dev select{min-width:0;max-width:100%;box-sizing:border-box;}
+.nx-dev textarea{width:100%;resize:vertical;}
+.nx-dev-panel[hidden]{display:none!important;}
+.nx-dev-code,.nx-dev-code-view{font-family:ui-monospace,monospace;font-size:13px;line-height:1.5;tab-size:2;}
+.nx-dev-code-view,.nx-dev-output{white-space:pre-wrap;overflow-wrap:anywhere;}
+.nx-dev-code-view{max-height:360px;overflow:auto;background:var(--bg);padding:10px;border:1px solid var(--line);border-radius:8px;margin:0;}
+.nx-dev-panel label{overflow-wrap:anywhere;}
+@media(max-width:1000px){
+ #app .nx-discover-create{margin:0 0 12px;}
+ #app .nx-discover-create-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+ #app .nx-discover-create-card{min-height:52px;padding:8px;gap:4px;min-width:0;text-align:center;}
+ #app .nx-discover-create-card .nx-ui-icon{width:20px;height:20px;}
+ #app .nx-discover-create-card small{display:none;}
+ #app .nx-discover-create-card:last-child{grid-column:1/-1;}
+}

@@ -150,6 +150,7 @@ function nxHubDirectory(title,groups,scope=()=>true){
 }
 function nxExploreHub(){
  nxHubDirectory('Explore Nexus',[
+  ['Apps & development',[['Developer Studio','Build bot designs and track submissions','folder',()=>nxDeveloperStudio()],['Private Finance','Open your private budget planner','gear',nxFinance]]],
   ['Community feedback',[['Suggestions','Submit ideas and vote yes or no','chat',()=>nxFeedbackOpen('all')],['Development roadmap','Follow accepted ideas and progress','clock',()=>nxFeedbackOpen('roadmap')]]],
   ['Social',[['Moments','Updates shared with friends','image',()=>nxSocialOpen('moment')]]],
   ['Appearance',[['Nexus Store','Free animated profile styles','image',nxStyleGallery],['Design Store','Browse community appearance presets','gear',()=>nxSocialOpen('design')],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
