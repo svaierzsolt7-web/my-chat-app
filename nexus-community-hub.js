@@ -1,7 +1,7 @@
 /* Nexus 17 community and design tools. Shared content uses ordinary server messages. */
 'use strict';
 function nxValidateDesignPreset(p){
- if(!p||typeof p!=='object'||!['dark','light','ash','onyx'].includes(p.theme)||!['compact','default','spacious'].includes(p.density)||!Number.isInteger(p.font)||p.font<13||p.font>20||typeof p.reduce!=='boolean'||typeof p.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(p.accent))return null;
+ if(!p||typeof p!=='object'||!['dark','light','ash','onyx'].includes(p.theme)||!['compact','default','spacious'].includes(p.density)||!Number.isInteger(p.font)||p.font<13||p.font>26||typeof p.reduce!=='boolean'||typeof p.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(p.accent))return null;
  const palette=p.palette==null?null:nxThemePalette(p.palette);if(p.palette!=null&&!palette)return null;
  return {theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent,palette,profileMotion:p.profileMotion!==false,...nxDesignPrefs(p)};
 }
@@ -14,7 +14,7 @@ function nxDesignLibrary(){
  const ctx=nxHubPanel('Design collection');if(!ctx)return;const {uid,root,valid}=ctx;
  const read=()=>nxHubRows('design-library',uid,r=>r&&typeof r.name==='string'&&typeof r.id==='string'&&nxValidateDesignPreset(r.preset),30);
  root.append(el('p','muted','Save your own designs, import safe presets, and share designs through server channels. No third-party scripts or remote stylesheets.'));
- action(root,'Browse Nexus Design Store',()=>nxSocialOpen('design'));
+ action(root,'Browse Nexus Design Store',()=>nxCreatorThemes());
  const name=field(root,'Name your current design','',40),list=el('div','nx-hub-grid');
  action(root,'Save current design',()=>{if(!valid())return;const n=name.value.trim(),rows=read();if(!n||rows.length>=30)throw Error('Enter a name; maximum 30 saved designs.');rows.unshift({id:crypto.randomUUID(),name:n,preset:nxGetDesignPreset()});nxWriteLocal('design-library',uid,rows);name.value='';render();});
  const input=el('textarea');input.rows=3;input.maxLength=1600;input.placeholder='Paste appearance preset JSON';input.setAttribute('aria-label','Import design');root.append(input);
@@ -150,10 +150,10 @@ function nxHubDirectory(title,groups,scope=()=>true){
 }
 function nxExploreHub(){
  nxHubDirectory('Explore Nexus',[
-  ['Apps & development',[['Developer Studio','Build bot designs and track submissions','folder',()=>nxDeveloperStudio()],['Private Finance','Open your private budget planner','gear',nxFinance]]],
+  ['Apps & development',[['Developer Studio','Build bot designs and track submissions','folder',()=>nxDeveloperStudio()],['Creator Marketplace','Browse free bot templates and themes; estimate future fees','folder',nxCreatorMarket],['Install Nexus','Install the web app on your devices','download',nxInstallCentre],['Private Finance','Open your private budget planner','gear',nxFinance]]],
   ['Community feedback',[['Suggestions','Submit ideas and vote yes or no','chat',()=>nxFeedbackOpen('all')],['Development roadmap','Follow accepted ideas and progress','clock',()=>nxFeedbackOpen('roadmap')]]],
   ['Social',[['Moments','Updates shared with friends','image',()=>nxSocialOpen('moment')]]],
-  ['Appearance',[['Nexus Store','Free animated profile styles','image',nxStyleGallery],['Design Store','Browse community appearance presets','gear',()=>nxSocialOpen('design')],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
+  ['Appearance',[['Nexus Store','Free animated profile styles','image',nxStyleGallery],['Design Store','Browse and submit moderated free appearance presets','gear',nxCreatorThemes],['Design collection','Saved themes and presets','gear',nxDesignLibrary]]],
   ['Help & safety',[['Official messages','Read support replies and account notices','report',nxOpenNoticeHistory],['Help & support','Submit tickets and read responses','chat',()=>nxOpenSupport(false)],['Safety Center','Account standing and community safety','report',nxOpenSafetyCenter],['Update history','See new releases','clock',()=>nxOpenReleaseNotes()]]],
   ['Workspace',[['Reminders','Device-local reminders','clock',nxOpenReminders],['Task board','Personal tasks on this device','check',nxPersonalBoard],['Note collection','Organize multiple notes on this device','edit',nxWorkspaceNotes],['Quick notes','Open your original saved notes','edit',()=>nxPersonalNotes()]]],
   ['Gaming',[['Tournament planner','Create and resume local brackets','people',nxTournamentPlanner]]]
@@ -167,7 +167,7 @@ function nxServerTools(){
   ['Gaming',[['Find teammates','Community looking-for-group listings','people',()=>nxOpenLfg(sid)],['Gaming & live rooms','Active voice rooms and tournament planning','headphones',nxGamingLive],['Leaderboard','Community activity rankings','people',()=>nxOpenLeaderboard(sid)]]],
   ['Management',[
    ...(manage?[['Migration checklist','Review imported structure and prepare your community for launch','folder',nxOpenMigrationChecklist],['Security actions','Pause joins and limit mention spam','report',()=>nxOpenServerSafety(sid)],['Create text channel','Add a channel','plus',()=>{if(manager())return openChannel();}],['Create voice channel','Add a voice room','headphones',()=>{if(manager())return openChannel(null,'voice');}],['Audit log','Review moderation activity','report',()=>{if(manager())return nxOpenServerAudit(sid);}],['Active timeouts','Manage restricted members','clock',()=>{if(manager())return nxOpenTimeoutList(sid);}]]:[]),
-   ...(owner?[['Manage roles','Edit server roles and permissions','gear',()=>{if(role()==='owner')return openCustomRoles(sid);}]]:[]),
+   ...(owner?[['Manage roles','Edit server roles and permissions','gear',()=>{if(role()==='owner')return openCustomRoles(sid);}],['Server branding','Customise this server icon and banner','image',()=>{if(ownsCurrentServer(sid))return nxOpenServerArt(sid);}]]:[]),
    ['Server ownership','View ownership information','gear',()=>nxOpenOwnership(sid)]
   ]]
  ],scope);

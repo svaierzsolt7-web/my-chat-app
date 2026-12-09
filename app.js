@@ -673,6 +673,7 @@ let nxChatRender=null,nxChatLoading=null;
 let nxChatNavigation = 0;
 function resetChatActivity() {
     nxStopReading();
+    if(typeof nxCancelDictation==='function')nxCancelDictation();
     nxChatRender=null;
     nxHistoryPages=[null];
     nxHistoryRequest=null;
@@ -3309,7 +3310,7 @@ async function nxEnsureVoiceMix(v){
 async function nxPlaySound(v,effect){if(voice!==v||v.muted||v.deafened||(nxVP.ptt&&!v.pttHeld))throw Error('Unmute and, if enabled, hold push-to-talk first.');if(Date.now()-(v.lastSound||0)<2000)throw Error('Wait before playing another sound.');if(!v.audioCtx)throw Error('Audio mixing is unavailable in this browser.');const ctx=v.audioCtx;await ctx.resume();if(voice!==v)return;if(!await nxEnsureVoiceMix(v)||voice!==v||!nxOutgoingAudioAllowed(v,nxVP))return;v.lastSound=Date.now();const notes={Ping:[660,880],Success:[440,554,660],Alert:[440,330,440],Boop:[300,200]}[effect];if(!notes)throw Error('Unknown effect');const start=ctx.currentTime+.02;notes.forEach((hz,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain(),t=start+i*.12;osc.type='sine';osc.frequency.value=hz;gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.09,t+.02);gain.gain.exponentialRampToValueAtTime(.001,t+.15);osc.connect(gain);gain.connect(v.mixDestination);osc.start(t);osc.stop(t+.16);osc.onended=()=>{osc.disconnect();gain.disconnect()};});}
 function nxSoundboard(){if(!voice)return;const v=voice,d=modal('Soundboard');d.append(el('p','muted','Original Nexus sound effects. Sounds go into the call, not your message history. Mute and push-to-talk still apply.'));for(const name of ['Ping','Success','Alert','Boop'])action(d,name,async()=>{await nxPlaySound(v,name);dialogError('');});action(d,'Return to call',nxOpenCall);}
 function nxAudioConstraints(){return {...nxAudioProfile(nxVP.audioMode,nxVP.echo,nxVP.noise),...(nxVP.mic?{deviceId:{exact:nxVP.mic}}:{})};}
-async function joinVoice(s=nxVoiceScope()){if(voiceStarting)return;if(!s)throw Error('Voice room unavailable');if(s.kind==='server'&&s.server===server&&nxCurrentTimeout())throw Error('You are timed out in this server');if(nxVoiceMatches(voice,s)){nxOpenCall();return;}if(voice&&!confirm('Leave your current call and join this one?'))return;if(voice)leaveVoice();if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Voice is not supported in this browser.');const token=++voiceGeneration;voiceStarting=true;drawVoice();let stream,id,ctx;try{try{ctx=new AudioContext();ctx.resume().catch(()=>{});}catch{}stream=await navigator.mediaDevices.getUserMedia({audio:nxAudioConstraints(),video:false});if(token!==voiceGeneration)throw Error('Call cancelled');id=await rpc('nx_voice_join_scope',{p_kind:s.kind,p_scope:s.scope});if(token!==voiceGeneration)throw Error('Call cancelled');const ice=await voiceIceConfig(id);if(token!==voiceGeneration)throw Error('Call cancelled');const v={...s,id,channel:s.kind==='server'?s.scope:null,stream,peers:new Map(),muted:false,deafened:false,warning:'',polling:false,camera:null,screen:null,audioCtx:ctx,videoCodec:nxVP.videoCodec,preferOpus:nxVP.audioMode==='music'||nxAudioLimit(nxVP.audioBitrate)>0,...ice};voice=v;stream=null;id=null;ctx=null;nxRosterRefresh(true);nxMicState(v);v.timer=setInterval(()=>voicePoll(v),1800);v.statsTimer=setInterval(()=>nxVoiceStats(v),1000);await voicePoll(v);drawVoice();if(voice===v&&s.kind!=='server'&&!$('dialog').open)nxOpenCall();}finally{stream?.getTracks().forEach(t=>t.stop());if(id)rpc('nx_voice_leave',{p_session:id}).catch(()=>{});ctx?.close().catch(()=>{});if(token===voiceGeneration){voiceStarting=false;drawVoice();}}}
+async function joinVoice(s=nxVoiceScope()){if(voiceStarting)return;if(typeof nxCancelDictation==='function')nxCancelDictation();if(!s)throw Error('Voice room unavailable');if(s.kind==='server'&&s.server===server&&nxCurrentTimeout())throw Error('You are timed out in this server');if(nxVoiceMatches(voice,s)){nxOpenCall();return;}if(voice&&!confirm('Leave your current call and join this one?'))return;if(voice)leaveVoice();if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Voice is not supported in this browser.');const token=++voiceGeneration;voiceStarting=true;drawVoice();let stream,id,ctx;try{try{ctx=new AudioContext();ctx.resume().catch(()=>{});}catch{}stream=await navigator.mediaDevices.getUserMedia({audio:nxAudioConstraints(),video:false});if(token!==voiceGeneration)throw Error('Call cancelled');id=await rpc('nx_voice_join_scope',{p_kind:s.kind,p_scope:s.scope});if(token!==voiceGeneration)throw Error('Call cancelled');const ice=await voiceIceConfig(id);if(token!==voiceGeneration)throw Error('Call cancelled');const v={...s,id,channel:s.kind==='server'?s.scope:null,stream,peers:new Map(),muted:false,deafened:false,warning:'',polling:false,camera:null,screen:null,audioCtx:ctx,videoCodec:nxVP.videoCodec,preferOpus:nxVP.audioMode==='music'||nxAudioLimit(nxVP.audioBitrate)>0,...ice};voice=v;stream=null;id=null;ctx=null;nxRosterRefresh(true);nxMicState(v);v.timer=setInterval(()=>voicePoll(v),1800);v.statsTimer=setInterval(()=>nxVoiceStats(v),1000);await voicePoll(v);drawVoice();if(voice===v&&s.kind!=='server'&&!$('dialog').open)nxOpenCall();}finally{stream?.getTracks().forEach(t=>t.stop());if(id)rpc('nx_voice_leave',{p_session:id}).catch(()=>{});ctx?.close().catch(()=>{});if(token===voiceGeneration){voiceStarting=false;drawVoice();}}}
 function nxVideoConstraints(kind='camera'){const q=nxMediaProfile(kind);return {width:{ideal:q.w,max:q.w},height:{ideal:q.h,max:q.h},frameRate:{ideal:q.fps,max:q.fps}};}
 function nxVideoSlots(p){return p.pc.getTransceivers().filter(t=>t.receiver.track.kind==='video');}
 async function nxTuneSender(v, p, tx, kind) {
@@ -3317,7 +3318,9 @@ async function nxTuneSender(v, p, tx, kind) {
     if (!sender?.track) return;
     const active = ['camera', 'screen'].filter(key => v[key]?.readyState === 'live');
     const maxBitrate = Math.max(1,Math.floor(nxMediaCap(kind, v.peers.size, active)*(nxVP.adaptiveVideo===false?1:(p.adaptive?.scale??1))));
-    const maxFramerate = nxMediaProfile(kind).fps;
+    const targetFps=nxMediaProfile(kind).fps;
+    const scale=nxVP.adaptiveVideo===false?1:(p.adaptive?.scale??1);
+    const maxFramerate=kind==='screen'&&nxVP.screenHint==='detail'?Math.max(Math.min(targetFps,5),Math.floor(targetFps*Math.max(.25,scale))):targetFps;
     const preference = nxVP.screenHint === 'detail'
         ? 'maintain-resolution' : 'maintain-framerate';
 
@@ -3571,8 +3574,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 180000;
-const NX_VERSION = "18.0.0";
+const NX_BUILD = 190000;
+const NX_VERSION = "19.0.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
