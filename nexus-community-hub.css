@@ -22,3 +22,15 @@
 .nx-feedback-manage textarea,.nx-feedback-compose textarea{width:100%;resize:vertical;}
 .nx-feedback-ref{font-size:.83em;}
 @media(max-width:480px){.nx-feedback-hero{padding:12px}.nx-feedback-nav button{flex:1 1 120px}.nx-feedback-votes small{flex-basis:100%}.nx-feedback-filters{grid-template-columns:minmax(0,1fr) auto}}
+
+.nx-guardian-form,.nx-guardian-queue,.nx-guardian-cards,.nx-guardian-card{display:grid;gap:10px;min-width:0;}
+.nx-guardian-form textarea{width:100%;resize:vertical;}
+.nx-guardian-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;}
+.nx-guardian-controls select,.nx-guardian-controls input{min-width:0;width:100%;}
+.nx-guardian-head{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);}
+.nx-guardian-card p{overflow-wrap:anywhere;margin:3px 0;}
+.nx-guardian-evidence{padding:9px;border:1px solid var(--line);border-radius:8px;}
+.nx-guardian-evidence summary{cursor:pointer;line-height:1.5;min-height:30px;}
+.nx-guardian-text{white-space:pre-wrap;overflow-wrap:anywhere;}
+.nx-guardian-card small{overflow-wrap:anywhere;}
+@media(max-width:560px){.nx-guardian-controls{grid-template-columns:1fr}.nx-guardian-card button{min-height:42px}}
