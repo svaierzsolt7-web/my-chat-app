@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.18.0","Nexus Guardian — reporting foundation",[
+ "Categorized safety reports for server messages, direct messages, groups and accounts.",
+ "Guardian dashboard filters recent reports by status and source, and searches by reason, account or reference.",
+ "Reported text and image previews are collapsed by default. Report resolution requires confirmation.",
+ "Contextual reporting and automated illegal-content detection are not enabled. Additional private evidence requires separate security and integration verification."
+ ]],
  ["17.17.0","Community suggestions and development roadmap",[
  "Open Ideas from Nexus navigation to submit platform-wide suggestions, bug reports and accessibility or design requests.",
  "Members can vote yes or no, change their vote, search and sort suggestions. Each account has one ballot per suggestion.",
