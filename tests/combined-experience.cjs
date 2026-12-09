@@ -59,7 +59,7 @@ const nxNoteRows=new Function(directory+';return nxNoteRows;')();
 assert.deepEqual(nxNoteRows([null,{id:'1',title:'Title',body:'Content',updated:1},{id:'2',title:'',body:'',updated:2}]).map(x=>x.id),['1']);
 assert.equal(nxNoteRows([{id:'x',title:'A',body:'x'.repeat(12001),updated:1}]).length,0);
 assert.equal(nxNoteRows(Array.from({length:55},(_,i)=>({id:String(i),title:'A',body:'B',updated:i}))).length,50);
-const menu=new Function('let view="server",server="s", current="member", captured;const role=()=>current,manager=()=>["owner","admin"].includes(current),openInvite=()=>{},nxTournamentPlanner=()=>{};'+directory+';nxHubDirectory=(title,groups,scope)=>{captured={groups,scope};};return {run(r){current=r;nxServerTools();return captured.groups.flatMap(x=>x[1].map(e=>e[0]));},scope(){return captured.scope();},leave(){server="different";}};')();
+const menu=new Function('let view="server",server="s", current="member", captured;const role=()=>current,manager=()=>["owner","admin"].includes(current),openInvite=()=>{},nxTournamentPlanner=()=>{},nxOpenMigrationChecklist=()=>{};'+directory+';nxHubDirectory=(title,groups,scope)=>{captured={groups,scope};};return {run(r){current=r;nxServerTools();return captured.groups.flatMap(x=>x[1].map(e=>e[0]));},scope(){return captured.scope();},leave(){server="different";}};')();
 for(const role of ['member','admin','owner']){const labels=menu.run(role);assert(labels.includes('Community feed'));assert.equal(labels.includes('Create text channel'),role!=='member');assert.equal(labels.includes('Manage roles'),role==='owner');}
 assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);

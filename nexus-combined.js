@@ -36,9 +36,11 @@ function nxCreatorMarket(offset=0){
  const nav=el('div','nx-dev-nav');
  nav.append(btn('Developer Studio',()=>{if(valid())nxDeveloperStudio('mine');},'ghost'),btn('Creator themes',()=>{if(valid())nxCreatorThemes();},'ghost'));root.append(nav);
  nxCreatorPricing(root,valid);
- const search=el('input');search.type='search';search.placeholder='Search this page of approved templates';search.setAttribute('aria-label','Search creator templates');root.append(search);
+ const search=el('input');search.type='search';search.disabled=true;search.placeholder='Search this page of approved templates';search.setAttribute('aria-label','Search creator templates');root.append(search);
  const state=el('p','muted','Loading templates…');state.setAttribute('role','status');const list=el('section','nx-dev');root.append(state,list);
  const pager=el('div','nx-dev-nav');root.append(pager);
+ if(offset>0)pager.append(btn('Previous',()=>{if(valid())nxCreatorMarket(Math.max(0,offset-25));},'ghost'));
+ pager.append(btn('Refresh catalogue',()=>{if(valid())nxCreatorMarket(offset);},'ghost'));
  let items=[];
  function paint(){
   if(!valid())return;
@@ -49,12 +51,16 @@ function nxCreatorMarket(offset=0){
    const card=el('article','nx-dev-panel');
    card.append(el('h3','',item.title),el('small','muted','Free · '+item.creator),el('p','nx-hub-text',item.summary));
    let draft;
-   try{draft=nxCreatorDraft(item);}catch{card.append(el('p','muted','This template is not compatible with the current builder.'));list.append(card);continue;}
-   card.append(el('p','muted','Trigger: '+NX_DEV_TRIGGERS[draft.trigger]),el('small','muted','Requested permissions: '+draft.permissions.map(k=>NX_DEV_PERMISSIONS[k]).join(', ')));
-   action(card,'Copy into my private draft',()=>{
-    if(!valid()||!confirm('Replace your locally saved Developer Studio draft with this visual template?'))return;
-    nxWriteLocal('developer-draft-v1',uid,draft);nxDeveloperStudio();
-   });
+   try{draft=nxCreatorDraft(item);}catch{
+    card.append(el('p','muted','This template is not compatible with the current builder.'));
+   }
+   if(draft){
+    card.append(el('p','muted','Trigger: '+NX_DEV_TRIGGERS[draft.trigger]),el('small','muted','Requested permissions: '+draft.permissions.map(k=>NX_DEV_PERMISSIONS[k]).join(', ')));
+    action(card,'Copy into my private draft',()=>{
+     if(!valid()||!confirm('Replace your locally saved Developer Studio draft with this visual template?'))return;
+     nxWriteLocal('developer-draft-v1',uid,draft);nxDeveloperStudio();
+    });
+   }
    if(item.mine||isPlatform())action(card,'Remove listing',async()=>{
     if(!valid()||!confirm('Remove this template from the public catalogue? Existing local copies are unaffected.'))return;
     await rpc('nx_creator_publish',{p_id:item.id,p_publish:false});if(valid())nxCreatorMarket(offset);
@@ -68,11 +74,13 @@ function nxCreatorMarket(offset=0){
  guarded(async()=>{
   const rows=await rpc('nx_creator_list',{p_offset:offset});if(!valid())return;
   if(!Array.isArray(rows))throw Error('Catalogue response unavailable.');
-  items=rows;paint();
-  if(offset>0)pager.append(btn('Previous',()=>{if(valid())nxCreatorMarket(Math.max(0,offset-25));},'ghost'));
+  items=rows;search.disabled=false;paint();
   if(items.length===25&&offset<5000)pager.append(btn('Next',()=>{if(valid())nxCreatorMarket(offset+25);},'ghost'));
-  pager.append(btn('Refresh',()=>{if(valid())nxCreatorMarket(offset);},'ghost'));
- },dialogError);
+ },error=>{
+  if(!error||!valid())return;
+  state.textContent='Could not load templates.';
+  dialogError(error);
+ });
 }
 function nxDevRunCases(rule,cases){
  if(!Array.isArray(cases)||cases.length>20)throw Error('Use at most 20 sample events.');
@@ -91,8 +99,9 @@ function nxDevBatchTest(root,valid,getRule){
  box.append(out);root.append(box);
 }
 function nxDictationConstructor(){
- const C=window.SpeechRecognition||window.webkitSpeechRecognition;
- return typeof C==='function'&&'processLocally' in C.prototype?C:null;
+ return [window.SpeechRecognition,window.webkitSpeechRecognition].find(C=>
+  typeof C==='function'&&C.prototype&&'processLocally' in C.prototype
+ )||null;
 }
 let nxDictationRun=null,nxDictationGeneration=0;
 function nxCancelDictation(){
@@ -112,12 +121,13 @@ function nxOpenDictation(){
  if(!c||!nxMWritable(c)||!target||target.disabled)throw Error('Open a writable conversation first.');
  const uid=user.id,token=epoch,original=target.value,start=target.selectionStart,end=target.selectionEnd,ctx=nxHubPanel('On-device dictation');
  if(!ctx)return;const {root,valid}=ctx,C=nxDictationConstructor();
- const same=()=>valid()&&user?.id===uid&&epoch===token&&target.isConnected&&nxMWritable(c)&&nxMMatches(c)&&!document.hidden&&!voice&&!voiceStarting;
+ const same=()=>valid()&&user?.id===uid&&epoch===token&&target.isConnected&&!target.disabled&&nxMWritable(c)&&!document.hidden&&!voice&&!voiceStarting;
  root.append(el('p','muted','Speak into your microphone, review the transcript and insert it into your draft. Nothing is sent automatically. Nexus requires browser-provided on-device speech recognition and will not fall back to a cloud recogniser.'));
  if(!C){root.append(el('p','muted','This browser does not expose the required on-device speech recognition API. Use your operating system keyboard dictation if appropriate.'));return;}
  if(voice||voiceStarting){root.append(el('p','muted','Leave the active call before starting dictation.'));return;}
  const output=el('textarea');output.rows=5;output.maxLength=target.maxLength>0?target.maxLength:4000;output.setAttribute('aria-label','Editable dictated text');root.append(output);
  const status=el('p','muted');status.setAttribute('role','status');root.append(status);
+ let activeRun=null;
  action(root,'Start microphone dictation',async()=>{
   if(!same())throw Error('Conversation changed or a call is active.');
   nxCancelDictation();const generation=nxDictationGeneration;
@@ -125,20 +135,38 @@ function nxOpenDictation(){
   recognition.processLocally=true;if(recognition.processLocally!==true)throw Error('Could not enable local recognition.');
   recognition.lang=navigator.language||'en-GB';recognition.interimResults=false;recognition.continuous=false;
   if(typeof C.available==='function'){
-   const availability=await C.available({langs:[recognition.lang],processLocally:true});
+   status.textContent='Checking on-device language support…';
+   let availability;
+   try{
+    availability=await C.available({langs:[recognition.lang],processLocally:true});
+   }catch{
+    if(same()&&generation===nxDictationGeneration)status.textContent='Could not check on-device language support.';
+    return;
+   }
    if(!same()||generation!==nxDictationGeneration)return;
-   if(availability!=='available')throw Error('The on-device language model is not installed or supported. Enable it in your browser settings.');
+   if(availability!=='available'){
+    status.textContent='The on-device language model is not installed or supported. Enable it in your browser settings.';
+    return;
+   }
   }
   if(!same()||generation!==nxDictationGeneration)return;
-  const run={recognition,timer:null};nxDictationRun=run;
+  const run={recognition,timer:null};activeRun=nxDictationRun=run;
   const finish=()=>{clearInterval(run.timer);if(nxDictationRun===run)nxDictationRun=null;};
   recognition.onresult=e=>{if(nxDictationRun!==run||!same())return;let text='';for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)text+=' '+e.results[i][0].transcript;const next=(output.value+' '+text).trim();if(next.length<=output.maxLength)output.value=next;else status.textContent='Transcript exceeded the length limit.';};
-  recognition.onerror=()=>{if(same())status.textContent='On-device recognition stopped or was unavailable.';finish();};
-  recognition.onend=()=>{if(same()&&status.textContent==='Listening locally…')status.textContent='Review the transcript before inserting.';finish();};
+  recognition.onerror=()=>{if(nxDictationRun===run&&same())status.textContent='On-device recognition stopped or was unavailable.';finish();};
+  recognition.onend=()=>{if(nxDictationRun===run&&same()&&['Listening locally…','Stopping microphone…'].includes(status.textContent))status.textContent='Review the transcript before inserting.';finish();};
   run.timer=setInterval(()=>{if(nxDictationRun===run&&!same())nxCancelDictation();else if(nxDictationRun!==run)clearInterval(run.timer);},250);
-  status.textContent='Listening locally…';try{recognition.start();}catch(e){finish();throw e;}
+  status.textContent='Listening locally…';try{recognition.start();}catch(e){status.textContent='Microphone could not start.';finish();throw e;}
  });
- action(root,'Stop microphone',()=>{if(nxDictationRun)try{nxDictationRun.recognition.stop();}catch{nxCancelDictation();}});
+ action(root,'Stop microphone',()=>{
+  if(!same())return;
+  if(activeRun&&nxDictationRun===activeRun){
+   status.textContent='Stopping microphone…';
+   try{activeRun.recognition.stop();return;}catch{}
+  }
+  nxCancelDictation();
+  status.textContent='Microphone stopped.';
+ });
  action(root,'Insert into draft',()=>{
   if(!same()||target.value!==original)throw Error('The conversation or draft changed. Reopen dictation to avoid overwriting it.');
   if(!output.value.trim())throw Error('No transcript to insert.');
@@ -154,7 +182,7 @@ function nxInstallCentre(){
  for(const [title,detail] of [['Windows / Linux','In Chrome or Edge, use the browser menu → Install Nexus or Install page as app, if offered.'],['macOS','Use Chrome or Edge installation, or Safari Add to Dock on supported macOS versions.'],['Android','In Chrome, use Install app or Add to Home screen.'],['iPhone / iPad','In Safari, use Share → Add to Home Screen.']]){
   const card=el('section','nx-hub-card');card.append(el('h3','',title),el('p','muted',detail));root.append(card);
  }
- action(root,'Open browser installation options',()=>{if(valid())nxShowInstall();});
+ action(root,'Open browser installation options',()=>{if(valid())return nxShowInstall();});
  action(root,'Check device compatibility',()=>{if(valid())nxDeviceDiagnostics();});
  root.append(el('p','muted','Native signed installers and app-store packages are not available yet. Background calls, notifications and screen sharing depend on the operating system and browser.'));
 }
@@ -175,6 +203,8 @@ function nxStreamingPlanner(){
  action(root,'Open voice and streaming settings',()=>{if(valid())return nxVoiceSettings();});
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)nxCancelDictation();});
+window.addEventListener('pagehide',nxCancelDictation);
+$('dialog').addEventListener('close',()=>{if(!$('dialog').open)nxCancelDictation();});
 
 function nxCreatorThemes(scope='catalogue',offset=0){
  const ctx=nxHubPanel('Creator themes');if(!ctx)return;const {root,uid,valid}=ctx;root.classList.add('nx-dev');
@@ -195,8 +225,10 @@ function nxCreatorThemes(scope='catalogue',offset=0){
    await rpc('nx_creator_theme_submit',{p_title:title.value.trim(),p_summary:summary.value.trim(),p_preset:preset});if(valid())nxCreatorThemes('mine',0);
   });root.append(form);
  }
- const search=el('input');search.type='search';search.placeholder='Search this page of themes';search.setAttribute('aria-label','Search themes');root.append(search);
+ const search=el('input');search.type='search';search.disabled=true;search.placeholder='Search this page of themes';search.setAttribute('aria-label','Search themes');root.append(search);
  const status=el('p','muted','Loading themes…');status.setAttribute('role','status');const list=el('section','nx-dev'),pager=el('div','nx-dev-nav');root.append(status,list,pager);
+ if(offset>0)pager.append(btn('Previous',()=>{if(valid())nxCreatorThemes(scope,Math.max(0,offset-25));},'ghost'));
+ pager.append(btn('Refresh themes',()=>{if(valid())nxCreatorThemes(scope,offset);},'ghost'));
  let rows=[];
  function paint(){
   if(!valid())return;const q=search.value.trim().toLowerCase(),visible=rows.filter(x=>[x.title,x.summary,x.creator].some(v=>String(v||'').toLowerCase().includes(q)));
@@ -227,9 +259,11 @@ function nxCreatorThemes(scope='catalogue',offset=0){
  }
  search.oninput=paint;guarded(async()=>{
   const data=await rpc('nx_creator_theme_list',{p_scope:scope,p_offset:offset});if(!valid())return;
-  if(!Array.isArray(data))throw Error('Theme catalogue unavailable.');rows=data;paint();
-  if(offset>0)pager.append(btn('Previous',()=>{if(valid())nxCreatorThemes(scope,Math.max(0,offset-25));},'ghost'));
+  if(!Array.isArray(data))throw Error('Theme catalogue unavailable.');rows=data;search.disabled=false;paint();
   if(rows.length===25&&offset<5000)pager.append(btn('Next',()=>{if(valid())nxCreatorThemes(scope,offset+25);},'ghost'));
-  pager.append(btn('Refresh',()=>{if(valid())nxCreatorThemes(scope,offset);},'ghost'));
- },dialogError);
+ },error=>{
+  if(!error||!valid())return;
+  status.textContent='Could not load themes.';
+  dialogError(error);
+ });
 }

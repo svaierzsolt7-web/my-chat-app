@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.0.1","Dictation and creator catalogue fixes",[
+ "Stopping dictation while the browser checks language support cancels the pending microphone start.",
+ "Closing or switching dialogs ends dictation. Microphone errors appear in the dictation panel.",
+ "Retry failed catalogue loads and report or remove older bot listings that the current builder cannot open."
+ ]],
  ["19.0.0","Combined creator, accessibility and platform release",[
  "Free creator catalogue for owner-approved visual bot templates, explicitly published by their authors. Copy templates to private drafts and run batch simulations. Creators can also submit safe appearance presets for owner review and free publication. Paid transactions and live bot execution remain disabled.",
  "New creator fee estimate, on-device dictation in messaging tools, larger text, line spacing, reading width, link underlines and keyboard focus controls.",
