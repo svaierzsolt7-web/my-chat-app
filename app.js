@@ -2727,7 +2727,11 @@ function openProfile(p, serverRole) {
     const d = modal(p.id === user.id ? 'Your profile' : 'Member profile');
     const profile=profileCard(p,serverRole);profile.classList.add('nx-profile-v2');d.append(profile);$('dialog').classList.add('nx-profile-v2-dialog');
     if(!p.id)nxPaintProfileScene(profile,NX_COSMETIC_DEFAULTS);
-    const replay=nxIconButton(btn('Replay profile effects',()=>{if(!nxPremiumReplay(profile))notice(nxPremiumMotionMessage());},'ghost'),'eye','Replay profile effects');d.append(replay);
+    const playback=el('p','muted nx-effect-status');
+    playback.setAttribute('role','status');
+    profile._nxIntroStatus=message=>{playback.textContent=message;};
+    const replay=nxIconButton(btn('Replay profile effects',()=>nxPremiumReplay(profile),'ghost'),'eye','Replay profile effects');
+    d.append(replay,playback);
     if (p.id === user.id) {
         const edit=action(d,'Edit profile',openAccount);edit.classList.add('nx-profile-edit-main');const content=profile.querySelector('.profile-content');const about=[...content.children].find(n=>n.textContent==='ABOUT ME');if(about)about.before(edit);
         const shortcuts=el('nav','nx-profile-shortcuts');shortcuts.setAttribute('aria-label','Profile tools');
@@ -3575,8 +3579,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 190001;
-const NX_VERSION = "19.0.1";
+const NX_BUILD = 190002;
+const NX_VERSION = "19.0.2";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

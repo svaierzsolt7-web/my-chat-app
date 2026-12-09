@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.0.2","Profile effects playback",[
+ "Equipped effects start when a full profile opens and the animation is ready. Replay starts from the first frame, and switching previews cancels playback.",
+ "Snow Bloom Frost and Solar Crown render above the full profile card. If their WebP animation fails, Nexus tries the original animated PNG before showing a still.",
+ "The Store includes legacy effects, and profile previews explain loading failures and reduced-motion settings."
+ ]],
  ["19.0.1","Dictation and creator catalogue fixes",[
  "Stopping dictation while the browser checks language support cancels the pending microphone start.",
  "Closing or switching dialogs ends dictation. Microphone errors appear in the dictation panel.",

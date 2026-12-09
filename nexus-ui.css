@@ -1400,7 +1400,8 @@ html[data-reduce-motion=true] .nx-cinematic-intro .nx-cinematic-fx-back,html[dat
  transform:none;filter:none;animation:none!important;mix-blend-mode:normal!important;z-index:2;
 }
 .nx-cinematic-intro.nx-articulated-intro::after{display:none;}
-.nx-profile-intro-effect.nx-effect-loading{animation-play-state:paused;opacity:0;}
+.nx-profile-intro-effect.nx-effect-loading{animation:none;visibility:hidden;}
+.nx-effect-status:empty{margin:0;}
 @media(prefers-reduced-motion:reduce){.nx-articulated-intro{display:none!important;}}
 html[data-reduce-motion=true] .nx-articulated-intro,html[data-profile-motion=false] .nx-articulated-intro{display:none!important;}
 

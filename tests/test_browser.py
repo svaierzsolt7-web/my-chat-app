@@ -526,7 +526,10 @@ class NexusBrowserTests(unittest.TestCase):
         expect(intro).to_have_count(0, timeout=15000)
 
         frame = self.page.get_by_role("button", name="Profile Frame", exact=True)
+        replay.click()
+        expect(intro.locator(".nx-articulated-reveal")).to_be_visible()
         frame.click()
+        expect(intro).to_have_count(0)
         expect(frame).to_have_attribute("aria-pressed", "true")
         expect(preview.locator(".nx-illustrated-trim")).to_have_count(1)
         expect(replay).to_be_hidden()
@@ -556,6 +559,15 @@ class NexusBrowserTests(unittest.TestCase):
             "data-theme", "ocean_bloom"
         )
         expect(actual_profile.get_by_role("button", name="Edit profile")).to_be_visible()
+
+        self.page.reload()
+        self.page.wait_for_function("nxReleaseNotesReady")
+        self.page.evaluate("""() => {
+            user = {id:'other-viewer'};
+            openProfile({id:'test-user', username:'Luna', bio:'Here for the art.'});
+        }""")
+        expect(actual_profile.locator(".nx-articulated-reveal")).to_be_visible()
+        expect(actual_profile.locator(".nx-full-profile-effect")).to_have_attribute("data-theme", "ocean_bloom")
         self.assertEqual(self.errors, [])
 
     def test_profile_editor_combines_identity_images_and_styles(self):
@@ -586,12 +598,17 @@ class NexusBrowserTests(unittest.TestCase):
         editor.get_by_role("button", name="Styles", exact=True).click()
         editor.get_by_role("button", name="Nameplates", exact=True).click()
         editor.get_by_role("button", name="Snow Bloom Frost", exact=True).click()
+        editor.get_by_role("button", name="Effects", exact=True).click()
+        editor.get_by_role("button", name="Snow Bloom Frost", exact=True).click()
         editor.get_by_role("button", name="Preview", exact=True).click()
         preview = editor.locator(".nx-studio-preview")
         expect(preview.get_by_role("heading", name="Winter_Luna")).to_be_visible()
         expect(preview.get_by_text("New winter profile")).to_be_visible()
         expect(preview.locator(".avatar")).to_contain_text("🎮")
         expect(preview.locator(".nx-nameplate-trim")).to_have_attribute("data-theme", "snow_bloom")
+        expect(preview.locator(".nx-articulated-reveal")).to_be_visible()
+        self.assertEqual(preview.locator(".nx-full-profile-effect").evaluate(
+            "layer => getComputedStyle(layer).zIndex"), "9")
         expect(editor.get_by_label("About me")).to_be_hidden()
         self.assertIsNone(self.page.evaluate("window.profilePatches"))
 
@@ -610,6 +627,7 @@ class NexusBrowserTests(unittest.TestCase):
         expect(save).to_be_disabled()
         self.assertEqual(self.page.evaluate("window.profilePatches"), patches)
         self.assertEqual(self.cosmetics["nameplate"], "snow_bloom")
+        self.assertEqual(self.cosmetics["effect"], "snow_bloom")
         self.assertEqual(self.cosmetics["gradient"], "midnight")
 
         editor.get_by_role("button", name="Identity", exact=True).click()
@@ -944,12 +962,105 @@ class NexusBrowserTests(unittest.TestCase):
         self.assertIn(first, self.page.evaluate("window.revokedIntros"))
         self.page.context.route("**/cycles-solar-crown.webp", lambda route: route.abort())
         replay.click()
+        expect(effect).not_to_have_class(re.compile(r"nx-effect-loading|nx-cycles-intro"))
+        expect(self.page.get_by_text("Playing profile effect.")).to_be_visible()
+        self.page.context.route("**/reveal-solar-crown.png", lambda route: route.abort())
+        replay.click()
         still = effect.locator(".nx-effect-still")
         expect(still).to_have_attribute("src", "./assets/decorations/cycles-solar-crown-still.webp")
         expect(still).to_be_visible()
+        expect(self.page.get_by_text("Animation unavailable.", exact=False)).to_be_visible()
         self.page.get_by_role("button", name="Close dialog").click()
         expect(effect).to_have_count(0)
         self.assertEqual(self.page.evaluate("nxActiveIntros.size"), 0)
+        self.assertEqual(self.errors, [])
+
+    def test_member_profile_waits_for_frames_and_replays_after_loading_error(self):
+        self.load()
+        self.page.route("**/reveal-midnight-hare.png", lambda route: route.abort())
+        self.cosmetics = {"effect": "midnight_hare"}
+        self.page.evaluate("""() => {
+            user = {id:'viewer'};
+            openProfile({id:'effect-owner', username:'Member', bio:'Full member profile'});
+        }""")
+        profile = self.page.locator(".nx-profile-v2")
+        expect(profile.locator(".nx-effect-still")).to_be_visible()
+        self.assertIsNone(profile.evaluate("card => card._nxIntroPlayed || null"))
+        self.page.unroute("**/reveal-midnight-hare.png")
+        replay = self.page.get_by_role("button", name="Replay profile effects")
+        replay.click()
+        expect(self.page.get_by_text("Playing profile effect.")).to_be_visible()
+        self.assertEqual(profile.evaluate("card => card._nxIntroPlayed"), "midnight_hare")
+        first = profile.locator(".nx-articulated-reveal").get_attribute("src")
+        profile.evaluate("""card => {
+            const {profile, data} = card._nxCosmeticSnapshot;
+            nxPaintCosmetics(card, profile, data);
+        }""")
+        expect(profile.locator(".nx-articulated-reveal")).to_have_attribute("src", first)
+        replay.click()
+        expect(profile.locator(".nx-articulated-reveal")).to_have_attribute("src", re.compile(r"^blob:"))
+        self.assertNotEqual(profile.locator(".nx-articulated-reveal").get_attribute("src"), first)
+        self.page.emulate_media(reduced_motion="reduce")
+        expect(profile.locator(".nx-full-profile-effect")).to_have_count(0)
+        replay.click()
+        expect(self.page.get_by_text("Your device has reduced motion enabled.")).to_be_visible()
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.page.evaluate("""() => {
+            document.documentElement.dataset.profileMotion = 'false';
+            nxRefreshProfileMotion();
+        }""")
+        replay.click()
+        expect(self.page.get_by_text("Profile animations are turned off in Nexus Appearance.")).to_be_visible()
+        expect(profile.locator(".nx-full-profile-effect")).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
+    def test_all_profile_effect_ids_render_moving_frames(self):
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        self.check_profile_effect_frames()
+
+    def test_android_emulation_renders_all_profile_effects(self):
+        mobile = self.browser.new_context(**self.pw.devices["Pixel 7"], service_workers="block")
+        self.addCleanup(mobile.close)
+        mobile.route("**/*", self.serve)
+        self.page = mobile.new_page()
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.check_profile_effect_frames()
+
+    def check_profile_effect_frames(self):
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id:'fixture-owner'};
+            const card = profileCard({id:user.id, username:'Effect owner'}, null, false);
+            modal('Profile effects').append(card);
+            nxPaintCosmetics(card, {id:user.id, username:'Effect owner'}, {});
+        }""")
+        effects = self.page.evaluate("""() =>
+            [...NX_COSMETIC_CHOICES.effect, ...NX_CEO_STYLES.effect]
+                .map(([id]) => [id, nxArtTheme(id, 'effect')]).filter(([, theme]) => theme)""")
+        self.assertEqual(len(effects), 12)
+        for effect, theme in effects:
+            with self.subTest(effect=effect):
+                self.assertTrue(self.page.evaluate(
+                    "effect => nxPlayIntroEffect(document.querySelector('.nx-cosmetic-profile'), effect)",
+                    effect,
+                ))
+                image = self.page.locator(".nx-articulated-reveal")
+                expect(image).to_be_visible()
+                expect(image.locator("..")).to_have_attribute("data-theme", theme)
+                bounds = image.bounding_box()
+                card = self.page.locator(".nx-cosmetic-profile").bounding_box()
+                self.assertGreaterEqual(bounds["height"], card["height"] - 3)
+                self.assertGreaterEqual(bounds["width"], card["width"] - 3)
+                # Sample the compositor after the CSS entrance fade has finished.
+                self.page.wait_for_function("""() => {
+                    const layer = document.querySelector('.nx-full-profile-effect');
+                    return layer && layer.getAnimations()[0]?.currentTime >= 1250;
+                }""")
+                first = image.screenshot()
+                self.page.wait_for_function("""() =>
+                    document.querySelector('.nx-full-profile-effect')
+                        ?.getAnimations()[0]?.currentTime >= 1950""")
+                self.assertNotEqual(first, image.screenshot())
         self.assertEqual(self.errors, [])
 
     def test_compact_animations_suspend_when_tab_is_hidden(self):
