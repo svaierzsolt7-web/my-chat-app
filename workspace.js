@@ -7,7 +7,7 @@ function nxThemePalette(value){if(!value||typeof value!=='object'||Array.isArray
 // Validated, shareable appearance options; no external media or tracking.
 function nxDesignPrefs(p={}){
  const choose=(key,allowed,fallback)=>allowed.includes(p?.[key])?p[key]:fallback;
- return {chatStyle:choose('chatStyle',['classic','bubbles','cards'],'classic'),chatBackdrop:choose('chatBackdrop',['plain','dots','grid','glow'],'plain'),cornerStyle:choose('cornerStyle',['sharp','soft','round'],'soft'),sidebarWidth:Number.isFinite(Number(p?.sidebarWidth))?Math.min(320,Math.max(200,Math.round(Number(p.sidebarWidth)/10)*10)):254,messageAvatars:p?.messageAvatars!==false,chatFont:choose('chatFont',['system','rounded','serif','mono'],'system'),bubbleTint:typeof p?.bubbleTint==='string'&&/^#[0-9a-f]{6}$/i.test(p.bubbleTint)?p.bubbleTint:'#7462e7'};
+ return {chatStyle:choose('chatStyle',['classic','bubbles','cards'],'classic'),chatBackdrop:choose('chatBackdrop',['plain','dots','grid','glow'],'plain'),cornerStyle:choose('cornerStyle',['sharp','soft','round'],'soft'),sidebarWidth:Number.isFinite(Number(p?.sidebarWidth))?Math.min(320,Math.max(200,Math.round(Number(p.sidebarWidth)/10)*10)):254,messageAvatars:p?.messageAvatars!==false,chatFont:choose('chatFont',['system','rounded','serif','mono','readable'],'system'),bubbleTint:typeof p?.bubbleTint==='string'&&/^#[0-9a-f]{6}$/i.test(p.bubbleTint)?p.bubbleTint:'#7462e7'};
 }
 const NX_DESIGN_PALETTES=[
  ['Midnight',{bg:'#11151f',panel:'#181e2b',card:'#222b3c',text:'#f0f4ff',muted:'#b8c3db',line:'#374458'},'#8b92ff'],
@@ -235,7 +235,8 @@ function installWorkspace() {
         const paintLooks=()=>{for(const b of looks.children)b.setAttribute('aria-pressed',String(b.dataset.look===prefs.chatStyle));};
         studio.append(looks);d.append(studio);paintLooks();
         selector('Chat background',[['plain','Plain'],['dots','Soft dots'],['grid','Fine grid'],['glow','Ambient glow']],prefs.chatBackdrop,v=>{prefs.chatBackdrop=v;save();});
-        selector('Chat font',[['system','System'],['rounded','Rounded'],['serif','Reading'],['mono','Monospace']],prefs.chatFont,v=>{prefs.chatFont=v;save();});
+        selector('Chat font',[['system','System'],['rounded','Rounded'],['serif','Reading'],['mono','Monospace'],['readable','Easy reading · spaced sans serif']],prefs.chatFont,v=>{prefs.chatFont=v;save();});
+        d.append(el('small','muted','Easy reading uses wider spacing and a familiar sans-serif typeface. Choose the style that feels most comfortable for you.'));
         const tint=el('input');tint.type='color';tint.value=prefs.bubbleTint;const tintLabel=el('label','','Your message bubble tint');tintLabel.append(tint);d.append(tintLabel);tint.oninput=()=>{prefs.bubbleTint=tint.value;save();};
         action(d,'Design collection',()=>nxDesignLibrary());
         selector('Corner shape',[['sharp','Angular'],['soft','Soft'],['round','Rounded']],prefs.cornerStyle,v=>{prefs.cornerStyle=v;save();});
@@ -340,6 +341,7 @@ function installWorkspace() {
                 {name:'Voice & video',icon:'headphones',description:'Microphone, camera and device tests.',run:mediaSettings},
                 {name:'Call & streaming',icon:'gear',description:'Devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings}]},
             {name:'Advanced',icon:'gear',description:'Application information and device controls.',items:[
+                {name:'Getting started',icon:'people',description:'Replay the optional interactive Nexus tutorial.',run:nxOpenTutorial},
                 {name:'Install Nexus',icon:'download',description:'Install from your browser.',run:installNexus},
                 {name:'Device compatibility',icon:'eye',description:'Check browser capabilities.',run:nxDeviceDiagnostics},
                 {name:'About Nexus',icon:'eye',description:'Version and connection diagnostics.',run:aboutSettings},
