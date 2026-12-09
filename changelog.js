@@ -1,6 +1,13 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.16.0","Communication stability and accessible reading",[
+ "Incoming direct and server messages trigger a follow-up sync after an active history request, including after realtime reconnection.",
+ "Offline and reconnecting indicators reflect connection failures; automatic sync backs off during repeated failures and resumes when online.",
+ "Voice call controls distinguish connecting, partial connectivity and signalling interruptions. The call resumes signalling promptly when connectivity returns.",
+ "Read messages aloud using an available on-device speech voice from the message actions menu. Remote speech voices are not used.",
+ "Group history restores its previous cursor when an older-message request fails."
+ ]],
  ["17.15.1","Optional onboarding and easy reading",[
  "A skippable tour introduces friends, communities, calls and settings. Replay it from Settings → Advanced → Getting started.",
  "Appearance & accessibility includes an Easy reading chat font with wider letter, word and line spacing.",

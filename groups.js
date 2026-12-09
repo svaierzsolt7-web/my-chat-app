@@ -52,7 +52,15 @@ function nxDrawGroup(m) {
     const shell=el('section','nx-group-shell');
     const top=el('div','nx-group-top');top.append(el('h2','',g.name),btn('Members & settings',()=>guarded(()=>nxManageGroup(g.id),dialogError),'ghost'));
     const nav=el('div','nx-group-top nx-group-pagination');
-    const older=btn('Older messages',()=>guarded(async()=>{if(!nxGroupRows.length)return;const r=nxGroupRows[0];nxGroupBefore={at:r.created_at,id:r.id};await nxLoadGroup(true);}), 'ghost');older.id='nxGroupOlder';
+    const older=btn('Older messages',()=>guarded(async()=>{
+        if(!nxGroupRows.length||older.disabled)return;
+        const previous=nxGroupBefore,r=nxGroupRows[0],token=epoch;
+        older.disabled=true;latest.disabled=true;
+        const cursor={at:r.created_at,id:r.id};nxGroupBefore=cursor;
+        try{await nxLoadGroup(true);}
+        catch(e){if(token===epoch&&nxGroupId===g.id&&history.isConnected&&nxGroupBefore===cursor)nxGroupBefore=previous;throw e;}
+        finally{if(token===epoch&&nxGroupId===g.id&&history.isConnected){older.disabled=nxGroupRows.length<100;nxGroupUpdateLatest(history,latest);}}
+    }), 'ghost');older.id='nxGroupOlder';
     const latest=btn('Jump to latest',()=>guarded(async()=>{
         if(!history.isConnected||nxGroupId!==g.id||latest.disabled)return;
         if(nxGroupBefore){
@@ -131,6 +139,7 @@ function nxGroupMenu(r){
     const id=nxGroupId,d=modal('Group message');d.append(el('p','nx-action-summary',r.body));
     action(d,'Reply',()=>{$('dialog').close();if(view==='group'&&nxGroupId===id)nxGroupSetReply(r);});
     action(d,'Copy text',()=>navigator.clipboard.writeText(r.body));
+    nxAddReadingActions(d,readableMessage(r.body,false));
     if(r.sender_id===user.id){
         action(d,'Edit message',()=>{const edit=modal('Edit group message'),value=el('textarea');value.maxLength=nxMessageLimit();value.value=r.body;edit.append(value);action(edit,'Save edit',async()=>{await rpc('nx_group_message',{p_group:id,p_action:'edit',p_message:r.id,p_body:value.value});$('dialog').close();await nxLoadGroup(true);});});
         action(d,'Delete message',async()=>{if(!confirm('Delete this message?'))return;await rpc('nx_group_message',{p_group:id,p_action:'delete',p_message:r.id});$('dialog').close();await nxLoadGroup(true);});
