@@ -642,3 +642,19 @@ html[data-nx-chat-font=readable] :is(#app .message .body,#app .composerrow #mess
 .nx-tutorial-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px;}
 .nx-tutorial-actions button{min-height:44px;white-space:normal;}
 @media(max-width:480px){.nx-tutorial-actions>*{flex:1 1 auto;}}
+
+/* 18.0: compact consistent mobile rail; secondary destinations live in Explore/Discovery. */
+@media(max-width:1000px){
+ html #app .rail {padding:8px 5px;gap:6px;overflow-y:auto;}
+ html #app .rail :is(.nx-rail-home,.nx-rail-personal,.nx-rail-community,.nx-rail-admin){gap:6px;padding-block:6px;flex:0 0 auto;min-height:0;}
+ html #app .rail :is(#createBtn,#joinBtn,#nxFeedbackBtn,#nxFinanceBtn){display:none!important;}
+ html #app .rail :is(button,.server-nav,.server-mark){box-sizing:border-box;}
+ html #app .rail :is(#homeBtn,#discoverBtn,#platformBtn,#settingsBtn,.server-nav,.nx-apps-rail){width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important;padding:0!important;border-radius:13px;flex:none;}
+ html #app .rail .server-nav .server-mark{width:42px!important;height:42px!important;max-width:42px!important;font-size:15px;}
+ html #app .rail .nav-icon{width:21px!important;height:21px!important;flex:none;}
+ html #app .rail .nx-brand-mark svg{width:27px;height:27px;}
+ html #app .rail #settingsBtn{margin-top:4px;}
+ html #app .rail .nx-rail-caption{font-size:8px;letter-spacing:0;overflow-wrap:anywhere;}
+ html #app .rail .nx-rail-personal #servers{gap:6px;}
+ #app .nx-desktop-secondary{display:none!important;}
+}
