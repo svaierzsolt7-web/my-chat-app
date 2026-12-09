@@ -1555,7 +1555,7 @@ async function drawMain() {
         const g=el('div','grid');g.id='platformDirectory';directory.append(dirHead,tools,result,g);
         const list=el('div');list.id='platformReports';reports.append(el('h2','','Message and user reports'),list);
         const show=(key)=>{directory.hidden=key!=='servers';reports.hidden=key!=='reports';for(const b of tabs.querySelectorAll('[data-pane]')){const on=b.dataset.pane===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}};
-        for(const [key,label,icon] of [['servers','Servers','people'],['reports','Reports','report']]){const b=nxIconButton(btn(label,()=>show(key),'nx-admin-tab'),icon,label);b.dataset.pane=key;tabs.append(b);}
+        for(const [key,label,icon] of [['servers','Servers','people'],['reports','Guardian','report']]){const b=nxIconButton(btn(label,()=>show(key),'nx-admin-tab'),icon,label);b.dataset.pane=key;tabs.append(b);}
         tabs.append(nxIconButton(btn('Staff management',()=>guarded(nxOpenStaffManagement,dialogError),'nx-admin-tab'),'people','Manage support staff'),nxIconButton(btn('Case review',()=>guarded(()=>nxOpenSafetyQueue(),dialogError),'nx-admin-tab'),'report','Review and revoke moderation cases'),nxIconButton(btn('Accounts',()=>openPlatformUsers(),'nx-admin-tab'),'people','Manage platform accounts'),nxIconButton(btn('Support queue',()=>guarded(()=>nxOpenSupport(true),dialogError),'nx-admin-tab'),'report','Support queue'),nxIconButton(btn('Platform audit',()=>guarded(()=>nxOpenPlatformAudit(),dialogError),'nx-admin-tab'),'clock','Platform audit'));
         m.append(title,head,overview,tabs,directory,reports);show('servers');renderPlatformDirectory();
         bindPlatformReports();
@@ -1689,32 +1689,10 @@ async function renderPlatformReports(list) {
     const [messages, users] = await Promise.all([unwrap(db.from('nx_reports').select('*').order('created_at', { ascending: false }).limit(100)), unwrap(db.from('nx_user_reports').select('*').order('created_at', { ascending: false }).limit(100))]);
     if (token !== epoch || view !== 'platform' || request !== reportRequest || !list.isConnected)
         return;
-    list.replaceChildren();
-    const rows = [...messages.map(r => ({ ...r, type: 'server' })), ...users.map(r => ({ ...r, type: 'user' }))].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    for (const r of rows) {
-        const d = el('article', 'tile report-card'), state = el('small', r.status === 'open' ? 'status-open' : 'status-resolved', (r.status === 'open' ? 'Open' : 'Resolved') + ' · ' + new Date(r.created_at).toLocaleString());
-        d.append(el('h3', '', r.type === 'server' ? (servers.find(s => s.id === r.server_id)?.name || 'Server') : (r.dm_id ? 'DM report · ' : 'User report · ') + r.target_name), el('p', 'muted', 'Reported account: ' + (r.target_id || r.author_id)), el('p', '', 'Reason: ' + r.reason));
-        if (r.excerpt)
-            d.append(el('p', '', r.excerpt));
-        if (r.image_data) {
-            const img = el('img', 'message-image');
-            img.src = r.image_data;
-            img.alt = 'Reported attachment';
-            d.append(img);
-        }
-        if(r.attachment)d.append(btn('View reported attachment',()=>guarded(()=>nxOpenReportFile(r)),'ghost'));
-        d.append(state);
-        if ((r.target_id || r.author_id) !== user.id) d.append(btn('Manage reported account', () => openPlatformUsers(r.target_id || r.author_id), 'ghost'));
-        if (r.status === 'open')
-            d.append(btn('Mark resolved', () => guarded(async () => {
-                await rpc(r.type === 'server' ? 'nx_resolve_report' : 'nx_resolve_user_report', { p_report: r.id });
-                await renderPlatformReports(list);
-            }), 'primary'));
-        list.append(d);
-    }
-    if (!rows.length)
-        list.append(el('p', 'muted', 'No reports.'));
+    const rows = [...messages.map(r => ({ ...r, type: 'server' })), ...users.map(r => ({ ...r, type: 'user' }))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+    nxGuardianRenderReportQueue(list,rows,()=>renderPlatformReports(list));
 }
+
 function stopReportFeed() {
     if (reportSub && db)
         db.removeChannel(reportSub);
@@ -2464,25 +2442,11 @@ function openMessageMenu(r, dm) {
         action(d, 'Report message', () => dm ? openUserReport({ id: r.sender_id, username: friendProfile(friends.find(f => f.id === dmId)).username }, r) : openReport(r));
     nxMMenu(d,{kind:dm?'dm':'server',scope},r);
 }
-function openUserReport(p, r = null) {
-    const d = modal(r ? 'Report direct message' : 'Report user');
-    d.append(el('p', 'muted', r ? 'The platform moderator will receive this selected message, its attachment (if any), and your reason. Other DMs remain private.' : 'Report ' + p.username + ' to platform moderation.'));
-    const reason = field(d, 'Reason', '', 500);
-    action(d, 'Submit report', async () => {
-        await rpc('nx_report_user', { p_target: p.id, p_reason: reason.value.trim(), p_dm: r?.id || null });
-        $('dialog').close();
-        notice('Report submitted.');
-    });
+function openUserReport(p,r=null){
+    return nxGuardianReportForm(r?'Report direct message':'Report account',r?'The moderator receives the selected message, its submitted attachment (if any), and your reason. Other messages are not submitted.':'Report '+p.username+' to platform moderation.',reason=>rpc('nx_report_user',{p_target:p.id,p_reason:reason,p_dm:r?.id||null}));
 }
-function openReport(r) {
-    const d = modal('Report a message');
-    d.append(el('p', 'muted', 'The platform moderator will receive this message and your reason.'));
-    const reason = field(d, 'Reason', '', 500);
-    action(d, 'Submit report', async () => {
-        await rpc('nx_report', { p_message: r.id, p_reason: reason.value.trim() });
-        $('dialog').close();
-        notice('Report submitted.');
-    });
+function openReport(r){
+    return nxGuardianReportForm('Report a message','The moderator receives the selected server message, its submitted attachment (if any), and your reason.',reason=>rpc('nx_report',{p_message:r.id,p_reason:reason}));
 }
 const PROFILE_FIELDS = 'id,username,created_at,bio,avatar_data,avatar_style,accent,status_text,presence';
 let friends = [], friendProfiles = new Map(), dmId = null, friendTab = 'all', friendQuery = '', friendStamp = '', dmSending = false;
@@ -3607,8 +3571,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 171700;
-const NX_VERSION = "17.17.0";
+const NX_BUILD = 171800;
+const NX_VERSION = "17.18.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
