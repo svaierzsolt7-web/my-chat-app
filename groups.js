@@ -144,7 +144,7 @@ function nxGroupMenu(r){
         action(d,'Edit message',()=>{const edit=modal('Edit group message'),value=el('textarea');value.maxLength=nxMessageLimit();value.value=r.body;edit.append(value);action(edit,'Save edit',async()=>{await rpc('nx_group_message',{p_group:id,p_action:'edit',p_message:r.id,p_body:value.value});$('dialog').close();await nxLoadGroup(true);});});
         action(d,'Delete message',async()=>{if(!confirm('Delete this message?'))return;await rpc('nx_group_message',{p_group:id,p_action:'delete',p_message:r.id});$('dialog').close();await nxLoadGroup(true);});
     }else{
-        action(d,'Report message',()=>{const report=modal('Report group message'),reason=field(report,'Reason','',480);report.append(el('p','muted','Only this selected message and your reason will be sent to platform moderation.'));action(report,'Submit report',async()=>{await rpc('nx_group_report',{p_group:id,p_message:r.id,p_reason:reason.value});$('dialog').close();notice('Report submitted.');});});
+        action(d,'Report message',()=>nxGuardianReportForm('Report group message','Only the selected group message text and your reason are submitted to platform moderation.',reason=>rpc('nx_group_report',{p_group:id,p_message:r.id,p_reason:reason}),480));
         action(d,'Block sender',()=>nxConfirmBlock(r.sender_id,r.username));
     }
     nxMMenu(d,{kind:'group',scope:id},r);
