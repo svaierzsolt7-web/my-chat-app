@@ -13,7 +13,7 @@ Nexus tries direct WebRTC first. When a direct connection stalls or fails, it ca
 
 ## Verify voice-lounge on separate networks
 
-1. Have **Leg3nd_Zsolt** open Nexus in Android Chrome over 5G with Wi-Fi off. Have **whitecoruption** open Nexus in macOS Safari on the separate network. In each browser, confirm Nexus 19.0.4 or later, leave and rejoin `voice-lounge`, and grant microphone permission.
+1. Have one authorized tester open Nexus in Android Chrome over 5G with Wi-Fi off. Have the second tester open Nexus in macOS Safari on a separate network. In each browser, confirm Nexus 19.0.4 or later, leave and rejoin `voice-lounge`, and grant microphone permission.
 2. Open **Connection details** and confirm **TURN available** on each device. Take turns speaking and confirm both participants can hear each other. If a browser blocks playback, tap **Enable audio**. A direct path can connect immediately. A blocked direct path should fall back to TURN after negotiation.
 3. Record whether each participant heard the other and the final connection state and route on each device. A relayed route shows **TURN relay** and candidate types. When the browser reports it, the panel also shows UDP, TCP or TLS. If the call still fails, record the ICE, gathering and SDP states and numeric ICE errors shown by the panel. These fields contain no IP addresses or credentials.
 4. If available, test the camera and Mac screen sharing after voice connects. Test screen audio only if the sharing picker offers that capture option. Repeat in Mac Chrome if Safari behaves differently, and report the two results separately.
