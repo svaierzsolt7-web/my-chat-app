@@ -1,6 +1,13 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["18.0.0","Developer Studio preview and compact mobile navigation",[
+ "Mobile navigation uses consistent 44px buttons and smaller icons. Join, create and import are grouped at the top of Discover; Ideas and Finance remain available in Explore Nexus.",
+ "Developer Studio offers a visual rule builder, local sample-event simulation, source code editor and device-local drafts.",
+ "Submit a title, summary, immutable source and requested permissions for owner review. Track decisions and withdraw pending submissions.",
+ "Platform owners can review source, record a decision and reason. Design approval does not execute, install, publish or grant permissions to a bot.",
+ "Bot runtime, hosting, marketplace transactions and automated security scanning are not enabled."
+ ]],
  ["17.19.0","Community migration review and handover",[
  "Search imported channels, categories and roles. Filter text, voice and channels with source permission overrides; select visible channels by category.",
  "Copy a migration review listing selected structure, skipped items and permission review requirements.",
