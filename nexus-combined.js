@@ -34,7 +34,7 @@ function nxCreatorMarket(offset=0){
  const {root,uid,valid}=ctx;root.classList.add('nx-dev');
  root.append(el('h3','','Creator marketplace'),el('p','muted','Discover free, creator-published visual bot designs approved for review. Copy one into your private Developer Studio draft and simulate it. These templates do not run on servers or receive account data.'));
  const nav=el('div','nx-dev-nav');
- nav.append(btn('Developer Studio',()=>{if(valid())nxDeveloperStudio('mine');},'ghost'),btn('My designs',()=>{if(valid())nxDesignLibrary();},'ghost'));root.append(nav);
+ nav.append(btn('Developer Studio',()=>{if(valid())nxDeveloperStudio('mine');},'ghost'),btn('Creator themes',()=>{if(valid())nxCreatorThemes();},'ghost'));root.append(nav);
  nxCreatorPricing(root,valid);
  const search=el('input');search.type='search';search.placeholder='Search this page of approved templates';search.setAttribute('aria-label','Search creator templates');root.append(search);
  const state=el('p','muted','Loading templates…');state.setAttribute('role','status');const list=el('section','nx-dev');root.append(state,list);
@@ -94,8 +94,9 @@ function nxDictationConstructor(){
  const C=window.SpeechRecognition||window.webkitSpeechRecognition;
  return typeof C==='function'&&'processLocally' in C.prototype?C:null;
 }
-let nxDictationRun=null;
+let nxDictationRun=null,nxDictationGeneration=0;
 function nxCancelDictation(){
+ nxDictationGeneration++;
  const r=nxDictationRun;nxDictationRun=null;
  if(r){clearInterval(r.timer);try{r.recognition.abort();}catch{}}
 }
@@ -119,22 +120,22 @@ function nxOpenDictation(){
  const status=el('p','muted');status.setAttribute('role','status');root.append(status);
  action(root,'Start microphone dictation',async()=>{
   if(!same())throw Error('Conversation changed or a call is active.');
-  nxCancelDictation();
+  nxCancelDictation();const generation=nxDictationGeneration;
   const recognition=new C();if(!('processLocally' in recognition))throw Error('On-device recognition is not available.');
   recognition.processLocally=true;if(recognition.processLocally!==true)throw Error('Could not enable local recognition.');
   recognition.lang=navigator.language||'en-GB';recognition.interimResults=false;recognition.continuous=false;
   if(typeof C.available==='function'){
    const availability=await C.available({langs:[recognition.lang],processLocally:true});
-   if(!same())return;
+   if(!same()||generation!==nxDictationGeneration)return;
    if(availability!=='available')throw Error('The on-device language model is not installed or supported. Enable it in your browser settings.');
   }
-  if(!same())return;
+  if(!same()||generation!==nxDictationGeneration)return;
   const run={recognition,timer:null};nxDictationRun=run;
   const finish=()=>{clearInterval(run.timer);if(nxDictationRun===run)nxDictationRun=null;};
   recognition.onresult=e=>{if(nxDictationRun!==run||!same())return;let text='';for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)text+=' '+e.results[i][0].transcript;const next=(output.value+' '+text).trim();if(next.length<=output.maxLength)output.value=next;else status.textContent='Transcript exceeded the length limit.';};
   recognition.onerror=()=>{if(same())status.textContent='On-device recognition stopped or was unavailable.';finish();};
   recognition.onend=()=>{if(same()&&status.textContent==='Listening locally…')status.textContent='Review the transcript before inserting.';finish();};
-  run.timer=setInterval(()=>{if(!same())nxCancelDictation();},250);
+  run.timer=setInterval(()=>{if(nxDictationRun===run&&!same())nxCancelDictation();else if(nxDictationRun!==run)clearInterval(run.timer);},250);
   status.textContent='Listening locally…';try{recognition.start();}catch(e){finish();throw e;}
  });
  action(root,'Stop microphone',()=>{if(nxDictationRun)try{nxDictationRun.recognition.stop();}catch{nxCancelDictation();}});
@@ -174,3 +175,61 @@ function nxStreamingPlanner(){
  action(root,'Open voice and streaming settings',()=>{if(valid())return nxVoiceSettings();});
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)nxCancelDictation();});
+
+function nxCreatorThemes(scope='catalogue',offset=0){
+ const ctx=nxHubPanel('Creator themes');if(!ctx)return;const {root,uid,valid}=ctx;root.classList.add('nx-dev');
+ root.append(el('h3','','Community themes'),el('p','muted','Free appearance presets, reviewed before public distribution. Applying a theme changes only your personal interface. No external scripts, stylesheets or payment transactions.'));
+ const nav=el('div','nx-dev-nav');for(const [key,label] of [['catalogue','Browse'],['mine','My themes'],...(isPlatform()?[['review','Review queue']]:[])]){
+  const b=btn(label,()=>{if(valid())nxCreatorThemes(key,0);},'ghost');b.setAttribute('aria-pressed',String(scope===key));nav.append(b);
+ }
+ nav.append(btn('Bot templates',()=>{if(valid())nxCreatorMarket();},'ghost'));root.append(nav);
+ if(scope==='mine'){
+  const form=el('section','nx-dev-panel');form.append(el('h3','','Submit your current appearance'));
+  const title=field(form,'Theme name','',60),summary=nxSafetyText(form,'Describe your theme',500);
+  const consent=check(form,'I own or have permission to share this design. If approved, publish it for free with my display name.',false);
+  form.append(el('p','muted','Only validated colours and layout settings are shared. Personal wallpapers, private messages, account data and external media are not included.'));
+  action(form,'Submit theme for review',async()=>{
+   if(!valid())return;const preset=nxValidateDesignPreset(nxGetDesignPreset());
+   if(!preset||title.value.trim().length<3||summary.value.trim().length<10||!consent.checked)throw Error('Enter a name, description and confirm publication permission.');
+   if(!confirm('Submit your current appearance settings for review and free publication?'))return;
+   await rpc('nx_creator_theme_submit',{p_title:title.value.trim(),p_summary:summary.value.trim(),p_preset:preset});if(valid())nxCreatorThemes('mine',0);
+  });root.append(form);
+ }
+ const search=el('input');search.type='search';search.placeholder='Search this page of themes';search.setAttribute('aria-label','Search themes');root.append(search);
+ const status=el('p','muted','Loading themes…');status.setAttribute('role','status');const list=el('section','nx-dev'),pager=el('div','nx-dev-nav');root.append(status,list,pager);
+ let rows=[];
+ function paint(){
+  if(!valid())return;const q=search.value.trim().toLowerCase(),visible=rows.filter(x=>[x.title,x.summary,x.creator].some(v=>String(v||'').toLowerCase().includes(q)));
+  status.textContent=visible.length+' themes on this page';list.replaceChildren();
+  for(const item of visible){
+   const card=el('article','nx-dev-panel');card.append(el('h3','',item.title),el('small','muted',(scope==='catalogue'?'Free':NX_DEV_STATUS[item.status]||item.status)+' · '+item.creator),el('p','nx-hub-text',item.summary));
+   const preset=nxValidateDesignPreset(item.preset);
+   if(!preset){card.append(el('p','muted','This preset is incompatible with the current version.'));list.append(card);continue;}
+   const colors=el('div','nx-hub-swatches');for(const c of [preset.palette?.bg||'#20212d',preset.palette?.card||'#2a2c3a',preset.accent,preset.bubbleTint]){const swatch=el('span');swatch.style.backgroundColor=c;colors.append(swatch);}card.append(colors);
+   card.append(el('p','muted','Theme: '+preset.theme+' · '+preset.font+' px · '+preset.chatStyle));
+   if(item.decision&&scope!=='catalogue')card.append(el('p','nx-hub-text','Decision: '+item.decision));
+   if(scope!=='review')action(card,'Apply to my interface',()=>{if(valid()&&confirm('Apply this personal theme? You can reset it in Appearance settings.')){nxApplyDesignPreset(preset);dialogError('Theme applied.');}});
+   if(scope==='review'&&isPlatform()&&item.status==='submitted'){
+    const reason=nxSafetyText(card,'Decision reason',500);
+    for(const [decision,label] of [['approved','Approve and publish free'],['declined','Decline theme']])action(card,label,async()=>{
+     if(!valid()||!isPlatform())return;if(reason.value.trim().length<3)throw Error('Enter a decision reason.');if(!confirm(label+'?'))return;
+     await rpc('nx_creator_theme_decide',{p_id:item.id,p_status:decision,p_reason:reason.value.trim()});if(valid())nxCreatorThemes(scope,offset);
+    });
+   }
+   if((item.mine||isPlatform())&&['submitted','approved'].includes(item.status))action(card,'Withdraw / remove theme',async()=>{
+    if(!valid()||!confirm('Withdraw this theme from review or the public catalogue? Existing applied copies remain.'))return;
+    await rpc('nx_creator_theme_withdraw',{p_id:item.id});if(valid())nxCreatorThemes(scope,offset);
+   });
+   if(scope==='catalogue')action(card,'Report theme',()=>{if(valid())nxOpenSupport(false);});
+   card.append(el('small','muted','Reference: '+item.id));list.append(card);
+  }
+  if(!visible.length)list.append(el('p','muted','No matching themes.'));
+ }
+ search.oninput=paint;guarded(async()=>{
+  const data=await rpc('nx_creator_theme_list',{p_scope:scope,p_offset:offset});if(!valid())return;
+  if(!Array.isArray(data))throw Error('Theme catalogue unavailable.');rows=data;paint();
+  if(offset>0)pager.append(btn('Previous',()=>{if(valid())nxCreatorThemes(scope,Math.max(0,offset-25));},'ghost'));
+  if(rows.length===25&&offset<5000)pager.append(btn('Next',()=>{if(valid())nxCreatorThemes(scope,offset+25);},'ghost'));
+  pager.append(btn('Refresh',()=>{if(valid())nxCreatorThemes(scope,offset);},'ghost'));
+ },dialogError);
+}
