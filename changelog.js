@@ -1,6 +1,13 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.0.0","Combined creator, accessibility and platform release",[
+ "Free creator catalogue for owner-approved visual bot templates, explicitly published by their authors. Copy templates to private drafts and run batch simulations. Paid transactions and live bot execution remain disabled.",
+ "New creator fee estimate, on-device dictation in messaging tools, larger text, line spacing, reading width, link underlines and keyboard focus controls.",
+ "New personal chat backgrounds and server branding shortcut. Existing compact mobile navigation is retained.",
+ "Streaming bandwidth planner, adaptive detail-stream frame rate, and cross-platform PWA installation centre.",
+ "Native packages, 24/7 bot hosting and checkout remain infrastructure-dependent and are not enabled."
+ ]],
  ["18.0.0","Developer Studio preview and compact mobile navigation",[
  "Mobile navigation uses consistent 44px buttons and smaller icons. Join, create and import are grouped at the top of Discover; Ideas and Finance remain available in Explore Nexus.",
  "Developer Studio offers a visual rule builder, local sample-event simulation, source code editor and device-local drafts.",
