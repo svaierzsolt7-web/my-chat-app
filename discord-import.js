@@ -157,13 +157,13 @@ function nxRenderDiscordReview(parent,data,active,sameSession,steps,lockPreview)
     const search=el('input');search.type='search';search.placeholder='Find a channel, category or role';search.setAttribute('aria-label','Search imported structure');
     const type=el('select');type.setAttribute('aria-label','Filter channels');for(const [id,label] of [['all','All channels'],['text','Text channels'],['voice','Voice channels'],['review','Permission review']]){const o=el('option','',label);o.value=id;type.append(o);}
     const controls=el('div','nx-migration-filters');controls.append(search,type);parent.append(controls);
-    const groups=new Map();
+    const groups=[];
     const csection=el('details','nx-import-details');csection.open=true;csection.append(el('summary','','Channels to import (in category order)'));
     const selectedChannels=[];let last=null;
     for(const ch of plan.channels){if(ch.category!==last){
         const header=el('div','nx-migration-category');header.append(el('h4','',ch.category));
-        const category=ch.category,select=btn('Toggle category',()=>{if(!active()||select.disabled)return;const rows=selectedChannels.filter(x=>x.ch.category===category&&!x.row.hidden);const value=rows.some(x=>!x.tick.checked);for(const x of rows)x.tick.checked=value;updateSelection();},'ghost');
-        header.append(select);csection.append(header);groups.set(category,header);last=category;}
+        const category=ch.category,select=btn('Toggle visible channels',()=>{if(!active()||select.disabled)return;const rows=selectedChannels.filter(x=>x.ch.category===category&&!x.row.hidden);const value=rows.some(x=>!x.tick.checked);for(const x of rows)x.tick.checked=value;updateSelection();},'ghost');
+        header.append(select);csection.append(header);groups.push([category,header]);last=category;}
         const row=el('label','nx-import-row'), tick=el('input');tick.type='checkbox';tick.checked=true;tick.setAttribute('aria-label','Import channel '+ch.name);
         const text=el('span','nx-import-row-name');text.append(el('strong','',ch.name),el('small','',`${ch.kind==='voice'?'Voice':'Text'} · Staff only${ch.source!==ch.name?' · Renamed from '+ch.source:''}${ch.hadOverwrites?' · Permission review':''}`));
         row.append(tick,nxUiIcon(ch.kind==='voice'?'headphones':'hash'),text);csection.append(row);selectedChannels.push({tick,ch,row});}
@@ -196,7 +196,7 @@ function nxRenderDiscordReview(parent,data,active,sameSession,steps,lockPreview)
         if(commit.disabled||!agreement.checked||!active())return;
         if(Array.from(name.value.trim()).length<2){dialogError('Enter a server name with at least two characters.');return;}
         if(Date.now()-previewAt>15*60*1000&&!confirm('This preview may have expired. Retry the original import attempt? If it is expired, generate a new preview.'))return;
-        all.disabled=true;none.disabled=true;for(const h of groups.values())h.querySelector('button').disabled=true;search.disabled=type.disabled=copy.disabled=true;lockPreview(true);commit.disabled=true;agreement.disabled=true;name.disabled=true;desc.disabled=true;for(const item of [...selectedChannels,...selectedRoles])item.tick.disabled=true;
+        all.disabled=true;none.disabled=true;for(const [,h] of groups)h.querySelector('button').disabled=true;search.disabled=type.disabled=copy.disabled=true;lockPreview(true);commit.disabled=true;agreement.disabled=true;name.disabled=true;desc.disabled=true;for(const item of [...selectedChannels,...selectedRoles])item.tick.disabled=true;
         const payload={name:name.value.trim(),description:desc.value,channels:selectedChannels.filter(x=>x.tick.checked).map(({ch})=>({name:ch.name,category:ch.category,kind:ch.kind})),roles:selectedRoles.filter(x=>x.tick.checked).map(({role})=>({name:role.name,color:role.color}))};
         dialogError('');state.textContent='Creating your private server…';steps.children[1].classList.remove('active');steps.children[2].classList.add('active');
         let created=false;
@@ -211,6 +211,6 @@ function nxRenderDiscordReview(parent,data,active,sameSession,steps,lockPreview)
                 if(sameSession()){await openServer(id);if(sameSession()&&view==='server'&&server===id&&!$('dialog').open)nxOpenMigrationChecklist();}
             }catch{if(sameSession()) notice('Server imported successfully. Reopen Nexus to see it in your server list.');}
         }catch(e){if(active()&&parent.isConnected){state.textContent='';dialogError(e);steps.children[1].classList.add('active');steps.children[2].classList.remove('active');}}
-        finally{if(!created&&active()&&parent.isConnected){lockPreview(false);all.disabled=false;none.disabled=false;for(const h of groups.values())h.querySelector('button').disabled=false;search.disabled=type.disabled=copy.disabled=false;agreement.disabled=false;name.disabled=false;desc.disabled=false;for(const item of [...selectedChannels,...selectedRoles])item.tick.disabled=false;commit.disabled=!agreement.checked;}}
+        finally{if(!created&&active()&&parent.isConnected){lockPreview(false);all.disabled=false;none.disabled=false;for(const [,h] of groups)h.querySelector('button').disabled=false;search.disabled=type.disabled=copy.disabled=false;agreement.disabled=false;name.disabled=false;desc.disabled=false;for(const item of [...selectedChannels,...selectedRoles])item.tick.disabled=false;commit.disabled=!agreement.checked;}}
     },'primary');nxIconButton(commit,'check','Import private server');commit.disabled=true;agreement.addEventListener('change',()=>{commit.disabled=!agreement.checked;});parent.append(commit);
 }
