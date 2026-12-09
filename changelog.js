@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["17.17.0","Community suggestions and development roadmap",[
+ "Open Ideas from Nexus navigation to submit platform-wide suggestions, bug reports and accessibility or design requests.",
+ "Members can vote yes or no, change their vote, search and sort suggestions. Each account has one ballot per suggestion.",
+ "The owner can publish a status and decision reason, including planned, in development, testing, completed or declined. Accepted ideas appear on the roadmap.",
+ "Suggestions and votes are stored in Nexus with server-enforced access controls and submission limits. Other users cannot see individual ballots."
+ ]],
  ["17.16.0","Communication stability and accessible reading",[
  "Incoming direct and server messages trigger a follow-up sync after an active history request, including after realtime reconnection.",
  "Offline and reconnecting indicators reflect connection failures; automatic sync backs off during repeated failures and resumes when online.",
