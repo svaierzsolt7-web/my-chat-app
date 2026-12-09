@@ -1005,6 +1005,7 @@ async function start(session) {
         nxStartPresence();
         nxNoticePoll();
         nxOfferInviteLink();
+        nxOfferTutorial();
     }
     catch (e) {
         if (token === epoch) {
