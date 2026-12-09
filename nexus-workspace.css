@@ -627,3 +627,18 @@ html[data-nx-spatial-depth=true] :is(#app,#dialog) :is(.nx-store-card,.nx-discov
  0%,100%{filter:saturate(1) brightness(1);}
  24%,77%{filter:saturate(.74) brightness(.36);}
 }
+
+/* Optional reading assistance, local appearance only. */
+html[data-nx-chat-font=readable] :is(#app .message .body,#app .composerrow #message,.nx-group-message,#nxGroupInput){
+ font-family:Verdana,Arial,sans-serif;
+ font-size:var(--ui-size,15px);
+ line-height:1.75;
+ letter-spacing:.035em;
+ word-spacing:.10em;
+ overflow-wrap:anywhere;
+}
+.nx-tutorial-content{display:grid;gap:12px;max-width:42rem;margin-inline:auto;}
+.nx-tutorial-content p{margin:0;line-height:1.6;}
+.nx-tutorial-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px;}
+.nx-tutorial-actions button{min-height:44px;white-space:normal;}
+@media(max-width:480px){.nx-tutorial-actions>*{flex:1 1 auto;}}
