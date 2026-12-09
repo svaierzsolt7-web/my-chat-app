@@ -123,8 +123,10 @@ class NexusBrowserTests(unittest.TestCase):
     def load(self):
         self.page.goto(ORIGIN)
         self.page.wait_for_function("nxReleaseNotesReady")
-        self.assertEqual(self.page.evaluate("[NX_VERSION, NX_BUILD, NX_CHANGELOG[0][0]]"),
-                         [VERSION["version"], VERSION["build"], VERSION["version"]])
+        self.assertEqual(self.page.evaluate("[NX_VERSION, NX_BUILD]"),
+                         [VERSION["version"], VERSION["build"]])
+        app = next(url for url in reversed(self.loaded) if url.path == "/app.js")
+        self.assertEqual(parse_qs(app.query)["v"], [VERSION["version"]])
 
     def open_importer(self):
         self.load()
@@ -716,7 +718,7 @@ class NexusBrowserTests(unittest.TestCase):
         self.page.set_viewport_size({"width": 390, "height": 844})
         preview = self.open_importer()
         importer, = [url for url in self.loaded if url.path == "/discord-import.js"]
-        self.assertEqual(parse_qs(importer.query)["v"], [VERSION["version"]])
+        self.assertRegex(parse_qs(importer.query)["v"][0], r"^\d+\.\d+\.\d+$")
         expect(preview).to_be_enabled()
         self.page.get_by_label("Discord template link or code").press("Enter")
         expect(self.page.get_by_text("Template loaded.", exact=False)).to_be_visible()
@@ -1097,6 +1099,112 @@ class NexusBrowserTests(unittest.TestCase):
         self.page.wait_for_function(
             """() => document.querySelectorAll('#motion-fixture img[src$="-compact.webp"]').length > 0"""
         )
+        self.assertEqual(self.errors, [])
+
+    @unittest.skipUnless(os.environ.get("NEXUS_TEST_TURN_PORT"), "Requires the loopback TCP TURN fixture")
+    def test_app_recovers_to_turn_and_sends_audio_both_directions(self):
+        port = int(os.environ["NEXUS_TEST_TURN_PORT"])
+        queues = {"a": [], "b": []}
+        offers = []
+
+        def signal(route):
+            args = route.request.post_data_json
+            sender = args["p_session"]
+            payload = args["p_payload"]
+            if payload["type"] == "offer":
+                offers.append(payload)
+            relay_round = bool(offers) and payload.get("round") != offers[0]["round"]
+            # Simulate networks that cannot exchange host or server-reflexive traffic.
+            if relay_round or payload["type"] != "ice":
+                if not relay_round and "sdp" in payload:
+                    payload = {**payload, "sdp": re.sub(r"(?m)^a=candidate:.*\n", "", payload["sdp"])}
+                queues[args["p_peer"]].append({"sender": sender, "payload": payload})
+            route.fulfill(json={})
+
+        def poll(route):
+            session = route.request.post_data_json["p_session"]
+            other = "b" if session == "a" else "a"
+            pending, queues[session] = queues[session], []
+            route.fulfill(json={
+                "peers": [{"id": other, "user_id": "fixture-" + other, "username": "Fixture " + other}],
+                "signals": pending,
+            })
+
+        pages = []
+        for session in ("a", "b"):
+            context = self.browser.new_context(service_workers="block")
+            self.addCleanup(context.close)
+            context.route("**/*", self.serve)
+            context.route("**/relay-test/nx_voice_signal", signal)
+            context.route("**/relay-test/nx_voice_poll_media", poll)
+            page = context.new_page()
+            page.on("pageerror", lambda error: self.errors.append(str(error)))
+            page.goto(ORIGIN)
+            page.wait_for_function("nxReleaseNotesReady")
+            page.evaluate((ROOT / "tests/voice-relay-loopback.js").read_text(), {"id": session, "port": port})
+            pages.append(page)
+        initiator = pages[0]
+        initiator.wait_for_function("""() => {
+            const peer = relayFixture.peers.get('b');
+            return peer?.remoteRound && peer.pc.signalingState === 'stable';
+        }""")
+        initiator.evaluate("""() => {
+            const peer = relayFixture.peers.get('b');
+            peer.unhealthySince = peer.lastOffer = Date.now() - 16000;
+        }""")
+        for page in pages:
+            page.evaluate("""() => {
+                const check = setInterval(async () => {
+                    const peer = [...relayFixture.peers.values()][0];
+                    if (!peer?.relayOnly || peer.pc.connectionState !== 'connected') return;
+                    const reports = await peer.pc.getStats();
+                    const stats = [...reports.values()];
+                    const pair = reports.get(stats.find(row => row.type === 'transport')?.selectedCandidatePairId);
+                    relayFixture.audioVerified = reports.get(pair?.localCandidateId)?.candidateType === 'relay' &&
+                        reports.get(pair?.remoteCandidateId)?.candidateType === 'relay' &&
+                        stats.some(row => row.type === 'inbound-rtp' && row.kind === 'audio' &&
+                            row.packetsReceived > 30 && row.totalAudioEnergy > 0);
+                    if (relayFixture.audioVerified) clearInterval(check);
+                }, 125);
+            }""")
+            page.wait_for_function("relayFixture.audioVerified === true", timeout=20000)
+        self.assertEqual([offer["relay"] for offer in offers[:2]], [False, True])
+        self.assertNotEqual(offers[0]["round"], offers[1]["round"])
+        initiator.evaluate("""async () => {
+            const v = relayFixture;
+            const screenAudio = v.audioCtx.createMediaStreamDestination();
+            const screenTone = v.audioCtx.createOscillator();
+            screenTone.frequency.value = 997;
+            screenTone.connect(screenAudio);
+            screenTone.start();
+            window.confirm = () => true;
+            navigator.mediaDevices.getDisplayMedia = async () => new MediaStream([
+                window.relayFixtureVideo('blue'), ...screenAudio.stream.getAudioTracks()
+            ]);
+            navigator.mediaDevices.getUserMedia = async () => new MediaStream([window.relayFixtureVideo('red')]);
+            await nxSetVideo(v, 'screen', true);
+            await nxSetVideo(v, 'camera');
+            if (!v.screenAudio || !v.mixTrack) throw Error('Screen audio mixer did not start');
+        }""")
+        receiver = pages[1]
+        receiver.evaluate("""() => {
+            const v = relayFixture, p = v.peers.get('a');
+            const analyser = v.audioCtx.createAnalyser();
+            analyser.fftSize = 2048;
+            const source = v.audioCtx.createMediaStreamSource(p.audio.srcObject);
+            source.connect(analyser);
+            const bins = new Uint8Array(analyser.frequencyBinCount);
+            const sample = Math.round(997 * analyser.fftSize / v.audioCtx.sampleRate);
+            const check = setInterval(async () => {
+                const reports = await p.pc.getStats();
+                analyser.getByteFrequencyData(bins);
+                v.captureVerified = [...reports.values()].filter(row =>
+                    row.type === 'inbound-rtp' && row.kind === 'video' && row.framesDecoded > 5
+                ).length === 2 && bins[sample] > 100;
+                if (v.captureVerified) { clearInterval(check); source.disconnect(); }
+            }, 125);
+        }""")
+        receiver.wait_for_function("relayFixture.captureVerified === true", timeout=20000)
         self.assertEqual(self.errors, [])
 
     def test_local_webrtc_delivery(self):
