@@ -1428,3 +1428,15 @@ html[data-nx-cosmetic-hidden] :is(.nx-cosmetic-profile,.nx-store-art,.nx-worn-pl
  color:var(--text);
  text-underline-offset:4px;
 }
+
+/* Migration review and handover. */
+.nx-migration-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
+.nx-migration-filters input,.nx-migration-filters select{width:100%;min-width:0;}
+.nx-migration-category{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 4px;}
+.nx-migration-category h4{margin:0;overflow-wrap:anywhere;}
+.nx-migration-category button{min-height:36px;white-space:normal;}
+.nx-import-row[hidden],.nx-migration-category[hidden]{display:none!important;}
+.nx-migration-checklist{display:grid;gap:8px;}
+.nx-migration-checklist label{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px;border:1px solid var(--line);border-radius:8px;}
+.nx-migration-checklist input{flex:none;width:20px!important;height:20px;}
+@media(max-width:480px){.nx-migration-filters{grid-template-columns:1fr;}.nx-migration-category button{max-width:55%;}}
