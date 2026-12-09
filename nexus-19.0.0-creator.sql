@@ -18,6 +18,7 @@ begin
   insert into nexus_private.nx_creator_listings(submission_id) values(p_id) on conflict do nothing;
  else
   delete from nexus_private.nx_creator_listings l where l.submission_id=p_id and (nexus_private.nx_platform_owner() or exists(select 1 from nexus_private.nx_developer_submissions s where s.id=p_id and s.author_id=auth.uid()));
+  if not found then raise exception 'Listing unavailable' using errcode='42501';end if;
  end if;
  insert into nexus_private.nx_audit(actor,action,target) values(auth.uid(),case when p_publish then 'Creator listing published' else 'Creator listing removed' end,p_id);
 end $$;
