@@ -222,10 +222,16 @@ function installWorkspace() {
             prefs.theme = v;
             save();
         });
-        selector('Message density', [['compact', 'Compact'], ['default', 'Default'], ['spacious', 'Spacious']], prefs.density, v => {
+        selector('Interface density', [['compact', 'Compact'], ['default', 'Default'], ['spacious', 'Spacious']], prefs.density, v => {
             prefs.density = v;
             save();
         });
+        const densityPreview=el('section','nx-density-preview');
+        densityPreview.append(el('strong','','Live spacing preview'),el('small','muted','Changes apply to channel lists, members and messages.'));
+        for(const [name,copy] of [['Nexus','Welcome to your space.'],['You','Everything is right where I need it.']]){
+            const row=el('div','nx-density-sample'),avatar=el('span','nx-density-avatar',name[0]),body=el('div');body.append(el('strong','',name),el('span','',copy));row.append(avatar,body);densityPreview.append(row);
+        }
+        d.append(densityPreview);
         const studio=el('section','nx-design-studio');
         studio.append(el('h3','','Make it yours'),el('p','muted','Mix and match a layout, background and shape. Your choices stay on this device.'));
         const looks=el('div','nx-look-grid');

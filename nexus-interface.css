@@ -1,0 +1,107 @@
+/* Nexus Interface System 19.0.7 — original components built on existing theme tokens.
+   Do not reset custom palettes, text size, message styles, or accessibility choices. */
+:root {
+ --nx-row-height:36px;
+ --nx-member-height:46px;
+ --nx-row-gap:3px;
+ --nx-msg-y:6px;
+ --nx-msg-margin:4px;
+ --nx-person-size:38px;
+ --nx-server-size:44px;
+ --nx-server-radius:15px;
+ --nx-divider:color-mix(in srgb,var(--line) 72%,transparent);
+ --nx-control-hover:color-mix(in srgb,var(--card) 90%,var(--text));
+}
+html[data-density=compact] {--nx-row-height:30px;--nx-member-height:38px;--nx-row-gap:1px;--nx-msg-y:3px;--nx-msg-margin:2px;--nx-person-size:32px}
+html[data-density=spacious] {--nx-row-height:44px;--nx-member-height:56px;--nx-row-gap:5px;--nx-msg-y:10px;--nx-msg-margin:7px;--nx-person-size:42px}
+html[data-nx-corners=sharp]{--nx-server-radius:8px}
+html[data-nx-corners=round]{--nx-server-radius:19px}
+/* Consistent shape grammar: people circular; server marks softly squared. */
+#app .rail .server-nav .server-mark {width:var(--nx-server-size);height:var(--nx-server-size);border-radius:var(--nx-server-radius);box-shadow:none;flex:none}
+#app .rail .server-nav.active .server-mark {border-radius:var(--nx-server-radius);outline:2px solid var(--accent);outline-offset:2px}
+#app .rail .server-nav.active {background:transparent}
+#app .rail .server-nav:hover .server-mark {filter:brightness(1.12)}
+#app .rail button {box-shadow:none}
+#app .rail .server-nav.active::before,#app .rail #homeBtn.active::before {width:4px;border-radius:0 4px 4px 0}
+#app .rail .nx-rail-caption {letter-spacing:.04em;font-weight:700}
+#app .account .avatar,#app .message>.avatar,#app .friend-row>.avatar,#app .nx-member .avatar {border-radius:50%}
+#app .rail #homeBtn,#app .rail #createBtn {border-radius:var(--nx-server-radius)}
+/* Navigation and density: preserve the existing drag handles and selected state. */
+#app .sidebody {padding-inline:8px}
+#app .sidebody .channel {margin-block:var(--nx-row-gap);border-radius:var(--nx-radius-sm);min-width:0}
+#app .sidebody .channel>button:first-child,#app .sidebody button.nav {min-height:var(--nx-row-height);padding-block:5px;line-height:1.3}
+#app .sidebody .channel>button:first-child {gap:8px;text-align:left}
+#app .sidebody .channel:not(.active):hover,#app .sidebody .nav:not(.active):hover {background:var(--nx-hover)}
+#app .sidebody .channel.active {box-shadow:inset 3px 0 var(--accent);background:var(--nx-selected)}
+#app .nx-channel-category {margin:13px 0 4px}
+#app .nx-category-toggle {min-height:32px;gap:5px;padding:3px 3px;font-size:11px;letter-spacing:.035em}
+#app .nx-category-toggle>span {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .nx-category-count {font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+#app .nx-category-add {display:inline-grid;place-items:center;flex:none;width:29px;min-width:29px;height:29px;min-height:29px;padding:4px!important;background:transparent;color:var(--muted)}
+#app .nx-category-add:hover {color:var(--text);background:var(--card)}
+#app .nx-category-add .nx-ui-icon {width:17px;height:17px}
+#app .nx-member {min-height:var(--nx-member-height);border-radius:var(--nx-radius-sm)}
+#app .friend-row {min-height:calc(var(--nx-member-height) + 8px)}
+#app .top,#app .sidehead,#app .nx-context-head {border-bottom:1px solid var(--nx-divider)}
+#app .top #title,#app #sideTitle {font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Chat hierarchy and composer: no message markup changes, preserve reply actions. */
+#app .history .message {margin-block:var(--nx-msg-margin);padding-block:var(--nx-msg-y);gap:11px}
+#app .history .message>.avatar {width:var(--nx-person-size);height:var(--nx-person-size);flex:none}
+#app .message .profile-link {font-weight:680;letter-spacing:0}
+#app .nx-message-day {color:var(--muted);font-size:11px;letter-spacing:.015em}
+#app .nx-message-day::before,#app .nx-message-day::after {background:var(--nx-divider)}
+#app .message .message-menu {color:var(--muted);border-radius:var(--nx-radius-sm)}
+#app .message .message-menu:hover,#app .message .message-menu:focus-visible {background:var(--nx-control-hover);color:var(--text)}
+#app .nx-compact-badges {gap:1px;align-items:center;vertical-align:middle}
+#app .nx-compact-badges .nx-emblem {width:22px;height:22px;min-width:22px;min-height:22px;padding:2px!important}
+#app .nx-compact-badges .nx-emblem svg {width:15px;height:15px}
+#app .nx-compact-badges .nx-emblem img {width:16px;height:16px;object-fit:contain}
+#app .nx-ceo-badge.nx-chat-ceo {font-size:10px;padding:2px 5px;line-height:1.1}
+#app .composerbox {border-radius:var(--nx-radius);padding:5px;background:var(--input);border:1px solid var(--line);box-shadow:none}
+#app .composerbox:focus-within {border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+#app .composerrow {gap:3px}
+#app .composerrow #message {flex:1 1 0;min-width:0}
+#app .composerrow #sendBtn,#app .nx-group-composer #nxGroupSend {background:var(--accent);color:var(--on-accent,#fff);border-radius:var(--nx-radius-sm);box-shadow:none}
+#app .composerrow #sendBtn:hover {filter:brightness(1.08)}
+/* Account dock: single cohesive identity surface without replacing the existing controls. */
+#app .account {gap:4px;padding:7px;background:var(--account);border-top:1px solid var(--nx-divider)}
+#app .account .identity {min-width:0;gap:8px;border-radius:var(--nx-radius-sm)}
+#app .account .identity .names {min-width:0}
+#app .account #meName {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#app .account .version-mark {font-size:9px}
+#app .account>button:not(.identity) {border-radius:var(--nx-radius-sm);background:transparent}
+#app .account>button:not(.identity):hover {background:var(--nx-hover);color:var(--text)}
+#app .account>button.nx-call-button[aria-pressed=true] {background:#a53c51;color:#fff}
+/* Predictable dialogs and fields without changing the full-screen settings/profile layouts. */
+#dialog:not(.nx-full-settings):not(.nx-profile-v2-dialog):not(.nx-action-dialog) {border-radius:var(--nx-radius-lg);border-color:var(--line);box-shadow:0 20px 70px #0006}
+#dialog .dialoghead {border-color:var(--nx-divider)}
+#dialogBody :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,select):focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+#dialogBody .nx-dialog-action.nx-ui-commit:not(.nx-destructive) {background:var(--accent);color:var(--on-accent,#fff);border-color:transparent}
+#dialogBody .nx-dialog-action.nx-ui-commit:not(.nx-destructive):hover {filter:brightness(1.08)}
+#dialog.nx-action-dialog #dialogBody .nx-dialog-action {border-radius:var(--nx-radius-sm)}
+#dialog .nx-density-preview {display:grid;gap:5px;background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:var(--nx-radius);margin:10px 0}
+#dialog .nx-density-sample {display:flex;align-items:center;gap:10px;margin-block:var(--nx-msg-margin);padding-block:var(--nx-msg-y)}
+#dialog .nx-density-sample>div {display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+#dialog .nx-density-avatar {display:grid;place-items:center;width:var(--nx-person-size);height:var(--nx-person-size);flex:none;border-radius:50%;background:var(--card);color:var(--text);font-weight:700}
+#dialog .nx-density-sample>div>span {color:var(--muted);font-size:.93em}
+@media (pointer:coarse) {
+ #app .nx-category-add {min-height:40px;min-width:40px}
+ #app .nx-category-toggle {min-height:40px}
+ #app .sidebody .channel>button:first-child,#app .sidebody button.nav {min-height:max(40px,var(--nx-row-height))}
+ #app .nx-compact-badges .nx-emblem {width:24px;height:24px;min-width:24px;min-height:24px}
+}
+@media(max-width:1000px) {
+ #app .rail {--nx-server-size:40px}
+ #app .top #title {font-size:15px}
+ #app .history .message {gap:9px;padding-inline:11px}
+ #app .composer {padding-inline:8px}
+ #app .composerbox {padding:4px}
+ #app .composerrow #message {font-size:max(16px,var(--ui-size,15px));padding-inline:3px}
+ #app .account .identity {gap:6px}
+}
+@media(max-width:380px) {
+ #app .rail {--nx-server-size:36px}
+ #app .composerrow {gap:1px}
+ #app .composerrow :is(#attachBtn,#nxEmoji,#nxMention,#nxMediaQuick,#sendBtn) {width:30px;min-width:30px;padding-inline:4px!important}
+ #app .history .message {gap:7px;padding-inline:8px}
+}

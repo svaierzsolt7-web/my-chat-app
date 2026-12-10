@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.0.7","Nexus interface system",[
+ "Refined server icons, channel rows, category controls, profile dock, message composer and dialogs with a consistent shape and spacing system.",
+ "Create channels directly from a category. Category headings show channel counts and remain collapsible.",
+ "Compact, Default and Spacious density now cover navigation, member rows and messages, with a live preview in Appearance settings.",
+ "Reduced inline badge visual size while keeping profile badges and accessible controls. Mobile chat has more room for typing."
+ ]],
  ["19.0.6","Global CEO moderation and member invitations",[
  "Global CEO mode applies to existing server memberships without joining servers or clearing previous bans or timeouts.",
  "Force Join remains a separate, explicit audited action. Official CEO badges are visible across chats and profiles during global mode.",

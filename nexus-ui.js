@@ -146,6 +146,12 @@ function nxUiOrganizeSidebar() {
             group.dataset.nxCategory=name;
             const summary = el('summary','nx-category-toggle');
             summary.append(nxUiIcon('arrow'),el('span','',name));
+            const categoryCount=el('small','nx-category-count',String(channels.filter(c=>(c.archived?'Archived':c.category)===name).length));summary.append(categoryCount);
+            if(manager()&&name!=='Archived'){
+                const add=nxIconButton(btn('Add channel',()=>{},'ghost nx-category-add'),'plus','Create channel in '+name,true);
+                add.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(view==='server'&&manager())openChannel(null,'text',name);});
+                summary.append(add);
+            }
             group.open = !nxUiCollapsed.has(key);
             const current = group;
             current.addEventListener('toggle',()=>{ if (current.open) nxUiCollapsed.delete(key); else nxUiCollapsed.add(key); });

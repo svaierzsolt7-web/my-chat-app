@@ -2053,7 +2053,7 @@ function openCreate() {
     nxIconButton(importButton,'folder','Import a Discord server');d.append(importButton);action(d,'Restore Nexus configuration',nxOpenConfigRestore);
 }
 function openJoin() { nxOpenJoinInput(); }
-function openChannel(c, initialKind = 'text') {
+function openChannel(c, initialKind = 'text', initialCategory = null) {
     if (!manager())
         return;
     const id = server, d = modal(c ? 'Edit channel' : 'Create channel');
@@ -2066,10 +2066,10 @@ function openChannel(c, initialKind = 'text') {
     kind.value = c?.kind || initialKind;
     kind.disabled = !!c;
     d.append(el('label', '', 'Channel type'), kind);
-    const name = field(d, 'Channel name', c?.name || ''), cat = field(d, 'Category', c?.category || (initialKind === 'voice' ? 'Voice channels' : 'Text channels')), pos = field(d, 'Position', String(c?.position || 0));
+    const name = field(d, 'Channel name', c?.name || ''), cat = field(d, 'Category', c?.category || initialCategory || (initialKind === 'voice' ? 'Voice channels' : 'Text channels')), pos = field(d, 'Position', String(c?.position || 0));
     pos.type = 'number';
     kind.onchange = () => {
-        cat.value = kind.value === 'voice' ? 'Voice channels' : kind.value === 'rules' ? 'Information' : 'Text channels';
+        if(!initialCategory)cat.value = kind.value === 'voice' ? 'Voice channels' : kind.value === 'rules' ? 'Information' : 'Text channels';
     };
     const arch = c ? check(d, 'Archive channel', c.archived) : null;
     if (c?.name === 'general') {
@@ -3857,8 +3857,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 190006;
-const NX_VERSION = "19.0.6";
+const NX_BUILD = 190007;
+const NX_VERSION = "19.0.7";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
