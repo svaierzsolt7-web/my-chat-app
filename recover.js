@@ -6,7 +6,7 @@
  const link=nxReadEmailLink(location.search,location.hash);
  if(['email','signup'].includes(link.type)&&!link.error&&nxForwardEmailLink())return;
  let hash=link.type==='recovery'&&!link.error?link.tokenHash:null,token=link.type==='recovery'&&!link.error?link.accessToken:null;
- const codeForm=document.getElementById('recoveryCode');
+ const codeForm=document.getElementById('recoveryCode'),requestForm=document.getElementById('requestRecovery');
  history.replaceState(null,'',location.pathname);
  const show=message=>status.textContent=message;
  let ready=false, verifiedId=null;
@@ -16,9 +16,18 @@
   const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),15000);
   try{const res=await fetch(base+'/auth/v1/'+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:ctl.signal,cache:'no-store',referrerPolicy:'no-referrer'});let data={};try{data=await res.json();}catch{}if(!res.ok){const e=Error('Authentication request failed');e.status=res.status;e.code=String(data.error_code||data.code||'');throw e;}return data;}finally{clearTimeout(timeout);}
  }
- async function openReset(){const u=await request('user','GET',null,token);if(!u.id)throw Error('Invalid user');verifiedId=u.id;ready=true;confirmButton.hidden=true;codeForm.hidden=true;codeForm.reset();form.hidden=false;show('Choose a new password.');a.focus();}
+ let lastRequest=0;
+ requestForm.onsubmit=async e=>{
+  e.preventDefault();const button=requestForm.querySelector('button');if(button.disabled||ready)return;
+  if(Date.now()-lastRequest<60000){show('Please wait at least 60 seconds before requesting another code.');return;}
+  const email=document.getElementById('requestRecoveryEmail').value.trim();button.disabled=true;lastRequest=Date.now();
+  try{await request('recover?redirect_to='+encodeURIComponent(new URL('./recover.html',location.href).href),'POST',{email});document.getElementById('recoveryEmail').value=email;show('If an account exists, a reset code has been requested. Check your email and enter the code below.');document.getElementById('recoveryOtp').focus();}
+  catch(e){show(e.status===429?'Too many email requests. Try again later.':'Could not request a code. Try again later.');}
+  finally{button.disabled=false;}
+ };
+ async function openReset(){const u=await request('user','GET',null,token);if(!u.id)throw Error('Invalid user');verifiedId=u.id;ready=true;confirmButton.hidden=true;requestForm.hidden=true;codeForm.hidden=true;codeForm.reset();form.hidden=false;show('Choose a new password.');a.focus();}
  codeForm.onsubmit=async e=>{e.preventDefault();const b=codeForm.querySelector('button');if(b.disabled||ready)return;b.disabled=true;confirmButton.disabled=true;try{const result=await request('verify','POST',{email:document.getElementById('recoveryEmail').value.trim(),token:document.getElementById('recoveryOtp').value.trim(),type:'recovery'});if(!result.access_token)throw Error('Missing recovery session');token=result.access_token;hash=null;await openReset();}catch(e){token=null;show(e.status===429?'Too many attempts. Try later.':'Could not verify the reset code. Request a fresh email if needed.');}finally{b.disabled=false;confirmButton.disabled=false;}};
- if(link.error||(!hash&&!token)){show('Enter the reset code from your email, or request a new password reset email from Nexus.');}else{show('Continue to verify your recovery link.');confirmButton.hidden=false;}
+ if(link.error||(!hash&&!token)){show('Request a reset code above or enter the code from your email.');}else{show('Continue to verify your recovery link.');confirmButton.hidden=false;}
  confirmButton.onclick=async()=>{
   if(confirmButton.disabled||ready)return;confirmButton.disabled=true;codeForm.querySelector('button').disabled=true;
   try{

@@ -427,6 +427,7 @@ async function timedFetch(input, init = {}) {
 // Login and registration
 function setMode(m) {
     mode = m;
+    $('nxVerifiedNotice').hidden = true;
     $('usernameField').hidden = m !== 'register';
     $('username').required = m === 'register';
     $('password').minLength = m === 'register' ? 8 : 1;
@@ -467,11 +468,39 @@ function showVerification(email, alreadySent) {
     $('authEntry').hidden = true;
     $('verifyWaiting').hidden = false;
     $('verifyAddress').textContent = email;
-    $('verifyInstructions').textContent = alreadySent ? 'If your account needs verification, a confirmation link has been requested. Check your inbox and junk folder.' : 'Request a fresh verification link for this email address.';
+    $('nxInlineVerify').reset();
+    $('verifyInstructions').textContent = alreadySent ? 'If your account needs verification, a verification code has been requested. Enter it below.' : 'Request a fresh verification code for this email address, then enter it below.';
     $('verifyStatus').textContent = '';
     authError('');
     $('verifyHeading').focus();
 }
+$('nxInlineVerify').onsubmit = async e => {
+    e.preventDefault();
+    if (verificationBusy) return;
+    const email = verificationEmail, status = $('verifyStatus'), code = $('nxVerifyOtp').value.trim();
+    verificationBusy = true;
+    for (const id of ['nxVerifySubmit','verifyResend','verifyBack']) $(id).disabled = true;
+    status.textContent = 'Checking your code…';
+    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+        // Verify through Auth without persisting the returned session; user explicitly logs in next.
+        const response = await fetch(SUPABASE_URL + '/auth/v1/verify', {method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email,token:code,type:'email'}),signal:controller.signal,cache:'no-store',referrerPolicy:'no-referrer'});
+        const result = await response.json();
+        if (!response.ok || !result.user?.id || !result.user.email_confirmed_at) {
+            status.textContent = response.status === 429 ? 'Too many attempts. Try again later.' : 'The code could not be verified. Check it or request a fresh code.';
+            return;
+        }
+        $('nxInlineVerify').reset();
+        $('verifyBack').onclick();
+        $('nxVerifiedNotice').hidden = false;
+    } catch {
+        status.textContent = 'Could not confirm verification. Check your connection, then try again or sign in if already verified.';
+    } finally {
+        clearTimeout(timeout);
+        verificationBusy = false;
+        for (const id of ['nxVerifySubmit','verifyResend','verifyBack']) $(id).disabled = false;
+    }
+};
 $('verifyHelp').onclick = () => {
     const input = $('email');
     if (!input.value.trim() || !input.checkValidity()) {
@@ -499,14 +528,14 @@ $('verifyResend').onclick = async () => {
     if(!db){status.textContent='Nexus is still connecting. Try again.';return;}
     verificationBusy = true;
     lastResend = Date.now();
-    $('verifyResend').disabled = true;
-    status.textContent = 'Requesting email…';
+    $('verifyResend').disabled = $('nxVerifySubmit').disabled = true;
+    status.textContent = 'Requesting code…';
     try {
         const result = await db.auth.resend({ type: 'signup', email, options: { emailRedirectTo: NX_VERIFY_REDIRECT } });
         if(result.error)throw result.error;
         lastResend = Date.now();
         if (verificationEmail === email)
-            status.textContent = 'If this account still needs verification, a new email has been requested. Check your inbox and spam folder.';
+            status.textContent = 'If this account still needs verification, a new code has been requested. Check your inbox and spam folder.';
     }
     catch (e) {
         if (verificationEmail === email)
@@ -514,7 +543,7 @@ $('verifyResend').onclick = async () => {
     }
     finally {
         verificationBusy = false;
-        $('verifyResend').disabled = false;
+        $('verifyResend').disabled = $('nxVerifySubmit').disabled = false;
     }
 };
 $('loginTab').onclick = () => setMode('login');
