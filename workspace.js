@@ -10,6 +10,7 @@ function nxDesignPrefs(p={}){
  return {chatStyle:choose('chatStyle',['classic','bubbles','cards'],'classic'),chatBackdrop:choose('chatBackdrop',['plain','dots','grid','glow','diagonal','gradient'],'plain'),cornerStyle:choose('cornerStyle',['sharp','soft','round'],'soft'),sidebarWidth:Number.isFinite(Number(p?.sidebarWidth))?Math.min(320,Math.max(200,Math.round(Number(p.sidebarWidth)/10)*10)):254,messageAvatars:p?.messageAvatars!==false,lineSpacing:choose('lineSpacing',['normal','relaxed','wide'],'normal'),chatWidth:choose('chatWidth',['full','comfortable'],'full'),strongFocus:p?.strongFocus===true,underlineLinks:p?.underlineLinks===true,chatFont:choose('chatFont',['system','rounded','serif','mono','readable'],'system'),bubbleTint:typeof p?.bubbleTint==='string'&&/^#[0-9a-f]{6}$/i.test(p.bubbleTint)?p.bubbleTint:'#7462e7'};
 }
 const NX_DESIGN_PALETTES=[
+ ['Classic slate',{bg:'#292b30',panel:'#222429',card:'#34373d',text:'#f1f2f5',muted:'#c1c5cc',line:'#454950'},'#8171ef'],
  ['Midnight',{bg:'#11151f',panel:'#181e2b',card:'#222b3c',text:'#f0f4ff',muted:'#b8c3db',line:'#374458'},'#8b92ff'],
  ['Forest',{bg:'#10201c',panel:'#172b25',card:'#213b32',text:'#edf9f1',muted:'#b5d2c1',line:'#3d5c4e'},'#69d7ad'],
  ['Rose dusk',{bg:'#241923',panel:'#302231',card:'#402c3e',text:'#fff0f7',muted:'#e2b9d1',line:'#65465e'},'#e594c3'],
@@ -19,13 +20,14 @@ const NX_DESIGN_PALETTES=[
 ];
 
 function installWorkspace() {
-    const defaults = { theme: 'dark', density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, spatialDepth:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
+    const defaults = { theme: 'dark', followSystemTheme:false, density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, spatialDepth:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
     let prefs = { ...defaults };
     try {
         prefs = { ...defaults, ...JSON.parse(localStorage.getItem('nexus.workspace.v10') || '{}') };
     }
     catch {
     }
+    const systemTheme=matchMedia('(prefers-color-scheme: dark)');
     let mobileContext = false, ctxStamp = '';
     const mobileViewport = matchMedia('(max-width:1000px)');
     const mobile = () => mobileViewport.matches;
@@ -41,11 +43,11 @@ function installWorkspace() {
             prefs.accent = defaults.accent;
         const font = Math.min(26, Math.max(13, Math.round(Number(prefs.font) || 15)));
         const root = document.documentElement;
-        root.dataset.theme = prefs.theme;
+        root.dataset.theme = prefs.followSystemTheme===true?(systemTheme.matches?'dark':'light'):prefs.theme;
         const palette=nxThemePalette(prefs.palette);
         prefs.palette=palette;
         for(const k of ['bg','panel','card','text','muted','line','rail','input','top','account'])root.style.removeProperty('--'+k);
-        if(palette){for(const [k,value] of Object.entries(palette))root.style.setProperty('--'+k,value);for(const [k,source] of Object.entries({rail:'bg',input:'bg',top:'panel',account:'panel'}))root.style.setProperty('--'+k,palette[source]);}
+        if(palette&&prefs.followSystemTheme!==true){for(const [k,value] of Object.entries(palette))root.style.setProperty('--'+k,value);for(const [k,source] of Object.entries({rail:'bg',input:'bg',top:'panel',account:'panel'}))root.style.setProperty('--'+k,palette[source]);}
         root.dataset.density = prefs.density;
         Object.assign(prefs,nxDesignPrefs(prefs));
         root.dataset.nxChatStyle=prefs.chatStyle;
@@ -68,6 +70,7 @@ function installWorkspace() {
         root.style.setProperty('--on-accent', lum > .179 ? '#11121a' : '#ffffff');
         updateContextVisibility();
     }
+    systemTheme.addEventListener('change',()=>{if(prefs.followSystemTheme===true)apply();});
     function save() {
         try {
             localStorage.setItem('nexus.workspace.v10', JSON.stringify(prefs));
@@ -219,9 +222,11 @@ function installWorkspace() {
             s.onchange = () => change(s.value);
         }
         selector('Theme', [['dark', 'Dark'], ['light', 'Light'], ['ash', 'Ash'], ['onyx', 'Onyx']], prefs.theme, v => {
-            prefs.theme = v;
-            save();
+            prefs.theme = v;prefs.followSystemTheme=false;
+            save();appearance();
         });
+        const system=check(d,'Match device light or dark theme',prefs.followSystemTheme===true);system.onchange=()=>{prefs.followSystemTheme=system.checked;save();};
+        d.append(el('small','muted','Matching the device temporarily pauses custom colours. Turning it off restores your saved theme and palette.'));
         selector('Interface density', [['compact', 'Compact'], ['default', 'Default'], ['spacious', 'Spacious']], prefs.density, v => {
             prefs.density = v;
             save();
@@ -257,7 +262,7 @@ function installWorkspace() {
         const avatars=check(d,'Show avatars beside messages',prefs.messageAvatars);avatars.onchange=()=>{prefs.messageAvatars=avatars.checked;save();};
         const collections=el('div','nx-look-grid');d.append(el('h3','','Colour collections'),collections);
         for(const [name,palette,accent] of NX_DESIGN_PALETTES){
-            const b=btn('',()=>{if(!nxThemePalette(palette))return;prefs.palette={...palette};prefs.accent=accent;save();appearance();},'nx-look-choice');
+            const b=btn('',()=>{if(!nxThemePalette(palette))return;prefs.palette={...palette};prefs.accent=accent;prefs.followSystemTheme=false;save();appearance();},'nx-look-choice');
             const swatches=el('span','nx-theme-swatches');for(const k of ['bg','panel','card']){const s=el('i');s.style.background=palette[k];swatches.append(s);}const a=el('i');a.style.background=accent;swatches.append(a);b.append(swatches,el('strong','',name));collections.append(b);
         }
         const c = el('input');
@@ -304,7 +309,7 @@ function installWorkspace() {
             input.value=/^#[0-9a-f]{6}$/i.test(value)?value:({bg:'#1a1b26',panel:'#20212d',card:'#2a2c3a',text:'#f0f0f6',muted:'#aeb2c4',line:'#363847'})[key];
             item.append(input);custom.append(item);controls[key]=input;
         }
-        action(custom,'Apply custom colours',()=>{const p=nxThemePalette(Object.fromEntries(Object.entries(controls).map(([k,input])=>[k,input.value])));if(!p){dialogError('Choose lighter text on dark surfaces or darker text on light surfaces. All text must meet the contrast check.');return;}prefs.palette=p;save();appearance();dialogError('Custom colours applied.');});
+        action(custom,'Apply custom colours',()=>{const p=nxThemePalette(Object.fromEntries(Object.entries(controls).map(([k,input])=>[k,input.value])));if(!p){dialogError('Choose lighter text on dark surfaces or darker text on light surfaces. All text must meet the contrast check.');return;}prefs.palette=p;prefs.followSystemTheme=false;save();appearance();dialogError('Custom colours applied.');});
         action(custom,'Remove custom colours',()=>{prefs.palette=null;save();appearance();});
         d.append(custom);
         action(d, 'Copy appearance preset', async () => {
@@ -318,7 +323,7 @@ function installWorkspace() {
             let p;try{p=JSON.parse(importInput.value);}catch{dialogError('Invalid preset JSON.');return;}
             if(!p||!['dark','light','ash','onyx'].includes(p.theme)||!['compact','default','spacious'].includes(p.density)||!Number.isInteger(p.font)||p.font<13||p.font>26||typeof p.reduce!=='boolean'||typeof p.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(p.accent)){dialogError('Invalid preset settings.');return;}
             const palette=p.palette==null?null:nxThemePalette(p.palette);if(p.palette!=null&&!palette){dialogError('Custom colours are invalid or have insufficient contrast.');return;}
-            prefs={...prefs,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent,palette,profileMotion:p.profileMotion!==false,...nxDesignPrefs(p)};save();appearance();dialogError('Appearance preset applied.');
+            prefs={...prefs,followSystemTheme:false,theme:p.theme,density:p.density,font:p.font,reduce:p.reduce,accent:p.accent,palette,profileMotion:p.profileMotion!==false,...nxDesignPrefs(p)};save();appearance();dialogError('Appearance preset applied.');
         });
         action(d, 'Reset appearance', () => {
             prefs = { ...defaults };
@@ -328,7 +333,27 @@ function installWorkspace() {
         action(d, 'Back to settings', settings);
     }
     window.nxGetDesignPreset=()=>{const {theme,density,font,reduce,accent,palette,profileMotion}=prefs;return {theme,density,font,reduce,accent,palette,profileMotion,...nxDesignPrefs(prefs)};};
-    window.nxApplyDesignPreset=(p)=>{const clean=nxValidateDesignPreset(p);if(!clean)throw Error('Invalid design or insufficient colour contrast.');prefs={...prefs,...clean};save();};
+    window.nxApplyDesignPreset=(p)=>{const clean=nxValidateDesignPreset(p);if(!clean)throw Error('Invalid design or insufficient colour contrast.');prefs={...prefs,...clean,followSystemTheme:false};save();};
+    function accessibilitySettings(){
+        const d=modal('Accessibility');
+        d.append(el('p','muted','Adjust readability and motion on this device. Changes apply immediately.'));
+        const font=el('input');font.type='range';font.min=13;font.max=26;font.value=prefs.font;
+        const label=el('label','','Text size · '+font.value+' px');label.append(font);d.append(label);
+        font.oninput=()=>{prefs.font=Number(font.value);label.firstChild.textContent='Text size · '+font.value+' px';save();};
+        for(const [key,title,invert] of [['reduce','Reduce motion',false],['profileMotion','Disable animated profile effects',true],['spatialDepth','Disable spatial depth effects',true],['strongFocus','High visibility keyboard focus',false],['underlineLinks','Always underline message links',false]]){
+            const toggle=check(d,title,invert?prefs[key]===false:prefs[key]===true);
+            toggle.onchange=()=>{prefs[key]=invert?!toggle.checked:toggle.checked;save();};
+        }
+        action(d,'More appearance settings',appearance);
+    }
+    function shortcutSettings(){
+        const d=modal('Keyboard shortcuts');
+        d.append(el('p','muted','Desktop browser shortcuts. Browser or operating system shortcuts may take priority.'));
+        for(const [keys,label] of [['Ctrl / Cmd + ,','Open Nexus settings'],['Esc','Close the current dialog'],['Tab / Shift + Tab','Move focus forward or backward'],['Space / Enter','Activate focused buttons']]){
+            const row=el('div','nx-shortcut-row');row.append(el('span','',label),el('kbd','',keys));d.append(row);
+        }
+    }
+    document.addEventListener('keydown',e=>{if(e.defaultPrevented||!user||$('dialog').open||e.repeat||e.altKey||e.shiftKey||!(e.ctrlKey||e.metaKey)||e.key!==',')return;if(e.target.closest?.('input,textarea,select,[contenteditable]'))return;e.preventDefault();settings();});
     const profileSettings = openAccount;
     function settings() {
         nxUiSettingsHub('Nexus settings', [
@@ -338,20 +363,23 @@ function installWorkspace() {
                 {name:'Authenticator',icon:'report',description:'Two-factor authentication.',run:()=>guarded(nxOpenMfa,dialogError)},
                 {name:'Account standing',icon:'report',description:'Review moderation decisions and appeal an action.',run:()=>nxOpenSafetyStanding()}]},
             {name:'Privacy & safety',icon:'report',description:'Choose how you interact with other people.',items:[
-                {name:'Privacy & safety',icon:'report',description:'Contact requests, blocking and privacy information.',run:privacySettings},
+                {name:'Privacy & safety',icon:'report',description:'Contact requests, blocking and privacy information.',keywords:'data privacy direct messages DMs friend requests',run:privacySettings},
+                {name:'Blocked accounts & contact requests',icon:'block',description:'Choose who can contact you and manage blocked accounts.',keywords:'block unblock friends DM messages',run:()=>guarded(nxContactSettings,dialogError)},
                 {name:'Device privacy',icon:'report',description:'Manage locally stored information.',run:nxLocalPrivacy},
                 {name:'Download account data',icon:'download',description:'Export your account information.',run:nxAccountSnapshot},
                 {name:'Delete account',icon:'close',description:'Request account deletion.',danger:true,run:()=>guarded(nxOpenDeletion,dialogError)}]},
             {name:'Appearance',icon:'image',description:'Make Nexus look and feel right for you.',items:[
-                {name:'Appearance & accessibility',icon:'gear',description:'Themes, text size, density and motion.',run:appearance},
+                {name:'Appearance',icon:'gear',description:'Themes, display density, message layout and colour.',keywords:'classic dark light OLED compact system display font sidebar',run:appearance},
+                {name:'Accessibility',icon:'eye',description:'Text size, reduced motion, visible focus and link visibility.',keywords:'dyslexia contrast animation readability keyboard',run:accessibilitySettings},
                 {name:'Design presets',icon:'image',description:'Manage saved appearance presets.',run:nxDesignLibrary}]},
             {name:'Notifications & chat',icon:'report',description:'Control your messages and alerts.',items:[
-                {name:'Notifications',icon:'report',description:'Manage device alerts.',run:nxNotificationSettings},
+                {name:'Notifications',icon:'report',description:'Manage device alerts and in-app mention popups.',keywords:'push sound mute mention inbox alerts',run:nxNotificationSettings},
                 {name:'Message drafts',icon:'edit',description:'Configure local draft saving.',run:nxAutoDraftSettings}]},
             {name:'Voice & video',icon:'headphones',description:'Configure your media devices and calls.',items:[
                 {name:'Voice & video',icon:'headphones',description:'Microphone, camera and device tests.',run:mediaSettings},
                 {name:'Call & streaming',icon:'gear',description:'Devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings},{name:'Streaming planner',icon:'eye',description:'Estimate upload bandwidth per viewer.',run:nxStreamingPlanner}]},
             {name:'Advanced',icon:'gear',description:'Application information and device controls.',items:[
+                {name:'Keyboard shortcuts',icon:'gear',description:'View supported desktop navigation shortcuts.',keywords:'keybinds hotkeys keyboard controls',run:shortcutSettings},
                 {name:'Getting started',icon:'people',description:'Replay the optional interactive Nexus tutorial.',run:nxOpenTutorial},
                 {name:'Install Nexus',icon:'download',description:'Platform-specific installation and compatibility.',run:nxInstallCentre},
                 {name:'Device compatibility',icon:'eye',description:'Check browser capabilities.',run:nxDeviceDiagnostics},

@@ -105,3 +105,15 @@ html[data-nx-corners=round]{--nx-server-radius:19px}
  #app .composerrow :is(#attachBtn,#nxEmoji,#nxMention,#nxMediaQuick,#sendBtn) {width:30px;min-width:30px;padding-inline:4px!important}
  #app .history .message {gap:7px;padding-inline:8px}
 }
+
+/* Settings directory and shortcuts. All pages remain reachable on small screens. */
+#dialog .nx-settings-result-status {font-size:.85em;margin:0}
+#dialog .nx-shortcut-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+#dialog .nx-shortcut-row kbd {padding:4px 7px;flex:none;font:inherit;font-size:.85em;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--text)}
+@media(max-width:720px){
+ #dialog.nx-settings-home .nx-settings-content {max-width:none}
+ #dialog.nx-settings-home .nx-mobile-settings-caption {margin-top:20px}
+ #dialog.nx-settings-home .nx-settings-link {min-height:54px}
+ #dialog.nx-settings-home .nx-settings-link-text strong {font-size:15px}
+ #dialog.nx-settings-home .nx-settings-nav {margin-bottom:8px}
+}

@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.0.8","Settings navigation and classic appearance",[
+ "Mobile settings now show all groups in a scrollable directory rather than hiding categories behind unavailable navigation.",
+ "Search settings by common terms such as keybinds, DMs and compact layout. Server settings group access, engagement and moderation separately.",
+ "New Classic slate colour preset, optional device-theme matching and a dedicated accessibility page with live controls.",
+ "Desktop keyboard shortcut reference and Ctrl/Cmd + comma to open settings."
+ ]],
  ["19.0.7","Nexus interface system",[
  "Refined server icons, channel rows, category controls, profile dock, message composer and dialogs with a consistent shape and spacing system.",
  "Create channels directly from a category. Category headings show channel counts and remain collapsible.",

@@ -46,7 +46,7 @@ function nxUiArrangeMessageMenu(d) {
     if(danger.length){const section=el('div','nx-menu-section nx-menu-danger');section.setAttribute('role','group');section.setAttribute('aria-label','Moderation and removal');danger.forEach(b=>section.append(b));d.append(section);}
 }
 
-function nxSettingsMatches(section,item,query){const words=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const hay=[section.name,section.description,item.name,item.description].join(' ').toLowerCase();return words.every(word=>hay.includes(word));}
+function nxSettingsMatches(section,item,query){const words=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const hay=[section.name,section.description,item.name,item.description,item.keywords||''].join(' ').toLowerCase();return words.every(word=>hay.includes(word));}
 function nxUiSettingsHub(title, sections, active = 0) {
     nxUiReturn=null;nxUiSettingsState=null;nxUiSettingsAbort.abort();nxUiSettingsAbort=new AbortController();
     const d=modal(title),dialog=$('dialog');dialog.classList.add('nx-settings-dialog','nx-full-settings','nx-settings-home');
@@ -54,14 +54,15 @@ function nxUiSettingsHub(title, sections, active = 0) {
     nav.setAttribute('aria-label',title+' categories');
     const lead=el('div','nx-settings-sidebar-head');lead.append(el('strong','',title),el('small','muted',title==='Server settings'?'Community management':'Your Nexus experience'));
     const search=el('input','nx-settings-search');search.type='search';search.placeholder='Search settings';search.setAttribute('aria-label','Search settings');lead.append(search);nav.append(lead);
-    const buttons=[],links=el('div','nx-settings-category-list');nav.append(links);
+    const buttons=[],links=el('div','nx-settings-category-list');nav.append(links);const resultStatus=el('p','nx-settings-result-status muted');resultStatus.setAttribute('role','status');resultStatus.hidden=true;lead.append(resultStatus);
     const mobile=matchMedia('(max-width:720px)');
     function render(index){
         active=index;
-        const query=search.value.trim(),searching=!!query,stacked=mobile.matches&&title!=='Nexus settings';
+        const query=search.value.trim(),searching=!!query,stacked=mobile.matches;
         buttons.forEach((b,i)=>{b.classList.toggle('active',!searching&&i===index);if(!searching&&i===index)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
         content.replaceChildren();if(!stacked)content.append(el('h3','nx-settings-heading',searching?'Search results':sections[index].name),el('p','muted nx-settings-description',searching?'Find a setting across all categories.':sections[index].description));
         const visible=(searching||stacked)?sections.map((s,i)=>({s,i,items:s.items.filter(item=>nxSettingsMatches(s,item,query))})).filter(x=>x.items.length):[{s:sections[index],i:index,items:sections[index].items}];
+        resultStatus.hidden=!searching;resultStatus.textContent=searching?visible.reduce((n,g)=>n+g.items.length,0)+' matching settings':'';
         if(!visible.length)content.append(el('p','nx-settings-empty','No matching settings. Try another search.'));
         for(const {s,i,items} of visible){
             const group=el('section','nx-settings-page-group');if(stacked)content.append(el('h3','nx-mobile-settings-caption',s.name));else if(searching)group.append(el('h4','nx-setting-section-title',s.name));
@@ -72,7 +73,7 @@ function nxUiSettingsHub(title, sections, active = 0) {
         }
     }
     sections.forEach((s,i)=>{const b=nxIconButton(btn(s.name,()=>{search.value='';render(i);},'nx-settings-tab'),s.icon,s.name);buttons.push(b);links.append(b);});
-    search.addEventListener('input',()=>render(active));
+    search.addEventListener('input',()=>render(active));search.addEventListener('keydown',e=>{if(e.key==='Escape'&&search.value){e.preventDefault();e.stopPropagation();search.value='';render(active);}});
     mobile.addEventListener('change',()=>{if(shell.isConnected)render(active);},{signal:nxUiSettingsAbort.signal});
     if(title==='Nexus settings')shell.classList.add('nx-clean-settings');shell.append(nav,content);d.append(shell);render(Math.max(0,Math.min(active,sections.length-1)));
 }
@@ -81,20 +82,24 @@ function nxUiServerHub() {
     const id = server;
     const safe = fn => () => { if (!ownsCurrentServer(id)) throw Error('Server access changed.'); return fn(); };
     nxUiSettingsHub('Server settings', [
-        {name:'General',icon:'gear',description:'Manage your server identity and visibility.',items:[
+        {name:'Server profile',icon:'gear',description:'Manage your server identity and visibility.',items:[
             {name:'Overview',icon:'gear',description:'Name, description and public or private access.',run:safe(nxUiServerOverview)},
             {name:'Export server configuration',icon:'download',description:'Download a configuration inventory without messages or member data.',run:safe(()=>nxServerConfigExport(id))},
             {name:'Appearance',icon:'image',description:'Upload or change the server icon and banner.',run:safe(()=>nxOpenServerArt(id))},
-            {name:'Invitations',icon:'plus',description:'Share or rotate your existing invitation code.',run:safe(openInvite)},
+             ]},
+        {name:'Invites & access',icon:'plus',description:'Manage invitation links and join settings.',items:[
+            {name:'Invitations',icon:'plus',description:'Share or rotate your existing invitation code.',keywords:'invite links add friends',run:safe(openInvite)},
             {name:'Expiring invitations',icon:'invite',description:'Create and revoke links with expiration and use limits.',run:safe(()=>nxOpenLimitedInvites(id))}]},
         {name:'Access & roles',icon:'people',description:'Manage the people and permissions in this community.',items:[
             {name:'Members',icon:'people',description:'Assign roles, manage members and moderation.',run:safe(openMembers)},
             {name:'Ownership transfer',icon:'people',description:'Offer ownership to another current member.',run:safe(()=>nxOpenOwnership(id))},
-            {name:'Slow mode',icon:'clock',description:'Limit how frequently members send server messages.',run:safe(()=>nxOpenSlowMode(id))},
-            {name:'Community automation',icon:'gear',description:'Configure welcome messages and opt-in XP.',run:safe(()=>nxOpenCommunitySettings(id))},
+            
             {name:'Roles',icon:'gear',description:'Create roles and edit their colors.',run:safe(()=>openCustomRoles(id))},
             {name:'Channels & permissions',icon:'gear',description:'Create channels or change role-based access.',run:safe(()=>nxUiChannels(id))}]},
-        {name:'Safety',icon:'report',description:'Review and manage moderation activity.',items:[
+        {name:'Community & engagement',icon:'people',description:'Set up onboarding and conversation controls.',items:[
+            {name:'Slow mode',icon:'clock',description:'Limit how frequently members send server messages.',run:safe(()=>nxOpenSlowMode(id))},
+            {name:'Community automation',icon:'gear',description:'Configure welcome messages and opt-in XP.',run:safe(()=>nxOpenCommunitySettings(id))}]},
+        {name:'Moderation & safety',icon:'report',description:'Review and manage moderation activity.',items:[
             {name:'Audit log',icon:'report',description:'Review recorded actions by server staff.',run:safe(()=>nxOpenServerAudit(id))},
             {name:'Automatic moderation',icon:'report',description:'Configure a server message phrase filter.',run:safe(()=>nxOpenPhraseRules(id))},
             {name:'Security actions',icon:'report',description:'Pause joins, require older accounts and limit mention spam.',run:safe(()=>nxOpenServerSafety(id))},
