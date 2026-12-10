@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.0.6","Global CEO moderation and member invitations",[
+ "Global CEO mode applies to existing server memberships without joining servers or clearing previous bans or timeouts.",
+ "Force Join remains a separate, explicit audited action. Official CEO badges are visible across chats and profiles during global mode.",
+ "All current members can create single-use invitations valid for 24 hours and send them to friends. Owners and admins retain permanent invitation management. Existing join protections still apply."
+ ]],
  ["19.0.2","Profile effects playback",[
  "Equipped effects start when a full profile opens and the animation is ready. Replay starts from the first frame, and switching previews cancels playback.",
  "Snow Bloom Frost and Solar Crown render above the full profile card. If their WebP animation fails, Nexus tries the original animated PNG before showing a still.",
