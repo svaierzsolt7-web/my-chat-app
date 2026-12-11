@@ -334,6 +334,13 @@ class NexusAcceptance(unittest.TestCase):
                 expect(content.get_by_role("button",name="Accessibility",exact=True)).to_be_visible()
                 page.get_by_label("Search settings",exact=True).fill("message drafts")
                 expect(content.get_by_role("button",name="Message drafts",exact=True)).to_be_visible()
+                page.get_by_label("Search settings",exact=True).fill("")
+                expect(content.get_by_role("button",name="Accessibility",exact=True)).to_be_visible()
+                if width<=720:
+                    nav.get_by_role("button",name="All settings",exact=True).click()
+                    expect(content.get_by_role("button",name="My account",exact=True)).to_be_visible()
+                    expect(content.get_by_role("button",name="Notifications",exact=True)).to_be_visible()
+                    expect(nav.get_by_role("button",name="All settings",exact=True)).to_have_attribute("aria-current","page")
                 page.close()
         self.assertEqual(self.errors,[])
 

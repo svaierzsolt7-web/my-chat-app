@@ -942,7 +942,7 @@ function nxReleaseFeature(file,label,detail,version){
  const img=el('img','nx-release-art');
  const reused=Object.values(NX_RELEASE_ART).flat().filter(item=>item[0]===file).length>1;
  img.src=file.startsWith('generated:')||reused||file==='release-illustrated.svg'?nxReleaseIllustration(version,label,file.startsWith('generated:')?file.slice(10):''):'./'+file;
- img.alt=label+(file.endsWith('.svg')||file.startsWith('generated:')?' (illustration)':'');img.loading='lazy';img.decoding='async';img.width=720;img.height=300;
+ img.alt=label+(file.endsWith('.svg')||file.startsWith('generated:')?' (illustration)':'');img.loading=version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
  img.onerror=()=>img.remove();
  feature.append(img,copy);return feature;
 }
