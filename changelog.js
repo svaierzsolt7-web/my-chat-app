@@ -1,18 +1,19 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
- ["19.1.2","Account recovery, accessibility and update continuity",[
- "Dynamic form labels now focus the corresponding field when tapped or clicked.",
- "Email verification preserves rate-limit status for non-JSON errors.",
- "Automatic updates retain pending mention-inbox and invitation navigation.",
- "Server creation and invitation responses no longer interrupt an unrelated dialog or account after the user moves away.",
- "The updater no longer runs its half-second countdown timer when no update is available.",
- "Expanded cross-browser acceptance coverage. Live authentication and physical-device checks remain separate."
+ ["19.1.3","Easier settings navigation",[
+ "On mobile, choose a settings category to see its options, or select All settings to browse everything.",
+ "Search still finds settings across every category.",
+ "Update history is more concise, with relevant visuals only."
  ]],
- ["19.1.1","Notification reliability and regression testing",[
- "Mention notifications now open the chat inbox rather than an account verification or password recovery page.",
- "Notifications received during sign-in or an open dialog are retained until the inbox can open without interrupting the existing dialog.",
- "Expanded automated regression checks and local TURN media testing. Live multi-account authentication, external provider and production device checks remain separate."
+ ["19.1.2","Sign-in and reliability improvements",[
+ "Clearer email verification errors and easier form navigation.",
+ "Updates keep pending invitations and notifications, and show the correct version.",
+ "Server creation and invitations no longer interrupt other open menus."
+ ]],
+ ["19.1.1","More reliable notifications",[
+ "Mention notifications open your inbox.",
+ "Notifications wait until sign-in or your current menu is finished."
  ]],
  ["19.1.0","Consolidated stability release",[
  "Unified unread inbox for servers, direct messages, groups and mentions. Navigation protects unsent drafts.",
@@ -743,6 +744,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "19.1.3":[["assets/releases/19.1.3/settings-categories.svg","Find the right setting","Illustration of the mobile category selector and its focused settings list."]],
  "17.15.0":[["assets/releases/17.15.0/solar-reveal.webp","Solar Crown eclipse","A frame from the new offline render inside the Nexus Store preview."],["assets/releases/17.15.0/nameplate-comparison.webp","A readable nameplate","The mobile frame and nameplate before and after the upgrade."]],
  "17.12.0":[["assets/nexus-conversations-720.webp","A place to hang out","Original Nexus artwork for the welcome page and its dimensional workspace."],["assets/decorations/violet-orbit-still.png","Transparent avatar decorations","Looping decorations appear on profiles and in the workspace, with stills for reduced motion."]],
  "17.11.0":[["generated:review","Community protection","Server join controls, mention limits and delegated support access."]],
@@ -928,10 +930,21 @@ function nxReleaseIllustration(version,label,kind){
 }
 
 function nxReleaseFeature(file,label,detail,version){
- const feature=el('figure','nx-release-feature'),img=el('img','nx-release-art');
+ const feature=el('figure','nx-release-feature'),copy=el('figcaption','nx-release-feature-copy');
+ copy.append(el('h4','',label),el('p','',detail));
+ // Only release-owned local video files are eligible; no autoplay or remote embeds.
+ const videoPath=/^assets\/releases\/[0-9.]+\/[a-zA-Z0-9_-]+\.(mp4|webm)$/i;
+ if(videoPath.test(file)&&file.startsWith('assets/releases/'+version+'/')){
+  const video=el('video','nx-release-video');video.src='./'+file;video.controls=true;video.preload='none';video.playsInline=true;video.setAttribute('aria-label',label);
+  video.addEventListener('error',()=>{video.remove();copy.append(el('small','muted','Video unavailable.'));},{once:true});
+  feature.append(video,copy);return feature;
+ }
+ const img=el('img','nx-release-art');
  const reused=Object.values(NX_RELEASE_ART).flat().filter(item=>item[0]===file).length>1;
- img.src=file.startsWith('generated:')||reused||file==='release-illustrated.svg'?nxReleaseIllustration(version,label,file.startsWith('generated:')?file.slice(10):''):'./'+file;img.alt=label+' (illustration)';img.loading='lazy';img.decoding='async';img.width=720;img.height=300;img.onerror=()=>{img.onerror=null;img.src=nxReleaseIllustration(version,label,'');};
- const copy=el('figcaption','nx-release-feature-copy');copy.append(el('h4','',label),el('p','',detail));feature.append(img,copy);return feature;
+ img.src=file.startsWith('generated:')||reused||file==='release-illustrated.svg'?nxReleaseIllustration(version,label,file.startsWith('generated:')?file.slice(10):''):'./'+file;
+ img.alt=label+(file.endsWith('.svg')||file.startsWith('generated:')?' (illustration)':'');img.loading='lazy';img.decoding='async';img.width=720;img.height=300;
+ img.onerror=()=>img.remove();
+ feature.append(img,copy);return feature;
 }
 function nxOpenReleaseNotes(automatic=false){
  const dialog=$('nxReleaseDialog');if(!dialog||dialog.open)return false;
@@ -948,7 +961,7 @@ function nxOpenReleaseNotes(automatic=false){
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
    const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Your version'));
    section.append(head,el('h3','nx-release-title',title));
-   for(const item of NX_RELEASE_ART[version]||[['generated:',title,notes[0]||'Release illustration']])section.append(nxReleaseFeature(...item,version));
+   for(const item of NX_RELEASE_ART[version]||[])section.append(nxReleaseFeature(...item,version));
    const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);
    if(version==='17.15.0'){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
    list.append(section);

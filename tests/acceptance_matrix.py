@@ -336,3 +336,25 @@ class NexusAcceptance(unittest.TestCase):
                 expect(content.get_by_role("button",name="Message drafts",exact=True)).to_be_visible()
                 page.close()
         self.assertEqual(self.errors,[])
+
+    def test_release_notes_relevant_media_and_plain_language(self):
+        page=self.context(390,844,True)
+        page.goto("https://nexus.test/")
+        page.wait_for_function("nxReleaseNotesReady")
+        page.evaluate("nxOpenReleaseNotes(true)")
+        entry=page.locator("#nxReleaseList article")
+        expect(entry.get_by_role("heading",name="Easier settings navigation")).to_be_visible()
+        expect(entry.locator("img")).to_have_count(1)
+        expect(entry.locator("img")).to_have_attribute("src","./assets/releases/19.1.3/settings-categories.svg")
+        entry.locator("img").scroll_into_view_if_needed()
+        page.wait_for_function("document.querySelector('#nxReleaseList img').naturalWidth>0")
+        expect(entry.locator("li")).to_have_count(3)
+        self.capture(page,"release-settings-19.1.3")
+        page.get_by_role("button",name="View all updates").click()
+        page.get_by_label("Search update history").fill("V19.1.2")
+        expect(page.locator("#nxReleaseList article img")).to_have_count(0)
+        self.assertEqual(page.evaluate("""() => {
+          const f=nxReleaseFeature('assets/releases/19.1.3/demo.webm','Demo','Fixture only','19.1.3');
+          const v=f.querySelector('video');return [v.controls,v.autoplay,v.preload,v.playsInline];
+        }"""),[True,False,"none",True])
+        self.assertEqual(self.errors,[])
