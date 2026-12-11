@@ -156,14 +156,20 @@ class NexusBrowserTests(unittest.TestCase):
             $('accountBtn').click();
         }""")
         self.page.get_by_label("Search settings", exact=True).fill("appearance accessibility")
-        self.page.get_by_role("button", name="Appearance & accessibility", exact=True).click()
+        self.page.get_by_role("button", name="Accessibility", exact=True).click()
         switch = self.page.get_by_role("switch", name="Reduce motion")
         expect(switch).to_be_visible()
         switch.check()
         self.assertEqual(self.page.evaluate("document.documentElement.dataset.reduceMotion"), "true")
-        motion = self.page.get_by_role("switch", name="Animate profile decorations, effects and GIF avatars")
-        motion.uncheck()
+        motion = self.page.get_by_role("switch", name="Disable animated profile effects")
+        motion.check()
         self.assertEqual(self.page.evaluate("document.documentElement.dataset.profileMotion"), "false")
+        self.page.get_by_role("button", name="More appearance settings").click()
+        original_motion = self.page.get_by_role("switch", name="Animate profile decorations, effects and GIF avatars")
+        expect(original_motion).not_to_be_checked()
+        original_motion.check()
+        self.assertEqual(self.page.evaluate("document.documentElement.dataset.profileMotion"), "true")
+        expect(self.page.get_by_role("switch", name="Reduce motion")).to_be_checked()
         self.assertEqual(self.errors, [])
 
     def test_sign_in_password_visibility(self):

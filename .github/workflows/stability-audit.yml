@@ -5,11 +5,14 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: nexus-stability-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -40,3 +43,14 @@ jobs:
       - name: Browser regression suite (fixture backend)
         if: always()
         run: python -m unittest discover -s tests -v
+      - name: Local TCP TURN integration (synthetic audio and video)
+        if: always()
+        shell: bash
+        run: |
+          command -v turnserver
+          turnserver -n --no-cli --no-tls --no-dtls --no-udp --no-multicast-peers --allow-loopback-peers --listening-ip=127.0.0.1 --relay-ip=127.0.0.1 --listening-port=34790 --min-port=49160 --max-port=49200 --realm=nexus.test --lt-cred-mech --user=fixture:fixture > /tmp/nexus-turn.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 2
+          kill -0 "$pid"
+          NEXUS_TEST_TURN_PORT=34790 python -m unittest discover -s tests -v -k 'test_app_recovers_to_turn_and_sends_audio_both_directions'
