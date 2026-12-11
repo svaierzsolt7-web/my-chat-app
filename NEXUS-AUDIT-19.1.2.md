@@ -24,3 +24,7 @@ Live project migration metadata: 27 recorded entries, no existing development br
 ## Remaining scope
 
 Live signup/email/MFA, multi-account role and permission matrix, real message delivery, full dynamic button inventory, server and channel lifecycle against real backend, physical devices, full Firefox/WebKit feature suite, external media/providers, actual network performance, and complete isolated schema restore remain PARTIAL/BLOCKED. AI/social/retired email feature gates remain intentional. No claims of total platform completion. Do not merge until final CI is green and live acceptance requirements are met.
+
+## User-reported stale version badge
+
+The signed-in profile displayed a hardcoded V19.0.4 even though the deployed main contains NX_VERSION 19.1.1. Reproduced by inspecting the exact profile markup. Both profile and login release labels now derive from the running NX_VERSION rather than hardcoded HTML. Static and existing browser regressions cover both labels. This resolves a misleading version indicator, not proof that all real devices automatically refresh. Public Pages content could not be independently retrieved in the chat environment; Pages deployment reported success.

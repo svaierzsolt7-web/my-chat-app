@@ -3920,6 +3920,8 @@ window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e
 // Device presence, push settings and safe application updates.
 const NX_BUILD = 190102;
 const NX_VERSION = "19.1.2";
+// Both visible release labels follow the running application, not historical HTML.
+for(const node of document.querySelectorAll("[data-nx-release-version]"))node.textContent="V"+NX_VERSION;
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
