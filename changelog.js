@@ -5,6 +5,8 @@ const NX_CHANGELOG = [
  "Dynamic form labels now focus the corresponding field when tapped or clicked.",
  "Email verification preserves rate-limit status for non-JSON errors.",
  "Automatic updates retain pending mention-inbox and invitation navigation.",
+ "Server creation and invitation responses no longer interrupt an unrelated dialog or account after the user moves away.",
+ "The updater no longer runs its half-second countdown timer when no update is available.",
  "Expanded cross-browser acceptance coverage. Live authentication and physical-device checks remain separate."
  ]],
  ["19.1.1","Notification reliability and regression testing",[

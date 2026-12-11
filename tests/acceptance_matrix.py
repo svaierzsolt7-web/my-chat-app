@@ -205,3 +205,108 @@ class NexusAcceptance(unittest.TestCase):
         self.assertEqual(page.evaluate("new URLSearchParams(location.search).get('invite')"),"fixture-invite")
         self.assertIsNone(page.evaluate("new URLSearchParams(location.search).get('unrelated')"))
         self.assertEqual(self.errors,[])
+
+    def test_inline_verification_rate_limit_and_retry(self):
+        page=self.context(390,844,True)
+        page.goto("https://nexus.test/")
+        page.wait_for_function("nxReleaseNotesReady")
+        page.locator("#email").fill("fixture@example.invalid")
+        page.locator("#verifyHelp").click()
+        page.locator("#nxVerifyOtp").fill("123456")
+        page.locator("#nxVerifySubmit").click()
+        expect(page.locator("#verifyStatus")).to_contain_text("Too many attempts")
+        self.verify_status=200
+        page.locator("#nxVerifySubmit").click()
+        expect(page.locator("#nxVerifiedNotice")).to_be_visible()
+        expect(page.locator("#verifyWaiting")).to_be_hidden()
+        expect(page.locator("#email")).to_have_value("fixture@example.invalid")
+        expect(page.locator("#password")).to_have_value("")
+        self.capture(page,"inline-verification-success")
+        self.assertEqual(len(self.auth_requests),2)
+        self.assertEqual(self.errors,[])
+
+    def test_server_create_rejection_retry_and_stale_result(self):
+        page=self.context()
+        page.goto("https://nexus.test/")
+        page.wait_for_function("nxReleaseNotesReady")
+        page.evaluate("""() => {
+          user={id:'fixture'}; $('auth').hidden=true; $('app').hidden=false;
+          window.auditCreates=[]; window.auditOpened=[]; window.auditCreateMode='reject';
+          rpc=async (name,args)=>{if(name!=='nx_create_server')return [];
+            auditCreates.push(args);
+            if(auditCreateMode==='reject')throw Error('Fixture creation rejected');
+            if(auditCreateMode==='wait')return new Promise((resolve,reject)=>{window.auditResolve=resolve;window.auditReject=reject;});
+            return 'fixture-server';
+          };
+          refresh=async()=>{}; openServer=async id=>auditOpened.push(id);
+        }""")
+        page.locator("#createBtn").click()
+        page.get_by_label("Server name").fill("Fixture community")
+        page.get_by_label("Description",exact=True).fill("Disposable")
+        page.get_by_label("Public server — anyone can find and join").uncheck()
+        submit=page.locator("#dialogBody").get_by_role("button",name="Create server",exact=True)
+        submit.click()
+        expect(page.locator("#dialogError")).to_have_text("Fixture creation rejected")
+        expect(submit).to_be_enabled()
+        page.evaluate("auditCreateMode='success'")
+        submit.click()
+        expect(page.locator("#dialog")).to_be_hidden()
+        self.assertEqual(page.evaluate("auditCreates[1]"),{"p_name":"Fixture community","p_description":"Disposable","p_public":False})
+        self.assertEqual(page.evaluate("auditOpened"),["fixture-server"])
+        for outcome in ["resolve","reject"]:
+            page.evaluate("auditCreateMode='wait'; window.auditResolve=null; window.auditReject=null;")
+            page.locator("#createBtn").click()
+            page.get_by_label("Server name").fill("Stale fixture")
+            submit.click()
+            page.wait_for_function("typeof auditResolve==='function'")
+            page.locator("#closeDialog").click()
+            page.locator("#joinBtn").click()
+            expect(page.locator("#dialogTitle")).to_have_text("Join a server")
+            if outcome=="resolve":
+                page.evaluate("auditResolve('late-server')")
+            else:
+                page.evaluate("auditReject(Error('Late fixture rejection'))")
+            page.evaluate("new Promise(resolve=>setTimeout(resolve,0))")
+            expect(page.locator("#dialogTitle")).to_have_text("Join a server")
+            expect(page.locator("#dialog")).to_be_visible()
+            expect(page.locator("#dialogError")).to_have_text("")
+            self.assertEqual(page.evaluate("auditOpened"),["fixture-server"])
+            page.locator("#closeDialog").click()
+        self.capture(page,"create-retry-and-stale-result")
+        self.assertEqual(self.errors,[])
+
+    def test_update_timer_lifecycle(self):
+        page=self.context()
+        page.add_init_script("""() => {
+          const start=window.setInterval.bind(window),stop=window.clearInterval.bind(window);
+          window.auditUpdateTimers=new Set();window.auditUpdateTicks=0;
+          window.setInterval=(fn,delay,...args)=>{
+            if(typeof fn==='function'&&fn.name==='nxRenderUpdate'){
+              const id=start(()=>{auditUpdateTicks++;fn(...args);},delay);
+              auditUpdateTimers.add(id);return id;
+            }
+            return start(fn,delay,...args);
+          };
+          window.clearInterval=id=>{auditUpdateTimers.delete(id);return stop(id);};
+        }""")
+        page.goto("https://nexus.test/")
+        page.wait_for_function("nxReleaseNotesReady && !nxVersionBusy")
+        page.wait_for_timeout(1100)
+        idle=page.evaluate("({timers:auditUpdateTimers.size,ticks:auditUpdateTicks})")
+        self.assertEqual(idle,{"timers":0,"ticks":0})
+        page.evaluate("""async () => {
+          nxCanUpdate=()=>false;
+          timedFetch=async()=>({ok:true,json:async()=>({version:'99.0.0',build:NX_BUILD+1})});
+          await nxCheckUpdate();await nxCheckUpdate();
+        }""")
+        expect(page.locator("#nxUpdateNotice")).to_be_visible()
+        page.wait_for_function("auditUpdateTicks>=2")
+        self.assertEqual(page.evaluate("auditUpdateTimers.size"),1)
+        page.evaluate("""async () => {
+          timedFetch=async()=>({ok:true,json:async()=>({version:NX_VERSION,build:NX_BUILD})});
+          await nxCheckUpdate();
+        }""")
+        expect(page.locator("#nxUpdateNotice")).to_be_hidden()
+        self.assertEqual(page.evaluate("auditUpdateTimers.size"),0)
+        print("UPDATE TIMER: idle="+json.dumps(idle)+", one timer while pending, zero after withdrawal")
+        self.assertEqual(self.errors,[])
