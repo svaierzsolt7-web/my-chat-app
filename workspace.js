@@ -407,28 +407,38 @@ function installWorkspace() {
     }
     function mediaSettings() {
         const d = modal('Voice & video');
-        d.append(el('p', 'nx-voice-device-note', 'Nexus uses your browser’s default microphone, camera and audio output. Test permissions without joining a call. The test stops the tracks immediately.'));
+        d.append(el('p', 'nx-voice-device-note', 'Test your microphone or camera without joining a call. Tests release the device immediately. Choose devices and quality in Call and streaming settings.'));
         action(d,'Call and streaming settings',()=>guarded(nxVoiceSettings,dialogError));
         const report = el('div', 'muted');
+        report.setAttribute('role','status');
+        report.setAttribute('aria-live','polite');
         d.append(report);
-        action(d, 'Test microphone access', async () => {
-            const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-            try {
-                report.textContent = 'Microphone permission granted: ' + (s.getAudioTracks()[0]?.label || 'Default microphone');
+        let testing=false;
+        const buttons=[];
+        async function testDevice(kind){
+            if(testing)return;
+            if(!navigator.mediaDevices?.getUserMedia){
+                report.textContent='Device testing is not available in this browser. Open Nexus in a supported browser over HTTPS.';
+                return;
             }
-            finally {
-                s.getTracks().forEach(t => t.stop());
+            testing=true;
+            buttons.forEach(b=>b.disabled=true);
+            const label=kind==='audio'?'Microphone':'Camera';
+            report.textContent='Waiting for '+label.toLowerCase()+' permission…';
+            let stream;
+            try{
+                stream=await navigator.mediaDevices.getUserMedia({[kind]:true});
+                const track=stream.getTracks().find(t=>t.kind===kind);
+                report.textContent=track?label+' permission granted: '+(track.label||'Default '+label.toLowerCase()):'No '+label.toLowerCase()+' was returned.';
+            }catch(e){
+                report.textContent=e?.name==='NotAllowedError'?label+' permission denied. Allow access in your browser or device settings and try again.':e?.name==='NotFoundError'?'No '+label.toLowerCase()+' found. Connect a device and try again.':e?.name==='NotReadableError'?label+' is unavailable or in use. Close other apps using it and try again.':label+' test failed. Check your device and try again.';
+            }finally{
+                stream?.getTracks().forEach(t=>t.stop());
+                testing=false;
+                buttons.forEach(b=>b.disabled=false);
             }
-        });
-        action(d, 'Test camera access', async () => {
-            const s = await navigator.mediaDevices.getUserMedia({ video: true });
-            try {
-                report.textContent = 'Camera permission granted: ' + (s.getVideoTracks()[0]?.label || 'Default camera');
-            }
-            finally {
-                s.getTracks().forEach(t => t.stop());
-            }
-        });
+        }
+        buttons.push(action(d,'Test microphone access',()=>testDevice('audio')),action(d,'Test camera access',()=>testDevice('video')));
         action(d, 'Back to settings', settings);
     }
     // Keep the profile editor separate from the settings menu.

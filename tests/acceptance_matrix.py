@@ -344,6 +344,53 @@ class NexusAcceptance(unittest.TestCase):
                 page.close()
         self.assertEqual(self.errors,[])
 
+    def test_media_and_contact_settings_recovery(self):
+        for width in (390,1280):
+            with self.subTest(width=width):
+                page=self.context(width,844,width==390)
+                page.goto("https://nexus.test/")
+                page.wait_for_function("nxReleaseNotesReady")
+                page.evaluate("""() => {
+                    user={id:'fixture'}; $('auth').hidden=true; $('app').hidden=false;
+                    window.nxFixtureStops=0;
+                    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async opts=>{
+                        if(opts.audio)throw new DOMException('Denied','NotAllowedError');
+                        return {getTracks:()=>[{kind:'video',label:'Fixture camera',stop:()=>window.nxFixtureStops++}]};
+                    }});
+                    const originalRpc=rpc;
+                    let privacy={friend_requests:true,group_invites:true,blocked:[]};
+                    rpc=async(name,args)=>{
+                        if(name==='nx_privacy_get')return {...privacy};
+                        if(name==='nx_privacy_set'){privacy={...privacy,friend_requests:args.p_requests,group_invites:args.p_groups};return true;}
+                        return originalRpc(name,args);
+                    };
+                    $('accountBtn').click();
+                }""")
+                nav=page.locator(".nx-settings-category-list")
+                content=page.locator(".nx-settings-content")
+                nav.get_by_role("button",name="Voice & video",exact=True).click()
+                content.get_by_role("button",name="Voice & video",exact=True).click()
+                status=page.locator("#dialogBody [role=status]")
+                page.get_by_role("button",name="Test microphone access").click()
+                expect(status).to_contain_text("Microphone permission denied")
+                page.get_by_role("button",name="Test camera access").click()
+                expect(status).to_contain_text("Camera permission granted: Fixture camera")
+                self.assertEqual(page.evaluate("window.nxFixtureStops"),1)
+                page.locator("#nxSettingsBack").click()
+                nav.get_by_role("button",name="Privacy & safety",exact=True).click()
+                content.get_by_role("button",name="Blocked accounts & contact requests",exact=True).click()
+                requests=page.get_by_role("switch",name="Accept new friend requests")
+                expect(requests).to_be_checked()
+                requests.uncheck()
+                page.get_by_role("button",name="Save privacy preferences").click()
+                expect(status).to_have_text("Privacy preferences saved.")
+                page.locator("#nxSettingsBack").click()
+                content.get_by_role("button",name="Blocked accounts & contact requests",exact=True).click()
+                expect(requests).not_to_be_checked()
+                page.close()
+        self.assertEqual(self.errors,[])
+        self.assertEqual(self.unexpected,[])
+
     def test_release_notes_relevant_media_and_plain_language(self):
         page=self.context(390,844,True)
         page.goto("https://nexus.test/")
