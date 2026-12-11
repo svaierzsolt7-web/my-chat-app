@@ -359,7 +359,20 @@ class NexusAcceptance(unittest.TestCase):
         self.capture(page,"release-settings-19.1.3")
         page.get_by_role("button",name="View all updates").click()
         page.get_by_label("Search update history").fill("V19.1.2")
-        expect(page.locator("#nxReleaseList article img")).to_have_count(0)
+        historical=page.locator("#nxReleaseList article img")
+        expect(historical).to_have_count(1)
+        historical.scroll_into_view_if_needed()
+        page.wait_for_function("document.querySelector('#nxReleaseList img').naturalWidth>0")
+        expect(historical).to_have_attribute("alt","Sign-in and reliability improvements (illustration)")
+        page.get_by_label("Search update history").fill("")
+        self.assertTrue(page.evaluate("""() => {
+            const entries=[...document.querySelectorAll('#nxReleaseList article')];
+            return entries.length>1&&entries.every(e=>e.querySelector('img,video'));
+        }"""))
+        self.assertTrue(page.evaluate("""() => {
+            const sources=[...document.querySelectorAll('#nxReleaseList article img')].map(i=>i.getAttribute('src'));
+            return new Set(sources).size===sources.length;
+        }"""))
         self.assertEqual(page.evaluate("""() => {
           const f=nxReleaseFeature('assets/releases/19.1.3/demo.webm','Demo','Fixture only','19.1.3');
           const v=f.querySelector('video');return [v.controls,v.autoplay,v.preload,v.playsInline];
