@@ -1,0 +1,205 @@
+"""Cross-engine acceptance checks; every request is intercepted, no production accounts."""
+import json
+import os
+import time
+import unittest
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import expect, sync_playwright
+from test_browser import CLIENT, VERSION, ROOT
+
+ENGINE = os.getenv("NEXUS_BROWSER", "chromium")
+ART = Path(os.getenv("NEXUS_AUDIT_ARTIFACTS", "audit-artifacts")) / ENGINE
+
+class NexusAcceptance(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        cls.addClassCleanup(cls.pw.stop)
+        cls.browser = getattr(cls.pw, ENGINE).launch()
+        cls.addClassCleanup(cls.browser.close)
+        ART.mkdir(parents=True, exist_ok=True)
+
+    def setUp(self):
+        self.requests = []
+        self.errors = []
+        self.unexpected = []
+        self.auth_requests = []
+        self.verify_status = 429
+        self.recovery_status = 200
+        self.update_status = 200
+        self.logout_status = 200
+        self.records = []
+
+    def context(self, width=1280, height=800, touch=False):
+        ctx = self.browser.new_context(viewport={"width": width, "height": height},
+                                       has_touch=touch, service_workers="block")
+        self.addCleanup(ctx.close)
+        ctx.add_init_script("localStorage.setItem('nx-release-notes-seen-v1', " + json.dumps(VERSION["version"]) + ")")
+        ctx.route("**/*", self.serve)
+        page = ctx.new_page()
+        page.set_default_timeout(10000)
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        return page
+
+    def serve(self, route):
+        request = route.request
+        url = urlparse(request.url)
+        self.requests.append({"host": url.hostname, "path": url.path, "method": request.method})
+        if url.hostname == "cdn.jsdelivr.net":
+            return route.fulfill(content_type="text/javascript", body=CLIENT)
+        if url.hostname and url.hostname.endswith(".supabase.co") and url.path.startswith("/auth/v1/"):
+            headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+                       "Access-Control-Allow-Headers": "apikey,authorization,content-type"}
+            if request.method == "OPTIONS":
+                return route.fulfill(status=204, headers=headers)
+            self.auth_requests.append((request.method, url.path, request.post_data_json if request.post_data else None))
+            if url.path.endswith("/recover"):
+                return route.fulfill(status=self.recovery_status, json={}, headers=headers)
+            if url.path.endswith("/verify"):
+                data = request.post_data_json
+                if data.get("type") == "email":
+                    if self.verify_status == 429:
+                        return route.fulfill(status=429, body="<html>Temporarily limited</html>", content_type="text/html", headers=headers)
+                    return route.fulfill(status=self.verify_status, json={"user":{"id":"fixture","email_confirmed_at":"2026-12-11"}}, headers=headers)
+                return route.fulfill(json={"access_token":"fixture-token","user":{"id":"fixture"}}, headers=headers)
+            if url.path.endswith("/user"):
+                return route.fulfill(status=self.update_status if request.method == "PUT" else 200,
+                                     json={"id":"fixture"}, headers=headers)
+            if url.path.endswith("/logout"):
+                return route.fulfill(status=self.logout_status, json={}, headers=headers)
+        if url.hostname == "nexus.test":
+            if url.path.startswith("/fixture/"):
+                return route.fulfill(json={"data":[]})
+            target = (ROOT / (url.path.strip("/") or "index.html")).resolve()
+            if target.is_relative_to(ROOT) and target.is_file():
+                return route.fulfill(path=target)
+        self.unexpected.append(request.url)
+        return route.abort()
+
+    def capture(self, page, name):
+        page.screenshot(path=str(ART / (name + ".png")), full_page=True, animations="disabled")
+        result = page.evaluate("""() => ({
+          title: document.title, viewport:[innerWidth,innerHeight],
+          docWidth:document.documentElement.scrollWidth,
+          controls:[...document.querySelectorAll('button,input,select,textarea,a[href],summary,[role=button]')]
+           .filter(n=>n.getClientRects().length && getComputedStyle(n).visibility!=='hidden')
+           .map(n=>({tag:n.tagName,id:n.id||null,name:n.getAttribute('aria-label')||n.labels?.[0]?.textContent.trim()||n.textContent.trim().slice(0,160)||n.title||null,disabled:!!n.disabled}))
+        })""")
+        (ART / (name + ".json")).write_text(json.dumps(result, indent=2))
+        return result
+
+    def test_responsive_navigation(self):
+        for name,w,h,touch in [("desktop",1440,900,False),("tablet",768,1024,True),
+                               ("android",393,851,True),("iphone",390,844,True),("narrow",320,720,True)]:
+            with self.subTest(device=name):
+                page=self.context(w,h,touch)
+                page.goto("https://nexus.test/")
+                page.wait_for_function("nxReleaseNotesReady")
+                expect(page.locator("#auth")).to_be_visible()
+                login=self.capture(page,name+"-login")
+                self.assertLessEqual(login["docWidth"],w+2)
+                page.locator("#password").fill("fixture-password")
+                page.get_by_role("button",name="Show password").click()
+                expect(page.locator("#password")).to_have_attribute("type","text")
+                page.get_by_role("button",name="Register",exact=True).click()
+                expect(page.locator("#username")).to_be_visible()
+                expect(page.locator("#password")).to_have_attribute("type","password")
+                page.evaluate("""() => {user={id:'fixture'}; $('auth').hidden=true; $('app').hidden=false;
+                    servers=[{id:'ocean',name:'Ocean Artists',is_public:true,description:'Paint together'},
+                    {id:'private',name:'Private Artists',is_public:false}]; memberships=[{server_id:'ocean',role:'member'}];}""")
+                opener=page.locator("#sidebarBtn")
+                if opener.is_visible():
+                    if touch: opener.tap()
+                    else: opener.click()
+                    expect(opener).to_have_attribute("aria-expanded","true")
+                    page.keyboard.press("Escape")
+                    expect(opener).to_have_attribute("aria-expanded","false")
+                    opener.click()
+                page.get_by_role("button",name="Discover servers").click()
+                search=page.get_by_role("searchbox",name="Search public servers")
+                search.fill("paint ocean")
+                expect(page.get_by_role("heading",name="Ocean Artists")).to_be_visible()
+                expect(page.get_by_role("heading",name="Private Artists")).to_have_count(0)
+                discovery=self.capture(page,name+"-discovery")
+                self.assertLessEqual(discovery["docWidth"],w+2)
+                page.evaluate("$('accountBtn').click()")
+                page.get_by_label("Search settings",exact=True).fill("appearance accessibility")
+                page.get_by_role("button",name="Accessibility",exact=True).click()
+                switch=page.get_by_role("switch",name="Reduce motion")
+                switch.check()
+                expect(switch).to_be_checked()
+                self.assertEqual(page.evaluate("document.documentElement.dataset.reduceMotion"),"true")
+                self.capture(page,name+"-accessibility")
+                page.close()
+        self.assertEqual(self.errors,[])
+        self.assertEqual(self.unexpected,[])
+
+    def test_dynamic_form_label_focus(self):
+        page=self.context(390,844,True)
+        page.goto("https://nexus.test/")
+        page.wait_for_function("nxReleaseNotesReady")
+        page.evaluate("user={id:'fixture'}; $('auth').hidden=true; $('app').hidden=false; openCreate()")
+        name=page.get_by_role("textbox",name="Server name")
+        page.locator("#dialogBody label").filter(has_text="Server name").click()
+        self.capture(page,"dynamic-form-label")
+        expect(name).to_be_focused()
+        page.keyboard.type("Fixture community")
+        expect(name).to_have_value("Fixture community")
+        self.assertEqual(self.errors,[])
+
+    def test_verification_failure_then_success(self):
+        page=self.context(390,844,True)
+        page.goto("https://nexus.test/verify.html")
+        page.locator("#codeEmail").fill("fixture@example.invalid")
+        page.locator("#emailCode").fill("123456")
+        page.get_by_role("button",name="Verify with code").click()
+        expect(page.locator("#heading")).to_have_text("Could not verify email")
+        self.capture(page,"verification-limited")
+        expect(page.locator("#detail")).to_contain_text("Too many attempts")
+        expect(page.get_by_role("button",name="Verify with code")).to_be_enabled()
+        self.verify_status=200
+        page.get_by_role("button",name="Verify with code").click()
+        expect(page.locator("#heading")).to_have_text("Email verified!")
+        page.wait_for_url("**/index.html")
+        self.assertEqual(len(self.auth_requests),2)
+        self.assertEqual(self.errors,[])
+
+    def test_recovery_password_validation_and_session_revocation(self):
+        page=self.context(390,844,True)
+        page.goto("https://nexus.test/recover.html")
+        page.locator("#requestRecoveryEmail").fill("fixture@example.invalid")
+        page.get_by_role("button",name="Send reset code").click()
+        expect(page.locator("#status")).to_contain_text("reset code has been requested")
+        page.get_by_role("button",name="Send reset code").click()
+        expect(page.locator("#status")).to_contain_text("60 seconds")
+        page.locator("#recoveryOtp").fill("123456")
+        page.get_by_role("button",name="Continue with code").click()
+        expect(page.locator("#reset")).to_be_visible()
+        page.locator("#password").fill("fixture-password-1")
+        page.locator("#again").fill("fixture-password-2")
+        page.get_by_role("button",name="Save new password").click()
+        expect(page.locator("#status")).to_contain_text("both passwords match")
+        self.assertFalse(any(m=="PUT" for m,p,b in self.auth_requests))
+        page.locator("#again").fill("fixture-password-1")
+        self.logout_status=503
+        page.get_by_role("button",name="Save new password").click()
+        expect(page.locator("#status")).to_contain_text("signing out other sessions could not be confirmed")
+        expect(page.locator("#reset")).to_be_hidden()
+        self.assertEqual([m for m,p,b in self.auth_requests],["POST","POST","GET","PUT","POST"])
+        self.capture(page,"recovery-revocation-warning")
+        self.assertEqual(self.errors,[])
+
+    def test_update_preserves_pending_inbox(self):
+        page=self.context()
+        page.goto("https://nexus.test/?inbox=1")
+        page.wait_for_function("nxReleaseNotesReady")
+        page.evaluate("""() => {
+           nxPendingVersion={build:NX_BUILD+1,version:'99.0.0'};
+           sessionStorage.removeItem('nx-update-at');
+           nxCanUpdate=()=>true;
+           nxApplyUpdate(true);
+        }""")
+        page.wait_for_url("**/index.html?*")
+        self.assertEqual(page.evaluate("new URLSearchParams(location.search).get('inbox')"),"1")
+        self.assertEqual(self.errors,[])
