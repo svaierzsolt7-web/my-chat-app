@@ -1,6 +1,7 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.5","A simpler update history",["Updates from the same day are together, with shorter explanations and relevant pictures or videos when available."]],
  ["19.1.4","A clearer look for server and channel settings",[
  "Server and channel settings have clearer layered panels and a flat fallback when reduced motion is enabled.",
  "Every update has its own relevant visual, including labelled illustrations for older releases.",
@@ -865,6 +866,72 @@ const NX_RELEASE_ART = {
     ]
   ]
 };
+// Dates are recorded repository release/merge dates, not inferred deployment times.
+// Unknown historical dates remain separate until verified.
+const NX_RELEASE_DAYS = {
+ "19.1.5":"2026-12-11","19.1.4":"2026-12-11","19.1.3":"2026-12-11","19.1.2":"2026-12-11","19.1.1":"2026-12-11","19.1.0":"2026-12-11","19.0.9":"2026-12-11",
+ "19.0.8":"2026-12-10","19.0.7":"2026-12-10","19.0.6":"2026-12-10",
+ "19.0.2":"2026-12-09","19.0.1":"2026-12-09","19.0.0":"2026-12-09","18.0.0":"2026-12-09","17.19.0":"2026-12-09","17.18.0":"2026-12-09","17.17.0":"2026-12-09","17.16.0":"2026-12-09","17.15.1":"2026-12-09",
+ "17.15.0":"2026-12-07","17.14.0":"2026-12-07","17.13.0":"2026-12-07","17.12.1":"2026-12-07","17.12.0":"2026-12-07",
+ "17.11.0":"2026-12-06","17.10.0":"2026-12-06","17.9.2":"2026-12-06"
+};
+// Public highlights describe what members can use, rather than implementation or test details.
+const NX_DAILY_HIGHLIGHTS = {
+ "2026-12-11":{title:"A smoother Nexus experience", notes:[
+  "Settings are easier to browse and search, especially on mobile. Server and channel settings have a clearer layout.",
+  "Catch up on unread chats and mentions in one place. You can group messages, browse shared pictures and choose your push-to-talk key.",
+  "Signing in, invitations and notifications are more reliable. Unsent drafts stay with the right conversation.",
+  "Server teams can find members by name or role and preview channel access. Low-resource mode keeps decorative effects out of the way."
+ ]},
+ "2026-12-10":{title:"Make Nexus feel like home",notes:[
+  "A cleaner chat and server layout gives you more room to talk. Choose compact or spacious layouts, a classic colour theme and accessibility preferences.",
+  "Find settings faster, use keyboard shortcuts and create channels directly inside categories.",
+  "Server members can send friends single-use invitations. Platform moderation remains separate from normal membership."
+ ]},
+ "2026-12-09":{title:"More ways to create and connect",notes:[
+  "Try the Developer Studio preview to design and test bot ideas, or browse free creator templates. Live bot hosting and paid purchases aren't available yet.",
+  "Bring selected channels and roles from an existing community into a new private Nexus server. Messages and members are not transferred automatically.",
+  "Share ideas, vote on suggestions and report safety concerns. Read messages aloud, use dictation, or try easier reading options.",
+  "Enjoy more reliable profile effects and clearer connection status during chats and calls."
+ ]},
+ "2026-12-07":{title:"Profiles with more personality",notes:[
+  "Explore richer animated profile collections, better-fitting nameplates and more readable previews on phones.",
+  "Enjoy a layered workspace and smoother decorations. Reduced motion keeps the experience comfortable.",
+  "Switch chats without losing your draft, and reopen support replies more easily."
+ ]},
+ "2026-12-06":{title:"More control over communities and profiles",notes:[
+  "Personalise your profile with matching backgrounds and animated collections, or adjust spatial depth and motion in Appearance.",
+  "Community teams have additional join and mention controls, and dedicated support staff can help with tickets."
+ ]}
+};
+function nxReleaseDayGroups(rows){
+ const groups=[], byDay=new Map();
+ for(const row of rows){
+  const day=NX_RELEASE_DAYS[row[0]]||'';
+  if(day&&byDay.has(day)){byDay.get(day).rows.push(row);continue;}
+  const group={day,rows:[row]};groups.push(group);if(day)byDay.set(day,group);
+ }
+ return groups;
+}
+function nxReleaseGroupMatches(group,query){
+ const words=String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const daily=NX_DAILY_HIGHLIGHTS[group.day];
+ const hay=[group.day,...(daily?[daily.title,...daily.notes]:[]),...group.rows.flatMap(([v,t,n])=>['v'+v,t,...n])].join(' ').toLowerCase();
+ return words.every(word=>hay.includes(word));
+}
+function nxReleaseGroupMedia(group){
+ const counts=new Map();
+ for(const items of Object.values(NX_RELEASE_ART))for(const item of items)counts.set(item[0],(counts.get(item[0])||0)+1);
+ const out=[];
+ for(const [version] of group.rows){
+  for(const item of NX_RELEASE_ART[version]||[]){
+   const file=item[0];
+   if(!file||file.startsWith('generated:')||file==='release-illustrated.svg'||counts.get(file)!==1)continue;
+   out.push({version,item});
+  }
+ }
+ return out;
+}
 function nxReleaseMatches(row,query){const [version,title,notes]=row;const art=NX_RELEASE_ART[version]||[];const hay=['v'+version,title,...notes,...art.flatMap(x=>x.slice(1))].join(' ').toLowerCase();return String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean).every(word=>hay.includes(word));}
 const NX_RELEASE_SEEN_KEY='nx-release-notes-seen-v1';
 let nxReleaseNotesReady=false, nxReleaseSeenInMemory='';
@@ -947,39 +1014,44 @@ function nxReleaseFeature(file,label,detail,version){
   video.addEventListener('error',()=>{video.remove();copy.append(el('small','muted','Video unavailable.'));},{once:true});
   feature.append(video,copy);return feature;
  }
- const img=el('img','nx-release-art');
- const reused=Object.values(NX_RELEASE_ART).flat().filter(item=>item[0]===file).length>1;
- const illustrated=file.startsWith('generated:')||reused||file==='release-illustrated.svg';
- img.src=illustrated?nxReleaseIllustration(version,label,file.startsWith('generated:')?file.slice(10):''):'./'+file;
+ // Do not substitute a generated picture for missing media.
+ if(!file||file.startsWith('generated:')||file==='release-illustrated.svg')return null;
+ const img=el('img','nx-release-art'),illustrated=file.toLowerCase().endsWith('.svg');
+ img.src='./'+file;
  if(illustrated)copy.append(el('small','muted','Illustration · not a screenshot'));
- img.alt=label+(file.endsWith('.svg')||illustrated?' (illustration)':'');img.loading=version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
- img.onerror=()=>{img.onerror=null;img.alt=label+' (illustration)';copy.append(el('small','muted','Replacement illustration · original media unavailable'));img.src=nxReleaseIllustration(version,label);};
+ img.alt=label+(illustrated?' (illustration)':'');img.loading=version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
+ img.onerror=()=>{feature.remove();};
  feature.append(img,copy);return feature;
 }
 function nxOpenReleaseNotes(automatic=false){
  const dialog=$('nxReleaseDialog');if(!dialog||dialog.open)return false;
  const list=$('nxReleaseList'),search=$('nxReleaseSearch'),heading=$('nxReleaseHeading'),history=$('nxReleaseHistory'),latest=$('nxReleaseLatest'),intro=$('nxReleaseIntro');
- let showHistory=!automatic;const entries=nxReleaseEntries();
+ let showHistory=!automatic;const groups=nxReleaseDayGroups(nxReleaseEntries());
  function render(){
   heading.textContent=showHistory?'Update history':'What’s new in Nexus';
-  intro.textContent=showHistory?'Find out how Nexus has grown, one update at a time.':'Here’s what’s changed and what you can try next.';
+  intro.textContent=showHistory?'Explore Nexus updates by day.':'Here’s what’s new and what you can try.';
   history.hidden=showHistory;latest.hidden=!showHistory;search.hidden=!showHistory;
   list.replaceChildren();
-  const visible=showHistory?entries.filter(row=>nxReleaseMatches(row,search.value)):entries.slice(0,1);
-  for(const [version,title,notes] of visible){
-   const current=nxCompareReleaseVersions(version,NX_VERSION)===0;
+  const visible=showHistory?groups.filter(group=>nxReleaseGroupMatches(group,search.value)):groups.slice(0,1);
+  for(const group of visible){
+   const rows=group.rows,version=rows[0][0],daily=NX_DAILY_HIGHLIGHTS[group.day];
+   const current=rows.some(row=>nxCompareReleaseVersions(row[0],NX_VERSION)===0);
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
-   const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Your version'));
-   section.append(head,el('h3','nx-release-title',title));
-   const visuals=NX_RELEASE_ART[version]?.length?NX_RELEASE_ART[version]:[['generated:',title,'Release illustration based on the recorded update; not a screenshot.']];
-   for(const item of visuals)section.append(nxReleaseFeature(...item,version));
-   const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);
-   if(version==='17.15.0'){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
+   if(group.day)section.dataset.releaseDay=group.day;
+   const head=el('div','nx-release-entry-head');
+   if(group.day)head.append(el('span','nx-release-version',new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'Europe/London'}).format(new Date(group.day+'T12:00:00Z'))));
+   head.append(el('span','nx-release-version',rows.length>1?'V'+rows[rows.length-1][0]+' – V'+version:'V'+version));
+   if(current)head.append(el('span','nx-release-current-tag','Your version'));
+   section.append(head,el('h3','nx-release-title',daily?daily.title:rows[0][1]));
+   const notes=daily?[...daily.notes]:rows.flatMap(row=>row[2]);
+   if(rows.some(row=>row[0]==='19.1.5'))notes.unshift('Update history now groups the day’s changes together, with shorter explanations and relevant media when available.');
+   const copy=el('div','nx-release-points');
+   for(const note of [...new Set(notes)])copy.append(el('p','',note));section.append(copy);
+   for(const {version:mediaVersion,item} of nxReleaseGroupMedia(group)){
+    const feature=nxReleaseFeature(...item,mediaVersion);if(feature)section.append(feature);
+   }
+   if(rows.some(row=>row[0]==='17.15.0')){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
    list.append(section);
-  }
-  if(!showHistory&&visible[0]?.[0]==='15.4'){
-   const recent=el('section','nx-release-recent');recent.append(el('h3','','In case you missed it'));
-   for(const item of NX_RELEASE_ART['15.3'])recent.append(nxReleaseFeature(...item,'15.3'));list.append(recent);
   }
   if(!list.childElementCount)list.append(el('p','muted nx-release-empty','No updates match your search. Try a different word.'));
  }

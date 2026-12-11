@@ -3918,8 +3918,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 190104;
-const NX_VERSION = "19.1.4";
+const NX_BUILD = 190105;
+const NX_VERSION = "19.1.5";
 // Both visible release labels follow the running application, not historical HTML.
 for(const node of document.querySelectorAll("[data-nx-release-version]"))node.textContent="V"+NX_VERSION;
 function nxVersionNewer(v){
