@@ -277,7 +277,7 @@ class NexusAcceptance(unittest.TestCase):
 
     def test_update_timer_lifecycle(self):
         page=self.context()
-        page.add_init_script("""() => {
+        page.add_init_script("""(() => {
           const start=window.setInterval.bind(window),stop=window.clearInterval.bind(window);
           window.auditUpdateTimers=new Set();window.auditUpdateTicks=0;
           window.setInterval=(fn,delay,...args)=>{
@@ -288,7 +288,7 @@ class NexusAcceptance(unittest.TestCase):
             return start(fn,delay,...args);
           };
           window.clearInterval=id=>{auditUpdateTimers.delete(id);return stop(id);};
-        }""")
+        })();""")
         page.goto("https://nexus.test/")
         page.wait_for_function("nxReleaseNotesReady && !nxVersionBusy")
         page.wait_for_timeout(1100)
