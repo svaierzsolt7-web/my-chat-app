@@ -22,3 +22,6 @@ This replaces the old feature tracker as the forward-looking planning index, not
 
 ## V19.0.9 scope
 Source changes: classic chat consecutive-message grouping, group spacing, current-page uploaded-image gallery, configurable PTT key and settings shortcut toggle. No migrations or paid services. Larger workstreams remain open, not active background jobs. Prioritize live bug fixes, authorization checks and real call testing before publishing claims of feature parity. Use disposable servers/accounts, never modify real user content during tests. Research links and licensing guidance: NEXUS-DESIGN-RESEARCH.md.
+
+## Consolidated release V19.1.0
+Implemented unified unread inbox, member search, channel permission preview, low-resource visual preference, invitation scope guard and reply grouping fixes. Added tests/release-check.cjs. Freeze feature additions until authenticated regression tests pass. The larger remaining workstreams above are not complete: native apps, external integrations, bots/runtime, E2EE, media infrastructure and comprehensive backend permission work require separate implementation and verification. Security fixes and dependency maintenance remain necessary even after a stable release. No new hosting spend or SQL migration in this release.

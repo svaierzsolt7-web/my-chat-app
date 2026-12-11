@@ -1,6 +1,13 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.0","Consolidated stability release",[
+ "Unified unread inbox for servers, direct messages, groups and mentions. Navigation protects unsent drafts.",
+ "Search server members by name, nickname or role. Preview configured channel access without changing permissions.",
+ "Low-resource mode pauses decorative profile motion and spatial effects without removing saved preferences.",
+ "Invitation actions recheck the current dialog, membership and friend before sending. Replies are kept separate in grouped chat.",
+ "Added repeatable release checks for JavaScript parsing, build consistency, message grouping and permission preview. Real multi-account and call tests remain required."
+ ]],
  ["19.0.9","Conversation layout and keyboard controls",[
  "Optional grouping for nearby consecutive messages in classic server and direct chats, with compact spacing in group conversations.",
  "Browse uploaded images from the current message page through Messaging tools, without external preview requests.",

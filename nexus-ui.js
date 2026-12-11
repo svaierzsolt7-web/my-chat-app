@@ -95,7 +95,8 @@ function nxUiServerHub() {
             {name:'Ownership transfer',icon:'people',description:'Offer ownership to another current member.',run:safe(()=>nxOpenOwnership(id))},
             
             {name:'Roles',icon:'gear',description:'Create roles and edit their colors.',run:safe(()=>openCustomRoles(id))},
-            {name:'Channels & permissions',icon:'gear',description:'Create channels or change role-based access.',run:safe(()=>nxUiChannels(id))}]},
+            {name:'Channels & permissions',icon:'gear',description:'Create channels or change role-based access.',run:safe(()=>nxUiChannels(id))},
+            {name:'Channel permission preview',icon:'eye',description:'Estimate channel visibility and posting access for selected roles.',run:safe(()=>nxPermissionPreview(id))}]},
         {name:'Community & engagement',icon:'people',description:'Set up onboarding and conversation controls.',items:[
             {name:'Slow mode',icon:'clock',description:'Limit how frequently members send server messages.',run:safe(()=>nxOpenSlowMode(id))},
             {name:'Community automation',icon:'gear',description:'Configure welcome messages and opt-in XP.',run:safe(()=>nxOpenCommunitySettings(id))}]},
@@ -107,6 +108,20 @@ function nxUiServerHub() {
             {name:'Server bans',icon:'block',description:'Review and remove server bans.',run:safe(()=>openServerBans(id))}]},
         ...(id===OFFICIAL_COMMUNITY?[]:[{name:'Danger zone',icon:'trash',description:'Permanent server deletion.',items:[{name:'Delete server',icon:'trash',danger:true,description:'Permanently remove this server and its content. Only the current owner can do this.',run:safe(nxOwnDeleteDialog)}]}])
     ]);
+}
+function nxPreviewChannel(c,baseRole,assignedIds){
+    const staff=['owner','admin'].includes(baseRole);
+    const visible=!!c&&!c.archived&&(!c.nx_private||staff||(c.nx_allowed_roles||[]).some(id=>assignedIds.includes(id)));
+    return {visible,post:visible&&nxCanPostFor(c,baseRole,assignedIds)};
+}
+function nxPermissionPreview(id){
+    if(!ownsCurrentServer(id))return;
+    const d=modal('Channel permission preview'),roles=el('select'),root=el('div','nx-permission-preview'),choices=el('div');
+    d.append(el('p','muted','Preview configured channel role rules only. This does not change permissions, reveal another account’s messages, simulate timeouts or verify database policies.'));
+    for(const [v,label] of [['member','Member'],['admin','Administrator'],['owner','Owner']]){const o=el('option','',label);o.value=v;roles.append(o);}roles.setAttribute('aria-label','Base role');d.append(roles,choices,root);
+    const checks=(customRoleState.roles||[]).map(r=>[r.id,check(choices,r.name,false)]);
+    const render=()=>{if(!ownsCurrentServer(id)||!root.isConnected)return;root.replaceChildren();const ids=checks.filter(x=>x[1].checked).map(x=>x[0]);for(const c of channels){const p=nxPreviewChannel(c,roles.value,ids),row=el('div','nx-unread-row');row.append(el('strong','',c.name),el('small','muted',!p.visible?'Hidden / archived':c.kind==='voice'?'Visible voice channel':p.post?'Read and post':'Read only'));root.append(row);}};
+    roles.onchange=render;checks.forEach(x=>x[1].onchange=render);render();
 }
 function nxUiChannels(id) {
     if (!ownsCurrentServer(id)) return;

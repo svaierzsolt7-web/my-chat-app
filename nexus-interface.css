@@ -129,3 +129,9 @@ html[data-nx-group-messages=true][data-nx-chat-style=classic] #app .nx-group-mes
 #dialog .nx-conversation-media-tile {min-width:0;aspect-ratio:1;padding:0;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--nx-radius-sm)}
 #dialog .nx-conversation-media-tile img {width:100%;height:100%;object-fit:cover;display:block}
 @media(pointer:coarse){html[data-nx-group-messages=true][data-nx-chat-style=classic] #app .history .message.nx-message-continuation .nx-message-authorline>.profile-link {position:static!important;width:auto!important;height:auto!important;clip-path:none!important}}
+
+#dialog .nx-unread-directory,#dialog .nx-permission-preview {display:grid;gap:6px;margin-block:10px}
+#dialog .nx-unread-row {display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;min-height:48px;padding:10px;background:var(--card);border-radius:var(--nx-radius-sm);overflow-wrap:anywhere}
+#dialog .nx-unread-copy {display:grid;gap:3px;min-width:0}
+#dialog .nx-unread-pill {background:var(--accent);color:var(--on-accent,#fff);border-radius:12px;padding:3px 8px;flex:none}
+#dialog .nx-member-search-list .listrow[hidden] {display:none!important}

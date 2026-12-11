@@ -884,10 +884,48 @@ async function refreshMentionCount(token=epoch) {
     try {const data=await rpc('nx_mentions_inbox',{p_limit:0});if(token===epoch&&user){const count=Math.max(0,Number(data?.unread)||0);if(nxLastMentionCount!==null&&count>nxLastMentionCount&&!document.hidden)nxMentionToast(count-nxLastMentionCount);nxLastMentionCount=count;paintMentionCount(count);}}
     catch(_) {if(token===epoch)paintMentionCount(0);}
 }
+function nxInboxCanNavigate(){
+    if(nxHubHasDraft()||nxGroupBusy||$('nxGroupInput')?.value.trim()||nxGroupReply){dialogError('Finish or save your current message before switching conversations.');return false;}return true;
+}
+async function nxUnreadInbox(){
+    if(!user)return;
+    const uid=user.id,token=epoch,d=modal('Inbox'),root=el('div','nx-unread-directory');
+    $('dialog').classList.add('nx-notification-dialog');
+    d.append(el('p','muted','Unread direct messages, group chats and servers. Open a conversation to read it; no messages are marked read by this list.'),root);
+    action(d,'Mentions',openMentionInbox);
+    const valid=()=>user?.id===uid&&epoch===token&&root.isConnected&&$('dialog').open;
+    const go=async(fn)=>{if(!valid()||!nxInboxCanNavigate())return;$('dialog').close();await fn();};
+    const render=()=>{
+        if(!valid())return;root.replaceChildren();
+        const rows=[];
+        for(const f of friends.filter(x=>x.state==='accepted')){const n=chatUnread.get(chatKey(true,f.id))||0;if(n)rows.push({name:friendProfile(f)?.username||'Friend',type:'Direct message',n,run:()=>openDM(f.id)});}
+        for(const g of nxGroups.filter(x=>x.state==='joined'&&Number(x.unread)>0))rows.push({name:g.name,type:'Group conversation',n:Number(g.unread),run:()=>nxOpenGroup(g.id)});
+        for(const s of servers.filter(x=>!x.suspended&&memberships.some(m=>m.server_id===x.id))){const n=chatUnread.get('server:'+s.id)||0;if(n)rows.push({name:s.name,type:'Server',n,run:()=>nxUnreadServer(s.id)});}
+        rows.sort((x,y)=>y.n-x.n||x.name.localeCompare(y.name));
+        if(!rows.length)root.append(el('p','muted','No unread conversations reported.'));
+        for(const r of rows){const b=btn('',()=>guarded(()=>{if(!valid())return;return r.type==='Server'?r.run():go(r.run);},dialogError),'ghost nx-unread-row');const copy=el('span','nx-unread-copy');copy.append(el('strong','',r.name),el('small','muted',r.type));b.append(copy,el('span','nx-unread-pill',unreadLabel(r.n)));root.append(b);}
+    };
+    render();
+    action(d,'Refresh unread counts',async()=>{await Promise.all([refreshChatCounts(token),nxRefreshGroups(token)]);render();});
+}
+async function nxUnreadServer(sid){
+    if(!user||!memberships.some(m=>m.server_id===sid)||!nxInboxCanNavigate())return;
+    const uid=user.id,token=epoch,d=modal('Unread channels'),root=el('div','nx-unread-directory');d.append(root);
+    action(d,'Back to inbox',nxUnreadInbox);
+    root.append(el('p','muted','Loading accessible channels…'));
+    const rows=await unwrap(db.from('nx_channels').select('id,name,kind,archived').eq('server_id',sid).order('position'));
+    if(uid!==user?.id||token!==epoch||!root.isConnected||!$('dialog').open)return;
+    root.replaceChildren();
+    for(const c of rows.filter(c=>!c.archived&&c.kind!=='voice'&&(chatUnread.get(chatKey(false,c.id))||0)>0)){
+        const b=btn('',()=>guarded(async()=>{if(uid!==user?.id||token!==epoch||!root.isConnected||!nxInboxCanNavigate())return;$('dialog').close();await openServer(sid);if(view==='server'&&server===sid&&channels.some(x=>x.id===c.id))await activateChannel(c.id);},dialogError),'ghost nx-unread-row');
+        b.append(el('strong','','# '+c.name),el('span','nx-unread-pill',unreadLabel(chatUnread.get(chatKey(false,c.id))||0)));root.append(b);
+    }
+    if(!root.children.length)root.append(el('p','muted','No unread accessible channels reported.'));
+}
 async function openMentionInbox() {
     const token=epoch,d=modal('Notifications'),list=el('div','nx-inbox-list nx-notification-list');
     $('dialog').classList.add('nx-notification-dialog');
-    d.append(el('p','muted','Mentions from your accessible conversations · latest 50.'),list);list.append(el('p','muted','Loading…'));
+    d.append(el('p','muted','Mentions from your accessible conversations · latest 50.'));action(d,'All unread conversations',nxUnreadInbox);d.append(list);list.append(el('p','muted','Loading…'));
     try {
         const data=await rpc('nx_mentions_inbox',{p_limit:50});
         if(token!==epoch||!list.isConnected||!$('dialog').open)return;
@@ -905,7 +943,7 @@ async function openMentionInbox() {
             const head=el('div','nx-notification-heading');head.append(nxUiIcon('chat'),el('strong','',item.author+' mentioned you'));if(!item.read_at)head.append(el('span','nx-notification-dot'));card.append(head,el('small','muted',item.location+' · '+new Date(item.created_at).toLocaleString()));
             const actions=el('div','nx-inbox-actions');
             actions.append(btn('Open message',()=>guarded(async()=>{
-                if(token!==epoch)return;
+                if(token!==epoch||!nxInboxCanNavigate())return;
                 $('dialog').close();
                 if(item.dm)await openDM(item.scope);else {if(server!==item.server_id||view!=='server')await openServer(item.server_id);if(view==='server'&&server===item.server_id&&channels.some(c=>c.id===item.scope))await activateChannel(item.scope);}
                 if(!chatMatches(item.dm,item.scope)){notice('Conversation no longer available.');return;}
@@ -941,7 +979,7 @@ async function openForwardText(row,dm,scope) {
     dest.onchange=load;await load();
 }
 $('nxMention').onclick=openMentionPicker;
-$('nxInbox').onclick=()=>guarded(openMentionInbox);
+$('nxInbox').onclick=()=>guarded(nxUnreadInbox);
 
 function stop() {
     nxCancelRecording();nxReleasePreview();if($('dialog').open)$('dialog').close();
@@ -1843,8 +1881,8 @@ function messageTimestamp(r) {
 }
 // Group only nearby plain messages by the same author. Keep each message ID and action menu.
 function nxConsecutiveMessage(previous,current,authorKey){
-    if(!previous||previous[authorKey]!==current[authorKey]||!current[authorKey])return false;
-    if(current.reply_to||current.reply_body||current.forwarded||previous.forwarded||current.attachment||current.image_data||previous.attachment||previous.image_data)return false;
+    if(!previous||!current||previous[authorKey]!==current[authorKey]||!current[authorKey])return false;
+    if(current.reply_to||current.reply_body||previous.reply_to||previous.reply_body||current.forwarded||previous.forwarded||current.attachment||current.image_data||previous.attachment||previous.image_data)return false;
     const before=new Date(previous.created_at),after=new Date(current.created_at),delta=after-before;
     return before.toDateString()===after.toDateString()&&delta>=0&&delta<=5*60*1000;
 }
@@ -2155,14 +2193,14 @@ function nxUiServerOverview() {
 function openInvite() {
     if (!role()) return;
     const id = server, d = modal('Invite members');
-    const uid=user.id,token=epoch,valid=()=>uid===user?.id&&token===epoch&&server===id&&!!role()&&$('dialog').open;
+    const uid=user.id,token=epoch,valid=()=>uid===user?.id&&token===epoch&&server===id&&!!role()&&$('dialog').open&&link.isConnected;
     d.append(el('p','muted','Every member can create a single-use invitation valid for 24 hours. The recipient chooses whether to join. Existing bans and server join restrictions still apply.'));
     const link=field(d,'Member invitation link','',500);link.readOnly=true;
     const create=async()=>{if(!valid())throw Error('Server access changed.');const code=await rpc('nx_limited_invite_create',{p_server:id,p_hours:24,p_uses:1});if(!valid())throw Error('Server access changed.');return nxLimitedInviteURL(code);};
     action(d,'Create invitation link',async()=>{link.value=await create();dialogError('Invitation created.');});
     action(d,'Copy invitation link',async()=>{if(!link.value)throw Error('Create an invitation first.');if(navigator.clipboard)await navigator.clipboard.writeText(link.value);else{link.select();if(!document.execCommand('copy'))throw Error('Select and copy the link manually.');}dialogError('Copied');});
     const accepted=friends.filter(f=>f.state==='accepted'&&!people.some(p=>p.user_id===friendProfile(f)?.id));
-    if(accepted.length){const pick=el('select');pick.setAttribute('aria-label','Friend to invite');for(const f of accepted){const o=el('option','',friendProfile(f)?.username||'Friend');o.value=f.id;pick.append(o);}d.append(el('p','muted','Send a new invitation directly to a friend:'),pick);action(d,'Send invitation to selected friend',async()=>{if(!valid()||!friends.some(f=>f.id===pick.value&&f.state==='accepted'))throw Error('Friend or server access changed.');const fid=pick.value,invite=await create();await unwrap(db.from('nx_dm_messages').insert({friendship_id:fid,body:'You are invited to '+(selectedServer()?.name||'a Nexus server')+': '+invite}));if(valid())dialogError('Invitation sent.');});}
+    if(accepted.length){const pick=el('select');pick.setAttribute('aria-label','Friend to invite');for(const f of accepted){const o=el('option','',friendProfile(f)?.username||'Friend');o.value=f.id;pick.append(o);}d.append(el('p','muted','Send a new invitation directly to a friend:'),pick);action(d,'Send invitation to selected friend',async()=>{if(!valid()||!friends.some(f=>f.id===pick.value&&f.state==='accepted'))throw Error('Friend or server access changed.');const fid=pick.value,name=selectedServer()?.name||'a Nexus server',invite=await create();if(!valid()||!friends.some(f=>f.id===fid&&f.state==='accepted'))throw Error('Friend or server access changed.');await unwrap(db.from('nx_dm_messages').insert({friendship_id:fid,body:'You are invited to '+name+': '+invite}));if(valid())dialogError('Invitation sent.');});}
     if(!manager())return;
     nxCommunityButton(d,'Expiring invitations','invite',()=>nxOpenLimitedInvites(id));
     d.append(el('p', 'muted', 'Share this code only with people you want in the server. Rotating it invalidates old invitations.'));
@@ -2181,9 +2219,11 @@ function openInvite() {
 }
 function openMembers() {
     const d=modal('Server members'),id=server;
+    const search=el('input');search.type='search';search.placeholder='Search names, nicknames or roles';search.setAttribute('aria-label','Search server members');const count=el('p','muted');count.setAttribute('role','status');d.append(search,count);const list=el('div','nx-member-search-list');
     if(role())action(d,'Invite members',openInvite);
     if(role()==='owner')action(d,'Manage custom roles',()=>openCustomRoles(id));
     if(role()==='owner'||nxCeoMode(id))action(d,'Server ban list',()=>openServerBans(id));
+    d.append(list);const entries=[];
     for (const p of people) {
         const row = el('div', 'listrow'), info = el('div');
         const nameLine=el('div','nx-member-badge-line');nameLine.append(btn(nxServerDisplayName(p.user_id,p.profiles?.username||'Member'),()=>p.profiles&&openProfile(p.profiles,p.role),'ghost'));if(p.user_id===PLATFORM_OWNER)nameLine.append(nxCeoMarker(p.user_id,id));nameLine.append(nxCompactBadges(p.user_id,id));info.append(nameLine,el('div','muted',p.role+(p.nickname?' · @'+(p.profiles?.username||'Member'):'')));
@@ -2191,8 +2231,9 @@ function openMembers() {
         row.append(avatarNode(p.profiles || { username: 'Member' }), info);nxWearIdentity(row,p.user_id);
         if (role() === 'owner' && p.user_id === user.id) row.append(btn('Custom roles', () => openCustomRoleAssignment(id, p), 'ghost'));
         if(nxCanManageMember(p))row.append(btn('Manage',()=>openServerMember(id,p),'ghost'));
-        d.append(row);
+        list.append(row);entries.push({row,terms:[p.profiles?.username,p.nickname,p.role,...(p.customRoles||[]).map(r=>r.name)].filter(Boolean).join(' ').toLowerCase()});
     }
+    const filter=()=>{const q=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);let visible=0;for(const e of entries){e.row.hidden=!q.every(word=>e.terms.includes(word));if(!e.row.hidden)visible++;}count.textContent=visible+' of '+entries.length+' members';};search.oninput=filter;filter();
 }
 function openServerMember(id, member) {
     if(server!==id||!nxCanManageMember(member))return;
@@ -3867,8 +3908,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 190009;
-const NX_VERSION = "19.0.9";
+const NX_BUILD = 190100;
+const NX_VERSION = "19.1.0";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;

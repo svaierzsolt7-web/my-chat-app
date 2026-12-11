@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const app=read('app.js'),ui=read('nexus-ui.js'),html=read('index.html'),version=JSON.parse(read('version.json'));
+const scripts=[...html.matchAll(/<script\s+src="\.\/([^"?]+)(?:\?[^"]*)?"/g)].map(x=>x[1]);
+for(const file of new Set(scripts))new Function(read(file));
+assert.ok(app.includes('const NX_BUILD = '+version.build+';'));
+assert.ok(app.includes('const NX_VERSION = "'+version.version+'";'));
+assert.ok(html.includes('app.js?v='+version.version));
+function take(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a);assert.ok(a>=0&&b>a);return s.slice(a,b);}
+const group=new Function(take(app,'function nxConsecutiveMessage(','function appendMessageDay(')+';return nxConsecutiveMessage;')();
+const old={user_id:'a',created_at:'2026-12-01T12:00:00Z'};
+const fresh={user_id:'a',created_at:'2026-12-01T12:04:00Z'};
+assert.equal(group(old,fresh,'user_id'),true);
+for(const patch of [{user_id:'b'},{created_at:'2026-12-01T12:06:00Z'},{reply_to:'x'},{attachment:{}},{forwarded:true}])assert.equal(group(old,{...fresh,...patch},'user_id'),false);
+assert.equal(group({...old,reply_to:'x'},fresh,'user_id'),false);
+assert.equal(group(old,null,'user_id'),false);
+const preview=new Function(take(app,'function nxCanPostFor(','function canPost(')+take(ui,'function nxPreviewChannel(','function nxPermissionPreview(')+';return nxPreviewChannel;')();
+const c={kind:'text',nx_private:true,nx_allowed_roles:['r'],nx_read_only:true,nx_post_roles:['p']};
+assert.deepEqual(preview(c,'member',[]),{visible:false,post:false});
+assert.deepEqual(preview(c,'member',['r']),{visible:true,post:false});
+assert.deepEqual(preview(c,'member',['r','p']),{visible:true,post:true});
+assert.deepEqual(preview(c,'admin',[]),{visible:true,post:true});
+assert.deepEqual(preview({...c,archived:true},'owner',[]),{visible:false,post:false});
+console.log('PASS: linked script parsing, release metadata, message grouping and channel preview. No live integration tests.');

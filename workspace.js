@@ -20,7 +20,7 @@ const NX_DESIGN_PALETTES=[
 ];
 
 function installWorkspace() {
-    const defaults = { theme: 'dark', followSystemTheme:false, groupMessages:true, settingsShortcut:true, density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, spatialDepth:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
+    const defaults = { theme: 'dark', lowResource:false, followSystemTheme:false, groupMessages:true, settingsShortcut:true, density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, spatialDepth:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
     let prefs = { ...defaults };
     try {
         prefs = { ...defaults, ...JSON.parse(localStorage.getItem('nexus.workspace.v10') || '{}') };
@@ -61,8 +61,8 @@ function installWorkspace() {
         root.style.setProperty('--nx-bubble-tint',prefs.bubbleTint);
         nxRefreshConversationDesign();
         root.dataset.reduceMotion = String(!!prefs.reduce);
-        root.dataset.profileMotion = String(prefs.profileMotion!==false);
-        root.dataset.nxSpatialDepth=String(prefs.spatialDepth!==false);
+        root.dataset.profileMotion = String(prefs.profileMotion!==false&&prefs.lowResource!==true);
+        root.dataset.nxSpatialDepth=String(prefs.spatialDepth!==false&&prefs.lowResource!==true);
         nxRefreshProfileMotion();
         root.style.setProperty('--ui-size', font + 'px');
         root.style.setProperty('--accent', prefs.accent);
@@ -298,6 +298,7 @@ function installWorkspace() {
         };
         const animations=check(d,'Animate profile decorations, effects and GIF avatars',prefs.profileMotion!==false);
         animations.onchange=()=>{prefs.profileMotion=animations.checked;save();};
+        const resource=check(d,'Low-resource mode (pause decorative motion and depth)',prefs.lowResource===true);resource.onchange=()=>{prefs.lowResource=resource.checked;save();};
         const spatial=check(d,'Spatial 3D interface and cinematic cosmetic depth',prefs.spatialDepth!==false);spatial.onchange=()=>{prefs.spatialDepth=spatial.checked;save();};
         d.append(el('small','muted','Adds layered surfaces, perspective and depth animation. Turn it off for a flatter, lighter interface.'));
         d.append(el('small','muted','Profile animations are shown only when motion is allowed. Your system reduced-motion setting always takes priority. Changes apply on this device.'));
@@ -378,6 +379,7 @@ function installWorkspace() {
                 {name:'Accessibility',icon:'eye',description:'Text size, reduced motion, visible focus and link visibility.',keywords:'dyslexia contrast animation readability keyboard',run:accessibilitySettings},
                 {name:'Design presets',icon:'image',description:'Manage saved appearance presets.',run:nxDesignLibrary}]},
             {name:'Notifications & chat',icon:'report',description:'Control your messages and alerts.',items:[
+                {name:'Unread inbox',icon:'chat',description:'Find unread direct messages, group chats and servers.',run:nxUnreadInbox},
                 {name:'Notifications',icon:'report',description:'Manage device alerts and in-app mention popups.',keywords:'push sound mute mention inbox alerts',run:nxNotificationSettings},
                 {name:'Message drafts',icon:'edit',description:'Configure local draft saving.',run:nxAutoDraftSettings}]},
             {name:'Voice & video',icon:'headphones',description:'Configure your media devices and calls.',items:[
