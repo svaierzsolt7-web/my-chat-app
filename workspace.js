@@ -20,7 +20,7 @@ const NX_DESIGN_PALETTES=[
 ];
 
 function installWorkspace() {
-    const defaults = { theme: 'dark', followSystemTheme:false, density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, spatialDepth:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
+    const defaults = { theme: 'dark', followSystemTheme:false, groupMessages:true, settingsShortcut:true, density: 'default', font: 15, reduce: false, accent: '#7462e7', context: true, palette:null, profileMotion:true, spatialDepth:true, chatStyle:'classic', chatBackdrop:'plain', cornerStyle:'soft', sidebarWidth:254, messageAvatars:true };
     let prefs = { ...defaults };
     try {
         prefs = { ...defaults, ...JSON.parse(localStorage.getItem('nexus.workspace.v10') || '{}') };
@@ -49,6 +49,7 @@ function installWorkspace() {
         for(const k of ['bg','panel','card','text','muted','line','rail','input','top','account'])root.style.removeProperty('--'+k);
         if(palette&&prefs.followSystemTheme!==true){for(const [k,value] of Object.entries(palette))root.style.setProperty('--'+k,value);for(const [k,source] of Object.entries({rail:'bg',input:'bg',top:'panel',account:'panel'}))root.style.setProperty('--'+k,palette[source]);}
         root.dataset.density = prefs.density;
+        root.dataset.nxGroupMessages=String(prefs.groupMessages!==false);
         Object.assign(prefs,nxDesignPrefs(prefs));
         root.dataset.nxChatStyle=prefs.chatStyle;
         root.dataset.nxBackdrop=prefs.chatBackdrop;
@@ -259,6 +260,8 @@ function installWorkspace() {
         const sidebar=el('input');sidebar.type='range';sidebar.min=200;sidebar.max=320;sidebar.step=10;sidebar.value=prefs.sidebarWidth;
         const sl=el('label','','Desktop sidebar width · '+sidebar.value+' px');sl.append(sidebar);d.append(sl);
         sidebar.oninput=()=>{prefs.sidebarWidth=Number(sidebar.value);sl.firstChild.textContent='Desktop sidebar width · '+sidebar.value+' px';save();};
+        const grouped=check(d,'Group consecutive messages from the same person',prefs.groupMessages!==false);grouped.onchange=()=>{prefs.groupMessages=grouped.checked;save();};
+        d.append(el('small','muted','Classic chat groups plain messages sent within five minutes. Reply and attachment messages stay separate.'));
         const avatars=check(d,'Show avatars beside messages',prefs.messageAvatars);avatars.onchange=()=>{prefs.messageAvatars=avatars.checked;save();};
         const collections=el('div','nx-look-grid');d.append(el('h3','','Colour collections'),collections);
         for(const [name,palette,accent] of NX_DESIGN_PALETTES){
@@ -349,11 +352,13 @@ function installWorkspace() {
     function shortcutSettings(){
         const d=modal('Keyboard shortcuts');
         d.append(el('p','muted','Desktop browser shortcuts. Browser or operating system shortcuts may take priority.'));
+        const enabled=check(d,'Enable desktop settings shortcut',prefs.settingsShortcut!==false);enabled.onchange=()=>{prefs.settingsShortcut=enabled.checked;save();};
+        action(d,'Configure push-to-talk key',nxVoiceSettings);
         for(const [keys,label] of [['Ctrl / Cmd + ,','Open Nexus settings'],['Esc','Close the current dialog'],['Tab / Shift + Tab','Move focus forward or backward'],['Space / Enter','Activate focused buttons']]){
             const row=el('div','nx-shortcut-row');row.append(el('span','',label),el('kbd','',keys));d.append(row);
         }
     }
-    document.addEventListener('keydown',e=>{if(e.defaultPrevented||!user||$('dialog').open||e.repeat||e.altKey||e.shiftKey||!(e.ctrlKey||e.metaKey)||e.key!==',')return;if(e.target.closest?.('input,textarea,select,[contenteditable]'))return;e.preventDefault();settings();});
+    document.addEventListener('keydown',e=>{if(prefs.settingsShortcut===false||e.defaultPrevented||!user||$('dialog').open||e.repeat||e.altKey||e.shiftKey||!(e.ctrlKey||e.metaKey)||e.key!==',')return;if(e.target.closest?.('input,textarea,select,[contenteditable]'))return;e.preventDefault();settings();});
     const profileSettings = openAccount;
     function settings() {
         nxUiSettingsHub('Nexus settings', [

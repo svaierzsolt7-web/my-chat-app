@@ -105,8 +105,9 @@ async function nxLoadGroup(force=false) {
         const nearBottom=history.scrollHeight-history.scrollTop-history.clientHeight<100;
         const oldTop=history.scrollTop;history.replaceChildren();
         if(!nxGroupRows.length)history.append(el('p','muted','No messages yet. Say hello!'));
+        let previousMessage=null;
         for(const r of nxGroupRows){
-            const row=el('article','nx-group-message');row.id='nx-message-'+r.id;row.classList.toggle('nx-message-own',r.sender_id===user.id);
+            const row=el('article','nx-group-message');row.classList.toggle('nx-message-continuation',nxConsecutiveMessage(previousMessage,r,'sender_id'));previousMessage=r;row.id='nx-message-'+r.id;row.classList.toggle('nx-message-own',r.sender_id===user.id);
             const head=el('div','nx-group-message-head');head.append(el('strong','',r.username));if(r.sender_id===PLATFORM_OWNER)head.append(nxCeoMarker(r.sender_id,null));head.append(nxCompactBadges(r.sender_id,null),el('small','muted',new Date(r.created_at).toLocaleString()+(r.edited_at?' · edited':'')),nxIconButton(btn('⋯',()=>nxGroupMenu(r),'ghost'),'more','Group message actions',true));
             if(r.forwarded)row.append(el('small','nx-forward-label','↪ Forwarded message'));
             if(r.reply_body)row.append(el('small','nx-group-quote',(r.reply_author||'Member')+': '+r.reply_body.slice(0,180)));
