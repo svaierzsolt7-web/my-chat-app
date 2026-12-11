@@ -310,3 +310,29 @@ class NexusAcceptance(unittest.TestCase):
         self.assertEqual(page.evaluate("auditUpdateTimers.size"),0)
         print("UPDATE TIMER: idle="+json.dumps(idle)+", one timer while pending, zero after withdrawal")
         self.assertEqual(self.errors,[])
+
+
+    def test_mobile_settings_categories_select_actual_content(self):
+        for width in (320,390,720,1024):
+            with self.subTest(width=width):
+                page=self.context(width,844,True)
+                page.goto("https://nexus.test/")
+                page.wait_for_function("nxReleaseNotesReady")
+                page.evaluate("user={id:'fixture'}; $('auth').hidden=true; $('app').hidden=false; $('accountBtn').click()")
+                nav=page.locator(".nx-settings-category-list")
+                content=page.locator(".nx-settings-content")
+                for category, item in [("Notifications & chat","Notifications"),("Appearance","Accessibility"),("Voice & video","Call & streaming"),("Advanced","About Nexus"),("Privacy & safety","Device privacy"),("Account","My account")]:
+                    nav.get_by_role("button",name=category,exact=True).click()
+                    self.capture(page,"settings-"+str(width)+"-"+category.replace(" ","-").replace("&","and"))
+                    expect(content.get_by_role("button",name=item,exact=True)).to_be_visible()
+                    expect(content.get_by_role("button",name="My account" if category!="Account" else "Notifications",exact=True)).to_have_count(0)
+                    expect(nav.get_by_role("button",name=category,exact=True)).to_have_attribute("aria-current","page")
+                nav.get_by_role("button",name="Appearance",exact=True).click()
+                content.get_by_role("button",name="Accessibility",exact=True).click()
+                expect(page.get_by_role("switch",name="Reduce motion")).to_be_visible()
+                page.locator("#nxSettingsBack").click()
+                expect(content.get_by_role("button",name="Accessibility",exact=True)).to_be_visible()
+                page.get_by_label("Search settings",exact=True).fill("message drafts")
+                expect(content.get_by_role("button",name="Message drafts",exact=True)).to_be_visible()
+                page.close()
+        self.assertEqual(self.errors,[])
