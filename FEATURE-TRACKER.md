@@ -218,3 +218,7 @@ Profile save now retains the editor and reports saved/unsaved state, with discar
 
 ## Visual release history
 Every existing release version retained and rewritten in everyday language. Major releases feature original bundled SVG illustrations. Automatic popup focuses on current changes and recent profile/settings highlights; full history remains searchable. No external image service, new SQL or paid infrastructure. Historical notes are not a guarantee that every feature is available today. Online GIF search remains unavailable and longer messages await activation.
+
+
+## V19.1.2 candidate verification note
+See NEXUS-AUDIT-19.1.2.md for the distinction between reproduced defects, patched changes, verified fixture checks, and unverified production features. Existing historical entries are not evidence of end-to-end verification.

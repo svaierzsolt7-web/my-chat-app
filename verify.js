@@ -8,7 +8,7 @@
  let busy=false;
  async function request(path,method,body,token){
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
-  try{const res=await fetch('https://ihtitouawwcobnsmhcso.supabase.co/auth/v1/'+path,{method,headers:{apikey:'sb_publishable_hvDH3_s-ccg6xcnPFtAqfA_s2lL1nm0','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:ctl.signal,cache:'no-store',referrerPolicy:'no-referrer'});const data=await res.json();if(!res.ok){const e=Error('Verification failed');e.status=res.status;throw e;}return data;}finally{clearTimeout(timer);}
+  try{const res=await fetch('https://ihtitouawwcobnsmhcso.supabase.co/auth/v1/'+path,{method,headers:{apikey:'sb_publishable_hvDH3_s-ccg6xcnPFtAqfA_s2lL1nm0','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:ctl.signal,cache:'no-store',referrerPolicy:'no-referrer'});if(!res.ok){const e=Error('Verification failed');e.status=res.status;throw e;}return await res.json();}finally{clearTimeout(timer);}
  }
  async function verify(work){
   if(busy)return;busy=true;button.disabled=form.querySelector('button').disabled=true;

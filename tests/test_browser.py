@@ -125,6 +125,8 @@ class NexusBrowserTests(unittest.TestCase):
         self.page.wait_for_function("nxReleaseNotesReady")
         self.assertEqual(self.page.evaluate("[NX_VERSION, NX_BUILD]"),
                          [VERSION["version"], VERSION["build"]])
+        self.assertEqual(self.page.locator(".version-mark").text_content(), "V" + VERSION["version"])
+        self.assertEqual(self.page.locator(".nx-welcome-footer [data-nx-release-version]").text_content(), "V" + VERSION["version"])
         app = next(url for url in reversed(self.loaded) if url.path == "/app.js")
         self.assertEqual(parse_qs(app.query)["v"], [VERSION["version"]])
 

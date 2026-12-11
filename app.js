@@ -485,7 +485,8 @@ $('nxInlineVerify').onsubmit = async e => {
     try {
         // Verify through Auth without persisting the returned session; user explicitly logs in next.
         const response = await fetch(SUPABASE_URL + '/auth/v1/verify', {method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email,token:code,type:'email'}),signal:controller.signal,cache:'no-store',referrerPolicy:'no-referrer'});
-        const result = await response.json();
+        let result={};
+        if(response.ok)result=await response.json();
         if (!response.ok || !result.user?.id || !result.user.email_confirmed_at) {
             status.textContent = response.status === 429 ? 'Too many attempts. Try again later.' : 'The code could not be verified. Check it or request a fresh code.';
             return;
@@ -2050,9 +2051,10 @@ function modal(title) {
     return $('dialogBody');
 }
 $('closeDialog').onclick = () => $('dialog').close();
+let nxFieldSeq=0;
 function field(parent, label, value = '', max = 60) {
     const caption=el('label','',label);parent.append(caption);
-    const x = el('input');x.setAttribute('aria-label',label);
+    const x = el('input');x.id='nx-field-'+(++nxFieldSeq);caption.htmlFor=x.id;x.setAttribute('aria-label',label);
     x.value = value;
     x.maxLength = max;
     parent.append(x);
@@ -2074,9 +2076,12 @@ function check(parent, label, value) {
 }
 function action(parent, label, fn) {
     const b = btn(label, async () => {
+        if(b.disabled)return;
+        const token=epoch,dialog=$('dialog'),inside=dialog.contains(b);
         b.disabled = true;
-        await guarded(fn, dialogError);
-        b.disabled = false;
+        try{
+            await guarded(fn,e=>{if(b.isConnected&&token===epoch&&(!inside||dialog.open))dialogError(e);});
+        }finally{b.disabled=false;}
     }, 'primary');
     nxIconButton(b,nxActionIcon(label),label);
     b.classList.add('nx-dialog-action');
@@ -2089,11 +2094,15 @@ function action(parent, label, fn) {
 function openCreate() {
     const d = modal('Create a server'), name = field(d, 'Server name'), desc = field(d, 'Description', '', 300), pub = check(d, 'Public server — anyone can find and join', true);
     d.append(el('p', 'settings-note', 'Public is selected by default. Uncheck this for an invite-only private server. The platform owner can see the server directory record, but cannot read its private conversations through the dashboard.'));
+    const uid=user?.id,token=epoch;
+    const valid=()=>!!uid&&uid===user?.id&&token===epoch&&name.isConnected&&$('dialog').open;
     action(d, 'Create server', async () => {
+        if(!valid())return;
         const id = await rpc('nx_create_server', { p_name: name.value, p_description: desc.value, p_public: pub.checked });
+        if(!valid())return;
         $('dialog').close();
         await refresh(true);
-        await openServer(id);
+        if(uid===user?.id&&token===epoch&&!$('dialog').open)await openServer(id);
     });
     d.append(el('hr','nx-import-divider'));
     const importButton=btn('Import a Discord server',nxOpenDiscordImport,'nx-dialog-action');
@@ -3909,8 +3918,10 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 190101;
-const NX_VERSION = "19.1.1";
+const NX_BUILD = 190102;
+const NX_VERSION = "19.1.2";
+// Both visible release labels follow the running application, not historical HTML.
+for(const node of document.querySelectorAll("[data-nx-release-version]"))node.textContent="V"+NX_VERSION;
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3969,7 +3980,8 @@ async function nxNotificationSettings(){
     const uid=user?.id,token=epoch;const quiet=check(d,'Silence in-app mention popups on this device',nxReadLocal('quiet-foreground',uid,false)===true);quiet.onchange=()=>{if(uid===user?.id&&token===epoch){try{nxWriteLocal('quiet-foreground',uid,quiet.checked);if(quiet.checked)$('nxMentionToast').hidden=true;}catch(e){dialogError(e);}}};d.append(el('small','muted','Unread counts and the mentions inbox remain available. This does not change system push notifications.'));action(d,'Open mentions inbox',openMentionInbox);await update();
 }
 function nxCanUpdate(manual=false){return !nxRestrictedUid&&!nxNoticeDialog?.open&&!nxMfaDialog&&!nxRecoveryInFlight&&!verificationBusy&&!nxGroupBusy&&(view!=='group'||(!$('nxGroupInput')?.value.trim()&&!nxGroupReply))&&!document.hidden&&!busy&&!dmSending&&!voice&&!voiceStarting&&!uploadProcessing&&!pendingImageData&&!nxFileDraft&&!nxRecording&&!nxFileSending&&!replyDraft&&!$('dialog').open&&!$('nxReleaseDialog')?.open&&!$('message').value.trim()&&(!!user||(!$('password').value&&mode==='login'&&$('verifyWaiting').hidden&&(manual||!['email','password'].includes(document.activeElement?.id))))&&!refreshJob;}
-let nxPendingVersion=null,nxUpdateReadyAt=0,nxUpdateNavigating=false;
+let nxPendingVersion=null,nxUpdateReadyAt=0,nxUpdateNavigating=false,nxUpdateRenderTimer=null;
+function nxStopUpdateRender(){if(nxUpdateRenderTimer!==null){clearInterval(nxUpdateRenderTimer);nxUpdateRenderTimer=null;}}
 function nxApplyUpdate(manual=false){
  if(!nxPendingVersion||nxUpdateNavigating||!nxCanUpdate(manual))return;
  try{
@@ -3979,8 +3991,12 @@ function nxApplyUpdate(manual=false){
   if(user)sessionStorage.setItem('nx-update-location',JSON.stringify({uid:user.id,view,server,channel,dmId,groupId:nxGroupId}));
   sessionStorage.setItem('nx-update-at',String(Date.now()));
  }catch(_){}
- nxUpdateNavigating=true;
- const next=new URL('./index.html',location.href);next.searchParams.set('v',String(nxPendingVersion.build));location.replace(next.href);
+ nxUpdateNavigating=true;nxStopUpdateRender();
+ const next=new URL('./index.html',location.href);next.searchParams.set('v',String(nxPendingVersion.build));
+ const invite=new URLSearchParams(location.search).get('invite');
+ if(invite)next.searchParams.set('invite',invite);
+ if(nxInboxPending)next.searchParams.set('inbox','1');
+ location.replace(next.href);
 }
 function nxRenderUpdate(){
  if(!nxPendingVersion||nxUpdateNavigating)return;
@@ -3998,8 +4014,9 @@ async function nxCheckUpdate(){
  try{
   const u=new URL('./version.json',location.href);u.searchParams.set('_',Date.now());
   const res=await timedFetch(u,{cache:'no-store'});if(!res.ok)return;const v=await res.json();
-  if(!Number.isSafeInteger(v.build)||typeof v.version!=='string'||!/^\d+(?:\.\d+){1,4}$/.test(v.version)||!nxVersionNewer(v)){nxPendingVersion=null;nxUpdateReadyAt=0;$('nxUpdateNotice').hidden=true;return;}
+  if(!Number.isSafeInteger(v.build)||typeof v.version!=='string'||!/^\d+(?:\.\d+){1,4}$/.test(v.version)||!nxVersionNewer(v)){nxPendingVersion=null;nxUpdateReadyAt=0;nxStopUpdateRender();$('nxUpdateNotice').hidden=true;return;}
   if(!nxPendingVersion||nxPendingVersion.build!==v.build||nxPendingVersion.version!==v.version){nxPendingVersion=v;nxUpdateReadyAt=0;}
+  if(nxUpdateRenderTimer===null)nxUpdateRenderTimer=setInterval(nxRenderUpdate,500);
   nxRenderUpdate();
  }catch(_){}finally{nxVersionBusy=false;}
 }
@@ -4007,7 +4024,6 @@ async function nxRestoreLocation(){
     try{const raw=sessionStorage.getItem('nx-update-location');sessionStorage.removeItem('nx-update-location');if(!raw||!user)return;const r=JSON.parse(raw);if(r.uid!==user.id)return;if(r.view==='server'&&r.server){await openServer(r.server);if(server===r.server&&channels.some(c=>c.id===r.channel))await activateChannel(r.channel);}else if(r.view==='dm'&&r.dmId)await openDM(r.dmId);else if(r.view==='group'&&r.groupId)await nxOpenGroup(r.groupId);else if(['discover','platform'].includes(r.view))await setView(r.view);}catch(_){}
 }
 $('nxUpdateApply').onclick=()=>nxApplyUpdate(true);
-setInterval(nxRenderUpdate,500);
 setInterval(nxCheckUpdate,20000);
 window.addEventListener('load',nxCheckUpdate);
 // Keep a notification request until the app is authenticated and its dialog is free.

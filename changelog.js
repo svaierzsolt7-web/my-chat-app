@@ -1,6 +1,14 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.2","Account recovery, accessibility and update continuity",[
+ "Dynamic form labels now focus the corresponding field when tapped or clicked.",
+ "Email verification preserves rate-limit status for non-JSON errors.",
+ "Automatic updates retain pending mention-inbox and invitation navigation.",
+ "Server creation and invitation responses no longer interrupt an unrelated dialog or account after the user moves away.",
+ "The updater no longer runs its half-second countdown timer when no update is available.",
+ "Expanded cross-browser acceptance coverage. Live authentication and physical-device checks remain separate."
+ ]],
  ["19.1.1","Notification reliability and regression testing",[
  "Mention notifications now open the chat inbox rather than an account verification or password recovery page.",
  "Notifications received during sign-in or an open dialog are retained until the inbox can open without interrupting the existing dialog.",

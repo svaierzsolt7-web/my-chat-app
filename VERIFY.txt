@@ -1,3 +1,10 @@
+Nexus V19.1.2 — deeper acceptance candidate
+
+Run the existing stability workflow plus the Chromium/Firefox/WebKit acceptance matrix. Inspect the screenshots, source inventory, runtime inventory and fixture metrics in the GitHub Actions artifacts. A passing fixture test is not a production authorization or physical-device test.
+Verify real email delivery and the actual registration/recovery process with disposable accounts, and perform multi-account permissions, messaging, server lifecycle and cross-network voice tests before public rollout. No new SQL migration is required for this candidate.
+
+--- V19.1.1 acceptance checklist retained below ---
+
 Nexus 19.1.1 — current acceptance checks (disposable accounts only)
 
 1. Confirm the final candidate CI run passes, version references agree, and no required database change was introduced. Do not run candidate optional limit migrations on production.

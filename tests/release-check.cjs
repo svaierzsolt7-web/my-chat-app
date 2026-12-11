@@ -6,6 +6,9 @@ for(const file of new Set(scripts))new Function(read(file));
 assert.ok(app.includes('const NX_BUILD = '+version.build+';'));
 assert.ok(app.includes('const NX_VERSION = "'+version.version+'";'));
 assert.ok(html.includes('app.js?v='+version.version));
+assert.match(html, /<span class="version-mark" data-nx-release-version><\/span>/);
+assert.equal((html.match(/data-nx-release-version/g)||[]).length,2);
+assert.match(app,/node\.textContent="V"\+NX_VERSION/);
 function take(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a);assert.ok(a>=0&&b>a);return s.slice(a,b);}
 const group=new Function(take(app,'function nxConsecutiveMessage(','function appendMessageDay(')+';return nxConsecutiveMessage;')();
 const old={user_id:'a',created_at:'2026-12-01T12:00:00Z'};
