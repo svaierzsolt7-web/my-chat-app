@@ -1,3 +1,12 @@
+Nexus 19.1.1 — stability audit release candidate (not deployed)
+
+Review the audit branch, current CI result and NEXUS-AUDIT-19.1.1.md before any merge.
+Do not merge or deploy automatically. Production baseline remains 19.1.0.
+This candidate changes frontend notification routing, tests and documentation; it requires no database migration. Do not run old or optional SQL scripts simply because they are present.
+Keep the HTML, version.json, JavaScript and local assets from one release. The app.js and changelog.js cache versions must match the candidate version. Verify the final branch CI result, then perform live acceptance in VERIFY.txt using disposable accounts.
+
+--- Historical installation notes (V14.1; not current instructions) ---
+
 Nexus 14.1 — Discord imports and stream quality
 
 Merge the release pull request into main for the existing GitHub Pages deployment.

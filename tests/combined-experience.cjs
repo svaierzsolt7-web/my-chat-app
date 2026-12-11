@@ -54,7 +54,9 @@ assert.match(app,/btn\('Explore Nexus',nxExploreHub/);
 assert.match(app,/btn\('Server tools',nxServerTools/);
 assert.doesNotMatch(app,/const hub=el\('div','nx-home-shortcuts'\)/);
 const side=app.slice(app.indexOf('function drawSidebar()'),app.indexOf('const groups = new Map()',app.indexOf('function drawSidebar()')));
-for(const label of ['Find teammates','Community events','Support tickets','Community feed','Gaming & live rooms','Manage roles','Audit log','Active timeouts','Welcome','Leaderboard','Server ownership','Create voice channel','Invite members'])assert(!side.includes(label));
+for(const label of ['Find teammates','Community events','Support tickets','Community feed','Gaming & live rooms','Manage roles','Audit log','Active timeouts','Welcome','Leaderboard','Server ownership','Create voice channel'])assert(!side.includes(label));
+// V19.1 quick invite is intentional, but must be restricted to members of the current server.
+assert.match(side,/if\(role\(\)\)b\.append\(nxIconButton\(btn\('Invite members',openInvite,'nav'\),'invite','Invite members'\)\)/);
 const nxNoteRows=new Function(directory+';return nxNoteRows;')();
 assert.deepEqual(nxNoteRows([null,{id:'1',title:'Title',body:'Content',updated:1},{id:'2',title:'',body:'',updated:2}]).map(x=>x.id),['1']);
 assert.equal(nxNoteRows([{id:'x',title:'A',body:'x'.repeat(12001),updated:1}]).length,0);

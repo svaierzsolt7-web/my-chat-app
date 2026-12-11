@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.1","Notification reliability and regression testing",[
+ "Mention notifications now open the chat inbox rather than an account verification or password recovery page.",
+ "Notifications received during sign-in or an open dialog are retained until the inbox can open without interrupting the existing dialog.",
+ "Expanded automated regression checks and local TURN media testing. Live multi-account authentication, external provider and production device checks remain separate."
+ ]],
  ["19.1.0","Consolidated stability release",[
  "Unified unread inbox for servers, direct messages, groups and mentions. Navigation protects unsent drafts.",
  "Search server members by name, nickname or role. Preview configured channel access without changing permissions.",

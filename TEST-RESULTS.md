@@ -247,3 +247,13 @@ Visual changelog: 9 isolated data/search checks passed, JavaScript parsed and or
 - The local Chromium fixture used two independent browser contexts, real WebRTC and a loopback-only coturn server over TCP. It deliberately withheld direct candidates, observed a new relay negotiation, verified relay candidates on both ends, and checked received audio packets and decoded audio energy in both directions. Synthetic camera and screen tracks decoded concurrently, and a distinct tone from the screen-audio mixer was detected at the receiver. The existing rendered-screen RTP loopback also passed.
 - Node fixtures covered ICE generation ordering and Cloudflare credential exchange with stubbed provider responses. The live Supabase gate accepted a recent owned session, rejected another user's session and expired sessions, enforced the hourly quota, and denied anonymous execution. Test identities and rows were rolled back. The deployed function returned 204 on preflight, 401 without login, and 503 with the provider disabled.
 - The local media fixture does not establish Cloudflare production connectivity. Managed relay activation awaits Cloudflare TURN secrets and account billing confirmation. The Android Chrome 5G to macOS Safari call on separate networks still requires the authorized participants in `voice-lounge`.
+
+
+## 2026-12-11 — V19.1.1 stability audit baseline
+
+Audit branch functional commit 00fedc3ce7140f36e4cee6ab67d476010e0f670f: [successful GitHub Actions run](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48736062728).
+- 33 root JavaScript syntax checks, 10 Node regression scripts: PASS.
+- 29 of 30 distinct Chromium fixture cases: PASS, 1 conditional TURN skip. The skipped TURN case passed in its separate local relay run (all 30 distinct cases passed).
+- Local RTP, relay recovery, bidirectional synthetic audio, camera/screen video and mixed screen audio passed. External networks/providers are not verified by this test.
+- Read-only database metadata and selected negative authorization probes completed; no production DDL or user-data modifications.
+- See NEXUS-AUDIT-19.1.1.md for the complete scope, limitations and final release gate. Candidate metadata changes are checked by the subsequent CI run.

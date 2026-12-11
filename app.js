@@ -1076,6 +1076,7 @@ async function start(session) {
         nxNoticePoll();
         nxOfferInviteLink();
         nxOfferTutorial();
+        nxFlushInbox();
     }
     catch (e) {
         if (token === epoch) {
@@ -3908,8 +3909,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 190100;
-const NX_VERSION = "19.1.0";
+const NX_BUILD = 190101;
+const NX_VERSION = "19.1.1";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -4009,7 +4010,17 @@ $('nxUpdateApply').onclick=()=>nxApplyUpdate(true);
 setInterval(nxRenderUpdate,500);
 setInterval(nxCheckUpdate,20000);
 window.addEventListener('load',nxCheckUpdate);
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e=>{if(e.data?.type==='nx-open-inbox'&&user&&!$('dialog').open)guarded(openMentionInbox);});
+// Keep a notification request until the app is authenticated and its dialog is free.
+let nxInboxPending=new URLSearchParams(location.search).get('inbox')==='1';
+function nxFlushInbox(){
+    if(!nxInboxPending||!user||$('app').hidden||$('dialog').open)return;
+    nxInboxPending=false;
+    const url=new URL(location.href);
+    if(url.searchParams.has('inbox')){url.searchParams.delete('inbox');history.replaceState(history.state,'',url.href);}
+    guarded(openMentionInbox);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='nx-open-inbox'){nxInboxPending=true;nxFlushInbox();}});
+$('dialog').addEventListener('close',nxFlushInbox);
 installWorkspace();
 nxInstallPolish();
 nxMInstall();
@@ -4038,7 +4049,7 @@ nxInstallNoticeDelivery();
         if (data.session) {
             await start(data.session);
             await nxRestoreLocation();
-            if(user&&new URLSearchParams(location.search).get('inbox')==='1') guarded(openMentionInbox);
+            nxFlushInbox();
         }
         db.auth.onAuthStateChange((event) => {
             if (event === 'SIGNED_OUT')
