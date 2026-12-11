@@ -2050,9 +2050,10 @@ function modal(title) {
     return $('dialogBody');
 }
 $('closeDialog').onclick = () => $('dialog').close();
+let nxFieldSeq=0;
 function field(parent, label, value = '', max = 60) {
     const caption=el('label','',label);parent.append(caption);
-    const x = el('input');x.setAttribute('aria-label',label);
+    const x = el('input');x.id='nx-field-'+(++nxFieldSeq);caption.htmlFor=x.id;x.setAttribute('aria-label',label);
     x.value = value;
     x.maxLength = max;
     parent.append(x);
@@ -3909,8 +3910,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 190101;
-const NX_VERSION = "19.1.1";
+const NX_BUILD = 190102;
+const NX_VERSION = "19.1.2";
 function nxVersionNewer(v){
  const parse=x=>typeof x==='string'&&/^\d+(?:\.\d+){1,4}$/.test(x)?x.split('.').map(Number):null;
  const a=parse(v?.version),b=parse(NX_VERSION);if(a&&b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;}return Number.isSafeInteger(v?.build)&&v.build>NX_BUILD;
@@ -3980,7 +3981,11 @@ function nxApplyUpdate(manual=false){
   sessionStorage.setItem('nx-update-at',String(Date.now()));
  }catch(_){}
  nxUpdateNavigating=true;
- const next=new URL('./index.html',location.href);next.searchParams.set('v',String(nxPendingVersion.build));location.replace(next.href);
+ const next=new URL('./index.html',location.href);next.searchParams.set('v',String(nxPendingVersion.build));
+ const invite=new URLSearchParams(location.search).get('invite');
+ if(invite)next.searchParams.set('invite',invite);
+ if(nxInboxPending)next.searchParams.set('inbox','1');
+ location.replace(next.href);
 }
 function nxRenderUpdate(){
  if(!nxPendingVersion||nxUpdateNavigating)return;

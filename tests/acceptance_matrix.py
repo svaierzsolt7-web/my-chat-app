@@ -192,7 +192,7 @@ class NexusAcceptance(unittest.TestCase):
 
     def test_update_preserves_pending_inbox(self):
         page=self.context()
-        page.goto("https://nexus.test/?inbox=1")
+        page.goto("https://nexus.test/?inbox=1&invite=fixture-invite&unrelated=discard")
         page.wait_for_function("nxReleaseNotesReady")
         page.evaluate("""() => {
            nxPendingVersion={build:NX_BUILD+1,version:'99.0.0'};
@@ -202,4 +202,6 @@ class NexusAcceptance(unittest.TestCase):
         }""")
         page.wait_for_url("**/index.html?*")
         self.assertEqual(page.evaluate("new URLSearchParams(location.search).get('inbox')"),"1")
+        self.assertEqual(page.evaluate("new URLSearchParams(location.search).get('invite')"),"fixture-invite")
+        self.assertIsNone(page.evaluate("new URLSearchParams(location.search).get('unrelated')"))
         self.assertEqual(self.errors,[])
