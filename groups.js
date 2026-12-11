@@ -169,11 +169,40 @@ function nxConfirmBlock(id,name){
     action(d,'Block account',async()=>{await rpc('nx_block_set',{p_target:id,p_block:true});$('dialog').close();await refresh(true);notice('Account blocked. Manage blocks in Privacy & safety.');});
 }
 async function nxContactSettings(){
-    const d=modal('Contact privacy'),cfg=await rpc('nx_privacy_get',{});
-    if(!$('dialog').open||$('dialogTitle').textContent!=='Contact privacy')return;
+    const d=modal('Contact privacy');
+    const status=el('p','muted','Loading contact preferences…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');d.append(status);
+    const account=user?.id;
+    const current=()=>status.isConnected&&$('dialog').open&&$('dialogTitle').textContent==='Contact privacy'&&user?.id===account;
+    let cfg;
+    try{cfg=await rpc('nx_privacy_get',{});}
+    catch(e){if(current()){status.textContent='Could not load your contact preferences.';action(d,'Try again',nxContactSettings);}return;}
+    if(!current())return;
+    if(!cfg||typeof cfg.friend_requests!=='boolean'||typeof cfg.group_invites!=='boolean'){
+        status.textContent='Contact preferences are unavailable. No changes have been made.';
+        action(d,'Try again',nxContactSettings);return;
+    }
+    status.textContent='Choose who can contact you.';
     const req=check(d,'Accept new friend requests',cfg.friend_requests),groups=check(d,'Allow friends to invite me to groups',cfg.group_invites);
-    action(d,'Save privacy preferences',async()=>{await rpc('nx_privacy_set',{p_requests:req.checked,p_groups:groups.checked});notice('Privacy preferences saved.');});
+    action(d,'Save privacy preferences',async()=>{
+        if(!current())return;
+        const requests=req.checked,invites=groups.checked;
+        req.disabled=groups.disabled=true;status.textContent='Saving preferences…';
+        try{
+            await rpc('nx_privacy_set',{p_requests:requests,p_groups:invites});
+            if(current())status.textContent='Privacy preferences saved.';
+        }catch(e){if(current())status.textContent='Could not save preferences. Try again.';}
+        finally{req.disabled=groups.disabled=false;}
+    });
     d.append(el('h3','','Blocked accounts'),el('p','muted','Shared servers and existing joined groups are unaffected. Unblocking may restore access to an existing friendship.'));
-    for(const p of cfg.blocked||[]){const row=el('div','nx-group-member');row.append(el('strong','',p.username),btn('Unblock',()=>guarded(async()=>{await rpc('nx_block_set',{p_target:p.id,p_block:false});await refresh(true);await nxContactSettings();},dialogError),'ghost'));d.append(row);}
+    for(const p of cfg.blocked||[]){
+        const row=el('div','nx-group-member');
+        const unblock=btn('Unblock',()=>guarded(async()=>{
+            if(!current()||unblock.disabled)return;
+            unblock.disabled=true;
+            try{await rpc('nx_block_set',{p_target:p.id,p_block:false});await refresh(true);if(current())await nxContactSettings();}
+            finally{unblock.disabled=false;}
+        },e=>{if(current())dialogError(e); }),'ghost');
+        unblock.setAttribute('aria-label','Unblock '+p.username);row.append(el('strong','',p.username),unblock);d.append(row);
+    }
     if(!cfg.blocked?.length)d.append(el('p','muted','No blocked accounts.'));
 }
