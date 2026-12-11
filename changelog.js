@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.4","A clearer look for server and channel settings",[
+ "Server and channel settings have clearer panels, controls and a choice of flat or layered appearance.",
+ "Every update has its own relevant visual, including labelled illustrations for older releases.",
+ "Conversations remain flat and readable; reduced motion stays respected."
+ ]],
  ["19.1.3","Easier settings navigation",[
  "On mobile, choose a settings category to see its options, or select All settings to browse everything.",
  "Search still finds settings across every category.",
@@ -744,6 +749,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "19.1.4":[["generated:settings","Server and channel settings","Illustration of the layered management interface."]],
  "19.1.3":[["assets/releases/19.1.3/settings-categories.svg","Find the right setting","Illustration of the mobile category selector and its focused settings list."]],
  "17.15.0":[["assets/releases/17.15.0/solar-reveal.webp","Solar Crown eclipse","A frame from the new offline render inside the Nexus Store preview."],["assets/releases/17.15.0/nameplate-comparison.webp","A readable nameplate","The mobile frame and nameplate before and after the upgrade."]],
  "17.12.0":[["assets/nexus-conversations-720.webp","A place to hang out","Original Nexus artwork for the welcome page and its dimensional workspace."],["assets/decorations/violet-orbit-still.png","Transparent avatar decorations","Looping decorations appear on profiles and in the workspace, with stills for reduced motion."]],
@@ -925,7 +931,9 @@ function nxReleaseIllustration(version,label,kind){
  }
  const dots=Array.from({length:20},(_,i)=>circle((i*71+s)%720,(i*53+s)%300,1+i%3,light,.15)).join('');
  const v=String(version).replace(/[^0-9.]/g,'');
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="'+dark+'"/><stop offset="1" stop-color="'+accent+'"/></linearGradient></defs><rect width="720" height="300" fill="url(#bg)"/>'+dots+scene+'<text x="17" y="284" font-family="system-ui,sans-serif" font-size="11" font-weight="bold" letter-spacing="2" fill="'+light+'">NEXUS / V'+v+'</text></svg>';
+ const xml=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));
+ const caption=xml(label.length>62?label.slice(0,59)+'…':label);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="'+dark+'"/><stop offset="1" stop-color="'+accent+'"/></linearGradient></defs><rect width="720" height="300" fill="url(#bg)"/>'+dots+scene+'<rect x="0" y="258" width="720" height="42" fill="'+dark+'"/><text x="18" y="284" font-family="system-ui,sans-serif" font-size="15" font-weight="bold" fill="'+light+'">'+caption+'</text><text x="700" y="284" text-anchor="end" font-family="system-ui,sans-serif" font-size="12" fill="'+light+'">V'+v+'</text></svg>';
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 
@@ -943,7 +951,7 @@ function nxReleaseFeature(file,label,detail,version){
  const reused=Object.values(NX_RELEASE_ART).flat().filter(item=>item[0]===file).length>1;
  img.src=file.startsWith('generated:')||reused||file==='release-illustrated.svg'?nxReleaseIllustration(version,label,file.startsWith('generated:')?file.slice(10):''):'./'+file;
  img.alt=label+(file.endsWith('.svg')||file.startsWith('generated:')?' (illustration)':'');img.loading=version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
- img.onerror=()=>img.remove();
+ img.onerror=()=>{img.onerror=null;img.alt=label+' (illustration)';img.src=nxReleaseIllustration(version,label);};
  feature.append(img,copy);return feature;
 }
 function nxOpenReleaseNotes(automatic=false){
@@ -961,7 +969,8 @@ function nxOpenReleaseNotes(automatic=false){
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
    const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Your version'));
    section.append(head,el('h3','nx-release-title',title));
-   for(const item of NX_RELEASE_ART[version]||[])section.append(nxReleaseFeature(...item,version));
+   const visuals=NX_RELEASE_ART[version]?.length?NX_RELEASE_ART[version]:[['generated:',title,'Release illustration based on the recorded update; not a screenshot.']];
+   for(const item of visuals)section.append(nxReleaseFeature(...item,version));
    const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);
    if(version==='17.15.0'){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
    list.append(section);
