@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nexus-acceptance-v2-${{ github.ref }}
+  group: nexus-acceptance-v3-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   browser:
@@ -25,6 +25,12 @@ jobs:
       - run: python -m pip install 'playwright==1.51.0'
       - run: python -m playwright install --with-deps "$NEXUS_BROWSER"
       - run: python -m unittest discover -s tests -p acceptance_matrix.py -v
+      - name: Generate source-level feature inventory
+        if: always()
+        run: python tests/audit_inventory.py
+      - name: Collect Chromium fixture performance and lifecycle metrics
+        if: matrix.engine == 'chromium' && always()
+        run: python tests/audit_metrics.py
       - name: Collect fixture screenshots and UI inventory
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

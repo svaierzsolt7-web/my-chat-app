@@ -1,3 +1,12 @@
+Nexus 19.1.2 — deeper stability audit candidate (not deployed)
+
+Production source baseline: merged V19.1.1. Review NEXUS-AUDIT-19.1.2.md and the final branch CI results before release. Do not merge automatically. This candidate has no required database migration or provider change.
+Keep version.json, HTML and cache-versioned scripts from one release. Check real accounts in a disposable test environment using VERIFY.txt.
+
+Database restore warning: the two files under supabase/migrations are incremental patches, not a complete install. They depend on older schema/functions. The connected project's migration history has 27 entries; some corresponding source scripts live outside that directory. Do not replay historical scripts against production or assume a new database can be bootstrapped from these two files. Establish a complete schema-only baseline and verify a clean isolated restore first.
+
+--- Prior installation notes (historical) ---
+
 Nexus 19.1.1 — stability audit release candidate (not deployed)
 
 Review the audit branch, current CI result and NEXUS-AUDIT-19.1.1.md before any merge.

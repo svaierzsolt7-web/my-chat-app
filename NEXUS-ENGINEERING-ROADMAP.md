@@ -25,3 +25,7 @@ Source changes: classic chat consecutive-message grouping, group spacing, curren
 
 ## Consolidated release V19.1.0
 Implemented unified unread inbox, member search, channel permission preview, low-resource visual preference, invitation scope guard and reply grouping fixes. Added tests/release-check.cjs. Freeze feature additions until authenticated regression tests pass. The larger remaining workstreams above are not complete: native apps, external integrations, bots/runtime, E2EE, media infrastructure and comprehensive backend permission work require separate implementation and verification. Security fixes and dependency maintenance remain necessary even after a stable release. No new hosting spend or SQL migration in this release.
+
+
+## V19.1.2 deeper acceptance candidate
+Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime control inventory, delayed action isolation and update lifecycle checks. The database migration folder is incremental rather than a complete bootstrap. Prioritize a complete isolated schema restore, signed-in multi-account acceptance, real SMTP, device/browser performance and remaining interaction coverage. No production changes or paid services are authorized by the candidate.
