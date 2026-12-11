@@ -1076,6 +1076,7 @@ async function start(session) {
         nxNoticePoll();
         nxOfferInviteLink();
         nxOfferTutorial();
+        nxFlushInbox();
     }
     catch (e) {
         if (token === epoch) {
@@ -4009,7 +4010,17 @@ $('nxUpdateApply').onclick=()=>nxApplyUpdate(true);
 setInterval(nxRenderUpdate,500);
 setInterval(nxCheckUpdate,20000);
 window.addEventListener('load',nxCheckUpdate);
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e=>{if(e.data?.type==='nx-open-inbox'&&user&&!$('dialog').open)guarded(openMentionInbox);});
+// Keep a notification request until the app is authenticated and its dialog is free.
+let nxInboxPending=new URLSearchParams(location.search).get('inbox')==='1';
+function nxFlushInbox(){
+    if(!nxInboxPending||!user||$('app').hidden||$('dialog').open)return;
+    nxInboxPending=false;
+    const url=new URL(location.href);
+    if(url.searchParams.has('inbox')){url.searchParams.delete('inbox');history.replaceState(history.state,'',url.href);}
+    guarded(openMentionInbox);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='nx-open-inbox'){nxInboxPending=true;nxFlushInbox();}});
+$('dialog').addEventListener('close',nxFlushInbox);
 installWorkspace();
 nxInstallPolish();
 nxMInstall();
@@ -4038,7 +4049,7 @@ nxInstallNoticeDelivery();
         if (data.session) {
             await start(data.session);
             await nxRestoreLocation();
-            if(user&&new URLSearchParams(location.search).get('inbox')==='1') guarded(openMentionInbox);
+            nxFlushInbox();
         }
         db.auth.onAuthStateChange((event) => {
             if (event === 'SIGNED_OUT')
