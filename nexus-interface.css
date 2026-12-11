@@ -140,3 +140,42 @@ html[data-nx-group-messages=true][data-nx-chat-style=classic] #app .nx-group-mes
 @media(max-width:720px){#dialog.nx-settings-home .nx-settings-category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}}
 #dialog.nx-settings-home .nx-settings-category-list [hidden]{display:none!important}
 .nx-release-video{display:block;width:100%;height:auto;max-height:360px;background:#171923}
+
+
+/* Management surfaces: readable two-dimensional controls inside layered panels. */
+#dialog:has(.nx-settings-nav[aria-label="Server settings categories"]) .nx-settings-nav,
+#dialog:has(.nx-settings-nav[aria-label="Server settings categories"]) .nx-settings-page-group,
+#dialog:has(.channel-type-select) .nx-channel-access{
+ border:1px solid color-mix(in srgb,var(--line) 78%,var(--accent));
+ border-radius:16px;
+ background:linear-gradient(155deg,color-mix(in srgb,var(--panel) 94%,var(--accent)),var(--panel) 64%);
+ box-shadow:0 12px 28px #0003,inset 0 1px 0 #ffffff12;
+}
+#dialog:has(.channel-type-select) #dialogBody{
+ display:grid;gap:10px;max-width:760px;margin-inline:auto;width:100%;box-sizing:border-box;
+}
+#dialog:has(.channel-type-select) #dialogBody>label{font-weight:600;margin-top:8px}
+#dialog:has(.channel-type-select) :is(input:not([type=checkbox]),select){
+ min-height:44px;border-radius:10px;max-width:100%;box-sizing:border-box;
+}
+#dialog:has(.channel-type-select) .nx-channel-access{padding:16px;margin-block:8px;min-width:0}
+#dialog:has(.channel-type-select) .nx-channel-access h3{margin:0 0 8px}
+#dialog:has(.channel-type-select) .nx-channel-access label{display:flex;align-items:center;gap:8px;min-height:44px;overflow-wrap:anywhere}
+#dialog:has(.channel-type-select) .nx-channel-role-list{padding-inline-start:12px}
+#dialog:has(.channel-type-select) .nx-channel-role-list[hidden]{display:none!important}
+#dialog:has(.channel-type-select) .nx-dialog-action{min-height:44px}
+#dialog:has(.nx-settings-nav[aria-label="Server settings categories"]) .nx-settings-link:focus-visible,
+#dialog:has(.channel-type-select) :is(input,select,button):focus-visible{
+ outline:2px solid var(--accent);outline-offset:2px;
+}
+@media(max-width:720px){
+ #dialog:has(.channel-type-select) .nx-channel-access{padding:12px}
+ #dialog:has(.nx-settings-nav[aria-label="Server settings categories"]) .nx-settings-nav{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ #dialog:has(.nx-settings-nav[aria-label="Server settings categories"]) .nx-settings-nav,
+ #dialog:has(.nx-settings-nav[aria-label="Server settings categories"]) .nx-settings-page-group,
+ #dialog:has(.channel-type-select) .nx-channel-access{box-shadow:none;background:var(--panel)}
+}
+html[data-reduce-motion=true] #dialog:has(.nx-settings-nav[aria-label="Server settings categories"]) :is(.nx-settings-nav,.nx-settings-page-group),
+html[data-reduce-motion=true] #dialog:has(.channel-type-select) .nx-channel-access{box-shadow:none;background:var(--panel)}
