@@ -2,7 +2,7 @@
 // User-facing release history.
 const NX_CHANGELOG = [
  ["19.1.4","A clearer look for server and channel settings",[
- "Server and channel settings have clearer panels, controls and a choice of flat or layered appearance.",
+ "Server and channel settings have clearer layered panels and a flat fallback when reduced motion is enabled.",
  "Every update has its own relevant visual, including labelled illustrations for older releases.",
  "Conversations remain flat and readable; reduced motion stays respected."
  ]],
@@ -949,9 +949,11 @@ function nxReleaseFeature(file,label,detail,version){
  }
  const img=el('img','nx-release-art');
  const reused=Object.values(NX_RELEASE_ART).flat().filter(item=>item[0]===file).length>1;
- img.src=file.startsWith('generated:')||reused||file==='release-illustrated.svg'?nxReleaseIllustration(version,label,file.startsWith('generated:')?file.slice(10):''):'./'+file;
- img.alt=label+(file.endsWith('.svg')||file.startsWith('generated:')?' (illustration)':'');img.loading=version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
- img.onerror=()=>{img.onerror=null;img.alt=label+' (illustration)';img.src=nxReleaseIllustration(version,label);};
+ const illustrated=file.startsWith('generated:')||reused||file==='release-illustrated.svg';
+ img.src=illustrated?nxReleaseIllustration(version,label,file.startsWith('generated:')?file.slice(10):''):'./'+file;
+ if(illustrated)copy.append(el('small','muted','Illustration · not a screenshot'));
+ img.alt=label+(file.endsWith('.svg')||illustrated?' (illustration)':'');img.loading=version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
+ img.onerror=()=>{img.onerror=null;img.alt=label+' (illustration)';copy.append(el('small','muted','Replacement illustration · original media unavailable'));img.src=nxReleaseIllustration(version,label);};
  feature.append(img,copy);return feature;
 }
 function nxOpenReleaseNotes(automatic=false){
