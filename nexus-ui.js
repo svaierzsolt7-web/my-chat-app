@@ -47,7 +47,7 @@ function nxUiArrangeMessageMenu(d) {
 }
 
 function nxSettingsMatches(section,item,query){const words=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const hay=[section.name,section.description,item.name,item.description,item.keywords||''].join(' ').toLowerCase();return words.every(word=>hay.includes(word));}
-function nxUiSettingsHub(title, sections, active = 0) {
+function nxUiSettingsHub(title, sections, active = null) {
     nxUiReturn=null;nxUiSettingsState=null;nxUiSettingsAbort.abort();nxUiSettingsAbort=new AbortController();
     const d=modal(title),dialog=$('dialog');dialog.classList.add('nx-settings-dialog','nx-full-settings','nx-settings-home');
     const shell=el('div','nx-settings-shell'),nav=el('nav','nx-settings-nav'),content=el('section','nx-settings-content');
@@ -56,12 +56,16 @@ function nxUiSettingsHub(title, sections, active = 0) {
     const search=el('input','nx-settings-search');search.type='search';search.placeholder='Search settings';search.setAttribute('aria-label','Search settings');lead.append(search);nav.append(lead);
     const buttons=[],links=el('div','nx-settings-category-list');nav.append(links);const resultStatus=el('p','nx-settings-result-status muted');resultStatus.setAttribute('role','status');resultStatus.hidden=true;lead.append(resultStatus);
     const mobile=matchMedia('(max-width:720px)');
+    const all=nxIconButton(btn('All settings',()=>{search.value='';render(null);},'nx-settings-tab'),'gear','All settings');links.append(all);
     function render(index){
         active=index;
         const query=search.value.trim(),searching=!!query,stacked=mobile.matches;
-        buttons.forEach((b,i)=>{b.classList.toggle('active',!searching&&i===index);if(!searching&&i===index)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-        content.replaceChildren();if(!stacked)content.append(el('h3','nx-settings-heading',searching?'Search results':sections[index].name),el('p','muted nx-settings-description',searching?'Find a setting across all categories.':sections[index].description));
-        const visible=(searching||stacked)?sections.map((s,i)=>({s,i,items:s.items.filter(item=>nxSettingsMatches(s,item,query))})).filter(x=>x.items.length):[{s:sections[index],i:index,items:sections[index].items}];
+        const selected=index===null?(stacked?null:0):Math.max(0,Math.min(index,sections.length-1));
+        all.hidden=!stacked;all.classList.toggle('active',!searching&&stacked&&selected===null);
+        if(!searching&&stacked&&selected===null)all.setAttribute('aria-current','page');else all.removeAttribute('aria-current');
+        buttons.forEach((b,i)=>{b.classList.toggle('active',!searching&&i===selected);if(!searching&&i===selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+        content.replaceChildren();if(!stacked)content.append(el('h3','nx-settings-heading',searching?'Search results':sections[selected].name),el('p','muted nx-settings-description',searching?'Find a setting across all categories.':sections[selected].description));
+        const visible=(searching||selected===null)?sections.map((s,i)=>({s,i,items:s.items.filter(item=>nxSettingsMatches(s,item,query))})).filter(x=>x.items.length):[{s:sections[selected],i:selected,items:sections[selected].items}];
         resultStatus.hidden=!searching;resultStatus.textContent=searching?visible.reduce((n,g)=>n+g.items.length,0)+' matching settings':'';
         if(!visible.length)content.append(el('p','nx-settings-empty','No matching settings. Try another search.'));
         for(const {s,i,items} of visible){
@@ -75,7 +79,7 @@ function nxUiSettingsHub(title, sections, active = 0) {
     sections.forEach((s,i)=>{const b=nxIconButton(btn(s.name,()=>{search.value='';render(i);},'nx-settings-tab'),s.icon,s.name);buttons.push(b);links.append(b);});
     search.addEventListener('input',()=>render(active));search.addEventListener('keydown',e=>{if(e.key==='Escape'&&search.value){e.preventDefault();e.stopPropagation();search.value='';render(active);}});
     mobile.addEventListener('change',()=>{if(shell.isConnected)render(active);},{signal:nxUiSettingsAbort.signal});
-    if(title==='Nexus settings')shell.classList.add('nx-clean-settings');shell.append(nav,content);d.append(shell);render(Math.max(0,Math.min(active,sections.length-1)));
+    if(title==='Nexus settings')shell.classList.add('nx-clean-settings');shell.append(nav,content);d.append(shell);render(active);
 }
 function nxUiServerHub() {
     if (view !== 'server' || role() !== 'owner') return;

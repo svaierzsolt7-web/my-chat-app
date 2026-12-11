@@ -310,3 +310,58 @@ class NexusAcceptance(unittest.TestCase):
         self.assertEqual(page.evaluate("auditUpdateTimers.size"),0)
         print("UPDATE TIMER: idle="+json.dumps(idle)+", one timer while pending, zero after withdrawal")
         self.assertEqual(self.errors,[])
+
+
+    def test_mobile_settings_categories_select_actual_content(self):
+        for width in (320,390,720,1024):
+            with self.subTest(width=width):
+                page=self.context(width,844,True)
+                page.goto("https://nexus.test/")
+                page.wait_for_function("nxReleaseNotesReady")
+                page.evaluate("user={id:'fixture'}; $('auth').hidden=true; $('app').hidden=false; $('accountBtn').click()")
+                nav=page.locator(".nx-settings-category-list")
+                content=page.locator(".nx-settings-content")
+                for category, item in [("Notifications & chat","Notifications"),("Appearance","Accessibility"),("Voice & video","Call & streaming"),("Advanced","About Nexus"),("Privacy & safety","Device privacy"),("Account","My account")]:
+                    nav.get_by_role("button",name=category,exact=True).click()
+                    self.capture(page,"settings-"+str(width)+"-"+category.replace(" ","-").replace("&","and"))
+                    expect(content.get_by_role("button",name=item,exact=True)).to_be_visible()
+                    expect(content.get_by_role("button",name="My account" if category!="Account" else "Notifications",exact=True)).to_have_count(0)
+                    expect(nav.get_by_role("button",name=category,exact=True)).to_have_attribute("aria-current","page")
+                nav.get_by_role("button",name="Appearance",exact=True).click()
+                content.get_by_role("button",name="Accessibility",exact=True).click()
+                expect(page.get_by_role("switch",name="Reduce motion")).to_be_visible()
+                page.locator("#nxSettingsBack").click()
+                expect(content.get_by_role("button",name="Accessibility",exact=True)).to_be_visible()
+                page.get_by_label("Search settings",exact=True).fill("message drafts")
+                expect(content.get_by_role("button",name="Message drafts",exact=True)).to_be_visible()
+                page.get_by_label("Search settings",exact=True).fill("")
+                expect(content.get_by_role("button",name="Accessibility",exact=True)).to_be_visible()
+                if width<=720:
+                    nav.get_by_role("button",name="All settings",exact=True).click()
+                    expect(content.get_by_role("button",name="My account",exact=True)).to_be_visible()
+                    expect(content.get_by_role("button",name="Notifications",exact=True)).to_be_visible()
+                    expect(nav.get_by_role("button",name="All settings",exact=True)).to_have_attribute("aria-current","page")
+                page.close()
+        self.assertEqual(self.errors,[])
+
+    def test_release_notes_relevant_media_and_plain_language(self):
+        page=self.context(390,844,True)
+        page.goto("https://nexus.test/")
+        page.wait_for_function("nxReleaseNotesReady")
+        page.evaluate("nxOpenReleaseNotes(true)")
+        entry=page.locator("#nxReleaseList article")
+        expect(entry.get_by_role("heading",name="Easier settings navigation")).to_be_visible()
+        expect(entry.locator("img")).to_have_count(1)
+        expect(entry.locator("img")).to_have_attribute("src","./assets/releases/19.1.3/settings-categories.svg")
+        entry.locator("img").scroll_into_view_if_needed()
+        page.wait_for_function("document.querySelector('#nxReleaseList img').naturalWidth>0")
+        expect(entry.locator("li")).to_have_count(3)
+        self.capture(page,"release-settings-19.1.3")
+        page.get_by_role("button",name="View all updates").click()
+        page.get_by_label("Search update history").fill("V19.1.2")
+        expect(page.locator("#nxReleaseList article img")).to_have_count(0)
+        self.assertEqual(page.evaluate("""() => {
+          const f=nxReleaseFeature('assets/releases/19.1.3/demo.webm','Demo','Fixture only','19.1.3');
+          const v=f.querySelector('video');return [v.controls,v.autoplay,v.preload,v.playsInline];
+        }"""),[True,False,"none",True])
+        self.assertEqual(self.errors,[])

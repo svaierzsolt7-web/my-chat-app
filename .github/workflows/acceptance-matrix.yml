@@ -1,14 +1,14 @@
 name: Nexus cross-browser acceptance
 on:
   push:
-    branches: ['audit/deep-*']
+    branches: ['audit/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: nexus-acceptance-v3-${{ github.ref }}
+  group: nexus-acceptance-settings-candidate-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   browser:

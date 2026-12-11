@@ -135,3 +135,8 @@ html[data-nx-group-messages=true][data-nx-chat-style=classic] #app .nx-group-mes
 #dialog .nx-unread-copy {display:grid;gap:3px;min-width:0}
 #dialog .nx-unread-pill {background:var(--accent);color:var(--on-accent,#fff);border-radius:12px;padding:3px 8px;flex:none}
 #dialog .nx-member-search-list .listrow[hidden] {display:none!important}
+
+/* Settings tabs select a single group on mobile; retain an explicit directory option. */
+@media(max-width:720px){#dialog.nx-settings-home .nx-settings-category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}}
+#dialog.nx-settings-home .nx-settings-category-list [hidden]{display:none!important}
+.nx-release-video{display:block;width:100%;height:auto;max-height:360px;background:#171923}
