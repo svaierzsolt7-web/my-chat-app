@@ -24,8 +24,9 @@ const script=fs.readFileSync(require.resolve('../nexus-ai-research.js'),'utf8');
     })
    };
    window.fetch=async()=>Response.json({
-    answers:[{answer:'A **solar eclipse [2]** occurs [1]. Unknown [7]. <img src=x>'}],
-    sources:['https://first.org/page','https://second.org/page','javascript:alert(1)','https://127.0.0.1/'].map(source_url=>({title:'<sample>',source_url,source_type:'website',license:'Public page excerpt',preview:'<script>ignored</script>'})),
+    answers:[{answer:'A **solar eclipse [3]** occurs [1]. Unknown [2] and [7]. <img src=x>'}],
+    sources:['https://first.org/page','javascript:alert(1)','https://second.org/page','https://127.0.0.1/'].map(source_url=>({title:'<sample>',source_url,source_type:'website',license:'Public page excerpt',preview:'<script>ignored</script>',passages:['Cited evidence <img src=x> from '+source_url]})),
+    verification:{checked:1,multiple:1,differences:1,withheld:1},
     webSearch:{providers:['Mwmbl','Wiby','https://invalid.org'],status:'read',read:2}
    });
   });
@@ -42,6 +43,11 @@ const script=fs.readFileSync(require.resolve('../nexus-ai-research.js'),'utf8');
    const links=page.locator('.nxa-msgbody a');
    assert.deepEqual(await links.evaluateAll(a=>a.map(n=>n.href)),['https://second.org/page','https://first.org/page']);
    assert.equal(await page.locator('.nxa-card a').count(),2);
+   assert.deepEqual(await page.locator('.nxa-card a').allTextContents(),['1. <sample>','3. <sample>']);
+   assert.match(await page.locator('.nxa-check').textContent(),/matched across sites.*Possible disagreement.*withheld/);
+   const detail=page.locator('.nxa-card details').last();
+   await detail.locator('summary').click();
+   assert.match(await detail.locator('p').innerText(),/Cited evidence <img src=x> from https:\/\/second.org/);
    assert.equal(await page.locator('.nxa-search a[href="https://wiby.me/"]').count(),1);
    assert.equal(await page.locator('.nxa-search a[href="https://mwmbl.org/"]').count(),1);
    assert.equal(await page.locator('.nxa-msg a:not([rel="noopener noreferrer"]), .nxa-msg img, .nxa-msg script').count(),0);

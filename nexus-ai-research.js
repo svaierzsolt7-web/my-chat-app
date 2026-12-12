@@ -13,7 +13,7 @@
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.7'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.8'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
@@ -39,7 +39,7 @@
    const parent=bold?make('strong'):node;
    if(bold)node.append(parent);
    for(const fragment of (bold?part.slice(2,-2):part).split(/(\[[1-7]\])/g)){
-    const source=/^\[[1-7]\]$/.test(fragment)?refs[Number(fragment[1])-1]:null;
+    const source=/^\[[1-7]\]$/.test(fragment)?refs.find(r=>r.number===Number(fragment[1])):null;
     if(!source){parent.append(document.createTextNode(fragment));continue;}
     const link=externalLink(fragment,source.source_url);
     link.title=source.title;link.setAttribute('aria-label','Source '+fragment[1]+', '+source.title);parent.append(link);
@@ -96,7 +96,7 @@
  }
  function restore(row){
   resetChat();chatId=row.id;chatTitle=String(row.title||'Conversation');transcript=Array.isArray(row.messages)?row.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(0,200):[];
-  for(const [i,m] of transcript.entries()){const refs=normaliseEvidence(m.sources),item=message(m.role,m.content,m.label,refs);if(m.role==='assistant'){searchSummary(item,m.webSearch);renderEvidence(item,refs);addFeedback(item,chatId,i);}if(m.attachmentName)item.append(make('small','Attachment: '+m.attachmentName+' (original text not retained)'));}
+  for(const [i,m] of transcript.entries()){const refs=normaliseEvidence(m.sources),item=message(m.role,m.content,m.label,refs);if(m.role==='assistant'){searchSummary(item,m.webSearch);renderEvidence(item,refs,m.verification);addFeedback(item,chatId,i);}if(m.attachmentName)item.append(make('small','Attachment: '+m.attachmentName+' (original text not retained)'));}
   history=transcript.filter(m=>m.context).map(m=>({role:m.role,content:m.content})).slice(-16);scroll();
  }
  async function openChat(id,token){
@@ -290,13 +290,45 @@
   finally{if(token===seq)setBusy(false);}
  }
  function normaliseEvidence(rows){
-  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='npm'&&/^https:\/\/www\.npmjs\.com\/package\/(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(r.source_url))||(r.source_type==='pypi'&&/^https:\/\/pypi\.org\/project\/[a-z0-9][a-z0-9._-]*\/$/.test(r.source_url))||(r.source_type==='openlibrary'&&/^https:\/\/openlibrary\.org\/works\/OL[1-9]\d{0,14}W$/.test(r.source_url))||(r.source_type==='europepmc'&&/^https:\/\/europepmc\.org\/articles\/PMC[1-9]\d{0,12}$/.test(r.source_url))||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(['news','website'].includes(r.source_type)&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string').slice(0,7).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||''),preview:typeof r.preview==='string'?r.preview.slice(0,260):''}));
+  const valid=r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='npm'&&/^https:\/\/www\.npmjs\.com\/package\/(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(r.source_url))||(r.source_type==='pypi'&&/^https:\/\/pypi\.org\/project\/[a-z0-9][a-z0-9._-]*\/$/.test(r.source_url))||(r.source_type==='openlibrary'&&/^https:\/\/openlibrary\.org\/works\/OL[1-9]\d{0,14}W$/.test(r.source_url))||(r.source_type==='europepmc'&&/^https:\/\/europepmc\.org\/articles\/PMC[1-9]\d{0,12}$/.test(r.source_url))||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(['news','website'].includes(r.source_type)&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string';
+  // Keep the original number after filtering a bad link, including on restore.
+  const refs=[];
+  for(const [i,r] of (Array.isArray(rows)?rows.slice(0,7):[]).entries()){
+   if(!valid(r))continue;
+   const number=r.number??i+1;
+   if(!Number.isInteger(number)||number<1||number>7||number<=(refs.at(-1)?.number||0))continue;
+   const passages=Array.isArray(r.passages)?r.passages.filter(t=>typeof t==='string'&&t.length<=560).slice(0,10):[];
+   refs.push({number,passages,publicationNote:typeof r.publicationNote==='string'?r.publicationNote.slice(0,80):'',source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||''),preview:typeof r.preview==='string'?r.preview.slice(0,260):''});
+  }
+  return refs;
  }
- function renderEvidence(item,rows){
+ function renderEvidence(item,rows,review){
   if(!rows.length)return;
-  const box=make('div',undefined,'nxa-card');box.append(make('strong','References retrieved'));
-  rows.forEach((row,i)=>{const link=externalLink((i+1)+'. '+row.title,row.source_url);box.append(link,make('small',(row.source_type==='website'?new URL(row.source_url).hostname+' · ':'')+row.license+' · '+row.retrieved_at.slice(0,10)));if(row.preview)box.append(make('p',row.preview,'nxa-memorytext'));});
-  box.append(make('small','Source excerpts are limited, not independently verified. Registry and library records are metadata; news links identify headlines; DOI records identify papers; Europe PMC entries contain abstracts; GOV.UK page excerpts contain page text.'));item.append(box);
+  const box=make('div',undefined,'nxa-card');
+  box.append(make('strong',review?'Evidence check':'References retrieved'));
+  if(review){
+   const notes=[];
+   if(review.checked>0){
+    notes.push(review.checked===1?'1 claim matched the cited text':review.checked+' claims matched the cited text');
+    notes.push(review.multiple>0?review.multiple+' matched across sites':'Each claim matched one site');
+   }
+   if(review.differences)notes.push('Possible disagreement');
+   if(review.periods)notes.push('Reporting periods differ');
+   if(review.extractive)notes.push('Excerpts only');
+   if(review.withheld)notes.push('Unsupported or disputed statements withheld');
+   if(notes.length)box.append(make('small',notes.join(' · '),'nxa-check'));
+  }
+  for(const row of rows){
+   const link=externalLink(row.number+'. '+row.title,row.source_url);
+   const host=row.source_type==='website'?new URL(row.source_url).hostname+' · ':'';
+   box.append(link,make('small',host+row.license+(row.publicationNote?' · '+row.publicationNote:'')+(row.retrieved_at?' · Retrieved '+row.retrieved_at.slice(0,10):'')));
+   if(row.passages.length){
+    const details=make('details');details.append(make('summary',row.passages.length===1?'See cited passage':'See cited passages'));
+    for(const text of row.passages)details.append(make('p',text,'nxa-memorytext'));
+    box.append(details);
+   }else if(row.preview)box.append(make('p',row.preview,'nxa-memorytext'));
+  }
+  box.append(make('small',review?'These checks compare retrieved text. Sources can share an origin or contain errors.':'Source excerpts are limited. Metadata and headlines do not establish article findings.'));item.append(box);
  }
  async function showKnowledge(){
   if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();panel.append(make('h2','Research knowledge'),make('p','Public-source excerpts and provenance saved separately from personal conversations. No model training.'),button('Back to chat',panelClose));
@@ -344,7 +376,7 @@
    if(answer){
     const evidence=normaliseEvidence(data.sources),item=message('assistant',answer.answer,'Nexus AI',evidence);
     searchSummary(item,data.webSearch);
-    renderEvidence(item,evidence);
+    renderEvidence(item,evidence,data.verification);
     if(Array.isArray(data.toolsUsed)&&data.toolsUsed.length)item.append(make('small','Tools used or attempted: '+data.toolsUsed.join(', ')));
     if(data.news)item.append(make('small',evidence.length?evidence.length+' headlines indexed in the past 24 hours · article text not retrieved':'No usable recent headlines returned by the news index.'));
     if(data.development)item.append(make('small','Development proposal only · not executed or deployed.'));
@@ -359,6 +391,7 @@
     if(memoryWarning)item.append(make('small',memoryWarning));
     remember('assistant',answer.answer,'Nexus AI',true,'');
     transcript[transcript.length-1].sources=evidence;
+    if(data.verification)transcript[transcript.length-1].verification=data.verification;
     if(data.webSearch)transcript[transcript.length-1].webSearch=data.webSearch;
     addFeedback(item,chatId,transcript.length-1);setAttachment(null);
     const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser)lastUser.context=true;

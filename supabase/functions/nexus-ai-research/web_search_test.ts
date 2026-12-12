@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { searchAnswer, searchQuery, searchWeb } from "./web-search.ts";
+import { searchQuery, searchWeb } from "./web-search.ts";
 
 Deno.test("automatic discovery, explicit searches and short topical requests use current keywords", () => {
   for (
@@ -198,16 +198,6 @@ Deno.test("clear failure statuses with no citations for inaccessible content", a
       assert.deepEqual(pages, []);
     });
   }
-  assert.equal(searchAnswer("No results", 0, 0), "No results");
-  assert.equal(searchAnswer("Text [2]", 2, 4), "Text [2]");
-  assert.equal(
-    searchAnswer("Text [3]", 2, 4),
-    "Text [3]\n\nPages read [1] [2]",
-  );
-  assert.equal(
-    searchAnswer("Text [1](https://unverified.org/)", 1, 1),
-    "Text [1]",
-  );
 });
 
 Deno.test("gateway respects auth, quotas, memory, specialist routes, reader restrictions and citation numbering", async () => {
@@ -221,8 +211,18 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
   let id = owner,
     reservations = 1,
     allowPage = true,
+    contradict = false,
     handler: (request: Request) => Promise<Response>,
-    modelAnswer = "A lunar alignment [1]. Unknown [8].";
+    modelAnswer = JSON.stringify({
+      claims: [
+        {
+          text:
+            "A solar eclipse occurs when the Moon passes between Earth and the Sun.",
+          support: ["1a"],
+        },
+        { text: "The solar eclipse will last 90 days.", support: ["1a", "8a"] },
+      ],
+    });
   const calls: string[] = [],
     bodies: any[] = [],
     connections: string[] = [],
@@ -250,7 +250,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
           read(b: Uint8Array) {
             const policy = request.startsWith("GET /robots.txt ");
             const html =
-              "<title>Solar eclipse</title><main>Real article about the solar eclipse and the Moon passing between Earth and the Sun.</main>";
+              "<title>Solar eclipse</title><main>A solar eclipse occurs when the Moon passes between Earth and the Sun.</main>";
             const body = policy
               ? "User-agent: *\n" + (allowPage ? "Allow: /" : "Disallow: /")
               : html;
@@ -274,6 +274,18 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         path.includes("nx_ai_knowledge") ||
         path.endsWith("nx_ai_personal_memory")
       ) return Response.json([]);
+      if (contradict && path.startsWith("https://en.wikipedia.org/")) {
+        return Response.json({
+          query: {
+            pages: [{
+              title: "Solar eclipse",
+              extract:
+                "A solar eclipse never occurs when the Moon passes between Earth and the Sun.",
+              revisions: [{ revid: 1234 }],
+            }],
+          },
+        });
+      }
       if (path.startsWith("https://api.mwmbl.org")) {
         return Response.json([fixture, {
           ...fixture,
@@ -337,12 +349,14 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       const data = await ask(question);
       assert.equal(data.sources.length, 1);
       assert.equal(data.sources[0].source_url, host);
-      assert.match(data.sources[0].preview, /Real article/);
+      assert.match(data.sources[0].preview, /Moon passes/);
       assert.equal(
         data.answers[0].answer,
-        "A lunar alignment [1]. Unknown [reference unavailable].",
+        "A solar eclipse occurs when the Moon passes between Earth and the Sun. [1]",
       );
-      assert.equal(data.citationWarnings, 1);
+      assert.equal(data.verification.withheld, 1);
+      assert.equal(data.verification.checked, 1);
+      assert.equal(data.sources[0].passages[0], data.sources[0].preview);
       assert.equal(data.webSearch.read, 1);
       assert.equal(data.memoryCount, 0);
       assert.equal(data.usage.attempts, 1);
@@ -352,7 +366,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         max_price: { prompt: 0, completion: 0 },
         data_collection: "deny",
       });
-      assert.match(JSON.stringify(bodies), /Real article/);
+      assert.match(JSON.stringify(bodies), /Moon passes/);
       assert.doesNotMatch(
         JSON.stringify([bodies, calls, writes]),
         /PRIVATE_|Unverified snippet/,
@@ -361,13 +375,29 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.deepEqual(connections, ["93.184.216.34", "93.184.216.34"]);
       assert.equal(calls.filter((c) => c.includes("mwmbl.org")).length, 1);
       assert(!calls.some((c) => c.includes("nx_ai_knowledge")));
-      modelAnswer = "Evidence [01, 99, 1234]";
+      contradict = true;
+      const conflict = await ask(question);
+      assert.equal(conflict.verification.differences, 1);
+      assert.equal(conflict.verification.checked, 0);
       assert.equal(
-        (await ask(question)).answers[0].answer,
-        "Evidence [1] [reference unavailable] [reference unavailable]",
+        conflict.sources[1].source_url,
+        "https://en.wikipedia.org/w/index.php?oldid=1234",
       );
+      assert.match(
+        conflict.answers[0].answer,
+        /Possible disagreement[\s\S]*\[1\][\s\S]*never occurs.*\[2\]/,
+      );
+      assert.doesNotMatch(conflict.answers[0].answer, /90 days/);
+      assert.equal(bodies.length, 1);
+      contradict = false;
+      modelAnswer = "Evidence [01, 99, 1234]";
+      const bad = await ask(question);
+      assert.equal(bad.verification.extractive, true);
+      assert.doesNotMatch(bad.answers[0].answer, /99|1234/);
       modelAnswer = "An eclipse.";
-      assert.match((await ask(question)).answers[0].answer, /Pages read \[1\]/);
+      const uncited = await ask(question);
+      assert.match(uncited.answers[0].answer, /Moon passes.*\[1\]/);
+      assert.doesNotMatch(uncited.answers[0].answer, /An eclipse\./);
       allowPage = false;
       const denied = await ask(question);
       assert.equal(denied.webSearch.status, "unreadable");

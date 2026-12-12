@@ -249,15 +249,3 @@ export function related(query: string, title: string, excerpt: string) {
   return matches(keywords, title + " " + excerpt) >=
     Math.ceil(keywords.size * 0.5);
 }
-
-// Never silently attach a specific claim to a page when the model omitted
-// attribution. Identify the pages that were actually opened separately.
-export function searchAnswer(answer: string, read: number, total: number) {
-  const text = answer.replace(/\[(\d+)\]\(https?:\/\/[^\s)]+\)/gi, "[$1]");
-  const cited = [...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
-  const count = read || total;
-  if (!count || cited.some((n) => n > 0 && n <= count)) return text;
-  const numbers = Array.from({ length: count }, (_, i) => "[" + (i + 1) + "]");
-  return text + "\n\n" + (read ? "Pages read " : "References retrieved ") +
-    numbers.join(" ");
-}

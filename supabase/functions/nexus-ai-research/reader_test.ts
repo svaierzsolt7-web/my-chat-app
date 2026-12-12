@@ -189,7 +189,7 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
     assert.equal(result.sources[0].source_url, url);
     assert.equal(
       result.answers[0].answer,
-      "Lunch [reference unavailable]\n\nSource [1]",
+      "I couldn’t confirm a complete answer. These are the closest passages I found.\n\n“Fish & chips” [1]",
     );
     assert.equal(ip, (await dns())[0]);
     assert.equal(host, "example.com");
