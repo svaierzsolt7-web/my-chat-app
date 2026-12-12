@@ -12,7 +12,7 @@
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.0'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.1'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
@@ -130,7 +130,7 @@
   panel.append(make('h2','Memory'),make('p','Nexus recalls relevant things you said in saved chats. These are conversation memories, not independently verified facts or model training.'));
   const toggle=button(memoryEnabled?'Recall across chats: On':'Recall across chats: Off',()=>{memoryEnabled=!memoryEnabled;toggle.textContent=memoryEnabled?'Recall across chats: On':'Recall across chats: Off';});
   panel.append(toggle,button('Back to chat',panelClose));
-  const sourceTools=make('div',undefined,'nxa-card');sourceTools.append(make('strong','Research'),button('Find public sources',()=>{if(busy)return;panelClose();setMode('research');q.focus();}),button('Research knowledge',()=>showKnowledge()),button('Saved sources',()=>{if(busy)return;panelClose();loadSaved();}));panel.append(sourceTools);
+  const sourceTools=make('div',undefined,'nxa-card');sourceTools.append(make('strong','Research'),button('Find public sources',()=>{if(busy)return;panelClose();setMode('research');q.focus();}),button('Research knowledge',()=>showKnowledge()),button('AI usage',()=>showUsage()),button('Saved sources',()=>{if(busy)return;panelClose();loadSaved();}));panel.append(sourceTools);
   try{
    const rows=await archiveRows(60);if(token!==seq||!allowed())return;
    const candidates=memoryCandidates(rows,null);
@@ -168,14 +168,31 @@
   card.append(action);group.append(card);
  }
 
+ async function showUsage(){
+  if(!allowed()||busy)return;
+  const token=++seq;setBusy(true);panelOpen();
+  panel.append(make('h2','AI usage and spending'),make('p','Nexus is restricted to free model routes. Paid fallback is disabled.'),button('Back to chat',panelClose));
+  try{
+   const now=new Date(),today=now.toISOString().slice(0,10),week=new Date(now.getTime()-6*86400000).toISOString().slice(0,10);
+   const {data,error}=await db.from('nx_ai_daily_usage').select('usage_day,attempts').gte('usage_day',week).order('usage_day',{ascending:false}).limit(7);
+   if(token!==seq||!allowed())return;if(error)throw Error('Usage records could not be loaded.');
+   const rows=Array.isArray(data)?data:[],used=Math.min(45,Math.max(0,Number(rows.find(r=>r.usage_day===today)?.attempts||0)));
+   const summary=make('article',undefined,'nxa-card');summary.append(make('strong',used+' / 45 reserved AI requests today'),make('p',(45-used)+' remaining within the Nexus daily allowance.'),make('small','Resets at midnight UTC. Reservations include failed attempts; this is a local allowance, not the provider’s account-wide balance.'));
+   const meter=make('progress');meter.max=45;meter.value=used;meter.setAttribute('aria-label','Daily AI requests reserved');summary.append(meter,make('p','Paid model spending: disabled'),make('small','Hosting and other services are separate; no billing data is inferred.'));panel.append(summary);
+   const recent=make('article',undefined,'nxa-card');recent.append(make('strong','Past seven UTC days'));
+   for(let n=0;n<7;n++){const day=new Date(now.getTime()-n*86400000).toISOString().slice(0,10),row=rows.find(r=>r.usage_day===day);recent.append(make('p',day+' · '+Number(row?.attempts||0)+' reservations'));}
+   panel.append(recent,make('small','Normal chat typically reserves one request. Research may reserve up to four including recovery. Provider limits may be reached before the local limit.'));
+  }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Usage data unavailable.'));}
+  finally{if(token===seq)setBusy(false);}
+ }
  function normaliseEvidence(rows){
-  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url))&&typeof r.title==='string').slice(0,5).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||'')}));
+  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url))&&typeof r.title==='string').slice(0,7).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||'')}));
  }
  function renderEvidence(item,rows){
   if(!rows.length)return;
   const box=make('div',undefined,'nxa-card');box.append(make('strong','References retrieved'));
   rows.forEach((row,i)=>{const link=make('a',(i+1)+'. '+row.title);link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';box.append(link,make('small',row.license+' · '+row.retrieved_at.slice(0,10)));});
-  box.append(make('small','Reference material, not independent fact verification.'));item.append(box);
+  box.append(make('small','Reference material, not independent fact verification. DOI records identify publications, not their findings.'));item.append(box);
  }
  async function showKnowledge(){
   if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();panel.append(make('h2','Research knowledge'),make('p','Public-source excerpts and provenance saved separately from personal conversations. No model training.'),button('Back to chat',panelClose));
@@ -228,6 +245,7 @@
     if(data.research&&!evidence.length)item.append(make('small','No public references returned; the answer is not source-verified.'));
     if(data.cacheUnavailable)item.append(make('small','The knowledge database was temporarily unavailable.'));
     if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+' earlier messages'));
+    if(data.usage){item.append(make('small',Number(data.usage.attempts||0)+' AI reservations · '+Number(data.usage.today||0)+' / 45 today'+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
     if(memoryWarning)item.append(make('small',memoryWarning));
     remember('assistant',answer.answer,'Nexus AI',true,'');
     transcript[transcript.length-1].sources=evidence;
