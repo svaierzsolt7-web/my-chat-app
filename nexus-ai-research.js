@@ -12,7 +12,7 @@
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.4'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.5'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
@@ -125,7 +125,7 @@
   for(const row of rows||[]){
    if(row.id===exclude)continue;
    for(const m of (Array.isArray(row.messages)?row.messages:[]).slice().reverse()){
-    if(m?.role!=='user'||typeof m.content!=='string'||!m.content.trim())continue;
+    if(m?.role!=='user'||typeof m.content!=='string'||!m.content.trim()||/^\s*(?:please\s+)?remember (?:that\s+)?/i.test(m.content))continue;
     out.push({id:row.id,title:String(row.title||'Conversation'),content:m.content.trim(),updated:row.updated_at});
    }
   }
@@ -141,12 +141,27 @@
   if(error)throw Error('Saved memories could not be loaded.');
   return data||[];
  }
- async function findMemories(question){if(!memoryEnabled)return [];const [notes,rows]=await Promise.all([db.from('nx_ai_personal_memory').select('note').order('created_at',{ascending:false}).limit(20),archiveRows()]);if(notes.error)throw Error('Saved preferences could not be loaded.');const tokens=words(question);const ranked=(notes.data||[]).filter(n=>typeof n.note==='string').map((n,i)=>({note:n.note,score:[...words(n.note)].filter(w=>tokens.has(w)).length,i})).sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,3).map(n=>'Explicit saved preference or fact: '+n.note);return [...ranked,...pickMemories(rows,question,chatId)].slice(0,5);}
+ function selectSavedNotes(rows,question){
+  const query=words(question),recall=/\b(?:remember|recall|what do you know about me|what did i tell you)\b/i.test(question);
+  const seen=new Set();
+  return (rows||[]).filter(n=>typeof n.note==='string'&&n.note.trim()).map((n,i)=>{
+    const note=n.note.trim(),tokens=words(note);
+    let score=[...tokens].reduce((x,t)=>x+(query.has(t)?2:0),0);
+    if(/\b(?:i prefer|please use|answer in|keep (?:answers|responses)|respond in|call me)\b/i.test(note))score+=1;
+    return {note,score,i};
+  }).filter(n=>n.score>0||recall).sort((a,b)=>b.score-a.score||a.i-b.i).filter(n=>{const k=n.note.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3).map(n=>'Explicit saved preference or fact: '+n.note.slice(0,450));
+ }
+ async function findMemories(question){
+  if(!memoryEnabled)return [];
+  const [notes,rows]=await Promise.all([db.from('nx_ai_personal_memory').select('note').order('created_at',{ascending:false}).limit(50),archiveRows()]);
+  if(notes.error)throw Error('Saved preferences could not be loaded.');
+  return [...selectSavedNotes(notes.data,question),...pickMemories(rows,question,chatId)].slice(0,5);
+ }
  async function showMemory(){
   if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();
   panel.append(make('h2','Memory'),make('p','Nexus recalls relevant things you said in saved chats. These are conversation memories, not independently verified facts or model training.'));
   const toggle=button(memoryEnabled?'Recall across chats: On':'Recall across chats: Off',()=>{memoryEnabled=!memoryEnabled;try{localStorage.setItem('nexus-ai-recall-'+owner,memoryEnabled?'on':'off');}catch{}toggle.textContent=memoryEnabled?'Recall across chats: On':'Recall across chats: Off';});
-  panel.append(toggle,make('small','Recall setting persists in this browser. Deleting a note does not delete earlier chat messages.'),button('Back to chat',panelClose));
+  panel.append(toggle,make('small','Recall setting persists in this browser. Deleting a note does not delete earlier chat messages. Explicit Remember commands are excluded from automatic archived-chat recall.'),button('Back to chat',panelClose));
   panel.append(button('Saved preferences and facts',()=>showPersonalMemory()),button('Answer feedback',()=>showFeedback()));
   const sourceTools=make('div',undefined,'nxa-card');sourceTools.append(make('strong','Research'),button('Find public sources',()=>{if(busy)return;panelClose();setMode('research');q.focus();}),button('Research knowledge',()=>showKnowledge()),button('AI usage',()=>showUsage()),button('Development lab',()=>showDevelopment()),button('Saved sources',()=>{if(busy)return;panelClose();loadSaved();}));panel.append(sourceTools);
   try{
@@ -248,13 +263,13 @@
   finally{if(token===seq)setBusy(false);}
  }
  function normaliseEvidence(rows){
-  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='europepmc'&&/^https:\/\/europepmc\.org\/articles\/PMC[1-9]\d{0,12}$/.test(r.source_url))||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(r.source_type==='news'&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string').slice(0,7).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||''),preview:typeof r.preview==='string'?r.preview.slice(0,260):''}));
+  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='npm'&&/^https:\/\/www\.npmjs\.com\/package\/(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(r.source_url))||(r.source_type==='pypi'&&/^https:\/\/pypi\.org\/project\/[a-z0-9][a-z0-9._-]*\/$/.test(r.source_url))||(r.source_type==='openlibrary'&&/^https:\/\/openlibrary\.org\/works\/OL[1-9]\d{0,14}W$/.test(r.source_url))||(r.source_type==='europepmc'&&/^https:\/\/europepmc\.org\/articles\/PMC[1-9]\d{0,12}$/.test(r.source_url))||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(r.source_type==='news'&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string').slice(0,7).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||''),preview:typeof r.preview==='string'?r.preview.slice(0,260):''}));
  }
  function renderEvidence(item,rows){
   if(!rows.length)return;
   const box=make('div',undefined,'nxa-card');box.append(make('strong','References retrieved'));
   rows.forEach((row,i)=>{const link=make('a',(i+1)+'. '+row.title);link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';box.append(link,make('small',row.license+' · '+row.retrieved_at.slice(0,10)));if(row.preview)box.append(make('p',row.preview,'nxa-memorytext'));});
-  box.append(make('small','Source excerpts are limited, not independently verified. News links identify headlines; DOI records identify papers; Europe PMC entries contain abstracts; GOV.UK entries marked page excerpt contain page text.'));item.append(box);
+  box.append(make('small','Source excerpts are limited, not independently verified. Registry and library records are metadata; news links identify headlines; DOI records identify papers; Europe PMC entries contain abstracts; GOV.UK page excerpts contain page text.'));item.append(box);
  }
  async function showKnowledge(){
   if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();panel.append(make('h2','Research knowledge'),make('p','Public-source excerpts and provenance saved separately from personal conversations. No model training.'),button('Back to chat',panelClose));
@@ -308,6 +323,8 @@
     if(data.research)item.append(make('small',Number(data.adviserCount||0)+' eligible AI consultations completed · '+evidence.length+' public references · free-only routes'));
     if(data.research&&evidence.some(r=>['wikipedia','wikidata','crossref'].includes(r.source_type))&&data.saved===false)item.append(make('small','Some references may not have been saved to the knowledge database.'));
     if(data.research&&!evidence.length)item.append(make('small','The selected online services returned no usable references. This answer is not source-verified.'));
+    if(data.cachedEvidence)item.append(make('small','Saved references reused; these are not a fresh online lookup.'));
+    if(data.citationWarnings)item.append(make('small','Some numbered references could not be matched to retrieved sources.'));
     if(data.cacheUnavailable)item.append(make('small','The knowledge database was temporarily unavailable.'));
     if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+' earlier messages'));
     if(data.usage){item.append(make('small',Number(data.usage.attempts||0)+' AI reservations'+(Number.isFinite(data.usage.today)?' · '+data.usage.today+' / 45 today':'')+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
