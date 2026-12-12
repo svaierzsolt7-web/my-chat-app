@@ -12,7 +12,7 @@
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.3'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.4'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
@@ -32,7 +32,7 @@
   const lines=String(value||'').split('\n');
   lines.forEach((line,i)=>{if(i)node.append(document.createTextNode('\n'));const parts=line.split(/(\*\*[^*\n]+\*\*)/g);for(const part of parts){if(part.startsWith('**')&&part.endsWith('**')&&part.length>4)node.append(make('strong',part.slice(2,-2)));else node.append(document.createTextNode(part));}});
  }
- function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask about public facts or current news, calculate an expression, or attach a text file. Nexus can recall saved preferences and relevant conversations.'));thread.append(w);}
+ function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask about public facts or news, give a GOV.UK page link, attach a text file, or say Remember that followed by a preference.'));thread.append(w);}
  function message(role,content,label){
   thread.querySelector('.nxa-welcome')?.remove();
   const item=make('article',undefined,'nxa-msg '+(role==='user'?'nxa-user':'nxa-assistant'));
@@ -162,7 +162,7 @@
  }
  async function showPersonalMemory(){
   if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();
-  panel.append(make('h2','Saved preferences and facts'),make('p','Save what you want Nexus to remember. Notes may be sent to the external AI. Avoid sensitive information.'),button('Back to chat',panelClose));
+  panel.append(make('h2','Saved preferences and facts'),make('p','Save what you want Nexus to remember here, or type Remember that followed by a preference in chat. Notes may be sent to the external AI. Avoid sensitive information.'),button('Back to chat',panelClose));
   try{
    const {data,error}=await db.from('nx_ai_personal_memory').select('id,note,created_at').order('created_at',{ascending:false}).limit(100);
    if(token!==seq||!allowed())return;if(error)throw Error('Could not load saved preferences.');
@@ -248,13 +248,13 @@
   finally{if(token===seq)setBusy(false);}
  }
  function normaliseEvidence(rows){
-  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(r.source_type==='news'&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string').slice(0,7).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||'')}));
+  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='europepmc'&&/^https:\/\/europepmc\.org\/articles\/PMC[1-9]\d{0,12}$/.test(r.source_url))||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(r.source_type==='news'&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string').slice(0,7).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||''),preview:typeof r.preview==='string'?r.preview.slice(0,260):''}));
  }
  function renderEvidence(item,rows){
   if(!rows.length)return;
   const box=make('div',undefined,'nxa-card');box.append(make('strong','References retrieved'));
-  rows.forEach((row,i)=>{const link=make('a',(i+1)+'. '+row.title);link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';box.append(link,make('small',row.license+' · '+row.retrieved_at.slice(0,10)));});
-  box.append(make('small','Reference material, not independent fact verification. News links are indexed headlines, not full article reviews. DOI records identify publications, not their findings.'));item.append(box);
+  rows.forEach((row,i)=>{const link=make('a',(i+1)+'. '+row.title);link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';box.append(link,make('small',row.license+' · '+row.retrieved_at.slice(0,10)));if(row.preview)box.append(make('p',row.preview,'nxa-memorytext'));});
+  box.append(make('small','Source excerpts are limited, not independently verified. News links identify headlines; DOI records identify papers; Europe PMC entries contain abstracts; GOV.UK entries marked page excerpt contain page text.'));item.append(box);
  }
  async function showKnowledge(){
   if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();panel.append(make('h2','Research knowledge'),make('p','Public-source excerpts and provenance saved separately from personal conversations. No model training.'),button('Back to chat',panelClose));
@@ -306,8 +306,8 @@
     if(data.news)item.append(make('small',evidence.length?evidence.length+' headlines indexed in the past 24 hours · article text not retrieved':'No usable recent headlines returned by the news index.'));
     if(data.development)item.append(make('small','Development proposal only · not executed or deployed.'));
     if(data.research)item.append(make('small',Number(data.adviserCount||0)+' eligible AI consultations completed · '+evidence.length+' public references · free-only routes'));
-    if(data.research&&evidence.length&&data.saved===false)item.append(make('small','References were retrieved but not saved to the knowledge database.'));
-    if(data.research&&!evidence.length)item.append(make('small','No public references returned; the answer is not source-verified.'));
+    if(data.research&&evidence.some(r=>['wikipedia','wikidata','crossref'].includes(r.source_type))&&data.saved===false)item.append(make('small','Some references may not have been saved to the knowledge database.'));
+    if(data.research&&!evidence.length)item.append(make('small','The selected online services returned no usable references. This answer is not source-verified.'));
     if(data.cacheUnavailable)item.append(make('small','The knowledge database was temporarily unavailable.'));
     if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+' earlier messages'));
     if(data.usage){item.append(make('small',Number(data.usage.attempts||0)+' AI reservations'+(Number.isFinite(data.usage.today)?' · '+data.usage.today+' / 45 today':'')+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
