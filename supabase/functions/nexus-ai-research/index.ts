@@ -13,6 +13,12 @@ function readCompletion(data: any){
   if(answer)return {model,reason,answer,retry:false,error:""};
   return {model,reason,answer:"",retry:reason==="length"||reason==="stop",error:reason==="length"?"The model ran out of response tokens.":reason==="tool_calls"?"The model requested an unsupported tool.":"The model returned no answer ("+reason+")."};
 }
+function selectModels(rows: any[],configured: string[]){
+ const free=rows.filter(m=>typeof m?.id==="string"&&/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.:-]+:free$/.test(m.id)&&m.pricing?.prompt!=null&&m.pricing?.completion!=null&&Number(m.pricing.prompt)===0&&Number(m.pricing.completion)===0&&m.architecture?.output_modalities?.includes("text")&&m.architecture?.input_modalities?.includes("text"));
+ const candidates=[...new Set([...configured.filter(id=>free.some(m=>m.id===id)),...free.map(m=>m.id)])];
+ const first=candidates[0],second=candidates.find(id=>id.split("/")[0]!==first?.split("/")[0])||candidates[1];
+ return [first,second].filter(Boolean);
+}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return reply({error:"Method not allowed"},405);
@@ -24,21 +30,29 @@ Deno.serve(async(req:Request)=>{
   if(!auth.ok)return reply({error:"Authentication required"},401);
   if((await auth.json()).id!==OWNER)return reply({error:"Owner-only pilot"},403);
   const raw=await req.text();
-  if(raw.length>3500)return reply({error:"Request too long"},400);
+  if(raw.length>24000)return reply({error:"Request too long"},400);
   const input=JSON.parse(raw);
   const question=typeof input.question==="string"?input.question.trim():"";
-  if(!question||question.length>1000)return reply({error:"Enter a question of 1–1000 characters"},400);
+  if(!question||question.length>3000)return reply({error:"Enter a question of 1–3000 characters"},400);
   const key=Deno.env.get("NEXUS_RESEARCH_OPENROUTER_KEY");
   if(!key)return reply({answers:[],notice:"AI consultation is not configured. Source research and saved sources remain available."});
   const configured=(Deno.env.get("NEXUS_RESEARCH_FREE_MODELS")||"openrouter/free").split(",").map(s=>s.trim());
-  const models=[...new Set(configured.filter(s=>s==="openrouter/free"||/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.:-]+:free$/.test(s)))].slice(0,2);
+  const compare=input.mode==="compare";
+  const history: {role:string,content:string}[]=Array.isArray(input.history)?input.history.slice(-8).filter((m:any)=>m&&(m.role==="user"||(!compare&&m.role==="assistant"))&&typeof m.content==="string").map((m:any)=>({role:m.role,content:m.content.slice(0,1500)})):[];
+  let models=["openrouter/free"];
+  if(compare){
+    try{
+      const catalog=await fetch("https://openrouter.ai/api/v1/models",{signal:AbortSignal.timeout(5000)});
+      if(catalog.ok){const data=await catalog.json();const selected=selectModels(Array.isArray(data.data)?data.data:[],configured);if(selected.length)models=selected;}
+    }catch{/* keep free router */}
+  }
   const answers=await Promise.all(models.map(async model=>{
    try{
     for(let attempt=0;attempt<2;attempt++){
       const res=await fetch("https://openrouter.ai/api/v1/chat/completions",{
         method:"POST",
         headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
-        body:JSON.stringify({model,stream:false,max_tokens:attempt===0?2048:4096,reasoning:{effort:"low",exclude:true},provider:{data_collection:"deny",max_price:{prompt:0,completion:0}},messages:[{role:"system",content:"You are Nexus AI, a conversational research assistant. Answer the question directly and clearly. Ask for clarification when needed. Distinguish evidence from inference, identify uncertainty, and never invent sources."},{role:"user",content:question}]}),
+        body:JSON.stringify({model,stream:false,max_tokens:attempt===0?2048:4096,reasoning:{effort:"low",exclude:true},provider:{data_collection:"deny",max_price:{prompt:0,completion:0}},messages:[{role:"system",content:"You are Nexus AI, a conversational research assistant. Answer the question directly and clearly. Ask for clarification when needed. Distinguish evidence from inference, identify uncertainty, and never invent sources."},...history,{role:"user",content:question}]}),
         signal:AbortSignal.timeout(22000)
       });
       if(!res.ok){
@@ -55,6 +69,6 @@ Deno.serve(async(req:Request)=>{
     return {model,error:"No completed answer received."};
    }catch{return {model,error:"Free provider unavailable or timed out."};}
   }));
-  return reply({answers,notice:"Consultation only: model responses are unverified, not stored and not used for training. Compare with original evidence."});
+  return reply({answers,notice:"Consultation only. Answers are unverified and not used for training. Compare with original evidence."});
  }catch{return reply({error:"Research request failed"},400);}
 });
