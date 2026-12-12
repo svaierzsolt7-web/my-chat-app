@@ -9,7 +9,7 @@ function readCompletion(data: any){
   const model=typeof data?.model==="string"?data.model:null;
   const answer=typeof content==="string"?content.trim():Array.isArray(content)?content.filter((p: any)=>p?.type==="text"||p?.type==="output_text").map((p: any)=>typeof p.text==="string"?p.text:"").join("\n").trim():"";
   if(data?.error||choice?.error||reason==="error")return {model,reason,answer:"",retry:false,error:"Provider returned a generation error."};
-  if(reason==="content_filter"||choice?.message?.refusal)return {model,reason,answer:"",retry:false,error:"The provider declined this request."};
+  if(reason==="content_filter"||choice?.message?.refusal)return {model,reason:"refused",answer:"",retry:false,error:"The provider declined this request."};
   if(answer)return {model,reason,answer,retry:false,error:""};
   return {model,reason,answer:"",retry:reason==="length"||reason==="stop",error:reason==="length"?"The model ran out of response tokens.":reason==="tool_calls"?"The model requested an unsupported tool.":"The model returned no answer ("+reason+")."};
 }
