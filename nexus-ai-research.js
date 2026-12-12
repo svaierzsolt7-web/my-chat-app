@@ -9,10 +9,11 @@
  const button=(text,fn,cls)=>{const n=make('button',text,cls);n.type='button';n.addEventListener('click',fn);return n;};
  const styles=make('style');
  styles.textContent='#nxResearchAiDialog{position:fixed!important;inset:0!important;margin:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;padding:0!important;background:#191b23!important;color:#e7e9ef!important;box-sizing:border-box;overflow:hidden;font:inherit}#nxResearchAiDialog[open]{display:flex!important;flex-direction:column}#nxResearchAiDialog::backdrop{background:#191b23}#nxResearchAiDialog *{box-sizing:border-box}#nxResearchAiDialog .nxa-head{display:flex;align-items:center;gap:12px;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));border-bottom:1px solid #343642;background:#222530;flex:none}#nxResearchAiDialog .nxa-brand{width:40px;height:40px;border-radius:14px;background:#7660df;display:grid;place-items:center;font-weight:800;flex:none}#nxResearchAiDialog .nxa-title{flex:1;min-width:0}#nxResearchAiDialog h2,#nxResearchAiDialog h3,#nxResearchAiDialog p{margin:0}#nxResearchAiDialog h2{font-size:18px}#nxResearchAiDialog small{color:#aeb3c5;font-size:12px}#nxResearchAiDialog .nxa-tools{display:flex;gap:8px;padding:10px max(14px,calc((100% - 850px)/2));overflow-x:auto;border-bottom:1px solid #343642;flex:none}#nxResearchAiDialog button{font:inherit;cursor:pointer;border:0;border-radius:9px;background:#343743;color:#eee;padding:9px 13px;white-space:nowrap}#nxResearchAiDialog button:disabled{opacity:.45;cursor:default}#nxResearchAiDialog .nxa-primary,#nxResearchAiDialog button[aria-pressed=true]{background:#8067ed;color:white}#nxResearchAiDialog .nxa-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px max(16px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:22px}#nxResearchAiDialog .nxa-msg{max-width:100%;width:100%;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}#nxResearchAiDialog .nxa-user{align-self:flex-end;width:fit-content;max-width:85%;background:#343743;padding:12px 16px;border-radius:16px 16px 4px 16px}#nxResearchAiDialog .nxa-msgbody{white-space:pre-wrap;line-height:1.6;font-size:15px}#nxResearchAiDialog .nxa-author{font-size:12px;font-weight:700;color:#c5b6ff}#nxResearchAiDialog .nxa-card{padding:12px;border:1px solid #3d4050;border-radius:12px;display:flex;flex-direction:column;gap:8px}#nxResearchAiDialog .nxa-card a{color:#baadff}#nxResearchAiDialog .nxa-card button{align-self:flex-start}#nxResearchAiDialog .nxa-welcome{margin:auto 0;text-align:center;display:flex;flex-direction:column;gap:12px}#nxResearchAiDialog .nxa-welcome h3{font-size:26px}#nxResearchAiDialog .nxa-bottom{flex:none;padding:10px max(14px,calc((100% - 850px)/2));padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid #343642;background:#191b23}#nxResearchAiDialog .nxa-form{display:flex;align-items:flex-end;gap:8px;padding:9px;background:#292c36;border:1px solid #454858;border-radius:16px}#nxResearchAiDialog textarea{min-width:0;flex:1;resize:none;border:0;background:transparent;color:#f4f4fa;font:inherit;padding:8px;max-height:120px;outline:none}#nxResearchAiDialog .nxa-status{font-size:12px;color:#b5b9c9;margin:0 0 8px;min-height:1em}#nxResearchAiDialog .nxa-privacy{display:block;text-align:center;margin-top:8px}';
+ styles.textContent+='#nxResearchAiDialog .nxa-msgbody a,#nxResearchAiDialog .nxa-search a{color:#c3baff;text-underline-offset:3px}#nxResearchAiDialog .nxa-msgbody a{font-weight:600}';
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.6'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.7'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
@@ -22,22 +23,47 @@
  const fileInput=make('input');fileInput.type='file';fileInput.accept='.txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json';fileInput.hidden=true;
  const attachBtn=button('+',()=>{if(allowed()&&!busy)fileInput.click();});attachBtn.setAttribute('aria-label','Attach plain text file');form.insertBefore(attachBtn,q);
  const attached=make('div',undefined,'nxa-status');attached.hidden=true;
- const privacy=make('small','Chats are saved privately. Relevant context goes to the AI provider. Public factual and news queries may go to reference services. Attached text goes to the AI when you submit it. Avoid sensitive details. Free routes only.','nxa-privacy');
+ const privacy=make('small','Chats are saved privately. Relevant context goes to the AI provider. Public questions may send keywords to Mwmbl, Wiby and reference services. Search excludes chat history and memories. Attached text goes to the AI when you submit it. Avoid sensitive details. Free routes only.','nxa-privacy');
  bottom.append(status,attached,fileInput,form,privacy);view.append(head,tools,thread,bottom);document.body.append(view);
  let seq=0,busy=false,mode='chat',history=[],transcript=[],chatId=null,chatTitle='',loaded=false,saveProblem=false;
  let memoryEnabled=true,attachment=null,attachmentSeq=0;
  try{memoryEnabled=localStorage.getItem('nexus-ai-recall-'+owner)!=='off';}catch{}
  const scroll=()=>{thread.scrollTop=thread.scrollHeight;};
- function rich(node,value){
-  const lines=String(value||'').split('\n');
-  lines.forEach((line,i)=>{if(i)node.append(document.createTextNode('\n'));const parts=line.split(/(\*\*[^*\n]+\*\*)/g);for(const part of parts){if(part.startsWith('**')&&part.endsWith('**')&&part.length>4)node.append(make('strong',part.slice(2,-2)));else node.append(document.createTextNode(part));}});
+ function externalLink(label,url){
+  const link=make('a',label);link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link;
  }
- function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask about public facts or news, give a GOV.UK page link, attach a text file, or say Remember that followed by a preference.'));thread.append(w);}
- function message(role,content,label){
+ function rich(node,value,refs){
+  // Only validated backend records supply URLs. Model text stays plain text.
+  for(const part of String(value||'').split(/(\*\*[^*\n]+\*\*)/g)){
+   const bold=part.startsWith('**')&&part.endsWith('**')&&part.length>4;
+   const parent=bold?make('strong'):node;
+   if(bold)node.append(parent);
+   for(const fragment of (bold?part.slice(2,-2):part).split(/(\[[1-7]\])/g)){
+    const source=/^\[[1-7]\]$/.test(fragment)?refs[Number(fragment[1])-1]:null;
+    if(!source){parent.append(document.createTextNode(fragment));continue;}
+    const link=externalLink(fragment,source.source_url);
+    link.title=source.title;link.setAttribute('aria-label','Source '+fragment[1]+', '+source.title);parent.append(link);
+   }
+  }
+ }
+ function searchSummary(item,report){
+  if(!Array.isArray(report?.providers))return;
+  const providers=['Mwmbl','Wiby'].filter(p=>report.providers.includes(p));
+  if(!providers.length)return;
+  const summary=make('small','Web search · ','nxa-search');
+  if(providers.includes('Mwmbl')){
+   summary.append(externalLink('Mwmbl','https://mwmbl.org/'),' (',externalLink('CC BY-NC-SA 4.0','https://creativecommons.org/licenses/by-nc-sa/4.0/'),')');
+  }
+  if(providers.includes('Wiby'))summary.append(providers.length>1?' and ':'',externalLink('Wiby','https://wiby.me/'));
+  const result=report.status==='read'?(report.read===2?'2 relevant pages read':'1 relevant page read'):report.status==='unreadable'?'No relevant page text could be retrieved':report.status==='no_matches'?'No relevant public links returned':'Search unavailable';
+  summary.append(' · '+result);item.append(summary);
+ }
+ function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask a public question and Nexus can search the web, read permitted pages and cite them. You can also paste a public HTTPS link, attach a text file or say Remember that followed by a preference.'));thread.append(w);}
+ function message(role,content,label,refs=[]){
   thread.querySelector('.nxa-welcome')?.remove();
   const item=make('article',undefined,'nxa-msg '+(role==='user'?'nxa-user':'nxa-assistant'));
   if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
-  const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content);item.append(body);thread.append(item);scroll();return item;
+  const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
  }
  function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [memoryBtn,newBtn,historyBtn])btn.disabled=on; }
  function setMode(value){mode=['research','development'].includes(value)?value:'chat';q.placeholder=mode==='research'?'Search public sources…':mode==='development'?'Describe a Nexus improvement…':'Ask a question or paste a public HTTPS link…';}
@@ -70,7 +96,7 @@
  }
  function restore(row){
   resetChat();chatId=row.id;chatTitle=String(row.title||'Conversation');transcript=Array.isArray(row.messages)?row.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(0,200):[];
-  for(const [i,m] of transcript.entries()){const item=message(m.role,m.content,m.label);if(m.role==='assistant'){renderEvidence(item,normaliseEvidence(m.sources));addFeedback(item,chatId,i);}if(m.attachmentName)item.append(make('small','Attachment: '+m.attachmentName+' (original text not retained)'));}
+  for(const [i,m] of transcript.entries()){const refs=normaliseEvidence(m.sources),item=message(m.role,m.content,m.label,refs);if(m.role==='assistant'){searchSummary(item,m.webSearch);renderEvidence(item,refs);addFeedback(item,chatId,i);}if(m.attachmentName)item.append(make('small','Attachment: '+m.attachmentName+' (original text not retained)'));}
   history=transcript.filter(m=>m.context).map(m=>({role:m.role,content:m.content})).slice(-16);scroll();
  }
  async function openChat(id,token){
@@ -101,8 +127,9 @@
   }catch(e){if(token===seq&&allowed())status.textContent=e.message||'History unavailable.';}
   finally{if(token===seq){setBusy(false);scroll();}}
  }
- function retryMessage(question,currentMode,reason,originalAttachment=null){
+ function retryMessage(question,currentMode,reason,originalAttachment=null,research=null){
   const failedChat=chatId;const item=message('assistant',reason,'Nexus AI');
+  if(research?.webSearch){searchSummary(item,research.webSearch);renderEvidence(item,normaliseEvidence(research.sources));}
   item.append(button('Retry',()=>{if(!allowed()||busy||failedChat!==chatId)return;setMode(currentMode);setAttachment(originalAttachment);q.value=question;run(true);}));
  }
  async function requestError(error){
@@ -268,7 +295,7 @@
  function renderEvidence(item,rows){
   if(!rows.length)return;
   const box=make('div',undefined,'nxa-card');box.append(make('strong','References retrieved'));
-  rows.forEach((row,i)=>{const link=make('a',(i+1)+'. '+row.title);link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';box.append(link,make('small',row.license+' · '+row.retrieved_at.slice(0,10)));if(row.preview)box.append(make('p',row.preview,'nxa-memorytext'));});
+  rows.forEach((row,i)=>{const link=externalLink((i+1)+'. '+row.title,row.source_url);box.append(link,make('small',(row.source_type==='website'?new URL(row.source_url).hostname+' · ':'')+row.license+' · '+row.retrieved_at.slice(0,10)));if(row.preview)box.append(make('p',row.preview,'nxa-memorytext'));});
   box.append(make('small','Source excerpts are limited, not independently verified. Registry and library records are metadata; news links identify headlines; DOI records identify papers; Europe PMC entries contain abstracts; GOV.UK page excerpts contain page text.'));item.append(box);
  }
  async function showKnowledge(){
@@ -315,7 +342,8 @@
    const answers=Array.isArray(data?.answers)?data.answers:[];
    const answer=answers.find(a=>typeof a.answer==='string'&&a.answer.trim());
    if(answer){
-    const item=message('assistant',answer.answer,'Nexus AI'),evidence=normaliseEvidence(data.sources);
+    const evidence=normaliseEvidence(data.sources),item=message('assistant',answer.answer,'Nexus AI',evidence);
+    searchSummary(item,data.webSearch);
     renderEvidence(item,evidence);
     if(Array.isArray(data.toolsUsed)&&data.toolsUsed.length)item.append(make('small','Tools used or attempted: '+data.toolsUsed.join(', ')));
     if(data.news)item.append(make('small',evidence.length?evidence.length+' headlines indexed in the past 24 hours · article text not retrieved':'No usable recent headlines returned by the news index.'));
@@ -330,12 +358,14 @@
     if(data.usage){item.append(make('small',Number(data.usage.attempts||0)+' AI reservations'+(Number.isFinite(data.usage.today)?' · '+data.usage.today+' / 45 today':'')+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
     if(memoryWarning)item.append(make('small',memoryWarning));
     remember('assistant',answer.answer,'Nexus AI',true,'');
-    transcript[transcript.length-1].sources=evidence;addFeedback(item,chatId,transcript.length-1);setAttachment(null);
+    transcript[transcript.length-1].sources=evidence;
+    if(data.webSearch)transcript[transcript.length-1].webSearch=data.webSearch;
+    addFeedback(item,chatId,transcript.length-1);setAttachment(null);
     const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser)lastUser.context=true;
     history.push({role:'user',content:question},{role:'assistant',content:answer.answer});
    }else{
     const failure=answers[0];
-    retryMessage(question,currentMode,(failure?.error||data?.notice||'No free model is available right now.')+(failure?.code?' ['+String(failure.code)+']':''),attachedFile);
+    retryMessage(question,currentMode,(failure?.error||data?.notice||'No free model is available right now.')+(failure?.code?' ['+String(failure.code)+']':''),attachedFile,data);
    }
    history=history.slice(-16);await persist();if(token!==seq||!allowed())return;
    if(currentMode!=='chat')setMode('chat');

@@ -6,13 +6,13 @@ import { browse, target } from "./reader.ts";
 const command =
   /^(?:research|look\s+up|search(?:\s+(?:the\s+)?(?:web|internet|online))?(?:\s+for)?|browse\s+(?:the\s+)?(?:web|internet)(?:\s+for)?|find\s+(?:public\s+)?sources\s+(?:on|for|about))\b\s*:?\s*/i;
 const questionStart =
-  /^(?:what|who|whose|which|when|where|how|why|does|do|did|is|are|has|have|was|were|will|can|should|compare|explain|define|describe|find|list|tell (?:me )?about|give (?:me )?(?:facts|details|information) (?:on|about)|show (?:me )?)\b/i;
+  /^(?:what|who|whose|which|when|where|how|why|does|do|did|is|are|has|have|was|were|will|can|should|compare|explain|define|describe|find|list|tell (?:more )?about|give (?:facts|details|information) (?:on|about)|show|check|whereabouts|suggest|recommend|name)\b/i;
 const topical =
-  /\b(?:latest|today|yesterday|upcoming|current|recent|prices?|costs?|release date|release notes|specs|specifications|documentation|official docs|availability|schedule|results|forecast|reviews?|vs|comparison|statistics|opening hours|exchange rate|standings|population|weather)\b/i;
+  /\b(?:latest|today|yesterday|upcoming|current|recent|prices?|launch date|technical data|technical specs|tutorials?|official website|costs?|release date|release notes|specs|specifications|documentation|official docs|availability|schedule|results|forecast|reviews?|vs|comparison|statistics|opening hours|exchange rate|standings|population|weather)\b/i;
 const casual =
-  /^(?:hi|hello|hey|thanks?|ok|yes|no|great|sorry|good (?:morning|evening)|what(?:'s| is) (?:up|new|going on)$|(?:write|compose|create|draft|imagine|generate|rewrite|translate|summarise|summarize|proofread|roleplay|remember|forget|repeat|continue)\b|(?:what|how) (?:about|if) (?:that|it|those|this|these)|(?:is|was|does|did|can) (?:it|that|this|he|she|they)\b)/i;
+  /^(?:(?:hi|hello|hey|thanks?|ok|yes|no|sorry|good (?:morning|evening)|sounds good|that sounds|help|anything else)\b|what(?:'s| is) (?:up|new|going on)$|(?:write|compose|create|draft|imagine|generate|rewrite|translate|summarise|summarize|proofread|roleplay|remember|forget|repeat|continue)\b|(?:what|how) (?:about|if) (?:that|it|those|this|these)|(?:is|was|does|did|can) (?:it|that|this|he|she|they)\b)/i;
 const stop = new Set(
-  "a an the of for in on at by from to and or with into as than between about what whats which whom whose how why where who when is are was were will would should could can did does do has have had be been being there please explain define describe compare tell find show give list public sources source information facts details search look up research web internet online work works latest currently current recent today new now right best most more much many long happen happens"
+  "a an the of for in on at by from to and or with into as than between about what whats which whom whose how why where who when is are was were will would should could can did does do has have had be been being there please explain define describe compare tell find show give list information facts details latest currently current recent today now best most more much many"
     .split(" "),
 );
 
@@ -22,24 +22,37 @@ function simplify(q: string) {
       /^(?:please[ ,]+)?(?:(?:can|could|would|will) you (?:please )?)?(?:please )?/i,
       "",
     )
-    .replace(/^(tell|show|give|find) me /i, "$1 ");
+    .replace(/^(tell|show|give|find) me /i, "$1 ")
+    .replace(
+      /^how (?:do|can) I (install|update|configure|make|create|cook|calculate|convert|use) /i,
+      "how to $1 ",
+    );
 }
 
 export function requestedSearch(question: string, mode: string) {
   return mode === "research" || command.test(simplify(question));
 }
 
+// Check the entire request before extracting or shortening any keywords.
+const privateContext =
+  /\b(?:i|me|mine|my|myself|our|ours|we|us|you|your|yourself|yours|remember|recall|forgot|conversation|chat history|saved (?:chats?|notes?|memories)|previous (?:chat|message)|personal (?:data|details)|private (?:key|message|data|details|chat|note|account|link|address|file|information)|confidential)\b/i;
+const sensitive =
+  /\b(?:passwords?|passphrase|secrets?|tokens?|api[ _-]?key|bearer|credentials?|authorization|access key|auth code|otp|pin code|email|e-mail|phone number|address|postcode|zip code|social security|ssn|iban|bank account|card number|account number|medical record|patient|date of birth|national insurance|passport number)\b/i;
+const identifiers =
+  /(?:\d[ ().+-]*){7,}|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[\w-]{25,}\b|\b(?:sk-|ghp_|gho_|xoxb-|xoxp-|eyJ)[\w-]{8,}|\b[\w-]*[a-z]\d[\w-]{14,}\b/i;
+const location =
+  /\b\d+[a-z]? (?:[\p{L}.'-]+ ){1,4}(?:st|street|road|rd|avenue|ave|lane|ln|drive|dr|way|close|place|pl|blvd)\b|\b[a-z]{1,2}\d[a-z\d]? ?\d[a-z]{2}\b/iu;
+const optOut =
+  /\b(?:don'?t|do not|never|without|no|avoid|skip) (?:use |using |a |the )*(?:web|internet|search|brows|online|look ?up)|\boffline\b/i;
+
 export function privateSearch(question: string) {
   const q = simplify(question).replace(/\bUS\b/g, "USA");
   return question.length > 300 || /[\p{Cc}\p{Cf}]/u.test(question) ||
     /[@{}<>\x60\\=]|:\/\/|\b(?:localhost|intranet|https?|www)\b|\.(?:local|lan|internal|localhost|home|corp|private)\b/i
       .test(q) ||
-    /\b(?:i|me|mine|my|myself|our|ours|we|us|you|your|yourself|yours|remember|recall|forgot|conversation|chat history|saved (?:chats?|notes?|memories)|previous chat|personal (?:data|details)|private|confidential|passwords?|passphrase|secrets?|tokens?|api[ _-]?key|bearer|credentials?|authorization|access key|auth code|otp|pin code|email|e-mail|phone number|home address|postcode|zip code|social security|bank account|card number|account number|medical record|patient|date of birth|national insurance)\b/i
-      .test(q) ||
-    /(?:\d[ ().+-]*){7,}|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[\w-]{25,}\b|\b(?:sk|ghp|gho|xoxb|xoxp|eyJ)[_-]?[\w-]{8,}/i
-      .test(q) ||
-    /\b(?:don'?t|do not|never|without|no|avoid|skip) (?:use |using |a |the )*(?:web|internet|search|brows|online|look ?up)|\boffline\b/i
-      .test(q);
+    [privateContext, sensitive, identifiers, location, optOut].some((rule) =>
+      rule.test(q)
+    );
 }
 
 // Used for both discovery and checking that the text actually answers the topic.
@@ -56,17 +69,22 @@ export function searchQuery(question: string, mode: string) {
   if (
     !explicit &&
     (casual.test(q) ||
-      (!questionStart.test(q) && !topical.test(q) && !question.endsWith("?")))
+      (!questionStart.test(q) && !topical.test(q)))
   ) return "";
   const topic = q.replace(command, "").replace(
-    /^(?:tell|show|give|find) (?:about )?/i,
+    /^(?:check (?:whether |if )?|information (?:on|about) |who (?:wrote|is the author of) )/i,
     "",
-  );
+  )
+    .replace(/^how (?:do|does) (.+) (?:work|happen)$/i, "$1")
+    .replace(/\bright now\b/gi, "").replace(
+      /^(?:tell|show|give|find) (?:about )?/i,
+      "",
+    );
   const unique = [...new Set(words(topic).filter((w) => !stop.has(w)))];
   if (
     !unique.length ||
     unique.every((w) =>
-      /^(?:this|that|it|they|them|these|those|so|true|good|help|sure|else|again|next|anything|something|better|ok|hello|hi|fine|yet|doing|going|s|please|[0-9]+)$/
+      /^(?:this|that|it|they|them|these|those|he|she|him|her|his|their|name|so|true|good|help|sure|else|again|next|anything|something|better|ok|hello|hi|fine|yet|doing|going|s|please|[0-9]+)$/
         .test(w)
     )
   ) return "";
@@ -131,7 +149,7 @@ function candidates(results: unknown[], keywords: Set<string>): Hit[] {
       const snippet = displayText(record.extract ?? record.Snippet);
       const address = host + " " + decodeURIComponent(u.pathname);
       const overlap = matches(keywords, [title, snippet, address].join(" "));
-      if (!overlap) continue;
+      if (overlap < Math.ceil(keywords.size * 0.5)) continue;
       const primary = /\.(?:gov|gov\.uk|edu|ac\.uk|int)$/.test(host) ||
         matches(keywords, host) > 0;
       const score = overlap * 4 + matches(keywords, title) * 2 +
@@ -148,8 +166,9 @@ function passage(page: Page, keywords: Set<string>): Page | null {
   // Rerank on retrieved content. Provider snippets never enter model context.
   const text = page.excerpt;
   if (
-    text.length < 60 || !matches(keywords, text) ||
-    matches(keywords, page.title + " " + text) < Math.ceil(keywords.size * 0.5)
+    text.length < 30 || !matches(keywords, text) ||
+    matches(keywords, page.title + " " + text) <
+      Math.min(keywords.size, Math.max(2, Math.ceil(keywords.size * 0.5)))
   ) return null;
   let best = 0, score = 0;
   for (let i = 0; i < text.length; i += 550) {
