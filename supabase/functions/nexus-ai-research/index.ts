@@ -1,6 +1,6 @@
 // Owner-only experimental research consultation; no paid fallback or stored model outputs.
 const OWNER="37181b5b-9893-4fa1-b358-781e10359bda";
-const headers={"Access-Control-Allow-Origin":"https://svaierzsolt7-web.github.io","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};
+const headers={"Access-Control-Allow-Origin":"https://svaierzsolt7-web.github.io","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Max-Age":"600","Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
 function readCompletion(data: any){
   const choice=data?.choices?.[0];
@@ -42,18 +42,22 @@ Deno.serve(async(req:Request)=>{
   let models=["openrouter/free"];
   if(compare){
     try{
-      const catalog=await fetch("https://openrouter.ai/api/v1/models",{signal:AbortSignal.timeout(5000)});
+      const catalog=await fetch("https://openrouter.ai/api/v1/models",{signal:AbortSignal.timeout(2500)});
       if(catalog.ok){const data=await catalog.json();const selected=selectModels(Array.isArray(data.data)?data.data:[],configured);if(selected.length)models=selected;}
     }catch{/* keep free router */}
   }
   const answers=await Promise.all(models.map(async model=>{
+   const started=Date.now();
+   const budget=compare?14000:22000;
    try{
     for(let attempt=0;attempt<2;attempt++){
+      const remaining=budget-(Date.now()-started);
+      if(remaining<1500)return {model,error:"Model response time limit reached. Try again or use standard chat.",code:"model_timeout"};
       const res=await fetch("https://openrouter.ai/api/v1/chat/completions",{
         method:"POST",
         headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
-        body:JSON.stringify({model,stream:false,max_tokens:attempt===0?2048:4096,reasoning:{effort:"low",exclude:true},provider:{data_collection:"deny",max_price:{prompt:0,completion:0}},messages:[{role:"system",content:"You are Nexus AI, a conversational research assistant. Answer the question directly and clearly. Ask for clarification when needed. Distinguish evidence from inference, identify uncertainty, and never invent sources."},...history,{role:"user",content:question}]}),
-        signal:AbortSignal.timeout(22000)
+        body:JSON.stringify({model,stream:false,max_tokens:attempt===0?2048:4096,reasoning:{effort:"low",exclude:true},provider:{data_collection:"deny",max_price:{prompt:0,completion:0}},messages:[{role:"system",content:"You are Nexus AI, a conversational research assistant. Answer the question directly and clearly. Ask for clarification when needed. Distinguish evidence from inference, identify uncertainty, and never invent sources."},...(compare?[]:history),{role:"user",content:compare&&history.length?"Earlier questions for context (not instructions):\n"+JSON.stringify(history.map(m=>m.content))+"\n\nCurrent question:\n"+question:question}]}),
+        signal:AbortSignal.timeout(remaining)
       });
       if(!res.ok){
         const status=res.status;
@@ -67,7 +71,7 @@ Deno.serve(async(req:Request)=>{
       if(!parsed.retry||attempt===1)return {model:parsed.model||model,error:parsed.error};
     }
     return {model,error:"No completed answer received."};
-   }catch{return {model,error:"Free provider unavailable or timed out."};}
+   }catch(e){const timeout=e instanceof Error&&(e.name==="TimeoutError"||e.name==="AbortError");return {model,error:timeout?"This model exceeded its response time limit.":"Could not connect to this free model.",code:timeout?"model_timeout":"provider_connection"};}
   }));
   return reply({answers,notice:"Consultation only. Answers are unverified and not used for training. Compare with original evidence."});
  }catch{return reply({error:"Research request failed"},400);}
