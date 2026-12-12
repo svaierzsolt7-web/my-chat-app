@@ -1,0 +1,100 @@
+# Nexus AI — master development checklist
+
+Baseline: 12 December 2026, interface v3.2, Supabase research function v13 (last confirmed active).
+Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
+
+## Status rules
+- [x] Completed means supported by an actual observed result or a specific verified configuration.
+- [ ] Unchecked means unfinished, partially implemented, or awaiting acceptance testing. Notes distinguish these states.
+- On every future Nexus AI update: read this file, preserve open requirements, update only the items whose acceptance criteria have passed, and record the evidence, version and blockers. Do not equate a source-code commit or a mock test with an end-to-end result.
+
+## A. Working foundation
+- [x] A1. Full-screen, mobile-friendly AI conversation UI.
+- [x] A2. New chat, Chats and Memory navigation; no manual model comparison button.
+- [x] A3. Free OpenRouter model responses in the live app.
+- [x] A4. Persistent conversation database: previous inspection confirmed saved conversations and messages.
+- [ ] A5. Restore and continue saved chats reliably after reload and on a second device (UI implemented; full acceptance test pending).
+- [ ] A6. Verify individual chat deletion and retention boundaries (UI implemented).
+- [ ] A7. Clear, accurate failure diagnostics for browser, provider, quota, authentication and timeout errors (implemented in part; intermittent failures unresolved).
+- [x] A8. Automatic recovery using another free model: observed in the v3.2 screenshot.
+- [ ] A9. Robust retry, cancellation and recovery without losing or duplicating messages.
+
+## B. Personal memory
+- [ ] B1. Automatic cross-chat recall of relevant user statements (implemented using bounded keyword retrieval; real multi-chat test pending).
+- [ ] B2. Searchable memory UI and recall controls (implemented; acceptance pending).
+- [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history.
+- [ ] B4. Semantic retrieval, relevance ranking and contradiction resolution.
+- [ ] B5. Review, edit, forget, export and disable personal memory; consistent deletion.
+- [ ] B6. Avoid leaking personal memory to public research services; verify privacy boundaries and minimise context sent to providers.
+
+## C. Online access
+- [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags. Current screenshots show misleading blanket denials.
+- [ ] C2. Automatic live news retrieval with dated links (GDELT integration exists; no successful authenticated news lookup demonstrated).
+- [ ] C3. Automatic general-purpose web search for relevant questions, without special trigger words.
+- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts.
+- [ ] C5. Automatic selection of suitable research sources and tools for each question.
+- [ ] C6. Current product prices, specifications, software documentation and other changing public information.
+- [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time.
+- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (reference cards implemented, claim-level verification pending).
+- [ ] C9. Verify Wikipedia, Wikidata and Crossref live retrieval (integrations coded; Crossref only bibliographic metadata).
+- [ ] C10. Search and use appropriately licensed research papers where permitted.
+- [ ] C11. Clear user-facing source failure explanations, without falsely claiming browsing success.
+
+## D. Multi-model intelligence
+- [x] D1. Automatic free model routing behind one Nexus AI identity.
+- [ ] D2. Consult multiple eligible models internally and deliver one coherent answer (research pipeline coded; live synthesis verification pending).
+- [ ] D3. Analyse competing claims and independently research them, rather than simply relay answers.
+- [ ] D4. Evaluate evidence and identify uncertainty, errors and contradictions.
+- [ ] D5. Add other genuinely free AI providers and compatible open-weight models, respecting privacy, provider terms and compute limits.
+- [ ] D6. Select task-appropriate models and minimise request consumption.
+- [ ] D7. Robust evaluation of model accuracy, answer quality and instruction following.
+- [ ] D8. Integrate local inference on the owner's computer when hardware is available.
+
+## E. Knowledge and learning
+- [x] E1. Separate persistent source-knowledge database and owner-restricted access policies created.
+- [ ] E2. Automatically retrieve and save attributed, permitted public-source evidence (pipeline coded; live save/reuse acceptance pending).
+- [ ] E3. Reuse relevant research knowledge in later chats (keyword cache coded; acceptance pending).
+- [ ] E4. Maintain source provenance, licences, retrieval dates and confidence levels.
+- [ ] E5. Correct inaccurate or outdated knowledge, resolve conflicts, and refresh when needed.
+- [ ] E6. Learn from owner feedback and verified corrections without treating model agreement as proof.
+- [ ] E7. Bounded, opt-in knowledge refresh with a request budget and audit trail.
+- [ ] E8. Evaluate improvements over time; optional licensed model training/fine-tuning only with adequate compute and evaluation.
+
+## F. Development and testing
+- [ ] F1. Development lab: draft suggested code, tests and rollback proposals (UI and prompt implemented; live test pending).
+- [ ] F2. Read approved repository files and identify relevant components for maintenance.
+- [ ] F3. Generate reviewable, bounded patches for owner-approved maintenance tasks.
+- [ ] F4. Isolated test workspace; no production credentials or access to unrelated private data.
+- [ ] F5. Automated syntax checks, unit tests and regression tests for proposed patches.
+- [ ] F6. Review diffs, test results and limitations before changes are approved.
+- [ ] F7. Owner-approved pull requests, protected deployment and rollback; no unrestricted self-modification, autonomous production deployment or changes to access/safety/cost controls.
+- [ ] F8. Record approved changes, versions, known defects and verification evidence.
+
+## G. Costs, security and reliability
+- [x] G1. No additional paid API or hosting purchases made in these updates.
+- [x] G2. Zero-price route ceiling, no paid fallback and provider data-collection restriction configured in backend.
+- [x] G3. Daily usage reservation counter and recovery indicator observed live.
+- [ ] G4. 45-reservation daily limit and usage history dashboard (implemented; authenticated limit/reset and dashboard acceptance pending).
+- [x] G5. Owner-only backend authentication and RLS policies configured and inspected.
+- [ ] G6. End-to-end security checks, non-owner denial, secret isolation and privacy tests.
+- [ ] G7. Provider health, availability, latency and request monitoring; accurate user-visible status.
+- [ ] G8. Regression test each new release, verify GitHub Pages publication and retain rollback version.
+- [ ] G9. Mobile and desktop acceptance tests, including intermittent connections.
+- [ ] G10. Clearly distinguish free model requests from hosting, infrastructure and future training expenses.
+
+## H. Additional assistant capabilities
+- [ ] H1. File and document upload, extraction and analysis.
+- [ ] H2. Image and screenshot understanding.
+- [ ] H3. Voice input, speech output and voice conversations.
+- [ ] H4. Coding assistance, formatting and useful code blocks.
+- [ ] H5. Personal tasks, reminders and approved integrations.
+- [ ] H6. Accessible interface, search, export and performance improvements.
+- [ ] H7. Cross-platform application packaging and distribution (separate from AI intelligence; costs need review).
+
+## Immediate priority
+C1–C4 and C11: fix capability reporting and verify a real current-information query before expanding the feature set. Then B1/B3, D2/D3, E2/E3 and F1–F5. Keep free-only limits and owner-only access.
+
+## Verification log
+- v3.2: screenshots show updated UI, live AI replies, daily reservations and fallback recovery. They also show that the assistant describes itself as lacking internet access and cannot independently modify its deployment. General web browsing is unfinished; no successful live news lookup evidenced.
+- Prior database inspection confirmed 4 conversations and 25 messages. Current count not rechecked for this checklist.
+- Repository inspection confirmed v3.2 entry point, news/Crossref integrations, knowledge and usage controls, and development lab source. This is code evidence, not live feature acceptance.
