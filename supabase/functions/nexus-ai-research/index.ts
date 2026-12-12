@@ -258,7 +258,7 @@ Deno.serve(async(req:Request)=>{
   const news=!pkg&&!directGov&&!attachment&&!development&&newsIntent(question)&&!privateLooking(question);
   const explicitResearch=pubResearch(question,input.mode);
   const automatic=!attachment&&!development&&!news&&publicLookup(question);
-  const research=!pkg&&!directGov&&!attachment&&!development&&!news&&(explicitResearch||automatic||bookIntent(question))&&!privateLooking(question),topic=research?topicFor(question):"";
+  const research=!pkg&&!directGov&&!attachment&&!development&&!news&&(explicitResearch||automatic)&&!privateLooking(question),topic=research?topicFor(question):"";
   const gov=research&&govtIntent(topic);
   const rest=url+"/rest/v1/nx_ai_knowledge",dbHeaders={apikey:anon,Authorization:authorization};
   let evidence:Evidence[]=[],saved=false,advisers:any[]=[],cacheUnavailable=false,attempts=0,usageToday=0,fallbackUsed=false;
@@ -310,7 +310,7 @@ Deno.serve(async(req:Request)=>{
       if(extra.count){fallbackUsed=true;const retry=await complete(key,fallback,turns,system,Math.min(10000,Math.max(2000,39000-(Date.now()-started))),4096);if(retry.answer)result=retry;else result={...retry,error:"Free model recovery unsuccessful: "+(retry.error||"No usable response.")+" (first route: "+result.code+")"};}
     }
   }
-  const citationCheck=citationNumbers(result.answer||"",evidence.length);if(result.answer)result={...result,answer:citationCheck.text};
+  const citationCheck=(research||news||directGov||pkg||cachedEvidence)?citationNumbers(result.answer||"",evidence.length):{text:result.answer||"",invalid:0};
   console.info("nexus_ai_engine",JSON.stringify({research,sources:evidence.length,advisers:advisers.length,code:result.code,saved,attempts,usageToday,fallbackUsed}));
   return reply({answers:[result],memoryCount:memories.length,sources:evidence.map(({source_url,title,license,retrieved_at,source_type,excerpt})=>({source_url,title,license,retrieved_at,source_type,preview:excerpt.slice(0,260)})),research:research||!!directGov||!!pkg,news,development,toolsUsed,cachedEvidence,citationWarnings:citationCheck.invalid,saved,cacheUnavailable,adviserCount:advisers.length,usage:{attempts,today:usageToday,dailyLimit:45,fallbackUsed},notice:"Source references are not independently verified facts. Model responses are not used for training."});
  }catch(e){console.warn("nexus_ai_engine_error",e instanceof Error?e.name:"unknown");return reply({error:"The research gateway could not complete the request."},503);}
