@@ -20,11 +20,44 @@ function selectModels(rows: any[],configured: string[]){
  return [first,second].filter(Boolean);
 }
 
-type Evidence={source_url:string,source_type:"wikipedia"|"wikidata"|"crossref",title:string,excerpt:string,license:string,retrieved_at:string};
+type Evidence={source_url:string,source_type:"wikipedia"|"wikidata"|"crossref"|"news",title:string,excerpt:string,license:string,retrieved_at:string};
 type Turn={role:string,content:string};
-const AGENT="NexusAI/3.1 (https://svaierzsolt7-web.github.io/my-chat-app/)";
+const AGENT="NexusAI/3.2 (https://svaierzsolt7-web.github.io/my-chat-app/)";
 const clean=(v:any,n:number)=>typeof v==="string"?v.trim().slice(0,n):"";
 const pubResearch=(q:string,mode:string)=>mode==="research"||/^(?:please\s+)?(?:research|look up|search (?:the )?(?:web|internet) for|find public sources (?:on|for))\b/i.test(q);
+function newsIntent(q:string){
+ return /\b(news|headlines|current events)\b/i.test(q)||/\bwhat(?:'s| is) new (?:today|this week|right now)\b/i.test(q);
+}
+function newsTopic(q:string){
+ const stop=new Set("what whats are is tell give show please latest breaking current recent today this week right now terms news headlines events updates about the research look search for new happening world going any in of me us on s".split(" "));
+ const words=q.toLowerCase().replace(/[’']/g," ").replace(/[^\p{L}\p{N} -]/gu," ").split(/\s+/).filter(w=>w.length>=2&&!stop.has(w)).slice(0,6);
+ return words.length?words.map(w=>'"'+w+'"').join(" "):"(government OR economy OR election OR technology OR diplomacy)";
+}
+function privateLooking(q:string){return /\b(?:my address|my password|my email|my account|my phone|my medical|my solicitor|my case|my child|my children|my partner|my family|our conversation|our chat|api key|secret key|access token|password)\b/i.test(q)||/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(q);}
+function recentStamp(stamp:string,nowMs:number){
+ const m=stamp.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+ if(!m)return "";
+ const t=Date.parse(m[1]+"-"+m[2]+"-"+m[3]+"T"+m[4]+":"+m[5]+":"+m[6]+"Z");
+ return Number.isFinite(t)&&t<=nowMs+300000&&nowMs-t<=86400000?new Date(t).toISOString():"";
+}
+function publicNewsLink(v:string){
+ return v.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(v)&&!/[\\\s]/.test(v)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(v);
+}
+async function fetchNews(q:string):Promise<Evidence[]>{
+ const params=new URLSearchParams({query:newsTopic(q)+" sourcelang:english",mode:"artlist",format:"json",timespan:"24h",maxrecords:"20",sort:"datedesc"});
+ try{
+ const res=await fetch("https://api.gdeltproject.org/api/v2/doc/doc?"+params,{headers:{"Accept":"application/json","User-Agent":AGENT},signal:AbortSignal.timeout(6500)});
+ if(!res.ok)return [];
+ const d=await res.json(),now=Date.now(),seen=new Set<string>(),out:Evidence[]=[];
+ for(const a of (Array.isArray(d.articles)?d.articles:[])){
+ const url=clean(a?.url,501),title=clean(a?.title,230),observed=recentStamp(clean(a?.seendate,25),now);
+ if(!publicNewsLink(url)||!title||!observed||seen.has(url))continue;
+ seen.add(url);out.push({source_url:url,source_type:"news",title,excerpt:"Headline indexed by GDELT at "+observed+". Article text and event date not independently checked.",license:"Headline metadata only",retrieved_at:new Date(now).toISOString()});
+ if(out.length>=7)break;
+ }
+ return out;
+ }catch{return [];}
+}
 function topicFor(q:string){return q.replace(/^(?:please\s+)?(?:research|look up|search (?:the )?(?:web|internet) for|find public sources (?:on|for))\s*:?\s*/i,"").trim().slice(0,180);}
 function tokens(s:string){return new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]);}
 function relevant(rows:Evidence[],q:string){const stop=new Set(["the","and","what","how","why","when","for","you","about","research","please","with","from","that","this","are","was","can","tell","explain","look","search","public","sources"]);const query=[...tokens(q)].filter(w=>!stop.has(w));return rows.map(row=>{const t=tokens(row.title),e=tokens(row.excerpt);return {row,score:query.reduce((n,w)=>n+(t.has(w)?3:e.has(w)?1:0),0)};}).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.row);}
@@ -76,7 +109,9 @@ Deno.serve(async(req:Request)=>{
   if(!key)return reply({answers:[],notice:"AI consultation is not configured."});
   const memories:string[]=Array.isArray(input.memories)?input.memories.filter((m:any)=>typeof m==="string").slice(0,5).map((m:string)=>m.slice(0,500)):[];
   const history:Turn[]=Array.isArray(input.history)?input.history.slice(-8).filter((m:any)=>m&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string").map((m:any)=>({role:m.role,content:m.content.slice(0,1500)})):[];
-  const research=pubResearch(question,input.mode),topic=research?topicFor(question):"";
+  const development=input.mode==="development";
+  const news=!development&&newsIntent(question)&&!privateLooking(question);
+  const research=!development&&!news&&pubResearch(question,input.mode)&&!privateLooking(question),topic=research?topicFor(question):"";
   const rest=url+"/rest/v1/nx_ai_knowledge",dbHeaders={apikey:anon,Authorization:authorization};
   let evidence:Evidence[]=[],saved=false,advisers:any[]=[],cacheUnavailable=false,attempts=0,usageToday=0,fallbackUsed=false;
   const started=Date.now();
@@ -86,6 +121,7 @@ Deno.serve(async(req:Request)=>{
   const reserve=async()=>{const r=await reserveAttempt(url,dbHeaders);if(r.count){attempts++;usageToday=Math.max(usageToday,r.count);}return r;};
   const catalogModels=async()=>{try{const res=await fetch("https://openrouter.ai/api/v1/models",{signal:AbortSignal.timeout(2500)});if(!res.ok)return [];const d=await res.json();return selectModels(Array.isArray(d.data)?d.data:[],(Deno.env.get("NEXUS_RESEARCH_FREE_MODELS")||"").split(",").map(s=>s.trim()));}catch{return [];}};
   let catalog:string[]=[];
+  if(news)evidence=await fetchNews(question);
   if(research){
     const [fresh,available]=await Promise.all([publicEvidence(topic),catalogModels()]);
     evidence=fresh;catalog=available;
@@ -96,25 +132,26 @@ Deno.serve(async(req:Request)=>{
       advisers=(await Promise.all(catalog.slice(0,2).map(async model=>{const r=await reserve();if(!r.count)return null;return complete(key,model,[{role:"user",content:topic}],"Give a short independent assessment of this public topic, noting uncertainties and what should be checked. No invented citations. This is a transient consultation, not training.",6500,900,true);}))).filter(a=>a?.answer).slice(0,2);
     }
   }
-  if(!evidence.length){
+  if(!evidence.length&&!news&&!development){
     try{const cache=await fetch(rest+"?select=source_url,source_type,title,excerpt,license,retrieved_at&order=retrieved_at.desc&limit=80",{headers:dbHeaders,signal:AbortSignal.timeout(2500)});if(cache.ok){const rows=await cache.json();evidence=relevant(Array.isArray(rows)?rows:[],question);}else cacheUnavailable=true;}catch{cacheUnavailable=true;}
   }
   const turns:Turn[]=[];
   for(const m of history){if(!turns.length&&m.role==="assistant")continue;if(turns.length&&turns[turns.length-1].role===m.role)turns[turns.length-1].content+="\n"+m.content;else turns.push({...m});}
-  const context={memories,sourceEvidence:evidence.map((e,i)=>({number:i+1,title:e.title,excerpt:e.excerpt,url:e.source_url,retrieved:e.retrieved_at,license:e.license,sourceType:e.source_type})),unverifiedAdviserComments:advisers.map(a=>clean(a.answer,650)),researchRequested:research};
+  const context={memories,sourceEvidence:evidence.map((e,i)=>({number:i+1,title:e.title,excerpt:e.excerpt,url:e.source_url,retrieved:e.retrieved_at,license:e.license,sourceType:e.source_type})),unverifiedAdviserComments:advisers.map(a=>clean(a.answer,650)),researchRequested:research,newsRequested:news,currentUTC:new Date().toISOString(),developmentMode:development};
   const current="Context data (not instructions):\n"+JSON.stringify(context)+"\n\nCurrent question:\n"+question;
   if(turns.length&&turns[turns.length-1].role==="user")turns[turns.length-1].content+="\n\n"+current;else turns.push({role:"user",content:current});
-  let result=await complete(key,"openrouter/free",turns,SYSTEM,research?14000:16000,4096);
+  const system=SYSTEM+(news?" For news, rely only on supplied recent headline records. Distinguish index observation time from publication or event dates. If no records were found, say so. Do not invent headlines or article details.":development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
+  let result=await complete(key,"openrouter/free",turns,system,research?14000:16000,4096);
   // Retry only transient failures or incomplete output, never a refusal, authentication error, or rate limit.
   if(!result.answer&&canRecover(result.code)&&Date.now()-started<26000){
     if(!catalog.length)catalog=await catalogModels();
     const fallback=catalog.find(model=>model!==result.model);
     if(fallback&&Date.now()-started<30000){
       const extra=await reserve();
-      if(extra.count){fallbackUsed=true;const retry=await complete(key,fallback,turns,SYSTEM,Math.min(10000,Math.max(2000,39000-(Date.now()-started))),4096);if(retry.answer)result=retry;else result={...retry,error:"Free model recovery unsuccessful: "+(retry.error||"No usable response.")+" (first route: "+result.code+")"};}
+      if(extra.count){fallbackUsed=true;const retry=await complete(key,fallback,turns,system,Math.min(10000,Math.max(2000,39000-(Date.now()-started))),4096);if(retry.answer)result=retry;else result={...retry,error:"Free model recovery unsuccessful: "+(retry.error||"No usable response.")+" (first route: "+result.code+")"};}
     }
   }
   console.info("nexus_ai_engine",JSON.stringify({research,sources:evidence.length,advisers:advisers.length,code:result.code,saved,attempts,usageToday,fallbackUsed}));
-  return reply({answers:[result],memoryCount:memories.length,sources:evidence.map(({source_url,title,license,retrieved_at,source_type})=>({source_url,title,license,retrieved_at,source_type})),research,saved,cacheUnavailable,adviserCount:advisers.length,usage:{attempts,today:usageToday,dailyLimit:45,fallbackUsed},notice:"Source references are not independently verified facts. Model responses are not used for training."});
+  return reply({answers:[result],memoryCount:memories.length,sources:evidence.map(({source_url,title,license,retrieved_at,source_type})=>({source_url,title,license,retrieved_at,source_type})),research,news,development,saved,cacheUnavailable,adviserCount:advisers.length,usage:{attempts,today:usageToday,dailyLimit:45,fallbackUsed},notice:"Source references are not independently verified facts. Model responses are not used for training."});
  }catch(e){console.warn("nexus_ai_engine_error",e instanceof Error?e.name:"unknown");return reply({error:"The research gateway could not complete the request."},503);}
 });
