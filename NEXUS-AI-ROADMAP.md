@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-Baseline: 12 December 2026, interface v3.6 committed, Supabase research function v18 confirmed active.
+Baseline: 12 December 2026, interface v3.7 published, Supabase research function v19 confirmed active.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -30,12 +30,12 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 ## C. Online access
 - [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags (v3.3 capability registry, v3.4 extended; live regression pending).
 - [ ] C2. Automatic live news retrieval with dated links (GDELT integration exists; no successful authenticated news lookup demonstrated).
-- [ ] C3. Automatic general-purpose web search for relevant questions, without special trigger words (automatic limited public lookup added; web-wide index still outstanding).
-- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.6 adds a bounded public HTTPS reader alongside GOV.UK. Authenticated live retrieval pending).
+- [x] C3. Automatic general-purpose web search for relevant questions, without special trigger words. The v3.7 discovery and reader modules found a NASA page from a natural question using live Mwmbl results. See the separate owner-chat acceptance item below.
+- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.7 read a live NASA page via search. Blocked pages and timeouts passed fixture tests. Authenticated live retrieval pending).
 - [ ] C5. Automatic selection of suitable research sources and tools for each question.
 - [ ] C6. Current product prices, specifications, software documentation and other changing public information (v3.5 npm/PyPI release metadata implemented; prices, documentation and live retrieval tests outstanding).
 - [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time (v3.5 ranking/deduplication and cached-source labels; full verification outstanding).
-- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (v3.6 website reference cards and automatic [1] fallback tested with fixtures. Live claim-level verification pending).
+- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (v3.7 inline citation links and numbering passed gateway and browser fixtures. Live claim-level verification pending).
 - [ ] C9. Verify Wikipedia, Wikidata and Crossref live retrieval (integrations coded; Crossref only bibliographic metadata).
 - [ ] C10. Search and use appropriately licensed research papers where permitted (v3.4 Europe PMC open-access abstract retrieval; full papers and live test pending).
 - [ ] C11. Clear user-facing source failure explanations, without falsely claiming browsing success.
@@ -121,3 +121,11 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - [x] Supabase nexus-ai-research v18 ACTIVE with JWT verification. Both deployed files matched the tested source. Live OPTIONS returned 204.
 - [x] GitHub Pages deployment succeeded for 55f6daf. Live HTML referenced v3.6.0 and the published script SHA-256 matched the tested file.
 - [ ] Owner-authenticated live acceptance for C4, C8 and C11. Check a permitted page against its linked excerpt and claims, then confirm a denied page produces an explanation without citations. The cloud workspace refused direct TCP to example.com. No authenticated owner session was available for a hosted chat test.
+
+
+## v3.7 automatic public web search — 12 December 2026
+- [x] Discovery in 1d1755a uses short public keywords from the current question. It queries [Mwmbl](https://mwmbl.org/privacy) and falls back to [Wiby](https://wiby.me/json/) if no relevant page text is retrieved and time remains. No paid provider, API key purchase or extra model call is required for discovery. The owner gate, 45 daily reservations and free model restrictions remain in place.
+- [x] [Live discovery check](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48995292367) on a GitHub runner asked “How does a solar eclipse work?” in chat mode. Mwmbl returned candidates for “solar eclipse”. The existing reader attempted two pages and extracted 667 characters from science.nasa.gov. The workspace could query both indexes but refused direct page connections. The runner used the same address, TLS, redirect and site-policy checks.
+- [x] All 12 Deno tests passed. Fixtures covered automatic routing, private queries, memory isolation and ordinary recall, owner and budget gates, Wiby fallback, unsafe destinations, blocked pages, unavailable providers, timeouts and citation numbering. A Chromium fixture verified clickable references and provider credits before and after restoring a saved chat.
+- [x] Supabase v19 ACTIVE with JWT verification. All four deployed files matched the tested source. Live OPTIONS returned 204 and an anonymous POST returned 401. [GitHub Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48995351925) succeeded. Live HTML loaded v3.7.0 and the script SHA-256 matched the tested file.
+- [ ] Owner-authenticated acceptance for C4, C8 and C11. Verify a live model answer in Nexus against the linked passages, then confirm that an inaccessible result is clearly distinguished from a page read. The live discovery check did not use owner credentials or call the model. Search coverage depends on the free indexes and website permissions.
