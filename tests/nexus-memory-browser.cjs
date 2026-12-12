@@ -1,0 +1,228 @@
+// Run with Playwright and Chromium. Only the database and the AI gateway are
+// fixtures. The app, model, browser hashing and ranking code run as shipped.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+(async () => {
+  const browser = await chromium.launch(
+    fs.existsSync('/usr/bin/chromium') ? { executablePath: '/usr/bin/chromium' } : {},
+  );
+  try {
+    const page = await browser.newPage({ viewport: { width: 375, height: 750 } });
+    page.setDefaultTimeout(5000);
+    const errors = [], requests = [], calls = [], revisions = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const origin = 'https://fixture.example.org', base = '/my-chat-app/';
+    const old = '2024-01-01T00:00:00Z', recent = '2025-01-02T00:00:00Z';
+    const notes = [
+      { id: 'vehicle', note: 'I recently purchased a new automobile', created_at: old },
+      { id: 'old', note: 'I live in Rome', created_at: old },
+      { id: 'home', note: 'I live in London', created_at: recent },
+    ];
+    const chats = [{
+      id: 'prior',
+      title: 'Prior',
+      updated_at: old,
+      messages: [
+        { role: 'user', content: 'I ride a bicycle to work', context: true },
+        { role: 'user', content: 'Remember that I live in Rome', context: true },
+        { role: 'assistant', content: 'Saved Rome', context: true },
+      ],
+    }];
+    const cutoffs = [];
+    let broken = false, downloads = 0, reads = 0;
+    const tables = {
+      nx_ai_personal_memory: notes,
+      nx_ai_conversations: chats,
+      nx_ai_memory_cutoffs: cutoffs,
+    };
+    await page.exposeFunction('selectFixture', (table, limit) => {
+      if (table === 'nx_ai_personal_memory') reads++;
+      return { data: tables[table].slice(0, limit) };
+    });
+    await page.exposeFunction('upsertFixture', (row) => {
+      const i = chats.findIndex((c) => c.id === row.id);
+      if (i !== -1) chats.splice(i, 1);
+      chats.unshift(row);
+      return {};
+    });
+    await page.exposeFunction('insertFixture', (row) => {
+      notes.push({ ...row, created_at: new Date().toISOString(), id: 'new' });
+      return {};
+    });
+    await page.exposeFunction('rpcFixture', (name, args) => {
+      assert.equal(name, 'nx_ai_revise_memory');
+      revisions.push(args);
+      const index = notes.findIndex((n) => n.id === args.note_id), note = notes[index];
+      if (!note || args.expected_revision !== (note.updated_at || note.created_at)) {
+        return { error: 'stale' };
+      }
+      const now = new Date().toISOString();
+      for (const category of args.old_categories) {
+        cutoffs.push({ category, through_time: args.expected_revision });
+      }
+      cutoffs.push({ category: 'last_change', through_time: now });
+      if (args.replacement === null) notes.splice(index, 1);
+      else Object.assign(note, { note: args.replacement, updated_at: now });
+      return {};
+    });
+    await page.addInitScript(() => {
+      window.user = { id: '37181b5b-9893-4fa1-b358-781e10359bda' };
+      window.SUPABASE_URL = location.origin;
+      window.KEY = 'fixture';
+      window.db = {
+        auth: { getSession: async () => ({ data: { session: { access_token: 'fixture' } } }) },
+        from: (table) => ({
+          select() {
+            return this;
+          },
+          order() {
+            return this;
+          },
+          limit: (n) => selectFixture(table, n),
+          upsert: upsertFixture,
+          insert: insertFixture,
+        }),
+        rpc: rpcFixture,
+      };
+    });
+    const entry = fs.readFileSync(require.resolve('../index.html'), 'utf8').match(
+      /<script type="module" src="\.\/nexus-ai-research\.js[^"]*"><\/script>/,
+    )[0];
+    await page.route('**/*', async (route) => {
+      const req = route.request(), url = new URL(req.url());
+      requests.push(req.url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname === base) {
+        return route.fulfill({
+          contentType: 'text/html',
+          body: '<div id="app"><button id="nxResearchAiBtn">Open Nexus</button></div>' + entry,
+        });
+      }
+      const path = url.pathname.slice(base.length);
+      if (['nexus-ai-research.js', 'nexus-memory.mjs'].includes(path)) {
+        return route.fulfill({
+          path: require.resolve('../' + path),
+          contentType: 'application/javascript',
+        });
+      }
+      if (path === 'assets/memory/potion-2m-q8.bin') {
+        downloads++;
+        assert.equal(req.method(), 'GET');
+        assert.equal(req.headers().referer, undefined);
+        assert.equal(url.search, '');
+        return route.fulfill(
+          broken
+            ? { body: 'wrong checksum' }
+            : { path: require.resolve('../' + path), contentType: 'application/octet-stream' },
+        );
+      }
+      if (url.pathname === '/functions/v1/nexus-ai-research') {
+        const payload = req.postDataJSON();
+        calls.push(payload);
+        const answer = payload.memories.join(' ') || 'No remembered facts';
+        return route.fulfill({ json: { memoryCount: payload.memories.length, answers: [{ answer }] } });
+      }
+      return route.abort();
+    });
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    const click = (name) => button(name).click();
+    async function open() {
+      await page.goto(origin + base);
+      await click('Open Nexus');
+      await page.waitForFunction(() => !document.querySelector('.nxa-primary').disabled);
+    }
+    async function ask(question) {
+      const n = calls.length;
+      await page.getByLabel('Message Nexus AI').fill(question);
+      await click('Send');
+      await page.waitForFunction(() => !document.querySelector('.nxa-primary').disabled);
+      assert.equal(calls.length, n + 1);
+      return calls.at(-1);
+    }
+    const saved = async () => {
+      await click('Memory');
+      await click('Saved preferences and facts');
+      await page.getByLabel('Preference to remember').waitFor();
+    };
+    await open();
+    await click('New chat');
+    assert.match((await ask('How do I commute?')).memories[0], /bicycle/);
+    assert.match((await ask('What vehicle did I buy?')).memories[0], /automobile/);
+    await page.getByText(/includes a match by meaning/).first().waitFor();
+    assert.equal(downloads, 1);
+    await click('Memory');
+    await page.getByLabel('Search memories').fill('vehicle');
+    await page.getByText('I live in Rome', { exact: true }).waitFor({ state: 'detached' });
+    await page.getByText('I recently purchased a new automobile', { exact: true }).waitFor();
+    await click('Review note');
+    assert.match(await page.getByLabel('Edit saved memory').first().inputValue(), /automobile/);
+    await click('Back to chat');
+    const where = 'Where do I live?';
+    assert.match((await ask(where)).memories[0], /London/);
+    await saved();
+    const home = page.locator('.nxa-card').filter({
+      has: page.getByRole('button', { name: 'Forget note' }),
+    }).last();
+    assert.match(await home.getByLabel('Edit saved memory').inputValue(), /London/);
+    await home.getByLabel('Edit saved memory').fill('I live in Paris');
+    await home.getByText('Save changes').click();
+    await page.waitForFunction(() =>
+      document.querySelector('[aria-label="Edit saved memory"]')?.value === 'I live in Paris'
+    );
+    assert.deepEqual(revisions[0].old_categories, ['location']);
+    await click('Back to chat');
+    const edited = await ask(where);
+    assert.match(edited.memories[0], /Paris/);
+    assert.doesNotMatch(JSON.stringify(edited), /London|Rome/);
+    await saved();
+    page.once('dialog', (d) => d.dismiss());
+    await button('Forget note').last().click();
+    assert.equal(notes.length, 3);
+    page.once('dialog', (d) => d.accept());
+    await button('Forget note').last().click();
+    await button('Forget note').nth(2).waitFor({ state: 'detached' });
+    await click('Back to chat');
+    assert.doesNotMatch(JSON.stringify(await ask(where)), /Rome|London|Paris/);
+    await saved();
+    await page.getByLabel('Preference to remember').fill('I prefer vegan meals');
+    await click('Save memory');
+    await button('Forget note').nth(2).waitFor();
+    await click('Back to chat');
+    const dinner = 'Can you plan my dinner?';
+    assert.match((await ask(dinner)).memories[0], /vegan/);
+    await click('Memory');
+    await click('Recall across chats: On');
+    await click('Back to chat');
+    await open();
+    const before = reads;
+    const off = await ask(dinner);
+    assert.equal(off.memoryEnabled, false);
+    assert.deepEqual(off.memories, []);
+    assert.doesNotMatch(JSON.stringify(off.history), /vegan|London|Paris|automobile/);
+    assert.equal(reads, before);
+    assert.equal(downloads, 1);
+    await click('Memory');
+    await click('Recall across chats: Off');
+    await click('Back to chat');
+    broken = true;
+    const fallback = await ask(dinner);
+    assert.match(fallback.memories[0], /vegan/);
+    await page.getByText(/Local memory model unavailable/).waitFor();
+    assert.equal(downloads, 2);
+    assert.ok(requests.every((r) => new URL(r).origin === origin));
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [
+      'nexus-ai-recall-37181b5b-9893-4fa1-b358-781e10359bda',
+    ]);
+    assert.deepEqual(errors, []);
+    console.log(
+      'Mobile memory recall, review, edit, confirmed deletion, save, opt-out after reload and corrupt-model fallback passed.',
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

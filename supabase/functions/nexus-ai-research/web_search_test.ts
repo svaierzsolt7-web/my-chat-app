@@ -408,6 +408,20 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       await ask("What is my favourite colour?");
       assert.match(JSON.stringify(bodies), /PRIVATE_NOTE/);
       assert.match(JSON.stringify(bodies), /PRIVATE_HISTORY/);
+      const optedOut = await ask("What is my favourite colour?", {
+        memoryEnabled: false,
+        memoryConflict: true,
+      });
+      assert.equal(optedOut.memoryCount, 0);
+      assert.doesNotMatch(JSON.stringify(bodies), /PRIVATE_NOTE|memories conflict/);
+      assert.match(JSON.stringify(bodies), /PRIVATE_HISTORY/);
+      await ask("What is my favourite colour?", { memoryConflict: true, memories: [] });
+      assert.match(JSON.stringify(bodies), /memories conflict.*confirm the current preference/);
+      const bounded = await ask("What do you remember about me?", {
+        memories: [...Array(5).fill("x".repeat(500) + "TAIL"), "EXTRA"],
+      });
+      assert.equal(bounded.memoryCount, 5);
+      assert.doesNotMatch(JSON.stringify(bodies), /TAIL|EXTRA/);
       for (
         const [q, extra] of [
           ["Remember that I prefer blue", {}],
@@ -422,6 +436,9 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         ] as const
       ) {
         await ask(q, extra);
+        if ("attachment" in extra || ("mode" in extra && extra.mode === "development")) {
+          assert.doesNotMatch(JSON.stringify(bodies), /PRIVATE_NOTE/);
+        }
         assert(
           !calls.some((c) =>
             /mwmbl|wiby|wikipedia|wikidata|crossref|dns\.google/.test(c)

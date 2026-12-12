@@ -11,7 +11,9 @@ const script=fs.readFileSync(require.resolve('../nexus-ai-research.js'),'utf8');
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const html='<div id="app"><button id="nxResearchAiBtn">Open Nexus</button></div>';
-  await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:html}));
+  await page.route('**/*',route=>route.fulfill(new URL(route.request().url()).pathname==='/nexus-memory.mjs'
+   ?{contentType:'application/javascript',path:require.resolve('../nexus-memory.mjs')}
+   :{contentType:'text/html',body:html}));
   await page.addInitScript(()=>{
    window.user={id:'37181b5b-9893-4fa1-b358-781e10359bda'};
    window.SUPABASE_URL='https://db.example.org';window.KEY='fixture';
@@ -32,7 +34,8 @@ const script=fs.readFileSync(require.resolve('../nexus-ai-research.js'),'utf8');
   });
   for(const restoring of [false,true]){
    await page.goto('https://fixture.example.org/');
-   await page.addScriptTag({content:script});
+   await page.addScriptTag({content:script,type:'module'});
+   await page.waitForSelector('#nxResearchAiDialog',{state:'attached',timeout:4000});
    await page.getByText('Open Nexus').click();
    if(!restoring){
     const input=page.getByLabel('Message Nexus AI');
