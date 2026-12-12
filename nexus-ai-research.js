@@ -12,14 +12,14 @@
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Automatic AI routing · v2.2'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.0'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
  const bottom=make('footer',undefined,'nxa-bottom'),status=make('p','','nxa-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Message Nexus AI…';q.setAttribute('aria-label','Message Nexus AI');
  const send=make('button','Send','nxa-primary');send.type='submit';form.append(q,send);
- const privacy=make('small','Chats are saved privately. Relevant memories and recent context may be sent to external AI. Avoid sensitive information.','nxa-privacy');
+ const privacy=make('small','Chats are saved privately. Relevant context goes to the AI provider. Public research queries also go to reference services. Avoid sensitive details. Free routes only.','nxa-privacy');
  bottom.append(status,form,privacy);view.append(head,tools,thread,bottom);document.body.append(view);
  let seq=0,busy=false,mode='chat',history=[],transcript=[],chatId=null,chatTitle='',loaded=false,saveProblem=false;
  let memoryEnabled=true;
@@ -28,7 +28,7 @@
   const lines=String(value||'').split('\n');
   lines.forEach((line,i)=>{if(i)node.append(document.createTextNode('\n'));const parts=line.split(/(\*\*[^*\n]+\*\*)/g);for(const part of parts){if(part.startsWith('**')&&part.endsWith('**')&&part.length>4)node.append(make('strong',part.slice(2,-2)));else node.append(document.createTextNode(part));}});
  }
- function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask anything. Nexus automatically selects a free model and recalls relevant saved conversations.'));thread.append(w);}
+ function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask a question, or begin with Research for public-source research. Nexus recalls relevant conversations and saved evidence.'));thread.append(w);}
  function message(role,content,label){
   thread.querySelector('.nxa-welcome')?.remove();
   const item=make('article',undefined,'nxa-msg '+(role==='user'?'nxa-user':'nxa-assistant'));
@@ -53,7 +53,7 @@
  }
  function restore(row){
   resetChat();chatId=row.id;chatTitle=String(row.title||'Conversation');transcript=Array.isArray(row.messages)?row.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(0,200):[];
-  for(const m of transcript){const item=message(m.role,m.content,m.label);if(m.model)item.append(make('small','Powered by '+m.model));}
+  for(const m of transcript){const item=message(m.role,m.content,m.label);if(m.role==='assistant')renderEvidence(item,normaliseEvidence(m.sources));}
   history=transcript.filter(m=>m.context).map(m=>({role:m.role,content:m.content})).slice(-16);scroll();
  }
  async function openChat(id,token){
@@ -130,7 +130,7 @@
   panel.append(make('h2','Memory'),make('p','Nexus recalls relevant things you said in saved chats. These are conversation memories, not independently verified facts or model training.'));
   const toggle=button(memoryEnabled?'Recall across chats: On':'Recall across chats: Off',()=>{memoryEnabled=!memoryEnabled;toggle.textContent=memoryEnabled?'Recall across chats: On':'Recall across chats: Off';});
   panel.append(toggle,button('Back to chat',panelClose));
-  const sourceTools=make('div',undefined,'nxa-card');sourceTools.append(make('strong','Research'),button('Find public sources',()=>{if(busy)return;panelClose();setMode('research');q.focus();}),button('Saved sources',()=>{if(busy)return;panelClose();loadSaved();}));panel.append(sourceTools);
+  const sourceTools=make('div',undefined,'nxa-card');sourceTools.append(make('strong','Research'),button('Find public sources',()=>{if(busy)return;panelClose();setMode('research');q.focus();}),button('Research knowledge',()=>showKnowledge()),button('Saved sources',()=>{if(busy)return;panelClose();loadSaved();}));panel.append(sourceTools);
   try{
    const rows=await archiveRows(60);if(token!==seq||!allowed())return;
    const candidates=memoryCandidates(rows,null);
@@ -142,13 +142,13 @@
   }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Memory unavailable.'));}
   finally{if(token===seq)setBusy(false);}
  }
- async function callAI(question,prior,memories){
+ async function callAI(question,prior,memories,currentMode){
   const session=await db.auth.getSession();const jwt=session.data?.session?.access_token;
   if(session.error||!jwt)throw Error('Authentication failed: sign in again.');
   const start=Date.now();
   let res;
-  try{res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:'chat',history:prior,memories}),signal:AbortSignal.timeout(35000),cache:'no-store'});}
-  catch(e){if(e?.name==='TimeoutError'||e?.name==='AbortError')throw Error('AI gateway timed out after 35 seconds. Your message is saved; retry to send it again.');if(navigator.onLine===false)throw Error('Your device is offline. Reconnect and retry.');throw Error('No HTTP response from the AI gateway (network, browser CORS or interrupted connection). Retry; exact cause unavailable.');}
+  try{res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode==='research'?'research':'chat',history:prior,memories}),signal:AbortSignal.timeout(50000),cache:'no-store'});}
+  catch(e){if(e?.name==='TimeoutError'||e?.name==='AbortError')throw Error('AI gateway timed out after 50 seconds. Retry to send the message again.');if(navigator.onLine===false)throw Error('Your device is offline. Reconnect and retry.');throw Error('No HTTP response from the AI gateway (network, browser CORS or interrupted connection). Retry; exact cause unavailable.');}
   if(!res.ok){throw Error(await requestError({context:{status:res.status}}));}
   let data;try{data=await res.json();}catch{throw Error('The AI gateway returned an unreadable response.');}
   if(!data||!Array.isArray(data.answers))throw Error('The AI gateway returned an unexpected response.');
@@ -167,36 +167,79 @@
   });
   card.append(action);group.append(card);
  }
- async function run(retry=false){
-  if(!allowed()||busy)return;const question=q.value.trim();if(!question)return;
-  const currentMode=mode;
-  if(currentMode!=='research'&&(transcript.length>=185||new TextEncoder().encode(JSON.stringify(transcript)).length>250000)){status.textContent='This chat is full. Start a new chat; this one remains saved.';return;}
-  const token=++seq,prior=history.slice(-8).map(m=>({role:m.role,content:m.content.slice(0,1500)}));q.value='';const last=transcript[transcript.length-1];const sameRetry=retry&&last?.role==='user'&&last.content===question&&!last.context;if(!sameRetry)message('user',question);setBusy(true);
-  if(currentMode!=='research'){if(!sameRetry)remember('user',question,'',false);await persist();if(token!==seq||!allowed())return;}
-  status.textContent=currentMode==='research'?'Finding public sources…':currentMode==='compare'?'Consulting independent free models…':'Nexus AI is thinking…';
+
+ function normaliseEvidence(rows){
+  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url))&&typeof r.title==='string').slice(0,5).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||'')}));
+ }
+ function renderEvidence(item,rows){
+  if(!rows.length)return;
+  const box=make('div',undefined,'nxa-card');box.append(make('strong','References retrieved'));
+  rows.forEach((row,i)=>{const link=make('a',(i+1)+'. '+row.title);link.href=row.source_url;link.target='_blank';link.rel='noopener noreferrer';box.append(link,make('small',row.license+' · '+row.retrieved_at.slice(0,10)));});
+  box.append(make('small','Reference material, not independent fact verification.'));item.append(box);
+ }
+ async function showKnowledge(){
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();panel.append(make('h2','Research knowledge'),make('p','Public-source excerpts and provenance saved separately from personal conversations. No model training.'),button('Back to chat',panelClose));
   try{
-   if(currentMode==='research'){
-    const params=new URLSearchParams({action:'query',list:'search',srsearch:question.slice(0,300),srlimit:'6',format:'json',origin:'*'});
-    const res=await fetch('https://en.wikipedia.org/w/api.php?'+params,{signal:AbortSignal.timeout(15000),credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!res.ok)throw Error('Reference search unavailable.');
-    const data=await res.json();if(token!==seq||!allowed())return;
-    const rows=Array.isArray(data.query?.search)?data.query.search:[];
-    const group=message('assistant',rows.length?'Here are public research leads. Check the original references before relying on them.':'No sources found. Try shorter search terms.','Nexus research');
-    for(const row of rows){const title=String(row.title||'').slice(0,300);if(!title)continue;const snippet=new DOMParser().parseFromString(String(row.snippet||''),'text/html').body.textContent;sourceCard({title,source_url:'https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_')),snippet},group);}
-   }else{
-    let memories=[],memoryWarning='';try{memories=await findMemories(question);}catch{memoryWarning='Older memories could not be loaded. ';}if(token!==seq||!allowed())return;
-    const data=await callAI(question,prior,memories);
-    if(token!==seq||!allowed())return;
-    const answers=Array.isArray(data?.answers)?data.answers:[];
-    const good=answers.filter(a=>typeof a.answer==='string'&&a.answer.trim());
-    if(!answers.length)retryMessage(question,currentMode,data?.notice||'No free model is available right now.');
-    for(const answer of answers){const label=currentMode==='compare'?String(answer.model||'Free model'):'Nexus AI';if(typeof answer.answer==='string'&&answer.answer.trim()){const item=message('assistant',answer.answer,label);if(currentMode!=='compare'&&answer.model)item.append(make('small','Powered by '+String(answer.model)));if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+' earlier messages'));if(memoryWarning)item.append(make('small',memoryWarning));remember('assistant',answer.answer,label,currentMode==='chat'&&answer===good[0],currentMode==='chat'?answer.model:'');}else retryMessage(question,currentMode,answer.error||'No answer returned');}
-    if(currentMode==='compare')message('assistant',good.length>1?'These are independent responses, not verified facts. Agreement is not proof. Use Find sources to investigate.':'Only '+good.length+' model returned an answer. Comparison is incomplete.','Comparison summary');
-    if(currentMode==='chat'&&good.length){const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser)lastUser.context=true;history.push({role:'user',content:question},{role:'assistant',content:good[0].answer});}
-    else if(currentMode==='compare'&&good.length){const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser)lastUser.context=true;history.push({role:'user',content:question});}
-    history=history.slice(-16);await persist();if(token!==seq||!allowed())return;
+   const {data,error}=await db.from('nx_ai_knowledge').select('source_url,title,excerpt,license,source_type,retrieved_at').order('retrieved_at',{ascending:false}).limit(100);
+   if(token!==seq||!allowed())return;if(error)throw Error('Knowledge database unavailable.');
+   panel.append(make('small',(data||[]).length+' recent source records · free-only AI routes'));
+   if(!data?.length)panel.append(make('p','No research saved yet. Ask Nexus to research a public topic.'));
+   for(const row of data||[]){
+    const refs=normaliseEvidence([row]);if(!refs.length)continue;
+    const card=make('article',undefined,'nxa-card');renderEvidence(card,refs);card.append(make('p',String(row.excerpt||''),'nxa-memorytext'));
+    card.append(button('Remove source',async()=>{
+     if(!allowed()||busy||!window.confirm('Remove this reference from saved knowledge?'))return;
+     const t=++seq;setBusy(true);
+     try{const {error}=await db.from('nx_ai_knowledge').delete().eq('source_url',row.source_url);if(t!==seq||!allowed())return;if(error)throw Error();card.remove();}
+     catch{if(t===seq&&allowed())card.append(make('small','Could not remove reference.'));}
+     finally{if(t===seq)setBusy(false);}
+    }));
+    panel.append(card);
    }
-   if(currentMode==='research')setMode('chat');status.textContent=saveProblem?'Conversation not saved. Open Chats to retry saving.':'';
+  }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Knowledge unavailable.'));}
+  finally{if(token===seq)setBusy(false);}
+ }
+ async function run(retry=false){
+  if(!allowed()||busy)return;
+  const question=q.value.trim();if(!question)return;
+  const currentMode=mode;
+  if(transcript.length>=185||new TextEncoder().encode(JSON.stringify(transcript)).length>250000){status.textContent='This chat is full. Start a new chat; this one remains saved.';return;}
+  const token=++seq,prior=history.slice(-8).map(m=>({role:m.role,content:m.content.slice(0,1500)}));
+  q.value='';
+  const last=transcript[transcript.length-1];const sameRetry=retry&&last?.role==='user'&&last.content===question&&!last.context;
+  if(!sameRetry)message('user',question);
+  setBusy(true);
+  try{
+   if(!sameRetry)remember('user',question,'',false);
+   await persist();if(token!==seq||!allowed())return;
+   status.textContent=currentMode==='research'||/^(research|look up|search the web)/i.test(question)?'Researching public sources and consulting available free models…':'Nexus AI is thinking…';
+   let memories=[],memoryWarning='';
+   try{memories=await findMemories(question);}catch{memoryWarning='Older memories could not be loaded.';}
+   if(token!==seq||!allowed())return;
+   const data=await callAI(question,prior,memories,currentMode);
+   if(token!==seq||!allowed())return;
+   const answers=Array.isArray(data?.answers)?data.answers:[];
+   const answer=answers.find(a=>typeof a.answer==='string'&&a.answer.trim());
+   if(answer){
+    const item=message('assistant',answer.answer,'Nexus AI'),evidence=normaliseEvidence(data.sources);
+    renderEvidence(item,evidence);
+    if(data.research)item.append(make('small',Number(data.adviserCount||0)+' eligible AI consultations completed · '+evidence.length+' public references · free-only routes'));
+    if(data.research&&evidence.length&&data.saved===false)item.append(make('small','References were retrieved but not saved to the knowledge database.'));
+    if(data.research&&!evidence.length)item.append(make('small','No public references returned; the answer is not source-verified.'));
+    if(data.cacheUnavailable)item.append(make('small','The knowledge database was temporarily unavailable.'));
+    if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+' earlier messages'));
+    if(memoryWarning)item.append(make('small',memoryWarning));
+    remember('assistant',answer.answer,'Nexus AI',true,'');
+    transcript[transcript.length-1].sources=evidence;
+    const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser)lastUser.context=true;
+    history.push({role:'user',content:question},{role:'assistant',content:answer.answer});
+   }else{
+    const failure=answers[0];
+    retryMessage(question,currentMode,(failure?.error||data?.notice||'No free model is available right now.')+(failure?.code?' ['+String(failure.code)+']':''));
+   }
+   history=history.slice(-16);await persist();if(token!==seq||!allowed())return;
+   if(currentMode==='research')setMode('chat');
+   status.textContent=saveProblem?'Conversation not saved. Open Chats to retry saving.':'';
   }catch(e){if(token===seq&&allowed()){retryMessage(question,currentMode,e.message||'Request failed.');status.textContent=saveProblem?'Conversation not saved. Open Chats to retry saving.':'';}}
   finally{if(token===seq){setBusy(false);scroll();}}
  }
