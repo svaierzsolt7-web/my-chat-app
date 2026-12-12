@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-Baseline: 12 December 2026, interface v3.8 published, Supabase research function v20 confirmed active.
+As of 12 December 2026, interface v3.9 is published and Supabase research function v21 is active.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -20,12 +20,13 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] A9. Robust retry, cancellation and recovery without losing or duplicating messages.
 
 ## B. Personal memory
-- [ ] B1. Automatic cross-chat recall of relevant user statements (implemented using bounded keyword retrieval; real multi-chat test pending).
-- [ ] B2. Searchable memory UI and recall controls (implemented; acceptance pending).
-- [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history (v3.3–3.4 explicit note CRUD and Remember that command implemented; live acceptance pending).
-- [ ] B4. Semantic retrieval, relevance ranking and contradiction resolution (v3.5 improved keyword relevance and duplicate filtering; semantic retrieval, contradiction resolution and live tests outstanding).
-- [ ] B5. Review, edit, forget, export and disable personal memory; consistent deletion (explicit note editing/deletion implemented; export, consistent chat-memory deletion and acceptance pending).
-- [ ] B6. Avoid leaking personal memory to public research services; verify privacy boundaries and minimise context sent to providers.
+- [ ] B1. Automatic cross-chat recall of relevant user statements. v3.9 passed a mobile browser test with synthetic conversations. A live multi-chat test with the owner account remains open.
+- [ ] B2. Searchable memory UI and recall controls. Search by meaning or words and the browser's opt-out setting passed fixture tests, including reload. Owner acceptance remains open.
+- [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history. v3.9 tracks note revisions and keeps explicit saves separate from conversations. Confirm the full save, edit and recall cycle with the owner account.
+- [ ] B4. Semantic retrieval, relevance ranking and contradiction resolution. Verify broader corrections and the final answer in an authenticated chat.
+  - [x] The published browser model retrieved a paraphrase and chose the newer of two saved locations. Local tests covered saved preference priority, expiry and unresolved conflicts.
+- [ ] B5. Review, edit, forget, export and disable personal memory. Editing, confirmed deletion and opt-out passed fixture tests. Export, consistent deletion across conversations and live acceptance remain open.
+- [ ] B6. Avoid leaking personal memory to public research services and minimise provider context. Gateway tests covered exclusion from public lookups and bounded personal recall. End-to-end privacy acceptance remains open.
 
 ## C. Online access
 - [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags (v3.3 capability registry, v3.4 extended; live regression pending).
@@ -137,3 +138,11 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - [x] Live discovery through Mwmbl retrieved 667 characters from science.nasa.gov. The verifier accepted one passage and withheld a fabricated price added to a controlled draft. This exercised the live reader and local verifier. The draft did not come from a live owner session.
 - [x] Supabase v20 ACTIVE with JWT verification. All five deployed files matched the tested code. Live OPTIONS returned 204 and an anonymous POST returned 401. [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48998038038) succeeded. Live HTML referenced v3.8.0 and the published script SHA-256 matched the tested frontend.
 - [ ] Check an authenticated, model-generated research answer against the linked passages in Nexus. Conservative wording checks may omit valid paraphrases, and the comparison can miss subtle conflicts. Agreement between pages cannot establish independent provenance or factual truth.
+
+## v3.9 persistent memory — 12 December 2026
+- [x] [2b04125](https://github.com/svaierzsolt7-web/my-chat-app/commit/2b04125) runs [Model2Vec](assets/memory/README.md) in the browser. Automatic recall considers up to 500 saved notes and 40 recent chats. It sends at most five selected memories of up to 500 characters each to the existing AI gateway. No external embedding service, stored personal vectors, extra AI requests or new spending. The £0 limit and existing free routes remain in force.
+- [x] Newer saved preferences take priority within recognised categories. Expired and superseded entries remain visible for review. Ties and possible corrections can trigger a request for confirmation. The model is tuned for English. The rules can miss subtle changes or group independent facts together.
+- [x] All 15 memory tests and 24 gateway, search, reader and verification tests passed. Mobile Chromium fixtures exercised cross-chat recall, search, review, save, edit, cancelling and confirming deletion, opt-out across reload, fallback after a model checksum failure and saved chat restoration.
+- [x] The [memory migration](supabase/migrations/20261212171500_nexus_memory_revisions.sql) is live. PostgreSQL tests with synthetic rows verified revision checks, access restrictions, rollback and deletion. Live schema checks confirmed owner row security and no anonymous access to revision controls. Forgetting a note retains the chat transcript. Category timestamps keep older values in 14 recognised categories from returning after an edit or deletion.
+- [x] Supabase v21 is active with JWT verification. All five files matched the tested code. The live gateway returned 204 for OPTIONS and 401 for an anonymous POST. [GitHub Pages](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49004405463) published v3.9. Both scripts and the model matched the local SHA-256 checksums. Chromium loaded the live module and model, matched “vehicle” to “automobile” and resolved a changed location using synthetic notes.
+- [ ] Owner-authenticated acceptance remains open. Save a preference with “Remember that”, ask in a new chat using different wording, correct it, then forget it. Check the response and the disabled-recall case after reloading. No live personal notes were read or changed during deployment.
