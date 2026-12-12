@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-Baseline: 12 December 2026, interface v3.4 committed, Supabase research function v15 confirmed active.
+Baseline: 12 December 2026, interface v3.5 committed, Supabase research function v17 confirmed active.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -23,7 +23,7 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] B1. Automatic cross-chat recall of relevant user statements (implemented using bounded keyword retrieval; real multi-chat test pending).
 - [ ] B2. Searchable memory UI and recall controls (implemented; acceptance pending).
 - [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history (v3.3–3.4 explicit note CRUD and Remember that command implemented; live acceptance pending).
-- [ ] B4. Semantic retrieval, relevance ranking and contradiction resolution.
+- [ ] B4. Semantic retrieval, relevance ranking and contradiction resolution (v3.5 improved keyword relevance and duplicate filtering; semantic retrieval, contradiction resolution and live tests outstanding).
 - [ ] B5. Review, edit, forget, export and disable personal memory; consistent deletion (explicit note editing/deletion implemented; export, consistent chat-memory deletion and acceptance pending).
 - [ ] B6. Avoid leaking personal memory to public research services; verify privacy boundaries and minimise context sent to providers.
 
@@ -33,9 +33,9 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] C3. Automatic general-purpose web search for relevant questions, without special trigger words (automatic limited public lookup added; web-wide index still outstanding).
 - [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.4 supported GOV.UK page excerpts via fixed Content API; arbitrary public websites not supported; authenticated test pending).
 - [ ] C5. Automatic selection of suitable research sources and tools for each question.
-- [ ] C6. Current product prices, specifications, software documentation and other changing public information.
-- [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time.
-- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (reference cards implemented, claim-level verification pending).
+- [ ] C6. Current product prices, specifications, software documentation and other changing public information (v3.5 npm/PyPI release metadata implemented; prices, documentation and live retrieval tests outstanding).
+- [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time (v3.5 ranking/deduplication and cached-source labels; full verification outstanding).
+- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (reference cards and v3.5 numbered-reference range checks implemented; claim-level verification pending).
 - [ ] C9. Verify Wikipedia, Wikidata and Crossref live retrieval (integrations coded; Crossref only bibliographic metadata).
 - [ ] C10. Search and use appropriately licensed research papers where permitted (v3.4 Europe PMC open-access abstract retrieval; full papers and live test pending).
 - [ ] C11. Clear user-facing source failure explanations, without falsely claiming browsing success.
@@ -106,3 +106,11 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - [ ] Live test of GOV.UK page retrieval and Europe PMC abstracts; nine backend helper tests and frontend syntax/link checks passed. No unrestricted URL fetch or deployment credentials added.
 - [ ] Broad web index provider setup, permitted article retrieval and claim-level citation verification. Brave offers limited free monthly credits but requires payment details; no account or key configured and no payment authorised.
 - Backend v15 ACTIVE, matches repository. Frontend v3.4 committed; Pages publication and authenticated end-to-end tests remain unverified. Additional purchases: none.
+
+## v3.5 update evidence
+- [x] Implemented npm/PyPI registry metadata and Open Library catalogue lookup; package-name validation, record parsing and ranking helper tests passed.
+- [x] Implemented improved saved-note relevance and duplicate filtering; frontend memory-selection and source-link tests passed.
+- [x] Added numbered-reference diagnostics and saved-source labels; code-level validation passed.
+- [ ] Authenticated live acceptance of these lookups and cross-chat memory; publication of latest Pages build not independently confirmed.
+- [ ] General web-wide search, arbitrary website reading, semantic memory, and independent claim verification remain open.
+- Backend v17 ACTIVE, matches GitHub. Frontend v3.5 committed; no new API keys, paid routes or purchases. No additional provider subscription configured.
