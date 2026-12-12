@@ -19,9 +19,9 @@
  const bottom=make('footer',undefined,'nxa-bottom'),status=make('p','','nxa-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Message Nexus AI…';q.setAttribute('aria-label','Message Nexus AI');
  const send=make('button','Send','nxa-primary');send.type='submit';form.append(q,send);
- const privacy=make('small','Recent chat context may be sent to external AI. Do not enter sensitive information. Chat resets on reload.','nxa-privacy');
+ const privacy=make('small','Recent chat context may be sent to external AI. Do not enter sensitive information. Conversations are saved privately. Recent messages may be sent to the AI.','nxa-privacy');
  bottom.append(status,form,privacy);view.append(head,tools,thread,bottom);document.body.append(view);
- let seq=0,busy=false,mode='chat',history=[];
+ let seq=0,busy=false,mode='chat',history=[],transcript=[],chatId=null,chatTitle='',loaded=false,saveProblem=false;
  const scroll=()=>{thread.scrollTop=thread.scrollHeight;};
  function rich(node,value){
   const lines=String(value||'').split('\n');
@@ -34,13 +34,71 @@
   if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content);item.append(body);thread.append(item);scroll();return item;
  }
- function setBusy(on){busy=on;send.disabled=on;for(const btn of [compareBtn,researchBtn,savedBtn,newBtn])btn.disabled=on; }
+ function setBusy(on){busy=on;send.disabled=on;for(const btn of [compareBtn,researchBtn,savedBtn,newBtn,historyBtn])btn.disabled=on; }
  function setMode(value){mode=value;compareBtn.setAttribute('aria-pressed',String(mode==='compare'));researchBtn.setAttribute('aria-pressed',String(mode==='research'));q.placeholder=mode==='research'?'Search public sources…':mode==='compare'?'Ask multiple free models…':'Message Nexus AI…';}
- const newBtn=button('New chat',()=>{if(busy)return;history=[];welcome();status.textContent='';setMode('chat');q.value='';q.focus();});
+ const conversationTable='nx_ai_conversations';
+ function resetChat(){history=[];transcript=[];chatId=null;chatTitle='';saveProblem=false;welcome();status.textContent='';setMode('chat');q.value='';}
+ const newBtn=button('New chat',()=>{if(busy||!allowed())return;if(saveProblem){status.textContent='This conversation has unsaved messages. Retry saving before starting a new chat.';return;}resetChat();q.focus();});
+ const historyBtn=button('History',()=>showHistory());
+ async function persist(){
+  if(!allowed()||!chatId||!transcript.length)return true;
+  const row={id:chatId,owner_id:owner,title:chatTitle,messages:transcript,updated_at:new Date().toISOString()};
+  try{const {error}=await db.from(conversationTable).upsert(row,{onConflict:'id'});if(error)throw Error();saveProblem=false;return true;}
+  catch{saveProblem=true;return false;}
+ }
+ function remember(role,content,label,context=false,model=''){
+  if(!chatId){chatId=crypto.randomUUID();chatTitle=String(content).trim().slice(0,100)||'Conversation';}
+  transcript.push({role,content:String(content).slice(0,12000),label:String(label||'').slice(0,200),context:!!context,model:String(model||'').slice(0,200)});
+ }
+ function restore(row){
+  resetChat();chatId=row.id;chatTitle=String(row.title||'Conversation');transcript=Array.isArray(row.messages)?row.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(0,200):[];
+  for(const m of transcript){const item=message(m.role,m.content,m.label);if(m.model)item.append(make('small','Powered by '+m.model));}
+  history=transcript.filter(m=>m.context).map(m=>({role:m.role,content:m.content})).slice(-16);scroll();
+ }
+ async function openChat(id,token){
+  const {data,error}=await db.from(conversationTable).select('id,title,messages').eq('id',id).single();
+  if(token!==seq||!allowed())return;
+  if(error||!data)throw Error('Could not open this conversation.');
+  restore(data);loaded=true;
+ }
+ async function initialLoad(){
+  if(loaded||busy||!allowed())return;const token=++seq;setBusy(true);status.textContent='Restoring conversation…';
+  try{const {data,error}=await db.from(conversationTable).select('id,title,messages').order('updated_at',{ascending:false}).limit(1);if(token!==seq||!allowed())return;if(error)throw Error();if(data?.[0])restore(data[0]);loaded=true;status.textContent='';}
+  catch{if(token===seq&&allowed())status.textContent='History could not be loaded. Open History to try again.';}
+  finally{if(token===seq)setBusy(false);}
+ }
+ async function showHistory(){
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);status.textContent='Loading conversations…';
+  try{
+   if(saveProblem&&!(await persist()))throw Error('Unsaved messages could not be saved. Try again.');
+   const {data,error}=await db.from(conversationTable).select('id,title,updated_at').order('updated_at',{ascending:false}).limit(100);
+   if(token!==seq||!allowed())return;if(error)throw Error('Could not load conversations.');
+   const group=message('assistant',data?.length?'Choose a saved conversation to continue.':'No saved conversations yet.','Conversation history');
+   for(const row of data||[]){
+    const card=make('article',undefined,'nxa-card');card.append(make('strong',row.title),make('small',new Date(row.updated_at).toLocaleString()));
+    card.append(button('Open',async()=>{if(busy||!allowed())return;const t=++seq;setBusy(true);try{await openChat(row.id,t);}catch(e){if(t===seq)status.textContent=e.message;}finally{if(t===seq)setBusy(false);}}));
+    card.append(button('Delete',async()=>{if(busy||!allowed()||!window.confirm('Permanently delete this conversation?'))return;const t=++seq;setBusy(true);try{const {error}=await db.from(conversationTable).delete().eq('id',row.id);if(t!==seq||!allowed())return;if(error)throw Error();if(chatId===row.id)resetChat();else card.remove();}catch{if(t===seq)status.textContent='Could not delete conversation.';}finally{if(t===seq)setBusy(false);}}));group.append(card);
+   }
+   loaded=true;status.textContent='';
+  }catch(e){if(token===seq&&allowed())status.textContent=e.message||'History unavailable.';}
+  finally{if(token===seq){setBusy(false);scroll();}}
+ }
+ function retryMessage(question,currentMode,reason){
+  const item=message('assistant',reason,'Nexus AI');
+  item.append(button('Retry',()=>{if(!allowed()||busy)return;setMode(currentMode);q.value=question;q.focus();}));
+ }
+ async function requestError(error){
+  const code=error?.context?.status;
+  if(code===401||code===403)return 'Your session or access could not be verified. Reopen Nexus and try again.';
+  if(code===429)return 'The free request limit was reached. Try again later.';
+  if(code===504||code===502||code===503)return 'The AI service timed out or is temporarily unavailable.';
+  if(typeof code==='number')return 'AI request failed (HTTP '+code+').';
+  return 'The connection to the AI service was interrupted or timed out.';
+ }
  const compareBtn=button('Compare models',()=>setMode(mode==='compare'?'chat':'compare'));
  const researchBtn=button('Find sources',()=>setMode(mode==='research'?'chat':'research'));
  const savedBtn=button('Saved sources',()=>loadSaved());
- tools.append(newBtn,compareBtn,researchBtn,savedBtn);
+ tools.append(newBtn,historyBtn,compareBtn,researchBtn,savedBtn);
  function validUrl(url){try{const u=new URL(url);return u.origin==='https://en.wikipedia.org'&&u.pathname.startsWith('/wiki/');}catch{return false;}}
  function sourceCard(source,group,saved=false){
   if(!validUrl(source.source_url))return;
@@ -56,7 +114,10 @@
  }
  async function run(){
   if(!allowed()||busy)return;const question=q.value.trim();if(!question)return;
-  const currentMode=mode,token=++seq,prior=history.slice(-8).map(m=>({role:m.role,content:m.content.slice(0,1500)}));q.value='';message('user',question);setBusy(true);
+  const currentMode=mode;
+  if(currentMode!=='research'&&(transcript.length>=185||new TextEncoder().encode(JSON.stringify(transcript)).length>250000)){status.textContent='This chat is full. Start a new chat; this one remains saved.';return;}
+  const token=++seq,prior=history.slice(-8).map(m=>({role:m.role,content:m.content.slice(0,1500)}));q.value='';message('user',question);setBusy(true);
+  if(currentMode!=='research'){remember('user',question,'',false);await persist();if(token!==seq||!allowed())return;}
   status.textContent=currentMode==='research'?'Finding public sources…':currentMode==='compare'?'Consulting independent free models…':'Nexus AI is thinking…';
   try{
    if(currentMode==='research'){
@@ -70,18 +131,18 @@
    }else{
     const {data,error}=await db.functions.invoke('nexus-ai-research',{body:{question,mode:currentMode,history:prior}});
     if(token!==seq||!allowed())return;
-    if(error)throw Error('AI request failed. Try again.');
+    if(error)throw Error(await requestError(error));
     const answers=Array.isArray(data?.answers)?data.answers:[];
     const good=answers.filter(a=>typeof a.answer==='string'&&a.answer.trim());
-    if(!answers.length)message('assistant',data?.notice||'No free model is available right now.');
-    for(const answer of answers){const item=message('assistant',answer.answer||answer.error||'No answer returned',currentMode==='compare'?String(answer.model||'Free model'):'Nexus AI');if(currentMode!=='compare'&&answer.model)item.append(make('small','Powered by '+String(answer.model)));}
+    if(!answers.length)retryMessage(question,currentMode,data?.notice||'No free model is available right now.');
+    for(const answer of answers){const label=currentMode==='compare'?String(answer.model||'Free model'):'Nexus AI';if(typeof answer.answer==='string'&&answer.answer.trim()){const item=message('assistant',answer.answer,label);if(currentMode!=='compare'&&answer.model)item.append(make('small','Powered by '+String(answer.model)));remember('assistant',answer.answer,label,currentMode==='chat'&&answer===good[0],currentMode==='chat'?answer.model:'');}else retryMessage(question,currentMode,answer.error||'No answer returned');}
     if(currentMode==='compare')message('assistant',good.length>1?'These are independent responses, not verified facts. Agreement is not proof. Use Find sources to investigate.':'Only '+good.length+' model returned an answer. Comparison is incomplete.','Comparison summary');
-    if(currentMode==='chat'&&good.length){history.push({role:'user',content:question},{role:'assistant',content:good[0].answer});}
-    else if(currentMode==='compare'){history.push({role:'user',content:question});}
-    history=history.slice(-16);
+    if(currentMode==='chat'&&good.length){const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser)lastUser.context=true;history.push({role:'user',content:question},{role:'assistant',content:good[0].answer});}
+    else if(currentMode==='compare'&&good.length){const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser)lastUser.context=true;history.push({role:'user',content:question});}
+    history=history.slice(-16);await persist();if(token!==seq||!allowed())return;
    }
-   status.textContent='';
-  }catch(e){if(token===seq&&allowed()){message('assistant',e.message||'Request failed.');status.textContent='';}}
+   status.textContent=saveProblem?'Conversation not saved. Open History to retry saving.':'';
+  }catch(e){if(token===seq&&allowed()){retryMessage(question,currentMode,e.message||'Request failed.');status.textContent=saveProblem?'Conversation not saved. Open History to retry saving.':'';}}
   finally{if(token===seq){setBusy(false);scroll();}}
  }
  async function loadSaved(){
@@ -92,8 +153,8 @@
  }
  form.addEventListener('submit',e=>{e.preventDefault();run();});
  q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run();}});
- trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();scroll();}});
- function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok&&(view.open||history.length||thread.querySelector('.nxa-msg')||busy)){++seq;if(view.open)view.close();history=[];welcome();q.value='';status.textContent='';setBusy(false);setMode('chat');}}
+ trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();scroll();initialLoad();}});
+ function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok&&(view.open||history.length||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();history=[];transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';status.textContent='';setBusy(false);setMode('chat');}}
  new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});setInterval(sync,1000);
  welcome();setMode('chat');sync();
 })();
