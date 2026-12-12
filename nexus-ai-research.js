@@ -1,73 +1,99 @@
-/* Isolated owner-only Nexus AI research pilot. No private chat data is accessed. */
+/* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
 (function(){
  'use strict';
- const owner='37181b5b-9893-4fa1-b358-781e10359bda';
- const table='nx_ai_research_sources';
- const app=document.getElementById('app');
- const trigger=document.getElementById('nxResearchAiBtn');
+ const owner='37181b5b-9893-4fa1-b358-781e10359bda',table='nx_ai_research_sources';
+ const app=document.getElementById('app'),trigger=document.getElementById('nxResearchAiBtn');
  if(!app||!trigger)return;
  const allowed=()=>typeof user!=='undefined'&&user?.id===owner&&typeof db!=='undefined'&&!!db&&!app.hidden;
- const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
- const button=(text,fn)=>{const n=make('button',text);n.type='button';n.addEventListener('click',fn);return n;};
- const dialog=make('dialog');dialog.id='nxResearchAiDialog';dialog.setAttribute('aria-labelledby','nxResearchAiHeading');
- Object.assign(dialog.style,{width:'min(700px, 94vw)',maxHeight:'85dvh',overflow:'auto',padding:'18px',color:'var(--text, #e7e9ef)',background:'var(--panel, #222530)',border:'1px solid var(--line, #515568)',borderRadius:'14px'});
- const title=make('h2','Nexus AI · Research pilot');title.id='nxResearchAiHeading';
- const close=button('Close',()=>dialog.close());
- const heading=make('div');Object.assign(heading.style,{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'10px'});heading.append(title,close);
- const intro=make('p','Owner-only experiment. Search public references, save sources, and optionally consult eligible free AI models. No paid fallback. Findings and model answers are not automatically verified or used for training.');
- const form=make('form');const label=make('label','Research topic or question');label.htmlFor='nxAiResearchQuestion';
- const q=make('textarea');q.id='nxAiResearchQuestion';q.maxLength=1000;q.rows=3;q.required=true;q.placeholder='Enter a public research question';q.style.width='100%';
- const actions=make('div');Object.assign(actions.style,{display:'flex',gap:'8px',flexWrap:'wrap',margin:'10px 0'});
- const search=make('button','Find sources');search.type='submit';search.className='primary';
- const consult=button('Consult free AI',()=>run('ai'));
- const memory=button('Saved sources',()=>loadSaved());
- actions.append(search,consult,memory);form.append(label,q,actions);
- const privacy=make('small','Only the question you enter is sent to the selected external service. Do not enter private or sensitive information.');
- const status=make('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- const output=make('div');output.style.overflowWrap='anywhere';
- dialog.append(heading,intro,form,privacy,status,output);document.body.append(dialog);
- let seq=0,busy=false;
- function clear(){output.replaceChildren();}
- function setBusy(value){busy=value;search.disabled=value;consult.disabled=value;memory.disabled=value;}
- function safeUrl(url){try{const u=new URL(url);return u.origin==='https://en.wikipedia.org'&&u.pathname.startsWith('/wiki/');}catch{return false;}}
- function sourceCard(source,saved=false){
-  if(!safeUrl(source.source_url))return;
-  const card=make('article');Object.assign(card.style,{padding:'12px 0',borderTop:'1px solid var(--line, #515568)'});
-  const link=make('a',source.title);link.href=source.source_url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
-  if(source.snippet)card.append(make('p',source.snippet));
-  card.append(make('p',saved?'Saved '+new Date(source.saved_at).toLocaleString():'Wikipedia reference • review the original and its citations before trusting it.'));
-  if(saved){card.append(button('Remove',async()=>{if(!allowed())return;const result=await db.from(table).delete().eq('source_url',source.source_url);if(!allowed())return;if(result.error)status.textContent='Could not remove source.';else card.remove();}));}
-  else {const save=button('Save source',async()=>{if(!allowed())return;save.disabled=true;try{const result=await db.from(table).insert({source_url:source.source_url,title:source.title});if(!allowed())return;if(result.error&&result.error.code!=='23505')throw Error();save.textContent='Saved';}catch{save.disabled=false;status.textContent='Could not save source.';}});card.append(save);}
-  output.append(card);
+ const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+ const button=(text,fn,cls)=>{const n=make('button',text,cls);n.type='button';n.addEventListener('click',fn);return n;};
+ const styles=make('style');
+ styles.textContent='#nxResearchAiDialog{position:fixed!important;inset:0!important;margin:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;padding:0!important;background:#191b23!important;color:#e7e9ef!important;box-sizing:border-box;overflow:hidden;font:inherit}#nxResearchAiDialog[open]{display:flex!important;flex-direction:column}#nxResearchAiDialog::backdrop{background:#191b23}#nxResearchAiDialog *{box-sizing:border-box}#nxResearchAiDialog .nxa-head{display:flex;align-items:center;gap:12px;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));border-bottom:1px solid #343642;background:#222530;flex:none}#nxResearchAiDialog .nxa-brand{width:40px;height:40px;border-radius:14px;background:#7660df;display:grid;place-items:center;font-weight:800;flex:none}#nxResearchAiDialog .nxa-title{flex:1;min-width:0}#nxResearchAiDialog h2,#nxResearchAiDialog h3,#nxResearchAiDialog p{margin:0}#nxResearchAiDialog h2{font-size:18px}#nxResearchAiDialog small{color:#aeb3c5;font-size:12px}#nxResearchAiDialog .nxa-tools{display:flex;gap:8px;padding:10px max(14px,calc((100% - 850px)/2));overflow-x:auto;border-bottom:1px solid #343642;flex:none}#nxResearchAiDialog button{font:inherit;cursor:pointer;border:0;border-radius:9px;background:#343743;color:#eee;padding:9px 13px;white-space:nowrap}#nxResearchAiDialog button:disabled{opacity:.45;cursor:default}#nxResearchAiDialog .nxa-primary,#nxResearchAiDialog button[aria-pressed=true]{background:#8067ed;color:white}#nxResearchAiDialog .nxa-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px max(16px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:22px}#nxResearchAiDialog .nxa-msg{max-width:100%;width:100%;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}#nxResearchAiDialog .nxa-user{align-self:flex-end;width:fit-content;max-width:85%;background:#343743;padding:12px 16px;border-radius:16px 16px 4px 16px}#nxResearchAiDialog .nxa-msgbody{white-space:pre-wrap;line-height:1.6;font-size:15px}#nxResearchAiDialog .nxa-author{font-size:12px;font-weight:700;color:#c5b6ff}#nxResearchAiDialog .nxa-card{padding:12px;border:1px solid #3d4050;border-radius:12px;display:flex;flex-direction:column;gap:8px}#nxResearchAiDialog .nxa-card a{color:#baadff}#nxResearchAiDialog .nxa-card button{align-self:flex-start}#nxResearchAiDialog .nxa-welcome{margin:auto 0;text-align:center;display:flex;flex-direction:column;gap:12px}#nxResearchAiDialog .nxa-welcome h3{font-size:26px}#nxResearchAiDialog .nxa-bottom{flex:none;padding:10px max(14px,calc((100% - 850px)/2));padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid #343642;background:#191b23}#nxResearchAiDialog .nxa-form{display:flex;align-items:flex-end;gap:8px;padding:9px;background:#292c36;border:1px solid #454858;border-radius:16px}#nxResearchAiDialog textarea{min-width:0;flex:1;resize:none;border:0;background:transparent;color:#f4f4fa;font:inherit;padding:8px;max-height:120px;outline:none}#nxResearchAiDialog .nxa-status{font-size:12px;color:#b5b9c9;margin:0 0 8px;min-height:1em}#nxResearchAiDialog .nxa-privacy{display:block;text-align:center;margin-top:8px}';
+ document.head.append(styles);
+ const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
+ const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Free models'));
+ const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
+ const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
+ const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
+ const bottom=make('footer',undefined,'nxa-bottom'),status=make('p','','nxa-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Message Nexus AI…';q.setAttribute('aria-label','Message Nexus AI');
+ const send=make('button','Send','nxa-primary');send.type='submit';form.append(q,send);
+ const privacy=make('small','Recent chat context may be sent to external AI. Do not enter sensitive information. Chat resets on reload.','nxa-privacy');
+ bottom.append(status,form,privacy);view.append(head,tools,thread,bottom);document.body.append(view);
+ let seq=0,busy=false,mode='chat',history=[];
+ const scroll=()=>{thread.scrollTop=thread.scrollHeight;};
+ function rich(node,value){
+  const lines=String(value||'').split('\n');
+  lines.forEach((line,i)=>{if(i)node.append(document.createTextNode('\n'));const parts=line.split(/(\*\*[^*\n]+\*\*)/g);for(const part of parts){if(part.startsWith('**')&&part.endsWith('**')&&part.length>4)node.append(make('strong',part.slice(2,-2)));else node.append(document.createTextNode(part));}});
  }
- async function run(mode){
-  if(!allowed()||busy)return;const question=q.value.trim();if(!question){q.focus();return;}
-  const token=++seq;setBusy(true);clear();status.textContent=mode==='ai'?'Consulting eligible free AI models…':'Searching public references…';
+ function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask a question, compare independent models, or research public sources.'));thread.append(w);}
+ function message(role,content,label){
+  thread.querySelector('.nxa-welcome')?.remove();
+  const item=make('article',undefined,'nxa-msg '+(role==='user'?'nxa-user':'nxa-assistant'));
+  if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
+  const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content);item.append(body);thread.append(item);scroll();return item;
+ }
+ function setBusy(on){busy=on;send.disabled=on;for(const btn of [compareBtn,researchBtn,savedBtn,newBtn])btn.disabled=on; }
+ function setMode(value){mode=value;compareBtn.setAttribute('aria-pressed',String(mode==='compare'));researchBtn.setAttribute('aria-pressed',String(mode==='research'));q.placeholder=mode==='research'?'Search public sources…':mode==='compare'?'Ask multiple free models…':'Message Nexus AI…';}
+ const newBtn=button('New chat',()=>{if(busy)return;history=[];welcome();status.textContent='';setMode('chat');q.value='';q.focus();});
+ const compareBtn=button('Compare models',()=>setMode(mode==='compare'?'chat':'compare'));
+ const researchBtn=button('Find sources',()=>setMode(mode==='research'?'chat':'research'));
+ const savedBtn=button('Saved sources',()=>loadSaved());
+ tools.append(newBtn,compareBtn,researchBtn,savedBtn);
+ function validUrl(url){try{const u=new URL(url);return u.origin==='https://en.wikipedia.org'&&u.pathname.startsWith('/wiki/');}catch{return false;}}
+ function sourceCard(source,group,saved=false){
+  if(!validUrl(source.source_url))return;
+  const card=make('article',undefined,'nxa-card'),link=make('a',String(source.title));link.href=source.source_url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
+  if(source.snippet)card.append(make('p',source.snippet,'nxa-msgbody'));
+  card.append(make('small',saved?'Saved '+new Date(source.saved_at).toLocaleDateString():'Research lead · inspect original citations'));
+  const action=button(saved?'Remove':'Save source',async()=>{
+   if(!allowed())return;action.disabled=true;
+   try{const result=saved?await db.from(table).delete().eq('source_url',source.source_url):await db.from(table).insert({source_url:source.source_url,title:source.title});if(!allowed())return;if(result.error&&(!saved&&result.error.code!=='23505'||saved))throw Error();if(saved)card.remove();else action.textContent='Saved';}
+   catch{action.disabled=false;status.textContent='Could not update saved sources.';}
+  });
+  card.append(action);group.append(card);
+ }
+ async function run(){
+  if(!allowed()||busy)return;const question=q.value.trim();if(!question)return;
+  const currentMode=mode,token=++seq,prior=history.slice(-8).map(m=>({role:m.role,content:m.content.slice(0,1500)}));q.value='';message('user',question);setBusy(true);
+  status.textContent=currentMode==='research'?'Finding public sources…':currentMode==='compare'?'Consulting independent free models…':'Nexus AI is thinking…';
   try{
-   if(mode==='ai'){
-    const {data,error}=await db.functions.invoke('nexus-ai-research',{body:{question}});
-    if(token!==seq||!allowed())return;
-    if(error)throw Error('AI consultation unavailable. Try Find sources instead.');
-    status.textContent=data?.notice||'Consultation finished.';
-    for(const answer of data?.answers||[]){const card=make('article');card.append(make('h3',String(answer.model||'AI model')),make('p',String(answer.answer||answer.error||'No answer')));card.lastChild.style.whiteSpace='pre-wrap';output.append(card);}
-   }else{
+   if(currentMode==='research'){
     const params=new URLSearchParams({action:'query',list:'search',srsearch:question.slice(0,300),srlimit:'6',format:'json',origin:'*'});
     const res=await fetch('https://en.wikipedia.org/w/api.php?'+params,{signal:AbortSignal.timeout(15000),credentials:'omit',referrerPolicy:'no-referrer'});
     if(!res.ok)throw Error('Reference search unavailable.');
     const data=await res.json();if(token!==seq||!allowed())return;
     const rows=Array.isArray(data.query?.search)?data.query.search:[];
-    for(const row of rows){const title=String(row.title||'').slice(0,300);if(!title)continue;const snippet=new DOMParser().parseFromString(String(row.snippet||''),'text/html').body.textContent;sourceCard({title,source_url:'https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_')),snippet});}
-    status.textContent=rows.length?'Public references found. These are research leads, not verified facts.':'No references found. Try shorter search terms.';
+    const group=message('assistant',rows.length?'Here are public research leads. Check the original references before relying on them.':'No sources found. Try shorter search terms.','Nexus research');
+    for(const row of rows){const title=String(row.title||'').slice(0,300);if(!title)continue;const snippet=new DOMParser().parseFromString(String(row.snippet||''),'text/html').body.textContent;sourceCard({title,source_url:'https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_')),snippet},group);}
+   }else{
+    const {data,error}=await db.functions.invoke('nexus-ai-research',{body:{question,mode:currentMode,history:prior}});
+    if(token!==seq||!allowed())return;
+    if(error)throw Error('AI request failed. Try again.');
+    const answers=Array.isArray(data?.answers)?data.answers:[];
+    const good=answers.filter(a=>typeof a.answer==='string'&&a.answer.trim());
+    if(!answers.length)message('assistant',data?.notice||'No free model is available right now.');
+    for(const answer of answers){const item=message('assistant',answer.answer||answer.error||'No answer returned',currentMode==='compare'?String(answer.model||'Free model'):'Nexus AI');if(currentMode!=='compare'&&answer.model)item.append(make('small','Powered by '+String(answer.model)));}
+    if(currentMode==='compare')message('assistant',good.length>1?'These are independent responses, not verified facts. Agreement is not proof. Use Find sources to investigate.':'Only '+good.length+' model returned an answer. Comparison is incomplete.','Comparison summary');
+    if(currentMode==='chat'&&good.length){history.push({role:'user',content:question},{role:'assistant',content:good[0].answer});}
+    else if(currentMode==='compare'){history.push({role:'user',content:question});}
+    history=history.slice(-16);
    }
-  }catch(e){if(token===seq&&allowed())status.textContent=e.message||'Research request failed.';}
-  finally{if(token===seq)setBusy(false);}
+   status.textContent='';
+  }catch(e){if(token===seq&&allowed()){message('assistant',e.message||'Request failed.');status.textContent='';}}
+  finally{if(token===seq){setBusy(false);scroll();}}
  }
  async function loadSaved(){
-  if(!allowed()||busy)return;const token=++seq;setBusy(true);clear();status.textContent='Loading private source memory…';
-  try{const {data,error}=await db.from(table).select('title,source_url,saved_at').order('saved_at',{ascending:false}).limit(100);if(token!==seq||!allowed())return;if(error)throw Error();for(const row of data||[])sourceCard(row,true);status.textContent=data?.length?'Your saved research sources.':'No saved sources yet.';}catch{if(token===seq&&allowed())status.textContent='Could not load saved sources.';}finally{if(token===seq)setBusy(false);}
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);status.textContent='Loading saved sources…';
+  try{const {data,error}=await db.from(table).select('title,source_url,saved_at').order('saved_at',{ascending:false}).limit(100);if(token!==seq||!allowed())return;if(error)throw Error();const group=message('assistant',data?.length?'Your saved public references.':'No saved sources yet.','Source memory');for(const row of data||[])sourceCard(row,group,true);status.textContent='';}
+  catch{if(token===seq&&allowed())status.textContent='Could not load saved sources.';}
+  finally{if(token===seq){setBusy(false);scroll();}}
  }
- form.addEventListener('submit',e=>{e.preventDefault();run('search');});
- trigger.addEventListener('click',()=>{if(allowed()&&!dialog.open)dialog.showModal();});
- function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok&&dialog.open){++seq;dialog.close();clear();q.value='';status.textContent='';setBusy(false);}}
- new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});setInterval(sync,1000);sync();
+ form.addEventListener('submit',e=>{e.preventDefault();run();});
+ q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run();}});
+ trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();scroll();}});
+ function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok&&(view.open||history.length||thread.querySelector('.nxa-msg')||busy)){++seq;if(view.open)view.close();history=[];welcome();q.value='';status.textContent='';setBusy(false);setMode('chat');}}
+ new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});setInterval(sync,1000);
+ welcome();setMode('chat');sync();
 })();
