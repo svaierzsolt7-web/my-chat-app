@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-Baseline: 12 December 2026, interface v3.5 committed, Supabase research function v17 confirmed active.
+Baseline: 12 December 2026, interface v3.6 committed, Supabase research function v18 confirmed active.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -31,11 +31,11 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags (v3.3 capability registry, v3.4 extended; live regression pending).
 - [ ] C2. Automatic live news retrieval with dated links (GDELT integration exists; no successful authenticated news lookup demonstrated).
 - [ ] C3. Automatic general-purpose web search for relevant questions, without special trigger words (automatic limited public lookup added; web-wide index still outstanding).
-- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.4 supported GOV.UK page excerpts via fixed Content API; arbitrary public websites not supported; authenticated test pending).
+- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.6 adds a bounded public HTTPS reader alongside GOV.UK. Authenticated live retrieval pending).
 - [ ] C5. Automatic selection of suitable research sources and tools for each question.
 - [ ] C6. Current product prices, specifications, software documentation and other changing public information (v3.5 npm/PyPI release metadata implemented; prices, documentation and live retrieval tests outstanding).
 - [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time (v3.5 ranking/deduplication and cached-source labels; full verification outstanding).
-- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (reference cards and v3.5 numbered-reference range checks implemented; claim-level verification pending).
+- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (v3.6 website reference cards and automatic [1] fallback tested with fixtures. Live claim-level verification pending).
 - [ ] C9. Verify Wikipedia, Wikidata and Crossref live retrieval (integrations coded; Crossref only bibliographic metadata).
 - [ ] C10. Search and use appropriately licensed research papers where permitted (v3.4 Europe PMC open-access abstract retrieval; full papers and live test pending).
 - [ ] C11. Clear user-facing source failure explanations, without falsely claiming browsing success.
@@ -114,3 +114,10 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - [ ] Authenticated live acceptance of these lookups and cross-chat memory; publication of latest Pages build not independently confirmed.
 - [ ] General web-wide search, arbitrary website reading, semantic memory, and independent claim verification remain open.
 - Backend v17 ACTIVE, matches GitHub. Frontend v3.5 committed; no new API keys, paid routes or purchases. No additional provider subscription configured.
+
+## v3.6 public page reader — 12 December 2026
+- [x] Implemented one explicit public HTTPS link per chat or research request in 55f6daf. The reader uses Google Public DNS for hostnames, pins a validated public IPv4 address for TLS, checks robots.txt at each hop and enforces page reuse directives. No JavaScript, cookies, login, custom ports or paid services. Saved memories and prior turns are excluded from page analysis.
+- [x] Six Deno tests passed with controlled responses, including blocked addresses, DNS changes on redirect, site restrictions, unsupported content, timeout, HTML extraction, citation fallback, context isolation and calculator regression. Frontend syntax and reference URL filtering passed.
+- [x] Supabase nexus-ai-research v18 ACTIVE with JWT verification. Both deployed files matched the tested source. Live OPTIONS returned 204.
+- [x] GitHub Pages deployment succeeded for 55f6daf. Live HTML referenced v3.6.0 and the published script SHA-256 matched the tested file.
+- [ ] Owner-authenticated live acceptance for C4, C8 and C11. Check a permitted page against its linked excerpt and claims, then confirm a denied page produces an explanation without citations. The cloud workspace refused direct TCP to example.com. No authenticated owner session was available for a hosted chat test.
