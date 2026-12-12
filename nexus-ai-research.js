@@ -12,12 +12,12 @@
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.5'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v3.6'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
  const bottom=make('footer',undefined,'nxa-bottom'),status=make('p','','nxa-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Message Nexus AI…';q.setAttribute('aria-label','Message Nexus AI');
+ const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Ask a question or paste a public HTTPS link…';q.setAttribute('aria-label','Message Nexus AI');
  const send=make('button','Send','nxa-primary');send.type='submit';form.append(q,send);
  const fileInput=make('input');fileInput.type='file';fileInput.accept='.txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json';fileInput.hidden=true;
  const attachBtn=button('+',()=>{if(allowed()&&!busy)fileInput.click();});attachBtn.setAttribute('aria-label','Attach plain text file');form.insertBefore(attachBtn,q);
@@ -40,7 +40,7 @@
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content);item.append(body);thread.append(item);scroll();return item;
  }
  function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [memoryBtn,newBtn,historyBtn])btn.disabled=on; }
- function setMode(value){mode=['research','development'].includes(value)?value:'chat';q.placeholder=mode==='research'?'Search public sources…':mode==='development'?'Describe a Nexus improvement…':'Message Nexus AI…';}
+ function setMode(value){mode=['research','development'].includes(value)?value:'chat';q.placeholder=mode==='research'?'Search public sources…':mode==='development'?'Describe a Nexus improvement…':'Ask a question or paste a public HTTPS link…';}
  function setAttachment(value){
   ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
   if(value)attached.append(make('span',value.name+' · '+value.text.length+' characters'+(value.truncated?' (truncated)':'')+' · sent with next message '),button('Remove',()=>{if(!busy)setAttachment(null);}));
@@ -263,7 +263,7 @@
   finally{if(token===seq)setBusy(false);}
  }
  function normaliseEvidence(rows){
-  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='npm'&&/^https:\/\/www\.npmjs\.com\/package\/(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(r.source_url))||(r.source_type==='pypi'&&/^https:\/\/pypi\.org\/project\/[a-z0-9][a-z0-9._-]*\/$/.test(r.source_url))||(r.source_type==='openlibrary'&&/^https:\/\/openlibrary\.org\/works\/OL[1-9]\d{0,14}W$/.test(r.source_url))||(r.source_type==='europepmc'&&/^https:\/\/europepmc\.org\/articles\/PMC[1-9]\d{0,12}$/.test(r.source_url))||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(r.source_type==='news'&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string').slice(0,7).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||''),preview:typeof r.preview==='string'?r.preview.slice(0,260):''}));
+  return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='npm'&&/^https:\/\/www\.npmjs\.com\/package\/(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(r.source_url))||(r.source_type==='pypi'&&/^https:\/\/pypi\.org\/project\/[a-z0-9][a-z0-9._-]*\/$/.test(r.source_url))||(r.source_type==='openlibrary'&&/^https:\/\/openlibrary\.org\/works\/OL[1-9]\d{0,14}W$/.test(r.source_url))||(r.source_type==='europepmc'&&/^https:\/\/europepmc\.org\/articles\/PMC[1-9]\d{0,12}$/.test(r.source_url))||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(['news','website'].includes(r.source_type)&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string').slice(0,7).map(r=>({source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||''),preview:typeof r.preview==='string'?r.preview.slice(0,260):''}));
  }
  function renderEvidence(item,rows){
   if(!rows.length)return;
