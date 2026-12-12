@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-Baseline: 12 December 2026, interface v3.7 published, Supabase research function v19 confirmed active.
+Baseline: 12 December 2026, interface v3.8 published, Supabase research function v20 confirmed active.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -34,8 +34,8 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.7 read a live NASA page via search. Blocked pages and timeouts passed fixture tests. Authenticated live retrieval pending).
 - [ ] C5. Automatic selection of suitable research sources and tools for each question.
 - [ ] C6. Current product prices, specifications, software documentation and other changing public information (v3.5 npm/PyPI release metadata implemented; prices, documentation and live retrieval tests outstanding).
-- [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time (v3.5 ranking/deduplication and cached-source labels; full verification outstanding).
-- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (v3.7 inline citation links and numbering passed gateway and browser fixtures. Live claim-level verification pending).
+- [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time (v3.8 compares passages, separates reporting periods and labels publication and retrieval dates. General authority and freshness assessment remains open).
+- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (v3.8 matched a live NASA passage and withheld a fabricated figure in a controlled draft. Owner-chat acceptance and broader coverage pending).
 - [ ] C9. Verify Wikipedia, Wikidata and Crossref live retrieval (integrations coded; Crossref only bibliographic metadata).
 - [ ] C10. Search and use appropriately licensed research papers where permitted (v3.4 Europe PMC open-access abstract retrieval; full papers and live test pending).
 - [ ] C11. Clear user-facing source failure explanations, without falsely claiming browsing success.
@@ -43,8 +43,8 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 ## D. Multi-model intelligence
 - [x] D1. Automatic free model routing behind one Nexus AI identity.
 - [ ] D2. Consult multiple eligible models internally and deliver one coherent answer (research pipeline coded; live synthesis verification pending).
-- [ ] D3. Analyse competing claims and independently research them, rather than simply relay answers.
-- [ ] D4. Evaluate evidence and identify uncertainty, errors and contradictions.
+- [ ] D3. Analyse competing claims and independently research them, rather than simply relay answers. The v3.8 comparison uses retrieved sources. Further investigation of unresolved differences remains open.
+- [ ] D4. Evaluate evidence and identify uncertainty, errors and contradictions. The v3.8 checks below cover selected patterns. Broader semantic evaluation remains open.
 - [ ] D5. Add other genuinely free AI providers and compatible open-weight models, respecting privacy, provider terms and compute limits.
 - [ ] D6. Select task-appropriate models and minimise request consumption.
 - [ ] D7. Robust evaluation of model accuracy, answer quality and instruction following.
@@ -129,3 +129,11 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - [x] All 12 Deno tests passed. Fixtures covered automatic routing, private queries, memory isolation and ordinary recall, owner and budget gates, Wiby fallback, unsafe destinations, blocked pages, unavailable providers, timeouts and citation numbering. A Chromium fixture verified clickable references and provider credits before and after restoring a saved chat.
 - [x] Supabase v19 ACTIVE with JWT verification. All four deployed files matched the tested source. Live OPTIONS returned 204 and an anonymous POST returned 401. [GitHub Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48995351925) succeeded. Live HTML loaded v3.7.0 and the script SHA-256 matched the tested file.
 - [ ] Owner-authenticated acceptance for C4, C8 and C11. Verify a live model answer in Nexus against the linked passages, then confirm that an inaccessible result is clearly distinguished from a page read. The live discovery check did not use owner credentials or call the model. Search coverage depends on the free indexes and website permissions.
+
+## v3.8 research verification — 12 December 2026
+- [x] In 0ff580c the gateway checks individual claims against numbered passages and constructs the citations from retrieved records. Possible disagreements show both excerpts with their references. Different periods are flagged separately. Missing or unsupported drafts fall back to attributed excerpts or a clear statement of insufficient evidence.
+- [x] The checks preserve the existing public reader, owner access, free-only routing, privacy settings and daily reservation limit. Verification runs locally after generation with no additional model requests. Search descriptions, headlines and catalogue records are limited to their stated scope.
+- [x] [Verification run](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48997954860) passed 24 Deno tests locally and on a clean GitHub runner. Fixtures covered mismatched references, duplicated material, reversed roles, figures, units, uncertainty, opposing statements, dates, source restrictions and private context. A Chromium fixture checked expandable passages, citation numbering after filtering an invalid link and restoring the saved chat.
+- [x] Live discovery through Mwmbl retrieved 667 characters from science.nasa.gov. The verifier accepted one passage and withheld a fabricated price added to a controlled draft. This exercised the live reader and local verifier. The draft did not come from a live owner session.
+- [x] Supabase v20 ACTIVE with JWT verification. All five deployed files matched the tested code. Live OPTIONS returned 204 and an anonymous POST returned 401. [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48998038038) succeeded. Live HTML referenced v3.8.0 and the published script SHA-256 matched the tested frontend.
+- [ ] Check an authenticated, model-generated research answer against the linked passages in Nexus. Conservative wording checks may omit valid paraphrases, and the comparison can miss subtle conflicts. Agreement between pages cannot establish independent provenance or factual truth.
