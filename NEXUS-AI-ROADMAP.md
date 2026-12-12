@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-Baseline: 12 December 2026, interface v3.2, Supabase research function v13 (last confirmed active).
+Baseline: 12 December 2026, interface v3.4 committed, Supabase research function v15 confirmed active.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -22,22 +22,22 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 ## B. Personal memory
 - [ ] B1. Automatic cross-chat recall of relevant user statements (implemented using bounded keyword retrieval; real multi-chat test pending).
 - [ ] B2. Searchable memory UI and recall controls (implemented; acceptance pending).
-- [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history.
+- [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history (v3.3–3.4 explicit note CRUD and Remember that command implemented; live acceptance pending).
 - [ ] B4. Semantic retrieval, relevance ranking and contradiction resolution.
-- [ ] B5. Review, edit, forget, export and disable personal memory; consistent deletion.
+- [ ] B5. Review, edit, forget, export and disable personal memory; consistent deletion (explicit note editing/deletion implemented; export, consistent chat-memory deletion and acceptance pending).
 - [ ] B6. Avoid leaking personal memory to public research services; verify privacy boundaries and minimise context sent to providers.
 
 ## C. Online access
-- [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags. Current screenshots show misleading blanket denials.
+- [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags (v3.3 capability registry, v3.4 extended; live regression pending).
 - [ ] C2. Automatic live news retrieval with dated links (GDELT integration exists; no successful authenticated news lookup demonstrated).
-- [ ] C3. Automatic general-purpose web search for relevant questions, without special trigger words.
-- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts.
+- [ ] C3. Automatic general-purpose web search for relevant questions, without special trigger words (automatic limited public lookup added; web-wide index still outstanding).
+- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.4 supported GOV.UK page excerpts via fixed Content API; arbitrary public websites not supported; authenticated test pending).
 - [ ] C5. Automatic selection of suitable research sources and tools for each question.
 - [ ] C6. Current product prices, specifications, software documentation and other changing public information.
 - [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time.
 - [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (reference cards implemented, claim-level verification pending).
 - [ ] C9. Verify Wikipedia, Wikidata and Crossref live retrieval (integrations coded; Crossref only bibliographic metadata).
-- [ ] C10. Search and use appropriately licensed research papers where permitted.
+- [ ] C10. Search and use appropriately licensed research papers where permitted (v3.4 Europe PMC open-access abstract retrieval; full papers and live test pending).
 - [ ] C11. Clear user-facing source failure explanations, without falsely claiming browsing success.
 
 ## D. Multi-model intelligence
@@ -56,7 +56,7 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] E3. Reuse relevant research knowledge in later chats (keyword cache coded; acceptance pending).
 - [ ] E4. Maintain source provenance, licences, retrieval dates and confidence levels.
 - [ ] E5. Correct inaccurate or outdated knowledge, resolve conflicts, and refresh when needed.
-- [ ] E6. Learn from owner feedback and verified corrections without treating model agreement as proof.
+- [ ] E6. Learn from owner feedback and verified corrections without treating model agreement as proof (v3.3 rating/note storage implemented; automatic learning and evaluation pending).
 - [ ] E7. Bounded, opt-in knowledge refresh with a request budget and audit trail.
 - [ ] E8. Evaluate improvements over time; optional licensed model training/fine-tuning only with adequate compute and evaluation.
 
@@ -83,7 +83,7 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] G10. Clearly distinguish free model requests from hosting, infrastructure and future training expenses.
 
 ## H. Additional assistant capabilities
-- [ ] H1. File and document upload, extraction and analysis.
+- [ ] H1. File and document upload, extraction and analysis (v3.3 plain-text attachments up to 6,000 characters; PDFs and other formats pending).
 - [ ] H2. Image and screenshot understanding.
 - [ ] H3. Voice input, speech output and voice conversations.
 - [ ] H4. Coding assistance, formatting and useful code blocks.
@@ -98,3 +98,11 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - v3.2: screenshots show updated UI, live AI replies, daily reservations and fallback recovery. They also show that the assistant describes itself as lacking internet access and cannot independently modify its deployment. General web browsing is unfinished; no successful live news lookup evidenced.
 - Prior database inspection confirmed 4 conversations and 25 messages. Current count not rechecked for this checklist.
 - Repository inspection confirmed v3.2 entry point, news/Crossref integrations, knowledge and usage controls, and development lab source. This is code evidence, not live feature acceptance.
+
+## v3.3–3.4 update evidence
+- [x] Configured capability registry and deterministic calculator: implementation and unit tests passed (not full live acceptance).
+- [x] Personal memory and feedback tables created; owner policies inspected.
+- [ ] Live test of calculator, automatic lookup, explicit memory save/recall, text attachments and feedback.
+- [ ] Live test of GOV.UK page retrieval and Europe PMC abstracts; nine backend helper tests and frontend syntax/link checks passed. No unrestricted URL fetch or deployment credentials added.
+- [ ] Broad web index provider setup, permitted article retrieval and claim-level citation verification. Brave offers limited free monthly credits but requires payment details; no account or key configured and no payment authorised.
+- Backend v15 ACTIVE, matches repository. Frontend v3.4 committed; Pages publication and authenticated end-to-end tests remain unverified. Additional purchases: none.
