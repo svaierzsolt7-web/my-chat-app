@@ -415,7 +415,12 @@ class NexusAcceptance(unittest.TestCase):
         expect(entry.get_by_text("Group attachments now check",exact=False)).to_be_visible()
         art=entry.locator('img.nx-release-art')
         expect(art).to_have_attribute("src","./assets/profile-motion/aurora_fox-banner.jpg")
-        page.wait_for_function("document.querySelector('#nxReleaseList img').naturalWidth > 0")
+        expect(art).to_have_attribute("loading","eager")
+        art.scroll_into_view_if_needed()
+        page.wait_for_function("""() => {
+          const img=document.querySelector('#nxReleaseList img.nx-release-art');
+          return img && img.complete && img.naturalWidth > 0;
+        }""")
         self.capture(page,"release-history-daily")
         page.get_by_role("button",name="View all updates").click()
         page.get_by_label("Search update history").fill("V19.1.2")
@@ -438,6 +443,10 @@ class NexusAcceptance(unittest.TestCase):
             return sources.every(s=>s.startsWith('./')&&!s.startsWith('data:'))&&new Set(sources).size===sources.length;
         }"""))
         self.assertTrue(page.evaluate("""() => nxReleaseFeature('generated:settings','Demo','Fixture only','19.1.3')===null"""))
+        self.assertEqual(page.evaluate("""() => {
+          const file='assets/profile-motion/aurora_fox-banner.jpg';
+          return [false,true].map(current=>nxReleaseFeature(file,'Demo','Fixture only','19.1.6',current).querySelector('img').loading);
+        }"""),["lazy","eager"])
         self.assertEqual(page.evaluate("""() => {
           const f=nxReleaseFeature('assets/releases/19.1.3/demo.webm','Demo','Fixture only','19.1.3');
           const v=f.querySelector('video');return [v.controls,v.autoplay,v.preload,v.playsInline];
