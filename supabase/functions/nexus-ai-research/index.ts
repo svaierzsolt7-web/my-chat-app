@@ -5,6 +5,7 @@ import {inspectArtifacts} from "./artifacts.ts";
 import {verifiedKnowledge,reusableKnowledge} from "./knowledge.ts";
 import {answerPage,pagePrompt,preparePage} from "./page-answer.ts";
 import {browse} from "./reader.ts";
+import {repoIntent,readRepository} from "./github-repository.js";
 import {AGENT,boundedJson} from "./public-json.ts";
 import {privateSearch,requestedSearch,searchQuery,searchWeb,related,type SearchReport} from "./web-search.ts";
 const OWNER="37181b5b-9893-4fa1-b358-781e10359bda";
@@ -233,6 +234,13 @@ Deno.serve(async(req:Request)=>{
   if(containsCredential(question)||containsCredential(attachment)||containsCredential(attachmentName))return local("Remove credential-like values from the question or attachment and replace them with placeholders. No request went to a model or search service.","sensitive_input");
   const scope=scopeNotice(question);
   if(scope)return local(scope,"scope");
+  // A deliberate read of the owner’s public Nexus repo is separate from public discovery.
+  // Never send the question, project notes, history, credentials or file text to a model.
+  const repositoryRequest=!attachment?repoIntent(question):null;
+  if(repositoryRequest){
+   const result=await readRepository(repositoryRequest,boundedJson,containsCredential);
+   return reply({answers:[{model:"Nexus GitHub reader",answer:result.answer,code:result.code}],sources:result.sources,toolsUsed:["GitHub repository reader"],usage:{attempts:0},memoryCount:0});
+  }
   const project=input.projectActive===true;
   const explicitResearch=requestedSearch(question,input.mode);
   // Filenames and URL paths are not engineering requests. Keep project,
@@ -254,7 +262,7 @@ Deno.serve(async(req:Request)=>{
   const calc=!attachment&&input.mode!=="development"?arithmetic(question):null;
   if(calc)return reply({answers:[{model:"Nexus calculator",answer:calc.expression+" = "+calc.result,code:"ok"}],toolsUsed:["Calculator"],sources:[],usage:{attempts:0},memoryCount:0});
   if(!privateWork&&!attachment&&input.mode!=="development"&&!link&&capabilityQuestion(question)){
-   return reply({answers:[{model:"Nexus tools",answer:"I can plan software, troubleshoot supplied code and check JavaScript or JSON syntax without running it. I can use confirmed project entries when you select a project. I automatically search public topics using Mwmbl and, if needed, Wiby. I compare retrieved passages, check important details against the cited text and flag possible disagreements. I can open permitted HTTPS pages and cite what I read. You can also send one public HTTPS link directly. Search coverage varies, and I respect site restrictions. I can search current headlines via GDELT, retrieve Wikipedia and Wikidata references, find scholarly publication metadata through Crossref, search and read supported official GOV.UK pages, retrieve open-access research abstracts from Europe PMC, check current npm/PyPI release metadata and look up book catalogue entries. I also have a calculator, can save an explicit Remember that request and can read attached plain-text files when you send them. Search providers receive short public terms from your current question. I keep saved memories, earlier messages and attachments out of searches.",code:"ok"}],toolsUsed:["Capability registry"],sources:[],usage:{attempts:0},memoryCount:0});
+   return reply({answers:[{model:"Nexus tools",answer:"I can plan software, troubleshoot supplied code and check JavaScript or JSON syntax without running it. I can use confirmed project entries when you select a project. I automatically search public topics using Mwmbl and, if needed, Wiby. I compare retrieved passages, check important details against the cited text and flag possible disagreements. I can open permitted HTTPS pages and cite what I read. I can also read the owner’s public Nexus GitHub repository directly using Nexus repo: overview or Nexus repo: read a file path with a line range. You can also send one public HTTPS link directly. Search coverage varies, and I respect site restrictions. I can search current headlines via GDELT, retrieve Wikipedia and Wikidata references, find scholarly publication metadata through Crossref, search and read supported official GOV.UK pages, retrieve open-access research abstracts from Europe PMC, check current npm/PyPI release metadata and look up book catalogue entries. I also have a calculator, can save an explicit Remember that request and can read attached plain-text files when you send them. Search providers receive short public terms from your current question. I keep saved memories, earlier messages and attachments out of searches.",code:"ok"}],toolsUsed:["Capability registry"],sources:[],usage:{attempts:0},memoryCount:0});
   }
   const remembered=!attachment&&input.mode!=="development"?memoryCommand(question):"";
   if(remembered&&(project||remembered.startsWith("@nexus.project:")))return local("Use Memory → Project memory to review and confirm project entries. Nothing was saved.");
