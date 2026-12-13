@@ -6,6 +6,14 @@ for(const file of new Set(scripts))new Function(read(file));
 assert.ok(app.includes('const NX_BUILD = '+version.build+';'));
 assert.ok(app.includes('const NX_VERSION = "'+version.version+'";'));
 assert.ok(html.includes('app.js?v='+version.version));
+for(const asset of ['cosmetics.js','nexus-ui.css','changelog.js']){
+ const url='./'+asset+'?v='+version.version;
+ assert.ok(html.includes(url+'"'),asset+' must use the current release tag');
+}
+const changelog=read('changelog.js');
+assert.ok(changelog.includes('["'+version.version+'",'));
+assert.ok(changelog.includes('"'+version.version+'":"2026-12-13"'));
+assert.ok(fs.existsSync(path.join(root,'assets/profile-motion/aurora_fox-banner.jpg')));
 assert.match(html, /<span class="version-mark" data-nx-release-version><\/span>/);
 assert.equal((html.match(/data-nx-release-version/g)||[]).length,2);
 assert.match(app,/node\.textContent="V"\+NX_VERSION/);
