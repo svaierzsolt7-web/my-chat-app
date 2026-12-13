@@ -266,3 +266,18 @@ test('explicit topic recall selects prior user messages and excludes private con
   assert.equal(memory.historyTopicRecall(rows,'profile artwork','previous').matches.length,0);
   assert.equal(memory.historyTopicRecall(rows,'password','current').matches.length,0);
 });
+
+
+test('topic recall ranks literal matches first and labels related meaning without exposing private turns',()=>{
+  const vec=(a,b)=>Float32Array.from({length:64},(_,i)=>i===0?a:i===1?b:0);
+  const mock=(s)=>/vehicle|automobile/.test(s)?vec(1,0):vec(0,1);
+  const rows=[thread([message('How do I repair my automobile?'),message('How do I repair my vehicle?',recent),message('How do I bake bread?'),message('How do I sell my automobile?',recent,{privateWork:true})])];
+  const result=memory.historyTopicRecall(rows,'vehicle','current',mock);
+  assert.deepEqual(result.matches.map(m=>m.text),['How do I repair my vehicle?','How do I repair my automobile?']);
+  assert.match(result.answer,/related meaning/);
+  assert.doesNotMatch(result.answer,/bread|sell/);
+  const fallback=memory.historyTopicRecall(rows,'vehicle','current');
+  assert.equal(fallback.matches.length,1);
+  assert.match(fallback.answer,/model unavailable/);
+  assert.equal(memory.historyTopicRecall(rows,'vehicle','previous',mock).matches.length,0);
+});
