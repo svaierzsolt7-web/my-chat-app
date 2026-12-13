@@ -199,3 +199,5 @@ These are outstanding capabilities, not promises that they are connected or oper
 ## v4.2 history-recall repair candidate — 13 December 2026
 - [x] Owner screenshot reproduced a missing broad-history intent: “What do you remember of our past conversations?” was not recognised by the overview matcher. Old questions were intentionally excluded from fact recall. The candidate adds explicit, bounded local recall of recent eligible statements and historical discussion prompts, with separate labels. It retains account/project isolation, credential filtering, memory cutoffs and opt-out. No provider call or reservation on this explicit path.
 - [ ] Candidate browser regression checks exact wording, no external model request, private project exclusion and recall-off behavior. Full CI, publication and signed-in owner acceptance remain pending. Existing recall is bounded to the 40 most recent previous conversations and 500 notes; not unlimited history or model training.
+
+- [x] PR #37 merged; cross-browser and stability runs 49129041858 and 49129041809 passed; Pages run 49132483093 reported success. Owner-authenticated memory acceptance remains open.

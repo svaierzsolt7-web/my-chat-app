@@ -3327,13 +3327,23 @@ function nxMicState(v=voice){nxCaptionPrivacy();if(!v)return;const enabled=nxOut
 function nxToggleMute(){if(!voice||voice.deafened)return;voice.muted=!voice.muted;nxMicState();nxRefreshCall(voice);}
 function nxToggleDeafen(){if(!voice)return;voice.deafened=!voice.deafened;nxMicState();nxRefreshCall(voice);}
 function nxVoiceControls(v){const controls=el('div','voice-actions nx-call-controls');const mute=nxVoiceButton(v.deafened?'Microphone off while deafened':v.muted?'Unmute microphone':'Mute microphone',v.muted||v.deafened?'micoff':'mic',nxToggleMute,v.muted||v.deafened);mute.disabled=!!v.deafened;controls.append(mute,nxVoiceButton(v.deafened?'Undeafen':'Deafen',v.deafened?'audiooff':'headphones',nxToggleDeafen,v.deafened));const cam=nxVoiceButton(v.camera?'Turn camera off':'Turn camera on',v.camera?'cameraoff':'camera',()=>toggleCamera(v),!!v.camera);cam.disabled=!!v.cameraBusy;const screen=nxVoiceButton(v.screen?'Stop screen sharing':'Share screen',v.screen?'screenoff':'screen',()=>nxToggleScreen(v),!!v.screen);screen.disabled=!!v.screenBusy;controls.append(cam,screen);if(!v.screen&&navigator.mediaDevices?.getDisplayMedia){const withAudio=btn('Share screen with audio',()=>guarded(()=>nxSetVideo(v,'screen',true)),'ghost');withAudio.disabled=!!v.screenBusy;controls.append(withAudio);}if(v.screenAudio){controls.append(btn('Stop shared audio',()=>{nxStopSharedAudio(v);nxRefreshCall(v);},'ghost'));}controls.append(nxVoiceButton('Soundboard','music',nxSoundboard),nxVoiceButton('Call settings','gear',nxVoiceSettings));const leave=nxVoiceButton('Leave voice','phone',()=>{leaveVoice();drawVoice()});leave.classList.add('danger');controls.append(leave);if(nxVP.ptt){const p=btn('Hold to talk',()=>{},'nx-ptt');p.onpointerdown=e=>{e.preventDefault();p.setPointerCapture?.(e.pointerId);v.pttHeld=true;nxMicState(v)};p.onpointerup=p.onpointercancel=p.onlostpointercapture=()=>{v.pttHeld=false;nxMicState(v)};controls.append(p);}if([...v.peers.values()].some(p=>p.audio?.paused))controls.append(nxVoiceButton('Enable audio','volume',async()=>{await Promise.allSettled([...v.peers.values()].map(p=>p.audio?.play()));drawVoice()}));return controls;}
+function nxPeerMediaState(pc){
+ const state=pc?.connectionState;
+ if(['connected','failed','disconnected','closed'].includes(state))return state;
+ if(!state){
+  const ice=pc?.iceConnectionState;
+  if(ice==='completed'||ice==='connected')return 'connected';
+  if(['failed','disconnected','closed'].includes(ice))return ice;
+ }
+ return state==='new'?'new':'connecting';
+}
 function nxCallStatus(v){
-    const peers=[...v.peers.values()],n=peers.filter(p=>p.pc.connectionState==='connected').length;
-    if(v.pollOfflineSince!=null)return n?'Media connected · signalling reconnecting…':'Reconnecting…';
-    if(!peers.length)return 'Waiting for participants';
-    if(n===peers.length)return 'Connected · '+n+' '+(n===1?'peer':'peers');
-    if(n)return 'Connected '+n+'/'+peers.length+' · reconnecting peers';
-    return peers.some(p=>['failed','disconnected'].includes(p.pc.connectionState))?'Reconnecting…':'Connecting media…';
+ const peers=[...v.peers.values()],states=peers.map(p=>nxPeerMediaState(p.pc)),n=states.filter(s=>s==='connected').length;
+ if(v.pollOfflineSince!=null)return n?'Media connected · signalling reconnecting…':'Reconnecting…';
+ if(!peers.length)return 'Waiting for participants';
+ if(n===peers.length)return 'Connected · '+n+' '+(n===1?'peer':'peers');
+ if(n)return 'Connected '+n+'/'+peers.length+' · reconnecting peers';
+ return states.some(s=>['failed','disconnected','closed'].includes(s))?'Reconnecting…':'Connecting media…';
 }
 function nxCallTiles(v,container){
     const grid=el('div','nx-video-grid nx-call-grid');
@@ -3384,8 +3394,8 @@ function nxCallPeople(v,room){
     };
     card(user.id,v.muted||v.deafened?'Muted':'You',null);
     for(const peer of v.peers.values()){
-        const status=peer.pc.connectionState;
-        card(peer.uid,status==='connected'?'Connected':status==='failed'?'Connection failed':'Connecting…',peer);
+        const status=nxPeerMediaState(peer.pc);
+        card(peer.uid,status==='connected'?'Connected':status==='failed'?'Connection failed':status==='disconnected'||status==='closed'?'Reconnecting…':'Connecting…',peer);
     }
     room.append(members);
 }
@@ -3399,11 +3409,53 @@ function nxVoicePeerDiagnostic(p){
  if(Number.isFinite(p.rtt))details.push(Math.round(p.rtt*1000)+' ms');
  return voiceProfile(p.uid).username+': '+details.join(' · ');
 }
-function nxCallPanel(v,room){room.append(el('span','voice-live',nxCallStatus(v)));nxCallPeople(v,room);nxCallTiles(v,room);if(v.screenAudio){room.append(el('p','muted','Screen audio is being captured. Mute, deafen and push-to-talk also silence shared audio.'));if(v.screenAudioGain){const l=el('label','','Shared audio volume'),slider=el('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(Math.round(v.screenAudioGain.gain.value*100));slider.setAttribute('aria-label','Outgoing shared audio volume');slider.oninput=()=>{if(voice===v&&v.screenAudioGain)v.screenAudioGain.gain.value=nxAudioGain(Number(slider.value)/100);};l.append(slider);room.append(l);}}room.append(nxVoiceControls(v),btn('Personal captions',()=>guarded(()=>nxToggleCaptions(v)),'ghost'));nxCaptionMount(room);if(v.warning)room.append(el('p','error',v.warning));if(v.relayWarning)room.append(el('p','muted',v.relayWarning));const diag=el('details','nx-call-diag');diag.append(el('summary','','Connection details'),el('p','muted',v.relayEnabled?'TURN available · direct preferred':'Direct media only · TURN unavailable or disabled'));for(const [id,p] of v.peers){const row=el('p','muted',nxVoicePeerDiagnostic(p));row.dataset.nxVoiceDiagnostic=id;diag.append(row);}const media=el('div','nx-media-diagnostics');media.dataset.nxMediaStats='1';diag.append(media);nxPaintMediaStats(v,media);diag.open=!!v.diagnosticsOpen;diag.ontoggle=()=>{v.diagnosticsOpen=diag.open};room.append(diag);if([...v.peers.values()].some(p=>['failed','disconnected'].includes(p.pc.connectionState)||(p.pc.iceGatheringState==='complete'&&['new','connecting'].includes(p.pc.connectionState))))room.append(btn('Retry connection',()=>guarded(async()=>{const s={kind:v.kind||'server',scope:v.scope||v.channel,name:v.name,server:v.server};leaveVoice();await joinVoice(s)}),'ghost'));}
-let nxCallCountStamp='',nxCallCountAt=0,nxCallCountBusy=false;
-async function nxCallCount(){const s=nxVoiceScope(),entry=$('nxCallEntry');if(!user||!db||!s||s.kind==='server'||!entry||nxCallCountBusy)return;const token=epoch,stamp=token+':'+s.kind+':'+s.scope;if(stamp===nxCallCountStamp&&Date.now()-nxCallCountAt<10000)return;nxCallCountStamp=stamp;nxCallCountAt=Date.now();nxCallCountBusy=true;try{const n=Number(await rpc('nx_voice_count',{p_kind:s.kind,p_scope:s.scope}));const now=nxVoiceScope();if(token===epoch&&now?.scope===s.scope&&now.kind===s.kind){entry.classList.toggle('nx-call-ringing',n>0&&!nxVoiceMatches(voice,s));entry.title=n>0?'Join active call ('+n+' joined)':'Join voice call';entry.setAttribute('aria-label',entry.title);}}catch{}finally{nxCallCountBusy=false;}}
+function nxCallPanel(v,room){room.append(el('span','voice-live',nxCallStatus(v)));nxCallPeople(v,room);nxCallTiles(v,room);if(v.screenAudio){room.append(el('p','muted','Screen audio is being captured. Mute, deafen and push-to-talk also silence shared audio.'));if(v.screenAudioGain){const l=el('label','','Shared audio volume'),slider=el('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(Math.round(v.screenAudioGain.gain.value*100));slider.setAttribute('aria-label','Outgoing shared audio volume');slider.oninput=()=>{if(voice===v&&v.screenAudioGain)v.screenAudioGain.gain.value=nxAudioGain(Number(slider.value)/100);};l.append(slider);room.append(l);}}room.append(nxVoiceControls(v),btn('Personal captions',()=>guarded(()=>nxToggleCaptions(v)),'ghost'));nxCaptionMount(room);if(v.warning)room.append(el('p','error',v.warning));if(v.relayWarning)room.append(el('p','muted',v.relayWarning));const diag=el('details','nx-call-diag');diag.append(el('summary','','Connection details'),el('p','muted',v.relayEnabled?'TURN available · direct preferred':'Direct media only · TURN unavailable or disabled'));for(const [id,p] of v.peers){const row=el('p','muted',nxVoicePeerDiagnostic(p));row.dataset.nxVoiceDiagnostic=id;diag.append(row);}const media=el('div','nx-media-diagnostics');media.dataset.nxMediaStats='1';diag.append(media);nxPaintMediaStats(v,media);diag.open=!!v.diagnosticsOpen;diag.ontoggle=()=>{v.diagnosticsOpen=diag.open};room.append(diag);if([...v.peers.values()].some(p=>['failed','disconnected','closed'].includes(nxPeerMediaState(p.pc))||(p.pc.iceGatheringState==='complete'&&['new','connecting'].includes(nxPeerMediaState(p.pc)))))room.append(btn('Retry connection',()=>guarded(async()=>{const s={kind:v.kind||'server',scope:v.scope||v.channel,name:v.name,server:v.server};leaveVoice();await joinVoice(s)}),'ghost'));}
+function nxCallEntryView(s,joined,state){
+ if(joined)return {ringing:false,title:'Open current call'};
+ const n=s&&s.kind!=='server'&&Number.isSafeInteger(state?.count)&&state.count>0?state.count:0;
+ return {ringing:n>0,title:n>0?'Join active call ('+n+' joined)':'Join voice call'};
+}
+function nxCallCountScope(previous,key){
+ return previous.key===key?previous:{key,count:0,at:null};
+}
+function nxCallCountApply(request,current,n){
+ if(request!==current||!current.key)return false;
+ if(!Number.isSafeInteger(n)||n<0||n>6){current.count=0;return false;}
+ current.count=n;return true;
+}
+let nxCallCountState={key:'',count:0,at:null},nxCallCountBusy=false;
+function nxPaintCallEntry(entry,s){
+ const joined=nxVoiceMatches(voice,s);
+ const key=user&&db&&s&&s.kind!=='server'&&!joined&&!voiceStarting?epoch+':'+s.kind+':'+s.scope:'';
+ nxCallCountState=nxCallCountScope(nxCallCountState,key);
+ const display=nxCallEntryView(s,joined,nxCallCountState);
+ entry.classList.toggle('nx-call-ringing',display.ringing);
+ entry.title=display.title;
+ entry.setAttribute('aria-label',display.title);
+ return nxCallCountState;
+}
+async function nxCallCount(){
+ const s=nxVoiceScope(),entry=$('nxCallEntry');
+ if(!entry)return;
+ const request=nxPaintCallEntry(entry,s);
+ if(!request.key||nxCallCountBusy||(request.at!==null&&Date.now()-request.at<10000))return;
+ request.at=Date.now();
+ nxCallCountBusy=true;
+ try{
+  const value=await rpc('nx_voice_count',{p_kind:s.kind,p_scope:s.scope});
+  nxPaintCallEntry(entry,nxVoiceScope());
+  nxCallCountApply(request,nxCallCountState,typeof value==='number'?value:typeof value==='string'&&/^\d+$/.test(value)?Number(value):NaN);
+  nxPaintCallEntry(entry,nxVoiceScope());
+ }catch{
+  nxPaintCallEntry(entry,nxVoiceScope());
+  if(request===nxCallCountState){request.count=0;nxPaintCallEntry(entry,nxVoiceScope());}
+ }finally{
+  nxCallCountBusy=false;
+  if(request!==nxCallCountState&&nxCallCountState.key)nxCallCount();
+ }
+}
 setInterval(nxCallCount,10000);
-function nxVoiceDock(){const dock=$('nxVoiceDock'),entry=$('nxCallEntry');if(!dock||!entry)return;const s=nxVoiceScope(),v=voice;entry.hidden=!s||s.kind==='server';entry.disabled=voiceStarting;if(s&&s.kind!=='server'&&!nxVoiceMatches(v,s))nxCallCount();else entry.classList.remove('nx-call-ringing');entry.title=nxVoiceMatches(v,s)?'Open current call':'Join voice call';entry.setAttribute('aria-label',entry.title);entry.onclick=()=>guarded(async()=>{if(nxVoiceMatches(voice,s))nxOpenCall();else await joinVoice(s)});dock.hidden=!v;if(!v){dock.replaceChildren();return;}const stamp=JSON.stringify([v.id,v.muted,v.deafened,!!v.camera,!!v.screen,nxVP.ptt,nxCallStatus(v),[...v.peers.values()].map(p=>[p.pc.connectionState,!!p.audio?.paused])]);if(dock.dataset.stamp===stamp&&dock.children.length)return;dock.dataset.stamp=stamp;dock.replaceChildren();const info=btn(v.name||'Voice call',nxOpenCall,'nx-call-info');info.append(el('small','muted',nxCallStatus(v)));dock.append(info,nxVoiceButton('Open call','expand',nxOpenCall),nxVoiceButton(v.muted?'Unmute microphone':'Mute microphone',v.muted||v.deafened?'micoff':'mic',nxToggleMute),nxVoiceButton(v.deafened?'Undeafen':'Deafen',v.deafened?'audiooff':'headphones',nxToggleDeafen),nxVoiceButton('Leave voice','phone',()=>{leaveVoice();drawVoice()}));if([...v.peers.values()].some(p=>p.audio?.paused))dock.append(nxVoiceButton('Enable audio','volume',async()=>{await Promise.allSettled([...v.peers.values()].map(p=>p.audio?.play()));nxRefreshCall(v)}));}
+function nxVoiceDock(){const dock=$('nxVoiceDock'),entry=$('nxCallEntry');if(!dock||!entry)return;const s=nxVoiceScope(),v=voice;entry.hidden=!s||s.kind==='server';entry.disabled=voiceStarting;nxPaintCallEntry(entry,s);if(s&&s.kind!=='server'&&!nxVoiceMatches(v,s))nxCallCount();entry.onclick=()=>guarded(async()=>{if(nxVoiceMatches(voice,s))nxOpenCall();else await joinVoice(s)});dock.hidden=!v;if(!v){dock.replaceChildren();return;}const stamp=JSON.stringify([v.id,v.muted,v.deafened,!!v.camera,!!v.screen,nxVP.ptt,nxCallStatus(v),[...v.peers.values()].map(p=>[nxPeerMediaState(p.pc),!!p.audio?.paused])]);if(dock.dataset.stamp===stamp&&dock.children.length)return;dock.dataset.stamp=stamp;dock.replaceChildren();const info=btn(v.name||'Voice call',nxOpenCall,'nx-call-info');info.append(el('small','muted',nxCallStatus(v)));dock.append(info,nxVoiceButton('Open call','expand',nxOpenCall),nxVoiceButton(v.muted?'Unmute microphone':'Mute microphone',v.muted||v.deafened?'micoff':'mic',nxToggleMute),nxVoiceButton(v.deafened?'Undeafen':'Deafen',v.deafened?'audiooff':'headphones',nxToggleDeafen),nxVoiceButton('Leave voice','phone',()=>{leaveVoice();drawVoice()}));if([...v.peers.values()].some(p=>p.audio?.paused))dock.append(nxVoiceButton('Enable audio','volume',async()=>{await Promise.allSettled([...v.peers.values()].map(p=>p.audio?.play()));nxRefreshCall(v)}));}
 function nxOpenCall(){if(!voice)return;const d=modal('Voice · '+(voice.name||'Call'));d.classList.add('nx-call-dialog');nxCallPanel(voice,d);}
 function drawVoice(){nxVoiceDock();if(view!=='server'||selectedChannel()?.kind!=='voice')return;const h=$('history'),c=selectedChannel(),v=nxVoiceMatches(voice)?voice:null;h.replaceChildren();const room=el('div','voice-room'),hero=el('div','voice-hero');hero.append(nxUiIcon('headphones'),el('h2','',c.name),el('p','muted',v?'Voice room joined':'Join to talk and stream'));room.append(hero);if(c.archived){room.append(el('p','muted','This voice channel is archived.'));}else if(v){nxCallPanel(v,room);}else{const roster=el('div','nx-roster-list nx-roster-preview');roster.dataset.nxVoiceRoster=c.id;room.append(roster);const b=btn(voiceStarting?'Connecting…':voice?'Switch voice room':'Join voice',()=>guarded(()=>joinVoice()),'primary');b.disabled=voiceStarting||!!nxCurrentTimeout();room.append(b);if(nxCurrentTimeout())room.append(el('p','nx-timeout-note','Voice restricted until '+new Date(nxCurrentTimeout().until_at).toLocaleString()));}room.append(el('small','muted','Free peer-to-peer calls · 6 participants maximum · quality adapts to your connection.'));h.append(room);nxRosterPaint();nxRosterRefresh();}
 function closeVoicePeer(p){try{p.pc.close()}catch{}for(const a of [p.audio,p.video,p.screenVideo])if(a){a.srcObject=null;a.remove()}try{p.meter?.source.disconnect()}catch{}}
@@ -3763,7 +3815,7 @@ async function nxMaintainVoicePeer(v,remote,p,now){
   return;
  }
  if(pc.signalingState!=='stable')return;
- const connected=pc.connectionState==='connected'||(!pc.connectionState&&['connected','completed'].includes(pc.iceConnectionState));
+ const connected=nxPeerMediaState(pc)==='connected';
  if(connected){
   p.unhealthySince=null;
   if((p.viaRelay||p.relayOnly)&&p.relayCredentialExpires&&p.relayCredentialExpires-now<=120000){
@@ -3787,7 +3839,8 @@ async function voicePoll(v){
   if(voice!==v)return;
   if(v.pollOfflineSince!=null){
    v.pollOfflineSince=null;
-   if(v.warning==='Connection interrupted; reconnecting…'){v.warning='';nxRefreshCall(v);}
+   if(v.warning==='Connection interrupted; reconnecting…')v.warning='';
+   nxRefreshCall(v);
   }
   const members=new Map((result.peers||[]).map(remote=>[remote.id,remote]));
   let changed=false;
@@ -3834,7 +3887,7 @@ function nxAdaptiveStep(previous, sample){
     return next;
 }
 async function nxUpdateAdaptive(v,p,pair,reports){
-    if(voice!==v||p.adaptiveBusy||p.pc.connectionState!=='connected')return;
+    if(voice!==v||p.adaptiveBusy||nxPeerMediaState(p.pc)!=='connected')return;
     const active=['camera','screen'].filter(k=>v[k]?.readyState==='live');
     if(!active.length)return;
     const now=Date.now();
@@ -3918,8 +3971,8 @@ async function nxVoiceSettings(){const d=modal('Voice & video settings');d.class
 window.addEventListener('keydown',e=>{if(!voice||!nxVP.ptt||e.code!==nxVP.key||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,[contenteditable],select'))return;e.preventDefault();voice.pttHeld=true;nxMicState()});window.addEventListener('keyup',e=>{if(voice&&e.code===nxVP.key){voice.pttHeld=false;nxMicState()}});window.addEventListener('blur',()=>{if(voice){voice.pttHeld=false;nxMicState()}});window.addEventListener('pagehide',leaveVoice);
 
 // Device presence, push settings and safe application updates.
-const NX_BUILD = 190106;
-const NX_VERSION = "19.1.6";
+const NX_BUILD = 190107;
+const NX_VERSION = "19.1.7";
 // Both visible release labels follow the running application, not historical HTML.
 for(const node of document.querySelectorAll("[data-nx-release-version]"))node.textContent="V"+NX_VERSION;
 function nxVersionNewer(v){
