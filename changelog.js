@@ -1060,7 +1060,11 @@ function nxReleaseFeature(file,label,detail,version,currentGroup=false){
 const NX_LATEST_RELEASE_BATCHES={'19.1.12':['19.1.12','19.1.11','19.1.10']};
 function nxLatestReleaseRows(rows,version){
  const batch=NX_LATEST_RELEASE_BATCHES[version]||[version];
- return rows.filter(row=>batch.includes(row[0]));
+ return rows.filter(row=>batch.includes(row[0])).map(row=>{
+  // Describe the current behaviour in the latest overview; keep historical notes unchanged.
+  if(version==='19.1.12'&&row[0]==='19.1.11')return [row[0],'Relevant images for every update',['Browse the full release history with a distinct image for each version. Earlier records without feature details are clearly labelled.']];
+  return row;
+ });
 }
 function nxOpenReleaseNotes(automatic=false){
  const dialog=$('nxReleaseDialog');if(!dialog||dialog.open)return false;
