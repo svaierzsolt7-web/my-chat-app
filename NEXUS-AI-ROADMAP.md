@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-As of 13 December 2026, interface v4.1 is published and Supabase research function v23 is active. See the [v4.0 architecture review](NEXUS-AI-ARCHITECTURE.md) for the underlying design and the v4.1 entry below for the latest changes and test evidence.
+As of 13 December 2026, the last independently verified interface publication is v4.1; Supabase research function v26 is active. The v24–v26 repository reader, capability registry and task commands are deployed. The updated task privacy client is committed; its latest Pages publication and signed-in owner acceptance have not been independently verified. See the [architecture review](NEXUS-AI-ARCHITECTURE.md) and the verification entries below.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -29,7 +29,8 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] B6. Avoid leaking personal memory to public research services and minimise provider context. Gateway tests covered exclusion from public lookups and bounded personal recall. End-to-end privacy acceptance remains open.
 
 ## C. Online access
-- [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags (v3.3 capability registry, v3.4 extended; live regression pending).
+- [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags. v25 adds a deterministic configured-capability report and updates the model's description of its tools. Live signed-in regression and actual service health monitoring remain open.
+  - [x] C1a. Deployed capability inventory reports available, limited and unconnected functionality without a model reservation; deployed module matches the repository.
 - [ ] C2. Automatic live news retrieval with dated links (GDELT integration exists; no successful authenticated news lookup demonstrated).
 - [x] C3. Automatic general-purpose web search for relevant questions, without special trigger words. The v3.7 discovery and reader modules found a NASA page from a natural question using live Mwmbl results. See the separate owner-chat acceptance item below.
 - [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.7 read a live NASA page via search. Blocked pages and timeouts passed fixture tests. The v4.1 reader extracted the GitHub article and selected passages across sections. Authenticated live retrieval remains open).
@@ -63,13 +64,15 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 
 ## F. Development and testing
 - [ ] F1. Development lab and software proposals with checks, tests and rollback guidance. Authenticated model output still needs acceptance.
-- [ ] F2. Read approved repository files and identify relevant components for maintenance.
+- [ ] F2. Read approved repository files and identify relevant components for maintenance. Initial public self-repository access is deployed. Signed-in acceptance, authorised private-repository integration, cross-file semantic analysis and complete/incremental indexing remain open.
+  - [x] F2a. Read-only public Nexus repository reader: current main tree, commit-pinned text excerpts, line references and credential/path screening (v24).
+  - [x] F2b. Filename discovery and up to eight recent commit identifiers/dates (v25). No diffs, full-file indexing, arbitrary repository credentials or automatic knowledge retention.
 - [ ] F3. Generate reviewable, bounded patches for owner-approved maintenance tasks.
 - [ ] F4. Isolated test workspace; no production credentials or access to unrelated private data.
 - [ ] F5. Automated syntax checks, unit tests and regression tests for proposed patches. v4.0 parses labelled JavaScript and JSON. Execution in isolation remains open.
 - [ ] F6. Review diffs, test results and limitations before changes are approved.
 - [ ] F7. Owner-approved pull requests, protected deployment and rollback; no unrestricted self-modification, autonomous production deployment or changes to access/safety/cost controls.
-- [ ] F8. Record approved changes, versions, known defects and verification evidence.
+- [ ] F8. Record approved changes, versions, known defects and verification evidence consistently for every update. v24–v26 records are reconciled in this checklist; keep future entries current.
 
 ## G. Costs, security and reliability
 - [x] G1. No additional paid API or hosting purchases made in these updates.
@@ -88,12 +91,18 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] H2. Image and screenshot understanding.
 - [ ] H3. Voice input, speech output and voice conversations.
 - [ ] H4. Coding assistance, formatting and useful code blocks. Literal fenced code and static checks passed browser and gateway fixtures. Real project acceptance remains open.
-- [ ] H5. Personal tasks, reminders and approved integrations.
+- [ ] H5. Personal tasks, reminders and approved integrations. Persistent task commands are deployed in v26; scheduled reminders, notifications, title/date editing from chat, broader integrations and signed-in task acceptance remain open.
+  - [x] H5a. Dedicated owner-scoped task table with RLS and narrow privileges; explicit create, list, complete, reopen and confirmed delete commands; optional due dates. No model calls for these commands. Database metadata and deployed source verified.
+  - [x] H5b. Backend excludes task-prefixed history and memories from later model context; client privacy changes are committed. Publication and end-to-end privacy verification remain open.
 - [ ] H6. Accessible interface, search, export and performance improvements.
 - [ ] H7. Cross-platform application packaging and distribution (separate from AI intelligence; costs need review).
 
-## Immediate priority
-C1–C4 and C11: fix capability reporting and verify a real current-information query before expanding the feature set. Then B1/B3, D2/D3, E2/E3 and F1–F5. Keep free-only limits and owner-only access.
+## Immediate priority — updated 13 December 2026
+1. Signed-in owner smoke tests for v24–v26: `Nexus capabilities`, `Nexus repo: overview`, `Nexus repo: commits`, `Nexus repo: find memory`, `Nexus repo: read NEXUS-AI-ARCHITECTURE.md lines 1-40`, `Nexus tasks: help`, and a disposable task's create/list/complete/reopen/delete lifecycle. Check persistence after reload, exact citations and zero model reservations. Verify the current Pages client and that task details do not enter later model context.
+2. Close the existing acceptance gaps for C1–C4/C8/C11, B1–B6, D2/D3, E2/E3 and F1/F5. Validate real current-information answers, memory corrections, project boundaries, engineering output and knowledge reuse. Distinguish fixtures from signed-in results.
+3. Extend read-only repository understanding with bounded cross-file analysis, commit-diff review and opt-in refresh/indexing. Authorised private repositories require separate narrowly scoped connection and owner consent. Keep engineering actions reviewable, isolated and owner-approved.
+4. Improve practical task usability, task editing and reminders; background delivery needs a scheduler and explicit configuration. Review authorised external account connectors individually before enabling account actions.
+5. Continue documents, images, voice, local inference, quality and cost work in sections A–H. No additional spending without approval; retain owner-only access and the existing scope controls.
 
 ## Verification log
 - v3.2: screenshots show updated UI, live AI replies, daily reservations and fallback recovery. They also show that the assistant describes itself as lacking internet access and cannot independently modify its deployment. General web browsing is unfinished; no successful live news lookup evidenced.
@@ -164,3 +173,24 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - [x] Supabase v23 is active with JWT verification enabled. All nine gateway files matched the tested source. Live OPTIONS returned 204 and an anonymous POST returned 401. Existing page access rules, separate multi-source verification, the £0 model price ceiling and the 45-reservation daily limit remain in place.
 - [x] [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49111570840) succeeded. The published HTML and v4.1.0 script matched the release byte for byte. The replayed response passed all four browser sizes using those published files with synthetic account and database fixtures.
 - [ ] Signed-in owner acceptance remains open. In ordinary chat, resend the architecture link alone, then ask about the daily limit with that link. Confirm the citation, expanded passages and reservation count on the phone. The reader samples a bounded portion of the page. It may miss paraphrases or details outside that sample.
+
+
+## v24–v26 · Repository knowledge, capability reporting and persistent tasks · 13 December 2026
+- [x] [v24 — 7ddd9f3](https://github.com/svaierzsolt7-web/my-chat-app/commit/7ddd9f31ea49d21a692f8c815ac558d5cd943f30): dedicated read-only public Nexus repository retrieval, independent of general web discovery, available in Project and Engineer modes. Reads the current main tree and one bounded text excerpt, pins links to a commit, excludes sensitive paths and credential-like material, and does not send retrieved source text to a model on this route. Ten mocked checks passed. Public GitHub tree/document access and deployed source match were verified. [Usage and limitations](NEXUS-AI-GITHUB-READER.md).
+- [x] [v25 — c00b77a](https://github.com/svaierzsolt7-web/my-chat-app/commit/c00b77a81609a45d59ea705272be8184ff0d1b12): deterministic capability inventory, bounded filename lookup and recent commit identifiers/dates. Twelve mocked checks passed; the real repository returned eight commit records and a complete tree. Deployed source matched GitHub. [Capability inventory](NEXUS-AI-CAPABILITIES.md).
+- [x] [v26 — eb9f4d2](https://github.com/svaierzsolt7-web/my-chat-app/commit/eb9f4d2da0a0af0aed0971ce6273548135c43cfc): owner-scoped task commands and optional due dates. Fifteen mocked checks passed. The new database table has four RLS policies, anonymous SELECT denied, and authenticated task operations allowed without permission to change owner ID. Updated UI and backend privacy filtering committed. [Task commands](NEXUS-AI-TASKS.md).
+- [x] Rechecked the active Supabase deployment: research gateway v26 ACTIVE with JWT verification; index, repository reader, capability module and task module all match current main. This verifies deployment and configuration, not signed-in feature execution.
+- [ ] Latest Pages publication and authenticated owner smoke tests, task database API lifecycle, non-owner denial and task-context privacy verification. No authenticated owner session was available to the developer. The task database migration was applied remotely; record and verify its reproducible schema migration in the repository.
+- [ ] Complete repository semantic indexing, cross-file reasoning, commit-diff analysis and permitted incremental knowledge refresh. The current reader returns bounded excerpts and filenames, not a full repository understanding.
+- [ ] No new paid services were configured in these three updates. GitHub API availability, free AI provider limits and hosting constraints continue to apply.
+
+## Requested expansion — remaining implementation and prerequisites
+These are outstanding capabilities, not promises that they are connected or operational. Existing requirements in A–H still apply.
+- [ ] Authorised private GitHub read access through a separately configured, narrowly scoped connection; no credentials in chat.
+- [ ] Reviewable file-change proposals and owner-approved maintenance branches, pull requests, issue/release operations and deployment/rollback with separate authorisation and audit controls. Current chat reader cannot write to GitHub.
+- [ ] Isolated, resource-bounded execution/test workspace for approved development, with dependency checks and no production credentials. The static JavaScript/JSON checks are not a general execution environment.
+- [ ] Narrow owner-scoped database/project operations beyond existing notes, knowledge and task records; task title/due-date editing UI and export. No arbitrary production SQL access.
+- [ ] Scheduled reminders and bounded opt-in background work; task due dates currently do not trigger notifications.
+- [ ] Explicitly authorised email/calendar, selected external APIs, hosting/monitoring and notifications with separately scoped credentials, approval and audit controls. Payment operations require separate explicit authorisation, cost controls and integration; no payment capability is configured.
+- [ ] Document extraction beyond plain text, screenshot/image understanding, voice input/output, additional modes and broader accessibility/export.
+- [ ] End-to-end signed-in and cross-device acceptance, real provider/retrieval tests, service health monitoring and dependable rollback. Keep privacy, access, cost and operational boundaries enforced.

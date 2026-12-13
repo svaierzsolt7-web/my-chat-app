@@ -29,3 +29,11 @@ Implemented unified unread inbox, member search, channel permission preview, low
 
 ## V19.1.2 deeper acceptance candidate
 Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime control inventory, delayed action isolation and update lifecycle checks. The database migration folder is incremental rather than a complete bootstrap. Prioritize a complete isolated schema restore, signed-in multi-account acceptance, real SMTP, device/browser performance and remaining interaction coverage. No production changes or paid services are authorized by the candidate.
+
+
+## 13 December 2026 — motion cosmetics PR #15 and CI recovery
+- [x] Reconciled the old 17.7.0 branch with current main (253 commits behind at inspection). Preserved current 19.1.5 and newer cosmetic systems; ported all 12 missing animated avatar/banner assets and profile editor selection UI. [Merge-resolution commit](https://github.com/svaierzsolt7-web/my-chat-app/commit/9e2db3b4d585b4edebfdbfec13817c2030c49c73).
+- [x] Corrected the WebKit media permission fixture and missing Node test dependencies in the stability workflow without disabling assertions. [CI correction](https://github.com/svaierzsolt7-web/my-chat-app/commit/1748b027398691e7bcf7ff15594a1be2c2b9f1a1).
+- [x] Latest [cross-browser acceptance](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49114912235) passed Chromium, Firefox and WebKit; [stability audit](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49114912275) passed. These are fixture checks, not production account acceptance.
+- [ ] [PR #15](https://github.com/svaierzsolt7-web/my-chat-app/pull/15) is open and mergeable at last inspection; not yet merged/published. The old DM-specific animation implementation was not reinstated; existing shared cosmetics remain. Verify live profile selection, saving and reduced motion after an approved merge.
+- [ ] Remaining platform-wide workstreams above remain open; do not infer completion from the passing PR checks. For AI-specific status see [master AI checklist](NEXUS-AI-ROADMAP.md).
