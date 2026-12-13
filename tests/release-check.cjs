@@ -6,7 +6,7 @@ for(const file of new Set(scripts))new Function(read(file));
 assert.ok(app.includes('const NX_BUILD = '+version.build+';'));
 assert.ok(app.includes('const NX_VERSION = "'+version.version+'";'));
 assert.ok(html.includes('app.js?v='+version.version));
-for(const asset of ['cosmetics.js','nexus-ui.css','changelog.js']){
+for(const asset of ['cosmetics.js','nexus-ui.css','changelog.js','groups.js','messaging.js']){
  const url='./'+asset+'?v='+version.version;
  assert.ok(html.includes(url+'"'),asset+' must use the current release tag');
 }

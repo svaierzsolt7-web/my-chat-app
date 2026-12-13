@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.8","More reliable group messaging",[
+  "Group attachments now check that your conversation and selected file are still current before sending.",
+  "A message finishing in the background no longer clears a newer group reply or draft."
+ ]],
  ["19.1.7","Clearer call status",[
   "Active-call indicators now stay with the right conversation when switching chats.",
   "Call connection labels more consistently show when media is connected or reconnecting."
@@ -879,6 +883,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.8":"2026-12-13",
  "19.1.7":"2026-12-13",
  "19.1.6":"2026-12-13",
  "19.1.5":"2026-12-11","19.1.4":"2026-12-11","19.1.3":"2026-12-11","19.1.2":"2026-12-11","19.1.1":"2026-12-11","19.1.0":"2026-12-11","19.0.9":"2026-12-11",
@@ -1016,7 +1021,7 @@ function nxReleaseIllustration(version,label,kind){
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 
-function nxReleaseFeature(file,label,detail,version){
+function nxReleaseFeature(file,label,detail,version,currentGroup=false){
  const feature=el('figure','nx-release-feature'),copy=el('figcaption','nx-release-feature-copy');
  copy.append(el('h4','',label),el('p','',detail));
  // Only release-owned local video files are eligible; no autoplay or remote embeds.
@@ -1029,10 +1034,10 @@ function nxReleaseFeature(file,label,detail,version){
  // Do not substitute a generated picture for missing media.
  if(!file||file.startsWith('generated:')||file==='release-illustrated.svg')return null;
  const img=el('img','nx-release-art'),illustrated=file.toLowerCase().endsWith('.svg');
- img.src='./'+file;
  if(illustrated)copy.append(el('small','muted','Illustration · not a screenshot'));
- img.alt=label+(illustrated?' (illustration)':'');img.loading=version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
+ img.alt=label+(illustrated?' (illustration)':'');img.loading=currentGroup||version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
  img.onerror=()=>{feature.remove();};
+ img.src='./'+file;
  feature.append(img,copy);return feature;
 }
 function nxOpenReleaseNotes(automatic=false){
@@ -1060,7 +1065,7 @@ function nxOpenReleaseNotes(automatic=false){
    const copy=el('div','nx-release-points');
    for(const note of [...new Set(notes)])copy.append(el('p','',note));section.append(copy);
    for(const {version:mediaVersion,item} of nxReleaseGroupMedia(group)){
-    const feature=nxReleaseFeature(...item,mediaVersion);if(feature)section.append(feature);
+    const feature=nxReleaseFeature(...item,mediaVersion,current);if(feature)section.append(feature);
    }
    if(rows.some(row=>row[0]==='17.15.0')){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
    list.append(section);
