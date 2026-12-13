@@ -102,7 +102,38 @@ function nxReleaseDraw(ctx,spec,frame,total,stepFrames){
  ctx.font='14px system-ui';ctx.fillStyle='#dce4f5';ctx.fillText('Illustration, not historical screen footage',36,382);
  ctx.restore();
 }
+async function nxReleaseRecordCanvas(spec,active){
+ const canvas=document.createElement('canvas');canvas.width=640;canvas.height=356;
+ const ctx=canvas.getContext('2d');if(!ctx||!canvas.captureStream||typeof MediaRecorder==='undefined')throw Error('Native preview encoding unavailable');
+ const player=document.createElement('video');
+ const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type)&&player.canPlayType(type));
+ if(!mime)throw Error('Compatible native preview encoder unavailable');
+ const stream=canvas.captureStream(8);let recorder,timer;const chunks=[];
+ const stepFrames=40,total=Math.max(1,Math.min(spec.notes.length,3))*stepFrames;
+ try{
+  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:450000});
+  return await new Promise((resolve,reject)=>{
+   let frame=0,cancelled=false,settled=false;
+   const finish=(error,blob)=>{if(settled)return;settled=true;clearInterval(timer);if(error)reject(error);else resolve(blob);};
+   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+   recorder.onerror=()=>finish(Error('Native encoder failed'));
+   recorder.onstop=()=>cancelled?finish(Error('Preview closed')):chunks.length?finish(null,new Blob(chunks,{type:recorder.mimeType||mime})):finish(Error('No video data'));
+   nxReleaseDraw(ctx,spec,0,total,stepFrames);recorder.start();
+   timer=setInterval(()=>{
+    if(!active()){cancelled=true;clearInterval(timer);if(recorder.state!=='inactive')recorder.stop();return;}
+    if(frame>=total){clearInterval(timer);if(recorder.state!=='inactive')recorder.stop();return;}
+    nxReleaseDraw(ctx,spec,frame++,total,stepFrames);
+   },125);
+  });
+ }finally{clearInterval(timer);if(recorder&&recorder.state!=='inactive')recorder.stop();stream.getTracks().forEach(t=>t.stop());}
+}
 async function nxReleaseVideoBlob(spec,active=()=>true){
+ try{
+  if(!document.createElement('video').canPlayType('video/webm; codecs="vp8"'))throw Error('WebM unavailable');
+  return await nxReleaseEncodeWebm(spec,active);
+ }catch(e){if(!active())throw e;return nxReleaseRecordCanvas(spec,active);}
+}
+async function nxReleaseEncodeWebm(spec,active){
  const canvas=document.createElement('canvas');canvas.width=640;canvas.height=356;
  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
  const step=500,stepFrames=12,total=Math.max(1,Math.min(spec.notes.length,3))*stepFrames;
@@ -134,7 +165,7 @@ function nxReleaseVersionMedia(row,current=false){
    if(!alive||!card.isConnected)return;
    url=URL.createObjectURL(blob);video.src=url;video.hidden=false;img.hidden=true;status.textContent='Illustrated video ready. Use the player controls to watch or replay.';
    video.play().catch(()=>{});
-  }catch(e){if(alive&&card.isConnected)status.textContent='This browser could not generate the video. The version’s unique thumbnail and release notes are still available.';}
+  }catch(e){if(alive&&card.isConnected)status.textContent='This browser does not support the available video encoders. This version’s unique thumbnail and notes are still available.';}
   finally{building=false;if(alive)play.disabled=false;}
  },'ghost');
  video.addEventListener('error',()=>{if(alive){video.hidden=true;img.hidden=false;status.hidden=false;status.textContent='This browser could not play the generated video.';}});
