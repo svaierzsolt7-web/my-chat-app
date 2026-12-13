@@ -408,20 +408,22 @@ class NexusAcceptance(unittest.TestCase):
         entry=page.locator("#nxReleaseList article")
         expect(entry).to_have_count(1)
         expect(entry).to_have_attribute("data-release-day","2026-12-13")
-        expect(entry.get_by_role("heading",name="Every update has its own media",exact=True)).to_be_visible()
-        expect(entry.locator(".nx-release-points").get_by_text("Choose Aurora Fox",exact=False)).to_be_visible()
-        expect(entry.locator(".nx-release-points p")).to_have_count(10)
-        expect(entry.locator(".nx-release-points").get_by_text("Ask Nexus AI what you discussed",exact=False)).to_be_visible()
-        expect(entry.locator(".nx-release-points").get_by_text("Active-call indicators",exact=False)).to_be_visible()
-        expect(entry.locator(".nx-release-points").get_by_text("Group attachments now check",exact=False)).to_be_visible()
-        art=entry.locator('img.nx-release-art')
-        expect(art).to_have_attribute("src","./assets/profile-motion/aurora_fox-banner.jpg")
-        expect(art).to_have_attribute("loading","eager")
-        art.scroll_into_view_if_needed()
-        page.wait_for_function("""() => {
-          const img=document.querySelector('#nxReleaseList img.nx-release-art');
-          return img && img.complete && img.naturalWidth > 0;
-        }""")
+        expect(entry.get_by_role("heading",name="A cleaner look at what’s new",exact=True)).to_be_visible()
+        expect(entry.locator(".nx-release-points p")).to_have_count(3)
+        expect(entry.locator(".nx-release-overview video")).to_have_count(1)
+        expect(entry.locator(".nx-release-version-media")).to_have_count(3)
+        expect(entry.locator(".nx-release-version-media video")).to_have_count(0)
+        expect(entry.locator('img[src*="aurora_fox"]')).to_have_count(0)
+        expect(entry.get_by_text("Choose Aurora Fox",exact=False)).to_have_count(0)
+        self.assertEqual(page.locator("#nxReleaseDialog").evaluate("(el)=>getComputedStyle(el).backgroundColor"),"rgb(17, 18, 20)")
+        if ENGINE=="chromium":
+            overview=entry.locator(".nx-release-overview")
+            overview.get_by_role("button",name="Watch overview").click()
+            expect(overview.locator("video")).to_be_visible(timeout=20000)
+            page.wait_for_function("""() => {
+              const v=document.querySelector('.nx-release-overview video');
+              return v && v.readyState>=1 && Number.isFinite(v.duration) && v.duration>=15 && v.videoWidth>0;
+            }""",timeout=20000)
         self.capture(page,"release-history-daily")
         page.get_by_role("button",name="View all updates").click()
         page.get_by_label("Search update history").fill("V19.1.2")
@@ -448,22 +450,19 @@ class NexusAcceptance(unittest.TestCase):
           const rows=nxReleaseEntries();
           const versions=cards.map(c=>c.dataset.releaseVersion);
           const posters=cards.map(c=>c.querySelector('img.nx-release-thumbnail')?.src);
-          return cards.length===rows.length && cards.length>=126 &&
+          return cards.length===rows.length && cards.length>=127 &&
             new Set(versions).size===cards.length && new Set(posters).size===cards.length &&
             rows.every(r=>versions.includes(r[0])) &&
-            cards.every(c=>c.querySelector('video[controls]') && c.querySelector('button') && c.querySelector('details'));
+            cards.every(c=>!c.querySelector('video') && c.querySelector('details')) && !document.querySelector('.nx-release-overview');
         }"""))
-        if ENGINE=="chromium":
-            page.get_by_label("Search update history").fill("V19.1.11")
-            latest_card=page.locator('[data-release-version="19.1.11"]')
-            latest_card.get_by_role("button",name="Play V19.1.11 preview").click()
-            player=latest_card.locator("video")
-            expect(player).to_be_visible(timeout=20000)
-            page.wait_for_function("""() => {
-              const v=document.querySelector('[data-release-version="19.1.11"] video');
-              return v && v.readyState>=1 && Number.isFinite(v.duration) && v.duration>0 && v.videoWidth>0;
-            }""",timeout=20000)
-            page.get_by_label("Search update history").fill("")
+        page.get_by_label("Search update history").fill("V19.1.6")
+        fox=page.locator('[data-release-version="19.1.6"]')
+        expect(fox.locator('img[src*="aurora_fox"]')).to_have_count(0)
+        fox.locator("summary").click()
+        expect(fox.locator('img[src*="aurora_fox"]')).to_have_count(1)
+        expect(fox.locator('img[src*="aurora_fox"]')).to_have_attribute("loading","lazy")
+        expect(page.locator('#nxReleaseList img[src*="aurora_fox"]')).to_have_count(1)
+        page.get_by_label("Search update history").fill("")
         self.assertTrue(page.evaluate("""() => nxReleaseFeature('generated:settings','Demo','Fixture only','19.1.3')===null"""))
         self.assertEqual(page.evaluate("""() => {
           const file='assets/profile-motion/aurora_fox-banner.jpg';

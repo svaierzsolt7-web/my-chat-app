@@ -1,6 +1,9 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.12","A cleaner look at what’s new",[
+  "Watch one overview of the latest changes, with relevant images for each update and a searchable, dark-first release history."
+ ]],
  ["19.1.11","Every update has its own media",[
   "Each individual version now has a dedicated illustrated thumbnail and a playable release summary. Original unique release artwork is retained where available; earlier records with no feature details are labelled as archives."
  ]],
@@ -892,6 +895,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.12":"2026-12-13",
  "19.1.11":"2026-12-13",
  "19.1.10":"2026-12-13",
  "19.1.9":"2026-12-13",
@@ -1052,18 +1056,28 @@ function nxReleaseFeature(file,label,detail,version,currentGroup=false){
  img.src='./'+file;
  feature.append(img,copy);return feature;
 }
+// Explicit batches prevent older same-day artwork from reappearing in future highlights.
+const NX_LATEST_RELEASE_BATCHES={'19.1.12':['19.1.12','19.1.11','19.1.10']};
+function nxLatestReleaseRows(rows,version){
+ const batch=NX_LATEST_RELEASE_BATCHES[version]||[version];
+ return rows.filter(row=>batch.includes(row[0])).map(row=>{
+  // Describe the current behaviour in the latest overview; keep historical notes unchanged.
+  if(version==='19.1.12'&&row[0]==='19.1.11')return [row[0],'Relevant images for every update',['Browse the full release history with a distinct image for each version. Earlier records without feature details are clearly labelled.']];
+  return row;
+ });
+}
 function nxOpenReleaseNotes(automatic=false){
  const dialog=$('nxReleaseDialog');if(!dialog||dialog.open)return false;
  const list=$('nxReleaseList'),search=$('nxReleaseSearch'),heading=$('nxReleaseHeading'),history=$('nxReleaseHistory'),latest=$('nxReleaseLatest'),intro=$('nxReleaseIntro');
- let showHistory=!automatic;const groups=nxReleaseDayGroups(nxReleaseEntries());
+ let showHistory=!automatic;const allRows=nxReleaseEntries(),groups=nxReleaseDayGroups(allRows),latestRows=nxLatestReleaseRows(allRows,NX_VERSION);
  function render(){
   heading.textContent=showHistory?'Update history':'What’s new in Nexus';
   intro.textContent=showHistory?'Explore Nexus updates by day.':'Here’s what’s new and what you can try.';
   history.hidden=showHistory;latest.hidden=!showHistory;search.hidden=!showHistory;
   nxReleaseDisposeMedia();list.replaceChildren();
-  const visible=showHistory?groups.filter(group=>nxReleaseGroupMatches(group,search.value)):groups.slice(0,1);
+  const visible=showHistory?groups.filter(group=>nxReleaseGroupMatches(group,search.value)):latestRows.length?[{day:NX_RELEASE_DAYS[NX_VERSION]||'',rows:latestRows}]:[];
   for(const group of visible){
-   const rows=group.rows,version=rows[0][0],daily=NX_DAILY_HIGHLIGHTS[group.day];
+   const rows=group.rows,version=rows[0][0],daily=showHistory?NX_DAILY_HIGHLIGHTS[group.day]:null;
    const current=rows.some(row=>nxCompareReleaseVersions(row[0],NX_VERSION)===0);
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
    if(group.day)section.dataset.releaseDay=group.day;
@@ -1072,17 +1086,23 @@ function nxOpenReleaseNotes(automatic=false){
    head.append(el('span','nx-release-version',rows.length>1?'V'+rows[rows.length-1][0]+' – V'+version:'V'+version));
    if(current)head.append(el('span','nx-release-current-tag','Your version'));
    section.append(head,el('h3','nx-release-title',daily?daily.title:rows[0][1]));
+   if(!showHistory)section.append(nxReleaseOverviewMedia(rows));
    const notes=daily?[...daily.notes]:rows.flatMap(row=>row[2]);
    if(rows.some(row=>row[0]==='19.1.5'))notes.unshift('Update history now groups the day’s changes together, with shorter explanations and relevant media when available.');
    const copy=el('div','nx-release-points');
    for(const note of [...new Set(notes)])copy.append(el('p','',note));section.append(copy);
-   const originalMedia=nxReleaseGroupMedia(group);
+   const originalMedia=showHistory?nxReleaseGroupMedia(group):[];
    for(const row of rows){
     const media=nxReleaseVersionMedia(row,current&&row[0]===version);
-    for(const {version:mediaVersion,item} of originalMedia.filter(x=>x.version===row[0])){
-     const feature=nxReleaseFeature(...item,mediaVersion,current);if(feature)media.append(feature);
-    }
-    const detail=el('details','nx-release-version-details');detail.append(el('summary','','Full V'+row[0]+' notes'));const points=el('ul');for(const note of row[2])points.append(el('li','',note));detail.append(points);media.append(detail);section.append(media);
+    const detail=el('details','nx-release-version-details');detail.append(el('summary','','Full V'+row[0]+' notes'));const points=el('ul');for(const note of row[2])points.append(el('li','',note));detail.append(points);
+    // Original images are scoped to their own archived version and loaded only on expansion.
+    const assets=originalMedia.filter(x=>x.version===row[0]&&!/\.(mp4|webm)$/i.test(x.item[0]));
+    if(assets.length)detail.addEventListener('toggle',()=>{
+     if(!detail.open||detail.dataset.mediaLoaded)return;
+     detail.dataset.mediaLoaded='true';
+     for(const {version:mediaVersion,item} of assets){const feature=nxReleaseFeature(...item,mediaVersion,false);if(feature)detail.append(feature);}
+    });
+    media.append(detail);section.append(media);
    }
    if(rows.some(row=>row[0]==='17.15.0')){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
    list.append(section);

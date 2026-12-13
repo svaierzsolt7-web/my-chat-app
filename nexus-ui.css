@@ -1465,3 +1465,38 @@ html[data-nx-cosmetic-hidden] :is(.nx-cosmetic-profile,.nx-store-art,.nx-worn-pl
 .nx-release-version-details summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}
 .nx-release-version-details ul{margin:7px 0 0}
 @media(max-width:600px){.nx-release-version-media{padding:10px;gap:8px}.nx-release-version-media>button{width:100%;justify-self:stretch}}
+
+/* Dark-first release interface: scoped to this dialog, not user themes or the chat shell. */
+#nxReleaseDialog{--bg:#313338;--card:#2B2D31;--panel:#111214;--text:#F2F3F5;--muted:#949BA4;--line:#3F4147;--accent:#5865F2;color:#F2F3F5;background:#111214;border:0;border-radius:8px;font-family:'gg sans','Noto Sans','Helvetica Neue',Helvetica,Arial,sans-serif;box-shadow:0 12px 32px #0006}
+#nxReleaseDialog .nx-release-top h2{font-size:16px;font-weight:600;line-height:22px;margin:0}
+#nxReleaseDialog .nx-release-list{scrollbar-width:thin;scrollbar-color:#1A1B1E #2B2D31}
+#nxReleaseDialog .nx-release-list::-webkit-scrollbar{width:8px}
+#nxReleaseDialog .nx-release-list::-webkit-scrollbar-thumb{background:#1A1B1E;border-radius:4px}
+#nxReleaseDialog .nx-release-list::-webkit-scrollbar-track{background:#2B2D31}
+#nxReleaseDialog .nx-release-entry{background:#313338;border:0;border-radius:4px}
+#nxReleaseDialog .nx-release-entry.nx-release-current{border:0}
+#nxReleaseDialog .nx-release-entry .nx-release-title{font-size:16px;font-weight:600;margin:10px 0 12px;color:#F2F3F5}
+#nxReleaseDialog .nx-release-points{font-size:16px;line-height:22px;color:#DBDEE1;padding:0}
+#nxReleaseDialog .nx-release-version{font-size:12px;font-weight:700;letter-spacing:.02em;color:#949BA4}
+#nxReleaseDialog .nx-release-current-tag{border:0;border-radius:4px;background:#2B2D31;color:#F2F3F5}
+#nxReleaseDialog .nx-release-version-media,#nxReleaseDialog .nx-release-overview{display:grid;gap:8px;min-width:0;background:#2B2D31;border:0;border-left:4px solid #5865F2;border-radius:4px;padding:12px 16px;margin:12px 0}
+#nxReleaseDialog .nx-release-version-title{font-size:16px;font-weight:600;line-height:22px;color:#F2F3F5}
+#nxReleaseDialog .nx-release-thumbnail,#nxReleaseDialog .nx-release-generated-video{width:100%;height:auto;aspect-ratio:9/5;object-fit:contain;border-radius:4px;background:#1E1F22}
+#nxReleaseDialog [hidden]{display:none!important}
+#nxReleaseDialog .nx-release-overview>button{justify-self:start}
+#nxReleaseDialog button{height:38px;min-height:38px;border:0;border-radius:4px;padding:2px 16px;font-size:14px;font-weight:500;color:#F2F3F5;background:#383A40;transition:background .2s ease}
+#nxReleaseDialog button:hover{background:#35373C}
+#nxReleaseDialog button:active{background:#404249}
+#nxReleaseDialog button.primary,#nxReleaseDialog .nx-release-overview>button{background:#5865F2}
+#nxReleaseDialog button.primary:hover,#nxReleaseDialog .nx-release-overview>button:hover{background:#4752C4}
+#nxReleaseDialog button.primary:active,#nxReleaseDialog .nx-release-overview>button:active{background:#3C45A5}
+#nxReleaseDialog :is(button,input,summary,a):focus-visible{outline:2px solid #00A8FC;outline-offset:2px}
+#nxReleaseDialog input[type=search]{background:#383A40;border:0;border-radius:4px;color:#DBDEE1;min-height:38px}
+#nxReleaseDialog input[type=search]::placeholder{color:#949BA4}
+#nxReleaseDialog .nx-release-footer{border-color:#3F4147}
+#nxReleaseDialog .nx-release-feature{background:#2B2D31;border:0;border-radius:4px;margin:8px 0}
+#nxReleaseDialog .nx-release-feature-copy p{color:#DBDEE1}
+#nxReleaseDialog .nx-release-detail-link{color:#00A8FC}
+#nxReleaseDialog .nx-release-overview>small,#nxReleaseDialog .nx-release-media-status{font-size:12px;color:#949BA4;line-height:1.45}
+@media(max-width:600px){#nxReleaseDialog .nx-release-version-media,#nxReleaseDialog .nx-release-overview{padding:10px 12px}#nxReleaseDialog .nx-release-overview>button{width:100%;justify-self:stretch}}
+@media(prefers-reduced-motion:reduce){#nxReleaseDialog button{transition:none}}
