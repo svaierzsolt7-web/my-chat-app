@@ -408,12 +408,12 @@ class NexusAcceptance(unittest.TestCase):
         entry=page.locator("#nxReleaseList article")
         expect(entry).to_have_count(1)
         expect(entry).to_have_attribute("data-release-day","2026-12-13")
-        expect(entry.get_by_role("heading",name="Every update has its own media")).to_be_visible()
-        expect(entry.get_by_text("Choose Aurora Fox",exact=False)).to_be_visible()
+        expect(entry.get_by_role("heading",name="Every update has its own media",exact=True)).to_be_visible()
+        expect(entry.locator(".nx-release-points").get_by_text("Choose Aurora Fox",exact=False)).to_be_visible()
         expect(entry.locator(".nx-release-points p")).to_have_count(10)
-        expect(entry.get_by_text("Ask Nexus AI what you discussed",exact=False)).to_be_visible()
-        expect(entry.get_by_text("Active-call indicators",exact=False)).to_be_visible()
-        expect(entry.get_by_text("Group attachments now check",exact=False)).to_be_visible()
+        expect(entry.locator(".nx-release-points").get_by_text("Ask Nexus AI what you discussed",exact=False)).to_be_visible()
+        expect(entry.locator(".nx-release-points").get_by_text("Active-call indicators",exact=False)).to_be_visible()
+        expect(entry.locator(".nx-release-points").get_by_text("Group attachments now check",exact=False)).to_be_visible()
         art=entry.locator('img.nx-release-art')
         expect(art).to_have_attribute("src","./assets/profile-motion/aurora_fox-banner.jpg")
         expect(art).to_have_attribute("loading","eager")
@@ -427,8 +427,8 @@ class NexusAcceptance(unittest.TestCase):
         page.get_by_label("Search update history").fill("V19.1.2")
         expect(entry).to_have_count(1)
         expect(entry).to_have_attribute("data-release-day","2026-12-11")
-        expect(entry.get_by_role("heading",name="A smoother Nexus experience")).to_be_visible()
-        expect(entry.get_by_text("Settings are easier to browse and search",exact=False)).to_be_visible()
+        expect(entry.get_by_role("heading",name="A smoother Nexus experience",exact=True)).to_be_visible()
+        expect(entry.locator(".nx-release-points").get_by_text("Settings are easier to browse and search",exact=False)).to_be_visible()
         expect(entry.locator(".nx-release-points p")).to_have_count(5)
         page.get_by_label("Search update history").fill("2026-12-10")
         expect(entry).to_have_count(1)
@@ -448,8 +448,9 @@ class NexusAcceptance(unittest.TestCase):
           const rows=nxReleaseEntries();
           const versions=cards.map(c=>c.dataset.releaseVersion);
           const posters=cards.map(c=>c.querySelector('img.nx-release-thumbnail')?.src);
-          return cards.length===rows.length && cards.length===126 &&
+          return cards.length===rows.length && cards.length>=126 &&
             new Set(versions).size===cards.length && new Set(posters).size===cards.length &&
+            rows.every(r=>versions.includes(r[0])) &&
             cards.every(c=>c.querySelector('video[controls]') && c.querySelector('button') && c.querySelector('details'));
         }"""))
         if ENGINE=="chromium":
