@@ -36,7 +36,7 @@ function nxReleaseMediaSpec(row){
  ];
  const kind=archive?'archive':(rules.find(([,p])=>p.test(t))?.[0]||'layout');
  let hash=2166136261;for(const c of version+'|'+title)hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
- const hue=hash%360, accent='hsl('+hue+' 72% 66%)',dark='hsl('+hue+' 36% 16%)';
+ const accent=archive?'#949BA4':'#5865F2',dark='#2B2D31';
  return {version,title,notes,kind,archive,accent,dark,hash};
 }
 function nxReleaseMediaWrap(text,max=48,limit=3){
@@ -58,7 +58,7 @@ function nxReleasePoster(spec){
  const path=NX_RELEASE_MEDIA_ICONS[kind];
  const lines=(arr,x,y,size,gap,fill,weight)=>arr.map((s,i)=>'<text x="'+x+'" y="'+(y+i*gap)+'" fill="'+fill+'" font-size="'+size+'" font-weight="'+weight+'">'+esc(s)+'</text>').join('');
  const pattern=Array.from({length:8},(_,i)=>'<circle cx="'+((hash+i*113)%720)+'" cy="'+((hash+i*59)%390)+'" r="'+(4+i*3)+'" fill="'+accent+'" opacity=".08"/>').join('');
- const svg='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="400" viewBox="0 0 720 400"><rect width="720" height="400" rx="18" fill="'+dark+'"/>'+pattern+'<g font-family="system-ui,sans-serif"><text x="40" y="45" fill="'+accent+'" font-size="16" font-weight="700">'+label+'</text><text x="680" y="45" text-anchor="end" fill="#fff" font-size="18" font-weight="700">V'+esc(version)+'</text><rect x="'+ix+'" y="83" width="180" height="180" rx="'+(hash%3===0?90:24)+'" fill="#fff" opacity=".08"/><g transform="translate('+(ix+20)+' 103) scale(1.75)" fill="none" stroke="'+accent+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></g>'+lines(tl,tx,118,25,31,'#fff',700)+lines(detail,tx,185,15,23,'#dce4f5',400)+'<rect x="40" y="315" width="640" height="48" rx="12" fill="#fff" opacity=".08"/><circle cx="65" cy="339" r="9" fill="'+accent+'"/><text x="86" y="345" font-size="16" fill="#fff">'+(archive?'Details not retained · archive illustration':'Play the illustrated release summary')+'</text></g></svg>';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="400" viewBox="0 0 720 400"><rect width="720" height="400" rx="18" fill="'+dark+'"/>'+pattern+'<g font-family="system-ui,sans-serif"><text x="40" y="45" fill="'+accent+'" font-size="16" font-weight="700">'+label+'</text><text x="680" y="45" text-anchor="end" fill="#fff" font-size="18" font-weight="700">V'+esc(version)+'</text><rect x="'+ix+'" y="83" width="180" height="180" rx="'+(hash%3===0?90:24)+'" fill="#383A40"/><g transform="translate('+(ix+20)+' 103) scale(1.75)" fill="none" stroke="'+accent+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></g>'+lines(tl,tx,118,25,31,'#fff',700)+lines(detail,tx,185,15,23,'#DBDEE1',400)+'<rect x="40" y="315" width="640" height="48" rx="12" fill="#fff" opacity=".08"/><circle cx="65" cy="339" r="9" fill="'+accent+'"/><text x="86" y="345" font-size="16" fill="#fff">'+(archive?'Details not retained · archive illustration':'Release highlight · illustration')+'</text></g></svg>';
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 // WebM with independently encoded VP8 keyframes. All content is drawn from public
@@ -87,7 +87,7 @@ function nxReleaseDraw(ctx,spec,frame,total,stepFrames){
  const w=ctx.canvas.width,h=ctx.canvas.height,scale=w/720;
  ctx.save();ctx.scale(scale,h/400);
  ctx.fillStyle=spec.dark;ctx.fillRect(0,0,720,400);
- ctx.fillStyle=spec.accent;ctx.font='bold 15px system-ui';ctx.fillText(spec.archive?'HISTORICAL RECORD':'ILLUSTRATED RELEASE SUMMARY',36,37);
+ ctx.fillStyle=spec.accent;ctx.font='bold 15px system-ui';ctx.fillText(spec.archive?'HISTORICAL RECORD':'WHAT’S NEW IN NEXUS',36,37);
  ctx.textAlign='right';ctx.fillStyle='#fff';ctx.fillText('V'+spec.version,684,37);ctx.textAlign='left';
  ctx.font='bold 29px system-ui';nxReleaseMediaWrap(spec.title,40,2).forEach((l,i)=>ctx.fillText(l,36,85+i*34,648));
  const notes=spec.notes.slice(0,3),index=Math.min(notes.length-1,Math.floor(frame/stepFrames));
@@ -150,22 +150,34 @@ function nxReleaseVersionMedia(row,current=false){
  const spec=nxReleaseMediaSpec(row),card=el('section','nx-release-version-media');card.dataset.releaseVersion=spec.version;
  const title=el('h4','nx-release-version-title','V'+spec.version+' · '+spec.title);
  const poster=nxReleasePoster(spec),img=el('img','nx-release-thumbnail');img.src=poster;img.alt=spec.title+' — '+(spec.archive?'archive illustration':'release illustration');img.width=720;img.height=400;img.loading=current?'eager':'lazy';img.decoding='async';
- const note=el('small','muted',spec.archive?'Historical record · feature details not retained.':'Illustrated thumbnail and video · not historical screen recordings.');
- const video=el('video','nx-release-video nx-release-generated-video');video.controls=true;video.playsInline=true;video.preload='none';video.poster=poster;video.hidden=true;video.setAttribute('aria-label','V'+spec.version+' illustrated summary');
+ const note=el('small','muted',spec.archive?'Historical record · feature details not retained.':'Release illustration');
+ card.append(title,img,note);return card;
+}
+// One video for the current update batch, never one per historical version.
+function nxReleaseOverviewSpec(rows){
+ const [version]=rows[0];const notes=rows.slice(0,3).map(r=>r[1]+': '+r[2][0]);
+ return {...nxReleaseMediaSpec([version,'What’s new in Nexus',notes]),kind:'history'};
+}
+function nxReleaseOverviewMedia(rows){
+ const spec=nxReleaseOverviewSpec(rows),card=el('section','nx-release-overview');
+ const title=el('h4','nx-release-version-title','Watch what’s new');
+ const poster=nxReleasePoster(spec),img=el('img','nx-release-thumbnail');img.src=poster;img.alt='Illustrated overview of the latest Nexus updates';img.width=720;img.height=400;img.loading='eager';
+ const note=el('small','muted','One illustrated video summarising the latest changes. No historical footage.');
+ const video=el('video','nx-release-video nx-release-generated-video');video.controls=true;video.playsInline=true;video.preload='none';video.poster=poster;video.hidden=true;video.setAttribute('aria-label','What’s new in Nexus video');
  const status=el('p','muted nx-release-media-status');status.setAttribute('role','status');status.hidden=true;
  let url='',alive=true,building=false;
  const dispose=()=>{alive=false;video.pause();video.removeAttribute('src');if(url)URL.revokeObjectURL(url);url='';};
  nxReleaseMediaDisposers.add(dispose);
- const play=btn('Play V'+spec.version+' preview',async()=>{
+ const play=btn('Watch overview',async()=>{
   if(!alive||building)return;
   if(url){video.hidden=false;img.hidden=true;video.play().catch(()=>{});return;}
-  building=true;play.disabled=true;status.hidden=false;status.textContent='Preparing this release’s illustrated video…';
+  building=true;play.disabled=true;status.hidden=false;status.textContent='Preparing the update overview…';
   try{
    const blob=await nxReleaseVideoBlob(spec,()=>alive&&card.isConnected);
    if(!alive||!card.isConnected)return;
    url=URL.createObjectURL(blob);video.src=url;video.hidden=false;img.hidden=true;status.textContent='Illustrated video ready. Use the player controls to watch or replay.';
    video.play().catch(()=>{});
-  }catch(e){if(alive&&card.isConnected)status.textContent='This browser does not support the available video encoders. This version’s unique thumbnail and notes are still available.';}
+  }catch(e){if(alive&&card.isConnected)status.textContent='This browser does not support the available video encoders. The update images and notes are still available.';}
   finally{building=false;if(alive)play.disabled=false;}
  },'ghost');
  video.addEventListener('error',()=>{if(alive){video.hidden=true;img.hidden=false;status.hidden=false;status.textContent='This browser could not play the generated video.';}});
