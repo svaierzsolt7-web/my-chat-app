@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.8","More reliable group messaging",[
+  "Group attachments now check that your conversation and selected file are still current before sending.",
+  "A message finishing in the background no longer clears a newer group reply or draft."
+ ]],
  ["19.1.7","Clearer call status",[
   "Active-call indicators now stay with the right conversation when switching chats.",
   "Call connection labels more consistently show when media is connected or reconnecting."
@@ -879,6 +883,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.8":"2026-12-13",
  "19.1.7":"2026-12-13",
  "19.1.6":"2026-12-13",
  "19.1.5":"2026-12-11","19.1.4":"2026-12-11","19.1.3":"2026-12-11","19.1.2":"2026-12-11","19.1.1":"2026-12-11","19.1.0":"2026-12-11","19.0.9":"2026-12-11",

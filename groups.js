@@ -129,11 +129,11 @@ function nxGroupSetReply(r){
 }
 async function nxSendGroup(){
     if(nxGroupBusy||view!=='group')return;const id=nxGroupId,input=$('nxGroupInput'),body=input.value.trim();if(!body)return;if(body.length>nxMessageLimit())throw Error('Message is too long.');
-    const uid=user?.id,submitted=input.value,token=epoch;nxGroupBusy=true;const send=$('nxGroupSend');send.disabled=true;
-    try{await rpc('nx_group_message',{p_group:id,p_action:'send',p_body:body,p_reply:nxGroupReply?.id||null});
+    const uid=user?.id,submitted=input.value,token=epoch,reply=nxGroupReply;nxGroupBusy=true;const send=$('nxGroupSend');send.disabled=true;
+    try{await rpc('nx_group_message',{p_group:id,p_action:'send',p_body:body,p_reply:reply?.id||null});
         nxForgetAutoDraft(uid,{kind:'group',scope:id},submitted);
         if(token!==epoch||view!=='group'||id!==nxGroupId||input!==$('nxGroupInput'))return;
-        if(input.value.trim()===body)input.value='';nxMGTyping(id,false);nxGroupSetReply(null);nxGroupBefore=null;await nxLoadGroup(true);
+        if(input.value===submitted){input.value='';nxMGTyping(id,false);}if(nxGroupReply===reply)nxGroupSetReply(null);nxGroupBefore=null;await nxLoadGroup(true);
     }finally{nxGroupBusy=false;send.disabled=false;}
 }
 function nxGroupMenu(r){

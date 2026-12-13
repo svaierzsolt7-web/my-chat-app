@@ -192,3 +192,8 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 ## 13 December 2026 — call status candidate 19.1.7
 - [x] Verified merged PR #37 and successful Pages deployment [49132483093](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49132483093); cross-browser and stability workflows passed. AI v4.2 is published, but signed-in owner recall remains unverified.
 - [ ] Candidate: use a consistent peer media state, clear call counts on conversation/account change, ignore late counts, retain correct active-call labels across redraws and refresh status after signalling resumes. Fifteen isolated logic checks passed; shipped-source regression added. Full CI, merge and live device acceptance pending. No production TURN configuration, credentials, pricing, media quality guarantees or database changes.
+
+
+## 13 December 2026 — group messaging candidate 19.1.8
+- [x] PR #38 merged at ad6b013. Cross-browser and stability workflows 49133734246 and 49133734219 passed; Pages run 49135129333 reported success. Physical-device and production relay acceptance remain open.
+- [ ] Candidate 19.1.8 snapshots group attachment inputs, rechecks conversation/account/dialog and selection after file read, avoids closing unrelated dialogs, and preserves a newer group reply or draft when an earlier send completes. 13 isolated logic checks passed; shipped-source asynchronous regression added. Full CI, deployment and authenticated two-account testing pending. No change to storage limits, server permission checks or production data.

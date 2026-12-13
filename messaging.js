@@ -129,9 +129,36 @@ async function nxMAssets(c){if(!nxMMatches(c)||c.kind!=='server')return;const si
     if(role()==='owner'){const name=field(d,'Asset name (letters, numbers, underscores)','',24),kind=el('select'),file=el('input');for(const k of ['emoji','sticker']){const o=el('option','',k);o.value=k;kind.append(o);}file.type='file';file.accept='image/png,image/jpeg,image/webp,image/gif';d.append(kind,file,el('p','muted','40 assets per server · up to 96 KiB encoded per asset.'));action(d,'Upload asset',async()=>{const f=file.files[0];if(!f||!['image/png','image/jpeg','image/webp','image/gif'].includes(f.type)||f.size>73700)throw Error('Choose a supported raster image below 73 KB');const data='data:'+f.type+';base64,'+await nxReadBase64(f);if(!nxMAssetSafe(data))throw Error('Invalid image');await rpc('nx_masset_set',{p_server:sid,p_action:'add',p_name:name.value,p_kind:kind.value,p_data:data});await nxMAssets(c);});}
     if(!rows.length)d.append(el('p','muted','No custom assets yet. The server owner can upload them.'));
 }
+function nxMGroupAttachmentCurrent({uid,token,group,open,connected,sameSelection},{currentUid,currentToken,currentGroup}){
+ return !!uid&&uid===currentUid&&token===currentToken&&group===currentGroup&&open&&connected&&sameSelection;
+}
+async function nxMSubmitGroupAttachment({scope,file,mime,name,caption,reply,voice,valid,read,send}){
+ if(!valid())throw Error('The group or attachment selection changed. Nothing was sent.');
+ const base64=await read(file);
+ if(!valid())throw Error('The group or attachment selection changed before sending. Nothing was sent.');
+ return await send('nx_group_file_send',{p_scope:scope,p_body:caption,p_reply:reply?.id||null,p_name:name,p_mime:mime,p_base64:base64,p_voice:voice});
+}
 function nxMGroupFile(c,initial=null,voiceNote=false){const d=modal('Group attachment'),file=el('input'),caption=field(d,'Caption','',nxMessageLimit()),hint=el('p','muted','Choose one file up to '+nxFileLimitLabel()+'.');file.type='file';file.accept='image/*,audio/*,video/*,.pdf,.txt,.csv,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx';d.prepend(file,hint);let staged=initial,voice=voiceNote;const show=()=>{const f=staged||file.files[0];hint.textContent=f?f.name+' · '+nxFileLabel(f.size):'Choose one file up to '+nxFileLimitLabel()+'.';};file.onchange=()=>{staged=null;voice=false;show();};show();
     action(d,'Preview file',()=>{const f=staged||file.files[0];if(!f)throw Error('Choose a file first');const mime=nxFileMime(f);if(!mime)throw Error('Unsupported file type');d.querySelector('.nx-m-preview')?.remove();nxReleasePreview();const box=el('div','nx-m-preview');d.append(box);nxDisplayFile(box,{name:f.name,mime,voice},new Blob([f],{type:mime}));});
-    action(d,'Send attachment',async()=>{const f=staged||file.files[0];if(!nxMMatches(c)||!f||!f.size||f.size>NX_FILE_MAX)throw Error('Choose a non-empty file up to '+nxFileLimitLabel());const mime=nxFileMime(f);if(!mime)throw Error('Unsupported file type');await rpc('nx_group_file_send',{p_scope:c.scope,p_body:caption.value,p_reply:nxGroupReply?.id||null,p_name:nxFileName(f.name,mime),p_mime:mime,p_base64:await nxReadBase64(f),p_voice:voice});$('dialog').close();nxGroupSetReply(null);nxGroupBefore=null;await nxMRefresh(c);});
+    action(d,'Send attachment',async()=>{
+        const f=staged||file.files[0];
+        if(!nxMMatches(c)||!f||!f.size||f.size>NX_FILE_MAX)throw Error('Choose a non-empty file up to '+nxFileLimitLabel());
+        const mime=nxFileMime(f);
+        if(!mime)throw Error('Unsupported file type');
+        const uid=user?.id,token=epoch,reply=nxGroupReply,body=caption.value,recorded=voice;
+        const activeGroup=()=>uid===user?.id&&token===epoch&&nxMMatches(c);
+        const valid=()=>nxMGroupAttachmentCurrent({
+            uid,token,group:c.scope,open:$('dialog').open&&$('dialogTitle').textContent==='Group attachment',
+            connected:file.isConnected&&caption.isConnected,
+            sameSelection:(staged||file.files[0])===f&&caption.value===body&&voice===recorded&&nxGroupReply===reply
+        },{currentUid:user?.id,currentToken:epoch,currentGroup:nxMMatches(c)?c.scope:null});
+        await nxMSubmitGroupAttachment({scope:c.scope,file:f,mime,name:nxFileName(f.name,mime),caption:body,reply,voice:recorded,valid,read:nxReadBase64,send:rpc});
+        if(!activeGroup())return;
+        if(valid())$('dialog').close();
+        if(nxGroupReply===reply)nxGroupSetReply(null);
+        nxGroupBefore=null;
+        await nxMRefresh(c);
+    });
 }
 async function nxMGroupOpenFile(c,r){const d=modal(r.attachment.voice?'Voice message':'Attachment'),token=++nxPreviewSeq;d.append(el('p','muted','Loading file…'));const data=await rpc('nx_group_file_get',{p_group:c.scope,p_message:r.id});if(token!==nxPreviewSeq||!nxMMatches(c)||!$('dialog').open)return;nxDisplayFile(d,data,nxFileBlob(data));}
 function nxMGroupAttachment(row,r,c){if(!r.attachment)return;const b=nxMButton(r.attachment.name+' · '+nxFileLabel(r.attachment.size),'download',()=>guarded(()=>nxMGroupOpenFile(c,r),dialogError));row.append(b);}
