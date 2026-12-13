@@ -6,7 +6,7 @@ for(const file of new Set(scripts))new Function(read(file));
 assert.ok(app.includes('const NX_BUILD = '+version.build+';'));
 assert.ok(app.includes('const NX_VERSION = "'+version.version+'";'));
 assert.ok(html.includes('app.js?v='+version.version));
-for(const asset of ['cosmetics.js','nexus-ui.css','changelog.js','groups.js','messaging.js']){
+for(const asset of ['cosmetics.js','nexus-ui.css','changelog.js','groups.js','messaging.js','release-media.js']){
  const url='./'+asset+'?v='+version.version;
  assert.ok(html.includes(url+'"'),asset+' must use the current release tag');
 }
@@ -38,6 +38,12 @@ const media=read('release-media.js');
 const rows=new Function(take(changelog,'const NX_CHANGELOG = [','const NX_RELEASE_ART =')+';return NX_CHANGELOG;')();
 const generate=new Function(media+';return {spec:nxReleaseMediaSpec,poster:nxReleasePoster,webm:nxReleaseWebm};')();
 const unique=new Set();for(const row of rows){const spec=generate.spec(row),poster=generate.poster(spec);assert.ok(poster.startsWith('data:image/svg+xml;charset=utf-8,'));assert.ok(decodeURIComponent(poster).includes('V'+row[0]+'</text>'));assert.ok(!unique.has(poster));unique.add(poster);assert.ok(spec.notes.length);}
-assert.equal(unique.size,126);assert.equal(rows.length,unique.size);
+assert.ok(unique.size>=127);assert.equal(rows.length,unique.size);
 assert.ok(rows.filter(r=>r[2].some(n=>n.includes('Detailed feature notes were not retained'))).every(r=>generate.spec(r).archive));
 console.log('PASS: unique version-owned thumbnails and preview definitions across all '+rows.length+' releases.');
+
+const batch=new Function(take(changelog,'const NX_LATEST_RELEASE_BATCHES','function nxOpenReleaseNotes')+';return nxLatestReleaseRows;')();
+assert.deepEqual(batch(rows,version.version).map(r=>r[0]),['19.1.12','19.1.11','19.1.10']);
+assert.deepEqual(batch(rows,'19.1.6').map(r=>r[0]),['19.1.6']);
+const overview=new Function(media+';return nxReleaseOverviewSpec;')();
+assert.equal(overview(batch(rows,version.version)).notes.length,3);
