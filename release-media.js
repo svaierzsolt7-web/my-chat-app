@@ -155,7 +155,7 @@ function nxReleaseVersionMedia(row,current=false){
 }
 // One video for the current update batch, never one per historical version.
 function nxReleaseOverviewSpec(rows){
- const [version]=rows[0];const notes=rows.slice(0,3).map(r=>r[1]+': '+r[2][0]);
+ const [version]=rows[0];const notes=rows.length===1?rows[0][2].slice(0,3):rows.slice(0,3).map(r=>r[1]+': '+r[2][0]);
  return {...nxReleaseMediaSpec([version,'What’s new in Nexus',notes]),kind:'history'};
 }
 function nxReleaseOverviewMedia(rows){
