@@ -204,3 +204,8 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 ## 13 December 2026 — AI recall candidate 19.1.9
 - [x] PR #39 merged after corrected cross-browser and stability checks 49135998353 and 49135998334 passed.
 - [ ] AI v4.3 topic recall candidate. 13 isolated checks passed; full CI, publication and owner acceptance pending. No additional spend or backend changes.
+
+
+## 13 December 2026 — AI semantic recall candidate 19.1.10
+- [x] v19.1.9 PR #40 merged; both PR workflows passed. Live publication not yet verified.
+- [ ] v19.1.10 adds local meaning-based topic matching, prioritises literal matches, and labels related excerpts. CI, publication and signed-in acceptance pending.
