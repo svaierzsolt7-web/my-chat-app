@@ -206,3 +206,8 @@ These are outstanding capabilities, not promises that they are connected or oper
 ## v4.3 targeted conversation recall candidate — 13 December 2026
 - [x] Added explicit topic-specific retrieval of earlier user messages, matching words in up to 40 saved chats and returning up to five excerpts. Excludes private project/engineering turns, attachments, credential-like text, saved preference categories and earlier recall commands. Historical messages are distinguished from verified outcomes. No model reservation or public search. 13 isolated checks passed using shipped helpers.
 - [ ] Full browser/unit regression, Pages publication and signed-in owner acceptance. Local lexical retrieval, not full semantic indexing or assistant-answer summarisation. Existing memory opt-out remains in effect.
+
+
+## v4.4 semantic topic recall candidate — 13 December 2026
+- [x] PR #40 merged; both PR workflows passed (49137156447, 49137156446). Latest Pages publication and signed-in acceptance not verified.
+- [ ] v4.4 candidate uses the existing local encoder for explicit topic recall, up to 1,000 eligible messages for meaning comparison, preserving exact matches across 40 chats, privacy exclusions, opt-out and zero model reservations. Tests added for ranking, fallback and exclusions; CI and authenticated acceptance pending. No additional spend or backend changes.
