@@ -39,9 +39,9 @@ const fs = require('node:fs');
       nx_ai_conversations: chats,
       nx_ai_memory_cutoffs: cutoffs,
     };
-    await page.exposeFunction('selectFixture', (table, limit) => {
+    await page.exposeFunction('selectFixture', (table, limit, offset=0) => {
       if (table === 'nx_ai_personal_memory') reads++;
-      return { data: tables[table].slice(0, limit) };
+      return { data: tables[table].slice(offset, offset+limit) };
     });
     await page.exposeFunction('upsertFixture', (row) => {
       const i = chats.findIndex((c) => c.id === row.id);
@@ -49,6 +49,8 @@ const fs = require('node:fs');
       chats.unshift(row);
       return {};
     });
+    await page.exposeFunction('chatRowFixture', (id) => ({data:chats.find(c=>c.id===id)||null}));
+    await page.exposeFunction('renameFixture', (id,old,title) => {const row=chats.find(c=>c.id===id&&c.title===old);if(!row)return {data:null};row.title=title;return {data:{id,title}};});
     await page.exposeFunction('insertFixture', (row) => {
       notes.push({ ...row, created_at: new Date().toISOString(), id: row.id || 'new' });
       return {};
@@ -82,7 +84,12 @@ const fs = require('node:fs');
           order() {
             return this;
           },
-          limit: (n) => selectFixture(table, n),
+          limit: (n) => selectFixture(table, n, 0),
+          range: (a,b) => selectFixture(table,b-a+1,a),
+          eq(key,value){this.filters={...this.filters,[key]:value};return this;},
+          single(){return chatRowFixture(this.filters.id);},
+          update(patch){this.patch=patch;return this;},
+          maybeSingle(){return renameFixture(this.filters.id,this.filters.title,this.patch.title);},
           upsert: upsertFixture,
           insert: insertFixture,
         }),
@@ -348,6 +355,37 @@ const fs = require('node:fs');
     assert.equal(await button('Retry').count(),0);
     await open();
     assert.equal(await button('Retry').count(),0);
+    const historyCalls=calls.length;
+    const originalChat=chats[0].id;
+    for(let i=0;i<55;i++)chats.push({id:'older-'+i,title:'Archive example '+i,updated_at:old,messages:[{role:'user',content:'Archive example '+i,context:true}]});
+    await click('Chats');
+    const titleSearch=page.getByLabel('Search chat titles');
+    await titleSearch.fill('water CYCLE');
+    assert.equal(await page.locator('.nxa-library-card').count(),1);
+    await page.locator('.nxa-library-card').getByRole('button',{name:'Rename',exact:true}).click();
+    await page.getByLabel('New chat title').fill('Water cycle revision');
+    await click('Save title');
+    await page.getByText('Chat title saved.',{exact:true}).waitFor();
+    assert.equal(chats.find(c=>c.id===originalChat).title,'Water cycle revision');
+    assert.equal(chats.find(c=>c.id===originalChat).messages.length,2);
+    await titleSearch.fill('Archive example 54');
+    await page.getByText('No loaded chat titles match your search.',{exact:true}).waitFor();
+    await click('Load older chats');
+    await page.locator('.nxa-library-card').getByText('Archive example 54',{exact:true}).waitFor();
+    await click('Back to chat');
+    await page.getByLabel('Message Nexus AI').fill('Unsent history draft');
+    await click('Chats');
+    await page.getByLabel('Search chat titles').fill('Archive example 0');
+    page.once('dialog',d=>d.dismiss());
+    await page.locator('.nxa-library-card').getByRole('button',{name:'Open',exact:true}).click();
+    await click('Back to chat');
+    assert.equal(await page.getByLabel('Message Nexus AI').inputValue(),'Unsent history draft');
+    await page.getByLabel('Message Nexus AI').fill('');
+    await open();
+    await click('Chats');
+    await page.getByLabel('Search chat titles').fill('water cycle revision');
+    await page.locator('.nxa-library-card').getByText('Water cycle revision',{exact:true}).waitFor();
+    assert.equal(calls.length,historyCalls);
     assert.ok(requests.every((r) => new URL(r).origin === origin));
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [
       'nexus-ai-recall-37181b5b-9893-4fa1-b358-781e10359bda',
