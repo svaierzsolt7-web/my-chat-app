@@ -410,7 +410,7 @@ class NexusAcceptance(unittest.TestCase):
         expect(entry).to_have_attribute("data-release-day","2026-12-13")
         expect(entry.get_by_role("heading",name="Animated profile collections")).to_be_visible()
         expect(entry.get_by_text("Choose Aurora Fox",exact=False)).to_be_visible()
-        expect(entry.locator(".nx-release-points p")).to_have_count(2)
+        expect(entry.locator(".nx-release-points p")).to_have_count(3)
         art=entry.locator('img.nx-release-art')
         expect(art).to_have_attribute("src","./assets/profile-motion/aurora_fox-banner.jpg")
         page.wait_for_function("document.querySelector('#nxReleaseList img').naturalWidth > 0")

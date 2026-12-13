@@ -1,6 +1,6 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
 import * as projects from './nexus-projects.mjs?v=4.0.0';
-import * as memory from './nexus-memory.mjs?v=4.0.0';
+import * as memory from './nexus-memory.mjs?v=4.2.0';
 (function(){
  'use strict';
  const owner='37181b5b-9893-4fa1-b358-781e10359bda',table='nx_ai_research_sources';
@@ -37,7 +37,7 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · v4.1'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · v4.2'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
@@ -503,7 +503,19 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
    await persist();if(token!==seq||!allowed())return;
    status.textContent=currentMode==='development'?'Drafting an improvement proposal…':/\b(news|headlines|current events)\b/i.test(question)?'Looking for current headlines…':currentMode==='research'||/^(research|look up|search the web)/i.test(question)?'Researching public sources and consulting available free models…':'Nexus AI is thinking…';
    let memories=[],memoryWarning='',meaning=false,changed=Infinity,conflict=false;
-   try{
+   let localOverview=null;
+   if(currentMode==='chat'&&!activeProject&&!attachedFile&&memory.isHistoryOverview(question)){
+    let answer;
+    if(!memoryEnabled)answer='Recall across chats is turned off in this browser. Open Memory and turn it on to review earlier chats. No history was loaded.';
+    else{
+     try{
+      const [{notes,cutoffs},rows]=await Promise.all([savedState(),archiveRows()]);
+      if(token!==seq||!allowed())return;
+      answer=memoryEnabled?memory.historyOverview(notes,rows,cutoffs,chatId).answer:'Recall across chats is turned off. No recap was displayed.';
+     }catch{answer='I could not load your saved notes or conversation history. That is a retrieval error, not proof that your memory is empty. Open Chats or Memory to retry.';}
+    }
+    localOverview={answers:[{answer}],privateWork:true,toolsUsed:['Local conversation recall'],usage:{attempts:0}};
+   }else try{
     const result=await findMemories(question,currentMode,attachedFile);
     memories=result.memories;meaning=result.meaning;changed=result.changed??Infinity;conflict=result.conflict;
     if(activeProject&&!attachedFile&&!memories.length&&!conflict)memoryWarning='No current project entries were used. Review Project memory.';
@@ -513,7 +525,7 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
    if(token!==seq||!allowed())return;
    const context=memory.conversationContext(sameScope(),memoryEnabled,changed).slice(-8);
    const prior=context.map(m=>({role:m.role,content:m.content.slice(0,1500)}));
-   const data=await callAI(question,prior,memories,currentMode,attachedFile,conflict);
+   const data=localOverview||await callAI(question,prior,memories,currentMode,attachedFile,conflict);
    if(token!==seq||!allowed())return;
    const answers=Array.isArray(data?.answers)?data.answers:[];
    const answer=answers.find(a=>typeof a.answer==='string'&&a.answer.trim());

@@ -26,6 +26,8 @@ const fs = require('node:fs');
       updated_at: old,
       messages: [
         { role: 'user', content: 'I ride a bicycle to work', context: true },
+        { role: 'user', content: 'How do I organise my files?', context: true },
+        { role: 'user', content: 'How do I review a confidential project?', context: true, projectSession: 'other-project' },
         { role: 'user', content: 'Remember that I live in Rome', context: true },
         { role: 'assistant', content: 'Saved Rome', context: true },
       ],
@@ -162,6 +164,21 @@ const fs = require('node:fs');
     };
     await open();
     await click('New chat');
+    const overviewQuestion = 'What do you remember of our past conversations?';
+    const beforeOverview = calls.length;
+    await page.getByLabel('Message Nexus AI').fill(overviewQuestion);
+    await click('Send');
+    await page.waitForFunction(() => !document.querySelector('.nxa-primary').disabled);
+    await page.getByText(/Recent discussion topics/).waitFor();
+    assert.equal(calls.length, beforeOverview);
+    const recap=chats[0].messages.at(-1);
+    assert.match(recap.content,/bicycle|automobile|London/);
+    assert.match(recap.content,/organise my files/);
+    assert.doesNotMatch(recap.content,/confidential project|Rome/);
+    assert.equal(recap.privateWork,true);
+    assert.equal(recap.context,false);
+    assert.equal(chats[0].messages.at(-2).privateWork,true);
+    await click('New chat');
     assert.match((await ask('How do I commute?')).memories[0], /bicycle/);
     assert.match((await ask('What vehicle did I buy?')).memories[0], /automobile/);
     await page.getByText(/includes a match by meaning/).first().waitFor();
@@ -211,6 +228,13 @@ const fs = require('node:fs');
     await click('Back to chat');
     await open();
     const before = reads;
+    const beforeOffOverview = calls.length;
+    await page.getByLabel('Message Nexus AI').fill(overviewQuestion);
+    await click('Send');
+    await page.waitForFunction(() => !document.querySelector('.nxa-primary').disabled);
+    await page.getByText(/Recall across chats is turned off in this browser/).waitFor();
+    assert.equal(calls.length,beforeOffOverview);
+    assert.equal(reads,before);
     const off = await ask(dinner);
     assert.equal(off.memoryEnabled, false);
     assert.deepEqual(off.memories, []);

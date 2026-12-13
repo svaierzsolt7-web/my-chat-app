@@ -194,3 +194,8 @@ These are outstanding capabilities, not promises that they are connected or oper
 - [ ] Explicitly authorised email/calendar, selected external APIs, hosting/monitoring and notifications with separately scoped credentials, approval and audit controls. Payment operations require separate explicit authorisation, cost controls and integration; no payment capability is configured.
 - [ ] Document extraction beyond plain text, screenshot/image understanding, voice input/output, additional modes and broader accessibility/export.
 - [ ] End-to-end signed-in and cross-device acceptance, real provider/retrieval tests, service health monitoring and dependable rollback. Keep privacy, access, cost and operational boundaries enforced.
+
+
+## v4.2 history-recall repair candidate — 13 December 2026
+- [x] Owner screenshot reproduced a missing broad-history intent: “What do you remember of our past conversations?” was not recognised by the overview matcher. Old questions were intentionally excluded from fact recall. The candidate adds explicit, bounded local recall of recent eligible statements and historical discussion prompts, with separate labels. It retains account/project isolation, credential filtering, memory cutoffs and opt-out. No provider call or reservation on this explicit path.
+- [ ] Candidate browser regression checks exact wording, no external model request, private project exclusion and recall-off behavior. Full CI, publication and signed-in owner acceptance remain pending. Existing recall is bounded to the 40 most recent previous conversations and 500 notes; not unlimited history or model training.

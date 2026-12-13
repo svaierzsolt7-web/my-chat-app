@@ -3,7 +3,8 @@
 const NX_CHANGELOG = [
  ["19.1.6","Animated profile collections",[
   "Choose Aurora Fox, Neon Phantom or Ocean Bloom animated avatars and banners from Edit profile or the Store.",
-  "This update refreshes profile assets on existing devices so the new collections can appear after updating."
+  "This update refreshes profile assets on existing devices so the new collections can appear after updating.",
+  "Nexus AI can recap recent saved conversations when you ask what it remembers, without using an AI reservation."
  ]],
  ["19.1.5","A simpler update history",["Updates from the same day are together, with shorter explanations and relevant pictures or videos when available."]],
  ["19.1.4","A clearer look for server and channel settings",[

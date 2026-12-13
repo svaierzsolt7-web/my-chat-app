@@ -217,3 +217,28 @@ test('a past and a current location in one note use the active clause', () => {
   assert.match(answer.memories[0], /Genoa/);
   assert.equal(answer.conflict, false);
 });
+
+
+test('explicit previous-chat recap recognises owner wording and stays separate from facts', () => {
+  assert.equal(memory.isHistoryOverview('What do you remember of our past conversations?'), true);
+  assert.equal(memory.isHistoryOverview('What did we talk about before?'), true);
+  assert.equal(memory.isHistoryOverview('Summarise our recent chats.'), true);
+  assert.equal(memory.isHistoryOverview('What do you remember about my project?'), false);
+  const chats = [thread([
+    message('I ride a bicycle to work'),
+    message('How do I organise my files?'),
+    message('How do I use my password?'),
+    message('How do I review a confidential project?', old, {projectSession:'private'}),
+    message('How do I upload a file?', old, {attachmentName:'test.txt'}),
+    message('How do I test a private task?', old, {privateWork:true}),
+    message('How do I recover an unanswered request?', old, {context:false}),
+    message('Where do I live?'),
+    message('What do you remember of our past conversations?'),
+  ]),thread([message('How do I arrange my desk?')],'current')];
+  const result=memory.historyOverview([note('I live in Rome',old),note('I live in London',recent)],chats,[],'current',now);
+  assert.match(result.answer,/London/);
+  assert.match(result.answer,/bicycle/);
+  assert.deepEqual(result.topics,['How do I organise my files?']);
+  assert.doesNotMatch(result.answer,/Rome|password|confidential project|upload a file|private task|unanswered request|arrange my desk/);
+  assert.match(memory.historyOverview([],[],[],'current',now).answer,/does not mean your chat history is empty/);
+});

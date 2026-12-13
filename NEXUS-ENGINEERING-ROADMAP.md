@@ -185,3 +185,5 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 ## 13 December 2026 — 19.1.6 release delivery candidate
 - [x] Identified unchanged app release metadata and stale cache tags for the merged animated profile collections; 19.1.5 could not trigger its own updater for this change. Pages build for the prior merge and checklist reported success, not signed-in verification.
 - [ ] Candidate 19.1.6 bumps build and version, refreshes app/cosmetics/UI CSS/release history URLs and adds concise member-facing notes using actual collection artwork. Updated static and cross-browser regression assertions; full candidate CI, merge, publication and physical-device acceptance remain pending. No database, user-data or provider changes.
+
+- [ ] Nexus AI v4.2 history-recall candidate addresses the owner-reported empty response to broad prior-chat questions. Local recap, source separation and opt-out tests added; CI/publication and signed-in acceptance pending. See [AI checklist](NEXUS-AI-ROADMAP.md).

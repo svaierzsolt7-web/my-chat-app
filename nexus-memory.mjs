@@ -341,7 +341,7 @@ function rank(list, question, encoder, manual = false, now = Date.now()) {
       !requested.length;
     // General requests to review personal data are different from a targeted
     // question. Never fill empty slots with five random old chat messages.
-    const overview = general && (item.saved || item.keys.length > 0);
+    const overview = general && item.eligible;
     const similarity = vector && tokens.size ? cosine(vector, encoder([...tokens].join(' '))) : 0;
     const semantic =
       similarity >= (manual ? 0.36 : personal && query.size === 1 ? 0.37 : personal ? 0.43 : 0.52);
@@ -405,4 +405,37 @@ export function recall(list, question, encoder, now = Date.now(), context = []) 
     item.keys.some((k) => requested.includes(k) || (k.includes(':') && q.includes(k.split(':')[1])))
   );
   return { memories, meaning, conflict };
+}
+
+
+// Explicit history overview: local only, no model or public search request.
+export function isHistoryOverview(question) {
+ const q=normalise(question).replace(/[?!.\s]+$/,'');
+ return /^(?:please )?(?:what (?:do you (?:remember|recall|know) (?:of|about|from)|can you (?:remember|recall) (?:of|about|from)) (?:our|my|the) (?:past|previous|earlier|old|recent) (?:conversations?|chats?|discussions?|messages?)|what (?:did|have) we (?:talk(?:ed)?|discuss(?:ed)?|chat(?:ted)?|speak|spoken)(?: about)?(?: (?:before|previously|earlier|last time|in (?:our|my) (?:past|previous|earlier|recent) (?:chats?|conversations?)))?|(?:recap|summari[sz]e|review|recall|show me) (?:our|my) (?:past|previous|earlier|recent) (?:chats?|conversations?|discussions?))$/i.test(q);
+}
+
+export function historyOverview(notes,rows,cutoffs,exclude,now=Date.now()){
+ const list=candidates(notes,archiveCandidates(rows,exclude),cutoffs,now);
+ const facts=recall(list,'What do you remember about me?',null,now).memories;
+ const topics=[],seen=new Set();
+ for(const row of rows){
+  if(row.id===exclude||!Array.isArray(row.messages))continue;
+  for(const m of row.messages.slice().reverse()){
+   if(m?.role!=='user'||m.context===false||m.privateWork||m.projectSession||m.attachmentName||typeof m.content!=='string')continue;
+   const text=m.content.trim(),s=normalise(text);
+   if(!text||text.length>300||secret.test(s)||instruction.test(s)||isCommand(text)||isHistoryOverview(text)||/^(?:nexus tasks|nexus repo:)/i.test(s))continue;
+   // Keep historical discussion prompts distinct from facts. Avoid replaying personal
+   // preference queries/corrections after a saved note has been forgotten or edited.
+   if(preferenceKeys(s).length||topicKeys(s).some(k=>['name','location','job','diet','colour','language','theme','timezone'].includes(k)))continue;
+   if(!text.endsWith('?')&&!/^(?:help|explain|compare|review|design|build|create|write|fix|update|show|find|research|implement|list)\b/i.test(s))continue;
+   if(seen.has(s))continue;
+   seen.add(s);topics.push(text.replace(/\s+/g,' '));
+   if(topics.length===5)break;
+  }
+  if(topics.length===5)break;
+ }
+ const blocks=[];
+ if(facts.length)blocks.push('**Saved facts and earlier statements**\n'+facts.map(x=>'- '+x).join('\n'));
+ if(topics.length)blocks.push('**Recent discussion topics (your earlier requests)**\n'+topics.map(x=>'- '+x).join('\n'));
+ return {facts,topics,answer:blocks.length?'Here is what I can retrieve from your saved notes and recent previous chats:\n\n'+blocks.join('\n\n')+'\n\nThis is a bounded recap, not a complete transcript. Earlier topics are not confirmed facts. Private project/engineering turns and excluded memories are not included.':'I checked your saved notes and recent previous chats, but found no eligible facts or discussion topics to recap. This does not mean your chat history is empty. Open Chats to review saved conversations or Memory to check recall settings.'};
 }
