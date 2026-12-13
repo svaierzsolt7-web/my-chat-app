@@ -222,3 +222,7 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 ## 13 December 2026 — AI request recovery candidate 19.1.13
 - [x] PR #42 merged, stability and cross-browser workflows passed (49141154615, 49141154654). Live publication not independently verified.
 - [ ] AI v4.5 restores pending ordinary chat retries, protects drafts and avoids duplicate user turns. Keeps a single latest overview video and unique historical images. CI and live acceptance pending; no additional spending.
+
+
+## 13 December 2026 — AI chat library candidate 19.1.14
+- [ ] AI v4.6 adds paginated title search, sorting, title-only rename and draft guards. Keeps existing release media and one overview video. CI and live acceptance pending; no additional paid services.

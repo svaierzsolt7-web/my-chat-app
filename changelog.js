@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.14","Find and organise saved AI chats",[
+  "Search saved conversation titles and sort your loaded chats by date or name.",
+  "Rename chats without changing their messages, and load older conversations in batches.",
+  "Keep your unsent draft safe when switching conversations."
+ ]],
  ["19.1.13","Recover interrupted AI conversations",[
   "Retry an unanswered AI question after reopening a saved conversation.",
   "Keep unsent drafts safe and avoid duplicating the same question when retrying.",
@@ -900,6 +905,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.14":"2026-12-13",
  "19.1.13":"2026-12-13",
  "19.1.12":"2026-12-13",
  "19.1.11":"2026-12-13",

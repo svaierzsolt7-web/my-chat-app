@@ -216,3 +216,8 @@ These are outstanding capabilities, not promises that they are connected or oper
 ## v4.5 request recovery candidate — 13 December 2026
 - [x] v4.4 merged with PR #41; both CI workflows passed (49139806098, 49139806072).
 - [ ] A9: Persist pending request state, restore ordinary unanswered chat retry after reload, protect newer drafts, require successful save before provider requests, and block stale retries. Scoped, attachment and task requests require review before replay after reload. Added browser fixture for interrupted request, reload, draft preservation and successful nonduplicated retry. No server-side exactly-once guarantee: explicit retries may consume another reservation. CI, publication and owner acceptance pending.
+
+
+## v4.6 chat library candidate — 13 December 2026
+- [x] v4.5 merged with PR #43; both CI workflows passed (49158282085, 49158282112); Pages run 49158789949 succeeded on retry. Independent live URL and signed-in acceptance remain open.
+- [ ] A5/A9: title search across loaded conversation metadata, 50-row pagination, sort, title-only conditional update, and draft discard confirmation for switching chats. Added mobile fixture covering search, rename, preserved transcript, older page loading and draft protection. No provider requests for library operations. Full CI and live acceptance pending.

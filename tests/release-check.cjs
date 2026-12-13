@@ -43,7 +43,8 @@ assert.ok(rows.filter(r=>r[2].some(n=>n.includes('Detailed feature notes were no
 console.log('PASS: unique version-owned thumbnails and preview definitions across all '+rows.length+' releases.');
 
 const batch=new Function(take(changelog,'const NX_LATEST_RELEASE_BATCHES','function nxOpenReleaseNotes')+';return nxLatestReleaseRows;')();
-assert.deepEqual(batch(rows,version.version).map(r=>r[0]),['19.1.13']);
+assert.deepEqual(batch(rows,version.version).map(r=>r[0]),['19.1.14']);
+assert.deepEqual(batch(rows,'19.1.13').map(r=>r[0]),['19.1.13']);
 assert.deepEqual(batch(rows,'19.1.12').map(r=>r[0]),['19.1.12','19.1.11','19.1.10']);
 assert.deepEqual(batch(rows,'19.1.6').map(r=>r[0]),['19.1.6']);
 const overview=new Function(media+';return nxReleaseOverviewSpec;')();
