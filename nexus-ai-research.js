@@ -499,7 +499,7 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
   if(!sameRetry){const item=message('user',question);if(attachedFile)item.append(make('small','Attachment: '+attachedFile.name));}
   setBusy(true);
   try{
-   if(!sameRetry){remember('user',question,'',false);if(attachedFile)transcript[transcript.length-1].attachmentName=attachedFile.name;}
+   if(!sameRetry){remember('user',question,'',false);if(attachedFile)transcript[transcript.length-1].attachmentName=attachedFile.name;if(/^nexus tasks(?:\s*:|$)/i.test(question))transcript[transcript.length-1].privateWork=true;}
    await persist();if(token!==seq||!allowed())return;
    status.textContent=currentMode==='development'?'Drafting an improvement proposal…':/\b(news|headlines|current events)\b/i.test(question)?'Looking for current headlines…':currentMode==='research'||/^(research|look up|search the web)/i.test(question)?'Researching public sources and consulting available free models…':'Nexus AI is thinking…';
    let memories=[],memoryWarning='',meaning=false,changed=Infinity,conflict=false;
@@ -540,14 +540,14 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
     if(data.usage){const count=Number(data.usage.attempts||0);(pageDetails||item).append(make('small',count+(count===1?' AI reservation':' AI reservations')+(Number.isFinite(data.usage.today)?' · '+data.usage.today+' / 45 today':'')+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
     if(conflict&&!data.research&&!data.news)item.append(make('small','Conflicting personal details were left out. Review them in Memory to confirm which is current.'));
     if(memoryWarning)item.append(make('small',memoryWarning));
-    remember('assistant',answer.answer,'Nexus AI',true,'');
+    remember('assistant',answer.answer,'Nexus AI',!data.privateWork,'');if(data.privateWork)transcript[transcript.length-1].privateWork=true;
     transcript[transcript.length-1].sources=evidence;
     if(data.memoryCount||context.some(m=>m.usedMemory))transcript[transcript.length-1].usedMemory=true;
     if(data.engineering)transcript[transcript.length-1].engineering=data.engineering;
     if(data.verification)transcript[transcript.length-1].verification=data.verification;
     if(data.webSearch)transcript[transcript.length-1].webSearch=data.webSearch;
     addFeedback(item,chatId,transcript.length-1);setAttachment(null);
-    const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser){lastUser.context=true;if(data.engineering)lastUser.privateWork=true;}
+    const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser){lastUser.context=!data.privateWork;if(data.engineering||data.privateWork)lastUser.privateWork=true;}
    }else{
     const failure=answers[0];
     retryMessage(question,currentMode,(failure?.error||data?.notice||'No free model is available right now.')+(failure?.code?' ['+String(failure.code)+']':''),attachedFile,data);

@@ -29,7 +29,7 @@ const CAPABILITIES=[
   [
     "Database",
     "Available, limited",
-    "Existing owner-scoped memory and knowledge operations only; no general SQL console or arbitrary table access."
+    "Owner-scoped memory, knowledge and personal task operations. Nexus tasks: help lists task commands. No general SQL console or arbitrary table access."
   ],
   [
     "Internet",

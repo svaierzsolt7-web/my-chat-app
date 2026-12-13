@@ -6,6 +6,7 @@ import {verifiedKnowledge,reusableKnowledge} from "./knowledge.ts";
 import {answerPage,pagePrompt,preparePage} from "./page-answer.ts";
 import {browse} from "./reader.ts";
 import {repoIntent,readRepository} from "./github-repository.js";
+import {taskIntent,taskPrivate,runTasks} from "./owner-tasks.js";
 import {capabilityIntent,capabilityReport,repositoryMetaIntent,repositoryMetadata} from "./capabilities.js";
 import {AGENT,boundedJson} from "./public-json.ts";
 import {privateSearch,requestedSearch,searchQuery,searchWeb,related,type SearchReport} from "./web-search.ts";
@@ -235,6 +236,11 @@ Deno.serve(async(req:Request)=>{
   if(containsCredential(question)||containsCredential(attachment)||containsCredential(attachmentName))return local("Remove credential-like values from the question or attachment and replace them with placeholders. No request went to a model or search service.","sensitive_input");
   const scope=scopeNotice(question);
   if(scope)return local(scope,"scope");
+  const taskRequest=!attachment?taskIntent(question):null;
+  if(taskRequest){
+   const task=await runTasks(taskRequest,{base:url,owner:OWNER,authorization,anon,hasCredential:containsCredential});
+   return reply({answers:[{model:"Nexus tasks",answer:task.answer,code:task.code}],sources:[],toolsUsed:["Owner task records"],usage:{attempts:0},memoryCount:0,privateWork:true});
+  }
   // Deterministic capability reporting and fixed-repository metadata, no model calls.
   if(!attachment&&capabilityIntent(question))return local(capabilityReport());
   const metadataRequest=!attachment?repositoryMetaIntent(question):null;
@@ -280,8 +286,8 @@ Deno.serve(async(req:Request)=>{
   }
   const key=Deno.env.get("NEXUS_RESEARCH_OPENROUTER_KEY");
   if(!key)return reply({answers:[],notice:"AI consultation is not configured."});
-  const memories:string[]=(!plan||project)&&input.memoryEnabled!==false&&!attachment&&input.mode!=='development'&&Array.isArray(input.memories)?input.memories.filter((m:any)=>typeof m==="string"&&!containsCredential(m)&&!m.includes("@nexus.project:")&&(project===m.startsWith("User-confirmed project "))).slice(0,project?3:5).map((m:string)=>m.slice(0,500)):[];
-  const history:Turn[]=Array.isArray(input.history)?input.history.slice(-8).filter((m:any)=>m&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string"&&!containsCredential(m.content)&&!m.content.includes("@nexus.project:")).map((m:any)=>({role:m.role,content:m.content.slice(0,1500)})):[];
+  const memories:string[]=(!plan||project)&&input.memoryEnabled!==false&&!attachment&&input.mode!=='development'&&Array.isArray(input.memories)?input.memories.filter((m:any)=>typeof m==="string"&&!taskPrivate(m)&&!containsCredential(m)&&!m.includes("@nexus.project:")&&(project===m.startsWith("User-confirmed project "))).slice(0,project?3:5).map((m:string)=>m.slice(0,500)):[];
+  const history:Turn[]=Array.isArray(input.history)?input.history.slice(-8).filter((m:any)=>m&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string"&&!taskPrivate(m.content)&&!containsCredential(m.content)&&!m.content.includes("@nexus.project:")).map((m:any)=>({role:m.role,content:m.content.slice(0,1500)})):[];
   const development=input.mode==="development";
   const directGov=!privateWork&&!attachment&&!development?governmentPath(question.match(/https:\/\/www\.gov\.uk\/[a-z0-9/_-]+(?=\s|$|[?.#,])/i)?.[0]||""):"";
   const website=link&&!directGov?link:"";
