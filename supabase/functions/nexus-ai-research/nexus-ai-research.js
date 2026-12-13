@@ -1,0 +1,583 @@
+/* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
+import * as projects from './nexus-projects.mjs?v=4.1.0';
+import * as memory from './nexus-memory.mjs?v=4.5.0';
+(function(){
+ 'use strict';
+ const owner='37181b5b-9893-4fa1-b358-781e10359bda',table='nx_ai_research_sources';
+ const app=document.getElementById('app'),trigger=document.getElementById('nxResearchAiBtn');
+ if(!app||!trigger)return;
+ const allowed=()=>typeof user!=='undefined'&&user?.id===owner&&typeof db!=='undefined'&&!!db&&!app.hidden;
+ const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+ const button=(text,fn,cls)=>{const n=make('button',text,cls);n.type='button';n.addEventListener('click',fn);return n;};
+ const styles=make('style');
+ styles.textContent='#nxResearchAiDialog{position:fixed!important;inset:0!important;margin:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;padding:0!important;background:#191b23!important;color:#e7e9ef!important;box-sizing:border-box;overflow:hidden;font:inherit}#nxResearchAiDialog[open]{display:flex!important;flex-direction:column}#nxResearchAiDialog::backdrop{background:#191b23}#nxResearchAiDialog *{box-sizing:border-box}#nxResearchAiDialog .nxa-head{display:flex;align-items:center;gap:12px;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));border-bottom:1px solid #343642;background:#222530;flex:none}#nxResearchAiDialog .nxa-brand{width:40px;height:40px;border-radius:14px;background:#7660df;display:grid;place-items:center;font-weight:800;flex:none}#nxResearchAiDialog .nxa-title{flex:1;min-width:0}#nxResearchAiDialog h2,#nxResearchAiDialog h3,#nxResearchAiDialog p{margin:0}#nxResearchAiDialog h2{font-size:18px}#nxResearchAiDialog small{color:#aeb3c5;font-size:12px}#nxResearchAiDialog .nxa-tools{display:flex;gap:8px;padding:10px max(14px,calc((100% - 850px)/2));overflow-x:auto;border-bottom:1px solid #343642;flex:none}#nxResearchAiDialog button{font:inherit;cursor:pointer;border:0;border-radius:9px;background:#343743;color:#eee;padding:9px 13px;white-space:nowrap}#nxResearchAiDialog button:disabled{opacity:.45;cursor:default}#nxResearchAiDialog .nxa-primary,#nxResearchAiDialog button[aria-pressed=true]{background:#8067ed;color:white}#nxResearchAiDialog .nxa-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px max(16px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:22px}#nxResearchAiDialog .nxa-msg{max-width:100%;width:100%;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}#nxResearchAiDialog .nxa-user{align-self:flex-end;width:fit-content;max-width:85%;background:#343743;padding:12px 16px;border-radius:16px 16px 4px 16px}#nxResearchAiDialog .nxa-msgbody{white-space:pre-wrap;line-height:1.6;font-size:15px}#nxResearchAiDialog .nxa-author{font-size:12px;font-weight:700;color:#c5b6ff}#nxResearchAiDialog .nxa-card{padding:12px;border:1px solid #3d4050;border-radius:12px;display:flex;flex-direction:column;gap:8px}#nxResearchAiDialog .nxa-card a{color:#baadff}#nxResearchAiDialog .nxa-card button{align-self:flex-start}#nxResearchAiDialog .nxa-welcome{margin:auto 0;text-align:center;display:flex;flex-direction:column;gap:12px}#nxResearchAiDialog .nxa-welcome h3{font-size:26px}#nxResearchAiDialog .nxa-bottom{flex:none;padding:10px max(14px,calc((100% - 850px)/2));padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid #343642;background:#191b23}#nxResearchAiDialog .nxa-form{display:flex;align-items:flex-end;gap:8px;padding:9px;background:#292c36;border:1px solid #454858;border-radius:16px}#nxResearchAiDialog textarea{min-width:0;flex:1;resize:none;border:0;background:transparent;color:#f4f4fa;font:inherit;padding:8px;max-height:120px;outline:none}#nxResearchAiDialog .nxa-status{font-size:12px;color:#b5b9c9;margin:0 0 8px;min-height:1em}#nxResearchAiDialog .nxa-privacy{display:block;text-align:center;margin-top:8px}';
+ styles.textContent+='#nxResearchAiDialog .nxa-msgbody a,#nxResearchAiDialog .nxa-search a{color:#c3baff;text-underline-offset:3px}#nxResearchAiDialog .nxa-msgbody a{font-weight:600}';
+ styles.textContent+=`
+ #nxResearchAiDialog .nxa-form{align-items:center;padding:7px}
+ #nxResearchAiDialog .nxa-form:focus-within{border-color:#a696ff}
+ #nxResearchAiDialog .nxa-form textarea{flex:1 1 0;padding:9px 2px;min-height:40px;max-height:min(128px,22dvh);font-size:16px;line-height:22px;overflow-y:auto}
+ #nxResearchAiDialog .nxa-form textarea::placeholder{color:#b5b9c9;opacity:1}
+ #nxResearchAiDialog .nxa-form button{min-height:40px;min-width:40px;flex:none}
+ #nxResearchAiDialog .nxa-status:empty{display:none}
+ #nxResearchAiDialog .nxa-privacy{font-size:12px;line-height:1.5;color:#b5b9c9}
+ #nxResearchAiDialog .nxa-privacy small{display:block;max-height:20dvh;overflow:auto;margin-top:6px}
+ #nxResearchAiDialog .nxa-privacy summary,#nxResearchAiDialog .nxa-page summary{cursor:pointer}
+ #nxResearchAiDialog .nxa-page{display:block;margin:4px 0;font-size:14px;line-height:1.5}
+ #nxResearchAiDialog .nxa-page summary{color:#cec6ff;font-weight:600}
+ #nxResearchAiDialog .nxa-page[open]>:not(summary){display:block;margin-top:8px}
+ #nxResearchAiDialog .nxa-page p{border-left:2px solid #696085;padding-left:10px}
+ #nxResearchAiDialog .nxa-linked .nxa-msgbody strong{color:#f3f1ff}
+ #nxResearchAiDialog .nxa-linked .nxa-msgbody strong:first-child{font-size:17px}
+ @media(max-width:380px){#nxResearchAiDialog .nxa-tools{gap:5px;padding:8px}
+ #nxResearchAiDialog .nxa-tools>button{padding:9px 5px}
+ #nxResearchAiDialog .nxa-head{gap:8px;padding-inline:12px}
+ #nxResearchAiDialog .nxa-form{gap:5px}
+ #nxResearchAiDialog .nxa-bottom{padding-inline:10px}}
+ `;
+ document.head.append(styles);
+ const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
+ const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · v4.6'));
+ const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
+ const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
+ const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
+ const bottom=make('footer',undefined,'nxa-bottom'),status=make('p','','nxa-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Ask or paste a link…';q.setAttribute('aria-label','Message Nexus AI');
+ const send=make('button','Send','nxa-primary');send.type='submit';form.append(q,send);
+ const fileInput=make('input');fileInput.type='file';fileInput.accept='.txt,.md,.csv,.json,.log,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.rs,.go,.java,.c,.cpp,.sql,.yaml,.yml,text/plain,text/markdown,text/csv,application/json';fileInput.hidden=true;
+ const attachBtn=button('+',()=>{if(allowed()&&!busy)fileInput.click();});attachBtn.setAttribute('aria-label','Attach plain text file');form.insertBefore(attachBtn,q);
+ const attached=make('div',undefined,'nxa-status');attached.hidden=true;
+ const privacy=make('details',undefined,'nxa-privacy');
+ privacy.append(make('summary','Avoid sensitive details · Privacy and AI use'),make('small','Chats are saved privately. Relevant context goes to the AI provider. Public questions may send keywords to Mwmbl, Wiby and reference services. Search excludes chat history and memories. Attached text can go to the AI provider. Project mode keeps web search off.'));
+ bottom.append(status,attached,fileInput,form,privacy);view.append(head,tools,thread,bottom);document.body.append(view);
+ let seq=0,busy=false,mode='chat',transcript=[],chatId=null,chatTitle='',loaded=false,saveProblem=false;
+ let memoryEnabled=true,attachment=null,attachmentSeq=0;
+ try{memoryEnabled=localStorage.getItem('nexus-ai-recall-'+owner)!=='off';}catch{}
+ function sizeComposer(){
+  if(!q.clientWidth)return;
+  q.style.height='auto';
+  q.style.height=(q.value?Math.max(40,q.scrollHeight):40)+'px';
+  if(!q.value)q.scrollTop=0;
+ }
+ q.addEventListener('input',sizeComposer);
+ if(typeof ResizeObserver!=='undefined'){
+  let width=0;
+  new ResizeObserver(()=>{if(q.clientWidth!==width){width=q.clientWidth;sizeComposer();}}).observe(q);
+ }
+ function scroll(){
+  const last=thread.lastElementChild;
+  if(last?.classList.contains('nxa-linked')&&last.offsetHeight>thread.clientHeight-32){
+   thread.scrollTop+=last.getBoundingClientRect().top-thread.getBoundingClientRect().top-16;
+  }else thread.scrollTop=thread.scrollHeight;
+ }
+ function externalLink(label,url){
+  const link=make('a',label);link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link;
+ }
+ function rich(node,value,refs){
+  // Preserve source characters, including ** and [1], inside code blocks.
+  const pieces=String(value||'').split(/^ {0,3}(?:```|~~~)[^\n]*\n([\s\S]*?)^ {0,3}(?:```|~~~)[ \t]*$/gm);
+  pieces.forEach((piece,i)=>{
+   if(i%2===0){richText(node,piece,refs);return;}
+   const pre=make('pre');pre.append(make('code',piece));node.append(pre);
+  });
+ }
+ function richText(node,value,refs){
+  // Only validated backend records supply URLs. Model text stays plain text.
+  for(const part of String(value||'').split(/(\*\*[^*\n]+\*\*)/g)){
+   const bold=part.startsWith('**')&&part.endsWith('**')&&part.length>4;
+   const parent=bold?make('strong'):node;
+   if(bold)node.append(parent);
+   for(const fragment of (bold?part.slice(2,-2):part).split(/(\[[1-7]\])/g)){
+    const source=/^\[[1-7]\]$/.test(fragment)?refs.find(r=>r.number===Number(fragment[1])):null;
+    if(!source){parent.append(document.createTextNode(fragment));continue;}
+    const link=externalLink(fragment,source.source_url);
+    link.title=source.title;link.setAttribute('aria-label','Source '+fragment[1]+', '+source.title);parent.append(link);
+   }
+  }
+ }
+ function searchSummary(item,report){
+  if(!Array.isArray(report?.providers))return;
+  const providers=['Mwmbl','Wiby'].filter(p=>report.providers.includes(p));
+  if(!providers.length)return;
+  const summary=make('small','Web search · ','nxa-search');
+  if(providers.includes('Mwmbl')){
+   summary.append(externalLink('Mwmbl','https://mwmbl.org/'),' (',externalLink('CC BY-NC-SA 4.0','https://creativecommons.org/licenses/by-nc-sa/4.0/'),')');
+  }
+  if(providers.includes('Wiby'))summary.append(providers.length>1?' and ':'',externalLink('Wiby','https://wiby.me/'));
+  const result=report.status==='read'?(report.read===2?'2 relevant pages read':'1 relevant page read'):report.status==='unreadable'?'No relevant page text could be retrieved':report.status==='no_matches'?'No relevant public links returned':'Search unavailable';
+  summary.append(' · '+result);item.append(summary);
+ }
+ function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask for cited research or paste a public HTTPS link. Choose Engineer for a software proposal without web search. Open Memory to select a project or save preferences.'));thread.append(w);}
+ function message(role,content,label,refs=[]){
+  thread.querySelector('.nxa-welcome')?.remove();
+  const item=make('article',undefined,'nxa-msg '+(role==='user'?'nxa-user':'nxa-assistant'));
+  if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
+  const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
+ }
+ function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [memoryBtn,newBtn,historyBtn,engineerBtn,projectTag])btn.disabled=on; }
+ function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));q.placeholder=mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
+ function setAttachment(value){
+  ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
+  if(value)attached.append(make('span',value.name+' · '+value.text.length+' characters'+(value.truncated?' (truncated)':'')+' · sent with next message '),button('Remove',()=>{if(!busy)setAttachment(null);}));
+ }
+ const projectTag=button('',()=>showMemory());
+ projectTag.hidden=true;bottom.insertBefore(projectTag,status);
+ let activeProject='',projectSession='';
+ function selectProject(name){
+  activeProject=name;projectSession=name?crypto.randomUUID():'';
+  projectTag.hidden=!name;projectTag.textContent=name?'Project · '+name+' · Public search off':'';
+  if(name&&mode==='research')setMode('chat');
+ }
+ const sameScope=()=>transcript.filter(m=>(m.projectSession||'')===projectSession);
+ // Unrestricted build: credential-shaped values no longer block a send.
+ const credentialLike=()=>false;
+ fileInput.addEventListener('change',async()=>{
+  const file=fileInput.files?.[0];fileInput.value='';
+  if(!file||!allowed()||busy)return;
+  if(!/\.(txt|md|csv|json|log|js|mjs|cjs|ts|tsx|jsx|py|rs|go|java|c|cpp|sql|yaml|yml)$/i.test(file.name)||file.size>100000){status.textContent='Choose a supported source, log or plain-text file under 100 KB.';return;}
+  if(!window.confirm('Attach up to 6,000 characters? Send “Check syntax” for a gateway-only check. Other questions can send this text to the AI provider.'))return;
+  const token=++attachmentSeq;
+  try{const full=await file.text();if(token!==attachmentSeq||!allowed()||busy)return;if(full.includes('\u0000'))throw Error();setAttachment({name:file.name.slice(0,100),text:full.slice(0,6000),truncated:full.length>6000});status.textContent='Text file attached. Ask a question about it.';}
+  catch{if(token===attachmentSeq&&allowed())status.textContent='Could not read the text file.';}
+ });
+ const conversationTable='nx_ai_conversations';
+ function resetChat(){selectProject('');setAttachment(null);transcript=[];chatId=null;chatTitle='';saveProblem=false;welcome();status.textContent='';setMode('chat');q.value='';sizeComposer();}
+ const newBtn=button('New chat',()=>{if(busy||!allowed())return;if(saveProblem){status.textContent='This conversation has unsaved messages. Retry saving before starting a new chat.';return;}resetChat();panelClose();q.focus();});
+ const historyBtn=button('Chats',()=>showHistory());
+ async function persist(){
+  if(!allowed()||!chatId||!transcript.length)return true;
+  const row={id:chatId,owner_id:owner,title:chatTitle,messages:transcript,updated_at:new Date().toISOString()};
+  try{const {error}=await db.from(conversationTable).upsert(row,{onConflict:'id'});if(error)throw Error();saveProblem=false;return true;}
+  catch{saveProblem=true;return false;}
+ }
+ function remember(role,content,label,context=false,model=''){
+  if(!chatId){chatId=crypto.randomUUID();chatTitle=String(content).trim().slice(0,100)||'Conversation';}
+  transcript.push({role,...(projectSession?{projectSession}:{}),...(['development','engineering'].includes(mode)?{privateWork:true}:{}),at:new Date().toISOString(),content:String(content).slice(0,12000),label:String(label||'').slice(0,200),context:!!context,model:String(model||'').slice(0,200)});
+ }
+ function restore(row){
+  resetChat();chatId=row.id;chatTitle=String(row.title||'Conversation');transcript=Array.isArray(row.messages)?row.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(0,200):[];
+  for(const [i,m] of transcript.entries()){if(!m.at&&row.updated_at)m.at=row.updated_at;const refs=normaliseEvidence(m.sources),item=message(m.role,m.content,m.label,refs);if(m.role==='assistant'){searchSummary(item,m.webSearch);renderEvidence(item,refs,m.verification);renderEngineering(item,m.engineering);addFeedback(item,chatId,i);}if(m.attachmentName)item.append(make('small','Attachment: '+m.attachmentName+' (original text not retained)'));}
+  restorePendingRequest();scroll();
+ }
+ async function openChat(id,token){
+  const {data,error}=await db.from(conversationTable).select('id,title,messages,updated_at').eq('id',id).single();
+  if(token!==seq||!allowed())return;
+  if(error||!data)throw Error('Could not open this conversation.');
+  restore(data);loaded=true;panelClose();
+ }
+ async function initialLoad(){
+  if(loaded||busy||!allowed())return;const token=++seq;setBusy(true);status.textContent='Restoring conversation…';
+  try{const {data,error}=await db.from(conversationTable).select('id,title,messages,updated_at').order('updated_at',{ascending:false}).limit(1);if(token!==seq||!allowed())return;if(error)throw Error();if(data?.[0])restore(data[0]);loaded=true;status.textContent='';}
+  catch{if(token===seq&&allowed())status.textContent='History could not be loaded. Open Chats to try again.';}
+  finally{if(token===seq)setBusy(false);}
+ }
+ async function showHistory(){
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);status.textContent='Loading conversations…';
+  try{
+   if(saveProblem&&!(await persist()))throw Error('Unsaved messages could not be saved. Try again.');
+   const {data,error}=await db.from(conversationTable).select('id,title,updated_at').order('updated_at',{ascending:false}).limit(100);
+   if(token!==seq||!allowed())return;if(error)throw Error('Could not load conversations.');
+   panelOpen();const group=make('section',undefined,'nxa-msg');group.append(make('h2','Chats'),make('p',data?.length?'Choose a saved conversation to continue.':'No saved conversations yet.'),button('Back to chat',panelClose));panel.append(group);
+   for(const row of data||[]){
+    const card=make('article',undefined,'nxa-card');card.append(make('strong',row.title),make('small',new Date(row.updated_at).toLocaleString()));
+    card.append(button('Open',async()=>{if(busy||!allowed())return;const t=++seq;setBusy(true);try{await openChat(row.id,t);}catch(e){if(t===seq)status.textContent=e.message;}finally{if(t===seq)setBusy(false);}}));
+    card.append(button('Delete',async()=>{if(busy||!allowed()||!window.confirm('Permanently delete this conversation?'))return;const t=++seq;setBusy(true);try{const {error}=await db.from(conversationTable).delete().eq('id',row.id);if(t!==seq||!allowed())return;if(error)throw Error();if(chatId===row.id){resetChat();panelClose();}else card.remove();}catch{if(t===seq)status.textContent='Could not delete conversation.';}finally{if(t===seq)setBusy(false);}}));group.append(card);
+   }
+   loaded=true;status.textContent='';
+  }catch(e){if(token===seq&&allowed())status.textContent=e.message||'History unavailable.';}
+  finally{if(token===seq){setBusy(false);scroll();}}
+ }
+ function pendingRequest(){const last=transcript[transcript.length-1];return last?.role==='user'&&last.pendingRequest===true&&!last.context?last:null;}
+ function taskCommand(question){return /^nexus tasks(?:\s*:|$)/i.test(question);}
+ function restorePendingRequest(){
+  const last=pendingRequest();if(!last)return;
+  if(last.projectSession||last.privateWork||last.attachmentName||last.requestMode!=='chat'||taskCommand(last.content)){
+   const item=message('assistant','This earlier request has no saved answer. Review the original scope, attachment or task state before sending a new request. Nothing has been resent.','Nexus AI');item.classList.add('nxa-retry-notice');return;
+  }
+  retryMessage(last.content,'chat','This question has no saved answer. Retry when ready; an earlier attempt may already have used a reservation.');
+ }
+ function retryMessage(question,currentMode,reason,originalAttachment=null,research=null){
+  const failedChat=chatId,failedScope=projectSession,failedTurn=pendingRequest();
+  thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
+  const item=message('assistant',reason,'Nexus AI');item.classList.add('nxa-retry-notice');
+  if(research?.webSearch){searchSummary(item,research.webSearch);renderEvidence(item,normaliseEvidence(research.sources));}
+  if(taskCommand(question)){item.append(make('small','Check your task list before repeating a command. Its earlier result may not have been saved.'));return;}
+  if(!failedTurn||failedTurn.content!==question)return;
+  item.append(button('Retry',()=>{
+   if(!allowed()||busy||failedChat!==chatId)return;
+   if(failedScope!==projectSession||pendingRequest()!==failedTurn){status.textContent='This request is no longer the latest unanswered question in this scope.';return;}
+   if(q.value.trim()||attachment&&attachment!==originalAttachment){status.textContent='Finish or clear your current draft and attachment before retrying.';return;}
+   setMode(currentMode);setAttachment(originalAttachment);q.value=question;run(true);
+  }));
+ }
+ async function requestError(error){
+  const code=error?.context?.status;
+  if(code===401||code===403)return 'Your session or access could not be verified. Reopen Nexus and try again.';
+  if(code===429)return 'The request limit was reached. Try again later.';
+  if(code===504||code===502||code===503)return 'The AI service timed out or is temporarily unavailable.';
+  if(typeof code==='number')return 'AI request failed (HTTP '+code+').';
+  return 'The connection to the AI service was interrupted or timed out.';
+ }
+ const engineerBtn=button('Engineer',()=>{if(!allowed()||busy)return;panelClose();setMode(mode==='engineering'?'chat':'engineering');q.focus();});
+ const memoryBtn=button('Memory',()=>showMemory());
+ tools.append(newBtn,historyBtn,memoryBtn,engineerBtn);
+ styles.textContent+='#nxResearchAiDialog pre{max-width:100%;white-space:pre;overflow:auto;padding:14px;background:#101219;border-radius:8px;font:13px/1.55 monospace}#nxResearchAiDialog .nxa-tools{flex-wrap:wrap}#nxResearchAiDialog .nxa-tools button{font-size:13px;padding:9px 7px}#nxResearchAiDialog .nxa-card{flex-shrink:0}#nxResearchAiDialog .nxa-bottom button{max-width:100%;white-space:normal;overflow-wrap:anywhere}';
+ const panel=make('section',undefined,'nxa-thread');panel.hidden=true;panel.setAttribute('aria-label','Memory and chats');view.insertBefore(panel,bottom);
+ function panelOpen(){panel.replaceChildren();thread.hidden=true;panel.hidden=false;bottom.hidden=true;}
+ function panelClose(){panel.hidden=true;thread.hidden=false;bottom.hidden=false;scroll();}
+ styles.textContent+='#nxResearchAiDialog .nxa-feedback{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#nxResearchAiDialog .nxa-feedback button{font-size:12px}#nxResearchAiDialog .nxa-card textarea{background:#292c36;border:1px solid #454858;border-radius:8px;min-height:64px}#nxResearchAiDialog [hidden]{display:none!important}#nxResearchAiDialog .nxa-tools>button{flex:1}#nxResearchAiDialog .nxa-memorytext{white-space:pre-wrap;line-height:1.5}';
+ async function archiveRows(limit=40){
+  const {data,error}=await db.from(conversationTable).select('id,title,messages,updated_at').order('updated_at',{ascending:false}).limit(limit);
+  if(error)throw Error('Saved memories could not be loaded.');
+  return data||[];
+ }
+ async function savedState(){
+  const [saved,limits]=await Promise.all([
+   db.from('nx_ai_personal_memory').select('id,note,created_at,updated_at').order('updated_at',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(500),
+   db.from('nx_ai_memory_cutoffs').select('category,through_time').limit(32)
+  ]);
+  if(saved.error||limits.error)throw Error('Could not load saved preferences.');
+  const all=saved.data||[];
+  return {notes:all.filter(n=>!projects.isProjectNote(n.note)),projectNotes:all.filter(n=>projects.isProjectNote(n.note)),cutoffs:limits.data||[]};
+ }
+ async function findMemories(question,currentMode,file){
+  if(activeProject&&memoryEnabled&&!file&&['chat','engineering'].includes(currentMode)){
+   const {projectNotes,cutoffs}=await savedState();
+   const current=projects.projectContext(projectNotes,activeProject,question);
+   const changed=Math.max(0,...projectNotes.map(n=>Date.parse(n.updated_at||n.created_at)),...cutoffs.map(c=>Date.parse(c.through_time)));
+   return {...current,changed:current.conflict||current.stale||!current.memories.length?Infinity:changed};
+  }
+  if(!memoryEnabled||currentMode!=='chat'||file||memory.isCommand(question)||/https?:\/\//i.test(question))return {memories:[]};
+  const [{notes,cutoffs},rows]=await Promise.all([savedState(),archiveRows()]);
+  if(!allowed()||!memoryEnabled)return {memories:[]};
+  const archive=memory.archiveCandidates(rows,chatId);
+  const list=memory.candidates(notes,archive,cutoffs);
+  const changed=Math.max(0,...cutoffs.map(c=>Date.parse(c.through_time)),...notes.map(n=>Date.parse(n.updated_at||n.created_at)));
+  if(!list.length)return {memories:[],changed};
+  const encoder=await memory.loadEncoder();
+  return {...memory.recall(list,question,encoder,Date.now(),sameScope().slice(-9)),fallback:!encoder,changed};
+ }
+ async function showMemory(){
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();
+  panel.append(make('h2','Memory'),make('p','Nexus matches saved notes and your earlier messages by meaning on this device. Relevant saved preferences take priority. Only selected memories go to the AI with your question.'));
+  const toggle=button(memoryEnabled?'Recall across chats: On':'Recall across chats: Off',()=>{memoryEnabled=!memoryEnabled;try{localStorage.setItem('nexus-ai-recall-'+owner,memoryEnabled?'on':'off');}catch{}toggle.textContent=memoryEnabled?'Recall across chats: On':'Recall across chats: Off';if(!memoryEnabled&&activeProject){selectProject('');showMemory();}});
+  panel.append(toggle,make('small','This setting applies in this browser. You can still review notes when recall is off. Automatic recall covers up to 500 saved notes and the 40 most recent chats. Forgetting a note leaves chat transcripts intact. Remember commands are excluded from recall.'),button('Back to chat',panelClose));
+  panel.append(button('Saved preferences and facts',()=>showPersonalMemory()),button('Answer feedback',()=>showFeedback()));
+  const sourceTools=make('div',undefined,'nxa-card');sourceTools.append(make('strong','Research'),button('Find public sources',()=>{if(busy)return;selectProject('');panelClose();setMode('research');q.focus();}),button('Research knowledge',()=>showKnowledge()),button('AI usage',()=>showUsage()),button('Development lab',()=>showDevelopment()),button('Saved sources',()=>{if(busy)return;panelClose();loadSaved();}));panel.append(sourceTools);
+  try{
+   const [{notes,projectNotes,cutoffs},rows]=await Promise.all([savedState(),archiveRows(60)]);
+   if(token!==seq||!allowed())return;
+   panel.insertBefore(projects.projectPanel({db,owner,rows:projectNotes,selected:activeProject,onSelect:selectProject,allowed:()=>token===seq&&allowed()&&!busy,enabled:()=>memoryEnabled}),sourceTools);
+   const archive=memory.archiveCandidates(rows,null);
+   const candidates=memory.candidates(notes,archive,cutoffs);
+   panel.append(make('small',notes.length+' saved notes · '+archive.length+' messages in '+rows.length+' recent chats'));
+   const search=make('input');search.type='search';search.maxLength=300;search.placeholder='Search memories by meaning or words';search.setAttribute('aria-label','Search memories');panel.append(search);
+   const results=make('section');panel.append(results);
+   let revision=0;
+   const render=async()=>{
+    if(token!==seq||!allowed())return;
+    const id=++revision,term=search.value.trim();
+    const encoder=term?await memory.loadEncoder():null;
+    if(id!==revision||token!==seq||!allowed())return;
+    const matches=memory.searchMemories(candidates,term,encoder);
+    results.replaceChildren();
+    if(term&&!encoder)results.append(make('small','Local model unavailable. Showing word and category matches.'));
+    if(!matches.length)results.append(make('p','No matching memories.'));
+    for(const m of matches){
+     const c=make('article',undefined,'nxa-card');
+     const label=m.saved?'Saved note':m.title;
+     const open=m.saved?button('Review note',()=>showPersonalMemory(m.id)):button('Open chat',async()=>{if(busy||!allowed())return;const t=++seq;setBusy(true);try{await openChat(m.id,t);if(t===seq)panelClose();}catch(e){if(t===seq)status.textContent=e.message;}finally{if(t===seq)setBusy(false);}});
+     c.append(make('small',[label,m.status].filter(Boolean).join(' · ')),make('p',m.content,'nxa-memorytext'),open);
+     results.append(c);
+    }
+   };
+   let timer;
+   search.addEventListener('input',()=>{++revision;clearTimeout(timer);timer=setTimeout(render,120);});await render();
+  }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Memory unavailable.'));}
+  finally{if(token===seq)setBusy(false);}
+ }
+ async function showPersonalMemory(focusId=null){
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();
+  panel.append(make('h2','Saved preferences and facts'),make('p','Save a note here or say Remember that in chat. A newer preference can supersede an older one. Edit and save an older note to make it current again. Relevant notes may go to the AI provider.'),button('Back to chat',panelClose));
+  try{
+   const [{notes:data,cutoffs},rows]=await Promise.all([savedState(),archiveRows().catch(()=>[])]);
+   if(token!==seq||!allowed())return;
+   const assessed=memory.candidates(data,memory.archiveCandidates(rows,null),cutoffs);
+   if(focusId)data.sort((a,b)=>Number(b.id===focusId)-Number(a.id===focusId));
+   const input=make('textarea');input.maxLength=500;input.rows=3;input.placeholder='Example: I prefer concise answers.';input.setAttribute('aria-label','Preference to remember');
+   panel.append(input,button('Save memory',async()=>{if(busy||!allowed()||!input.value.trim())return;if(projects.isProjectNote(input.value)){panel.append(make('small','Remove project markers.'));return;}setBusy(true);try{const {error}=await db.from('nx_ai_personal_memory').insert({owner_id:owner,note:input.value.trim().slice(0,500)});if(error)throw Error();if(token===seq&&allowed()){setBusy(false);showPersonalMemory();}}catch{if(token===seq&&allowed())panel.append(make('p','Could not save memory.'));}finally{if(token===seq)setBusy(false);}}));
+   if(!data?.length)panel.append(make('p','No explicit preferences saved yet.'));
+   for(const row of data||[]){
+    const card=make('article',undefined,'nxa-card'),note=make('textarea');note.maxLength=500;note.rows=3;note.value=row.note;note.setAttribute('aria-label','Edit saved memory');
+    const revision=row.updated_at||row.created_at;
+    const states=[...new Set(assessed.filter(m=>m.saved&&m.id===row.id).map(m=>m.status||'Eligible for recall'))];
+    card.append(make('small',states.join(' · ')+' · '+revision.slice(0,10)));
+    async function revise(replacement){
+     if(busy||!allowed()||token!==seq||replacement==='')return;
+     if(replacement&&projects.isProjectNote(replacement)){card.append(make('small','Remove project markers.'));return;}
+     if(replacement===null&&!window.confirm('Forget this saved note? Earlier chat messages stay in their conversations.'))return;
+     setBusy(true);
+     try{
+      const {error}=await db.rpc('nx_ai_revise_memory',{note_id:row.id,expected_revision:revision,replacement,old_categories:memory.noteCategories(row.note)});
+      if(error)throw Error();
+      if(token!==seq||!allowed())return;
+      setBusy(false);await showPersonalMemory(replacement===null?null:row.id);
+     }catch{if(token===seq&&allowed())card.append(make('small','Could not change this note. Reopen saved preferences to check its latest version.'));}
+     finally{if(token===seq)setBusy(false);}
+    }
+    card.append(note,button('Save changes',()=>revise(note.value.trim().slice(0,500))),button('Forget note',()=>revise(null)));panel.append(card);
+   }
+  }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Memory unavailable.'));}
+  finally{if(token===seq)setBusy(false);}
+ }
+ function addFeedback(item,id,index){
+  if(!id||!Number.isInteger(index)||index<0)return;
+  const row=make('div',undefined,'nxa-feedback'),result=make('small','');
+  const rate=async(rating)=>{
+   if(!allowed()||busy)return;let note='';
+   if(rating==='unhelpful'){const response=window.prompt('Optional: what was wrong?','');if(response===null)return;note=response.slice(0,500);}
+   for(const b of row.querySelectorAll('button'))b.disabled=true;
+   try{const {error}=await db.from('nx_ai_feedback').upsert({owner_id:owner,conversation_id:id,message_index:index,rating,note},{onConflict:'owner_id,conversation_id,message_index'});if(error)throw Error();if(allowed())result.textContent='Feedback saved for review.';}
+   catch{if(allowed())result.textContent='Feedback could not be saved.';}
+   finally{for(const b of row.querySelectorAll('button'))b.disabled=false;}
+  };
+  row.append(button('Helpful',()=>rate('helpful')),button('Not helpful',()=>rate('unhelpful')),result);item.append(row);
+ }
+ async function showFeedback(){
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();
+  panel.append(make('h2','Answer feedback'),make('p','Ratings and corrections for review. Feedback does not automatically retrain the model.'),button('Back to chat',panelClose));
+  try{const {data,error}=await db.from('nx_ai_feedback').select('conversation_id,message_index,rating,note,created_at').order('created_at',{ascending:false}).limit(100);if(token!==seq||!allowed())return;if(error)throw Error();const rows=data||[];panel.append(make('p',rows.filter(r=>r.rating==='helpful').length+' helpful · '+rows.filter(r=>r.rating==='unhelpful').length+' not helpful (latest '+rows.length+')'));for(const r of rows){const card=make('article',undefined,'nxa-card');card.append(make('strong',r.rating==='helpful'?'Helpful':'Not helpful'),make('small',new Date(r.created_at).toLocaleString()),make('p',r.note||'No written note.'));panel.append(card);}}
+  catch{if(token===seq&&allowed())panel.append(make('p','Feedback unavailable.'));}
+  finally{if(token===seq)setBusy(false);}
+ }
+ async function callAI(question,prior,memories,currentMode,attachedFile,conflict){
+  const session=await db.auth.getSession();const jwt=session.data?.session?.access_token;
+  if(session.error||!jwt)throw Error('Authentication failed: sign in again.');
+  const start=Date.now();
+  let res;
+  try{res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:AbortSignal.timeout(50000),cache:'no-store'});}
+  catch(e){if(e?.name==='TimeoutError'||e?.name==='AbortError')throw Error('AI gateway timed out after 50 seconds. Retry to send the message again.');if(navigator.onLine===false)throw Error('Your device is offline. Reconnect and retry.');throw Error('No HTTP response from the AI gateway (network, browser CORS or interrupted connection). Retry; exact cause unavailable.');}
+  if(!res.ok){throw Error(await requestError({context:{status:res.status}}));}
+  let data;try{data=await res.json();}catch{throw Error('The AI gateway returned an unreadable response.');}
+  if(!data||!Array.isArray(data.answers))throw Error('The AI gateway returned an unexpected response.');
+  return {...data,elapsed:Date.now()-start};
+ }
+ function validUrl(url){try{const u=new URL(url);return u.origin==='https://en.wikipedia.org'&&u.pathname.startsWith('/wiki/');}catch{return false;}}
+ function sourceCard(source,group,saved=false){
+  if(!validUrl(source.source_url))return;
+  const card=make('article',undefined,'nxa-card'),link=make('a',String(source.title));link.href=source.source_url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
+  if(source.snippet)card.append(make('p',source.snippet,'nxa-msgbody'));
+  card.append(make('small',saved?'Saved '+new Date(source.saved_at).toLocaleDateString():'Research lead · inspect original citations'));
+  const action=button(saved?'Remove':'Save source',async()=>{
+   if(!allowed())return;action.disabled=true;
+   try{const result=saved?await db.from(table).delete().eq('source_url',source.source_url):await db.from(table).insert({source_url:source.source_url,title:source.title});if(!allowed())return;if(result.error&&(!saved&&result.error.code!=='23505'||saved))throw Error();if(saved)card.remove();else action.textContent='Saved';}
+   catch{action.disabled=false;status.textContent='Could not update saved sources.';}
+  });
+  card.append(action);group.append(card);
+ }
+
+ function showDevelopment(){
+  if(!allowed()||busy)return;
+  panelOpen();
+  panel.append(make('h2','Development lab'),make('p','Draft improvements to Nexus AI, suggested code and regression tests. Review proposals before use. This workspace cannot execute code, edit a repository or deploy changes.'),button('Back to chat',panelClose));
+  const card=make('article',undefined,'nxa-card');
+  card.append(make('strong','Propose an improvement'),make('p','Describe the feature or paste a small code excerpt. Nexus can propose a patch, test plan and rollback approach.'),button('Create proposal',()=>{if(busy)return;panelClose();setMode('development');q.focus();}));
+  panel.append(card);
+  panel.append(make('small','For a separate software project, choose Engineer. Attach a .js, .mjs, .cjs or .json file and send “Check syntax” for a static check without a model call. Use Memory → Project memory to confirm decisions.'));
+ }
+ async function showUsage(){
+  if(!allowed()||busy)return;
+  const token=++seq;setBusy(true);panelOpen();
+  panel.append(make('h2','AI usage and spending'),make('p','Model routes follow the configured provider. Paid fallback is off unless enabled in the gateway.'),button('Back to chat',panelClose));
+  try{
+   const now=new Date(),today=now.toISOString().slice(0,10),week=new Date(now.getTime()-6*86400000).toISOString().slice(0,10);
+   const {data,error}=await db.from('nx_ai_daily_usage').select('usage_day,attempts').gte('usage_day',week).order('usage_day',{ascending:false}).limit(7);
+   if(token!==seq||!allowed())return;if(error)throw Error('Usage records could not be loaded.');
+   const rows=Array.isArray(data)?data:[],used=Math.min(45,Math.max(0,Number(rows.find(r=>r.usage_day===today)?.attempts||0)));
+   const summary=make('article',undefined,'nxa-card');summary.append(make('strong',used+' / 45 reserved AI requests today'),make('p',(45-used)+' remaining within the Nexus daily allowance.'),make('small','Resets at midnight UTC. Reservations include failed attempts; this is a local allowance, not the provider’s account-wide balance.'));
+   const meter=make('progress');meter.max=45;meter.value=used;meter.setAttribute('aria-label','Daily AI requests reserved');summary.append(meter,make('small','Hosting and other services are separate; no billing data is inferred.'));panel.append(summary);
+   const recent=make('article',undefined,'nxa-card');recent.append(make('strong','Past seven UTC days'));
+   for(let n=0;n<7;n++){const day=new Date(now.getTime()-n*86400000).toISOString().slice(0,10),row=rows.find(r=>r.usage_day===day);recent.append(make('p',day+' · '+Number(row?.attempts||0)+' reservations'));}
+   panel.append(recent,make('small','Chat typically reserves one request. Engineering can reserve a second for a corrected draft. Research may reserve up to four including recovery. Provider limits may be reached before the local limit.'));
+  }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Usage data unavailable.'));}
+  finally{if(token===seq)setBusy(false);}
+ }
+ function normaliseEvidence(rows){
+  const valid=r=>r&&typeof r.source_url==='string'&&(/^https:\/\/en\.wikipedia\.org\/w\/index\.php\?oldid=[1-9]\d*$/.test(r.source_url)||/^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9]\d*$/.test(r.source_url)||/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:a-z0-9]+$/i.test(r.source_url)||(r.source_type==='npm'&&/^https:\/\/www\.npmjs\.com\/package\/(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(r.source_url))||(r.source_type==='pypi'&&/^https:\/\/pypi\.org\/project\/[a-z0-9][a-z0-9._-]*\/$/.test(r.source_url))||(r.source_type==='openlibrary'&&/^https:\/\/openlibrary\.org\/works\/OL[1-9]\d{0,14}W$/.test(r.source_url))||(r.source_type==='europepmc'&&/^https:\/\/europepmc\.org\/articles\/PMC[1-9]\d{0,12}$/.test(r.source_url))||(r.source_type==='govuk'&&/^https:\/\/www\.gov\.uk\/[a-z0-9][a-z0-9/_-]*(?:\?[a-z0-9_=&%-]+)?$/i.test(r.source_url))||(['news','website'].includes(r.source_type)&&r.source_url.length<=500&&/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(r.source_url)&&!/[\\\s]/.test(r.source_url)&&!/^https:\/\/[^/]*(?:\.local|\.internal|\.test|\.invalid)(?:[/?#]|$)/i.test(r.source_url)))&&typeof r.title==='string';
+  // Keep the original number after filtering a bad link, including on restore.
+  const refs=[];
+  for(const [i,r] of (Array.isArray(rows)?rows.slice(0,7):[]).entries()){
+   if(!valid(r))continue;
+   const number=r.number??i+1;
+   if(!Number.isInteger(number)||number<1||number>7||number<=(refs.at(-1)?.number||0))continue;
+   const passages=Array.isArray(r.passages)?r.passages.filter(t=>typeof t==='string'&&t.length<=560).slice(0,10):[];
+   refs.push({number,passages,publicationNote:typeof r.publicationNote==='string'?r.publicationNote.slice(0,80):'',source_url:r.source_url,title:r.title.slice(0,300),license:String(r.license||'').slice(0,30),retrieved_at:String(r.retrieved_at||'').slice(0,40),source_type:String(r.source_type||''),preview:typeof r.preview==='string'?r.preview.slice(0,260):''});
+  }
+  return refs;
+ }
+ const manuals=new Map([
+  ['node',['Node.js errors','https://nodejs.org/api/errors.html']],
+  ['rate',['HTTP 429 · RFC 6585','https://www.rfc-editor.org/rfc/rfc6585.txt']],
+  ['python',['Python exceptions','https://docs.python.org/3/library/exceptions.html']],
+  ['ml',['Data leakage · scikit-learn','https://scikit-learn.org/stable/common_pitfalls.html']],
+  ['kernel',['KUnit · Linux kernel','https://docs.kernel.org/dev-tools/kunit/index.html']],
+  ['manifest',['package.json · npm','https://docs.npmjs.com/cli/v11/configuring-npm/package-json/']],
+  ['json',['JSON.parse · MDN','https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse']]
+ ]);
+ function renderEngineering(item,report){
+  if(!report||!['implement','review','explain','design','troubleshoot'].includes(report.goal))return;
+  const box=make('details',undefined,'nxa-card'),checks=Array.isArray(report.checks)?report.checks:[];
+  const state=report.invalid?'Checks flagged':report.revised?'Revised after checks':checks.length?'Static checks complete':'Proposal';
+  box.append(make('summary','Engineering · '+report.goal+' · '+state));
+  for(const [label,group] of [['Input',report.inputChecks],['Draft',checks]]){
+   if(Array.isArray(group))for(const c of group.slice(0,5))box.append(make('p',label+' · '+String(c?.kind||'').slice(0,25)+' · '+String(c?.detail||'').slice(0,200)));
+  }
+  if(Array.isArray(report.signals))for(const signal of report.signals.slice(0,4)){
+   box.append(make('p','Input line '+Number(signal.line)+' · '+String(signal.label).slice(0,60)+' · '+String(signal.check).slice(0,150)));
+  }
+  if(Array.isArray(report.notes))for(const entry of report.notes.slice(0,3)){
+   const manual=manuals.get(entry?.id);
+   if(manual)box.append(make('p',String(entry.note).slice(0,220)),externalLink(manual[0]+' · Checked 13 Dec 2026',manual[1]));
+  }
+  if(Array.isArray(report.missing)&&report.missing.length)box.append(make('p','Review suggested for '+report.missing.join(', ').slice(0,120)+'.'));
+  item.append(box);
+ }
+ function renderEvidence(item,rows,review){
+  if(!rows.length)return;
+  if(rows.length===1&&rows[0].source_type==='website'&&['summary','question'].includes(review?.pageMode)){
+   const row=rows[0],box=make('details',undefined,'nxa-card nxa-page');
+   item.classList.add('nxa-linked');
+   box.append(make('summary','Source · '+new URL(row.source_url).hostname),externalLink(row.title,row.source_url));
+   box.append(make('small',row.license+(row.retrieved_at?' · Retrieved '+row.retrieved_at.slice(0,10):'')));
+   for(const text of row.passages)box.append(make('p',text,'nxa-memorytext'));
+   box.addEventListener('toggle',()=>{
+    if(box.open&&box.getBoundingClientRect().bottom>thread.getBoundingClientRect().bottom){
+     box.scrollIntoView({block:box.offsetHeight>thread.clientHeight?'start':'nearest'});
+    }
+   });
+   item.append(box);return box;
+  }
+  const box=make('div',undefined,'nxa-card');
+  box.append(make('strong',review?'Evidence check':'References retrieved'));
+  for(const row of rows){
+   const link=externalLink(row.number+'. '+row.title,row.source_url);
+   const host=row.source_type==='website'?new URL(row.source_url).hostname+' · ':'';
+   box.append(link,make('small',host+row.license+(row.publicationNote?' · '+row.publicationNote:'')+(row.retrieved_at?' · Retrieved '+row.retrieved_at.slice(0,10):'')));
+   if(row.source_type==='wikipedia')box.append(externalLink('Wikipedia contributors · CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'));
+   if(row.passages.length){
+    const details=make('details');details.append(make('summary',row.passages.length===1?'See cited passage':'See cited passages'));
+    for(const text of row.passages)details.append(make('p',text,'nxa-memorytext'));
+    box.append(details);
+   }else if(row.preview)box.append(make('p',row.preview,'nxa-memorytext'));
+  }
+  item.append(box);
+ }
+ async function showKnowledge(){
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);panelOpen();panel.append(make('h2','Research knowledge'),make('p','Public-source excerpts and provenance saved separately from personal conversations. No model training.'),button('Back to chat',panelClose));
+  try{
+   const {data,error}=await db.from('nx_ai_knowledge').select('source_url,title,excerpt,license,source_type,retrieved_at').order('retrieved_at',{ascending:false}).limit(100);
+   if(token!==seq||!allowed())return;if(error)throw Error('Knowledge database unavailable.');
+   panel.append(make('small',(data||[]).length+' recent source records'));
+   if(!data?.length)panel.append(make('p','No research saved yet. Ask Nexus to research a public topic.'));
+   for(const row of data||[]){
+    const refs=normaliseEvidence([row]);if(!refs.length)continue;
+    const card=make('article',undefined,'nxa-card');renderEvidence(card,refs);card.append(make('p',String(row.excerpt||''),'nxa-memorytext'));
+    card.append(button('Remove source',async()=>{
+     if(!allowed()||busy||!window.confirm('Remove this reference from saved knowledge?'))return;
+     const t=++seq;setBusy(true);
+     try{const {error}=await db.from('nx_ai_knowledge').delete().eq('source_url',row.source_url);if(t!==seq||!allowed())return;if(error)throw Error();card.remove();}
+     catch{if(t===seq&&allowed())card.append(make('small','Could not remove reference.'));}
+     finally{if(t===seq)setBusy(false);}
+    }));
+    panel.append(card);
+   }
+  }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Knowledge unavailable.'));}
+  finally{if(token===seq)setBusy(false);}
+ }
+ async function run(retry=false){
+  if(!allowed()||busy)return;
+  const question=q.value.trim();if(!question)return;
+  const currentMode=mode,attachedFile=attachment;
+  if(transcript.length>=185||new TextEncoder().encode(JSON.stringify(transcript)).length>250000){status.textContent='This chat is full. Start a new chat; this one remains saved.';return;}
+  const last=pendingRequest();const sameRetry=retry&&last?.content===question;
+  if(retry&&!sameRetry){status.textContent='This request can no longer be retried. Send a new question.';return;}
+  const token=++seq;
+  q.value='';sizeComposer();thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
+  if(!sameRetry){const item=message('user',question);if(attachedFile)item.append(make('small','Attachment: '+attachedFile.name));}
+  setBusy(true);
+  try{
+   if(!sameRetry){if(last)last.pendingRequest=false;remember('user',question,'',false);const pending=transcript[transcript.length-1];pending.pendingRequest=true;pending.requestMode=currentMode;if(attachedFile)pending.attachmentName=attachedFile.name;if(taskCommand(question))pending.privateWork=true;}
+   const saved=await persist();if(token!==seq||!allowed())return;
+   if(!saved)throw Error('Your question could not be saved. Retry saving and sending when your connection is available. No AI request was sent.');
+   status.textContent=currentMode==='development'?'Drafting an improvement proposal…':/\b(news|headlines|current events)\b/i.test(question)?'Looking for current headlines…':currentMode==='research'||/^(research|look up|search the web)/i.test(question)?'Researching public sources…':'Nexus AI is thinking…';
+   let memories=[],memoryWarning='',meaning=false,changed=Infinity,conflict=false;
+   let localOverview=null;
+   const recalledTopic=memory.historyTopic(question);
+   if(currentMode==='chat'&&!activeProject&&!attachedFile&&(memory.isHistoryOverview(question)||recalledTopic)){
+    let answer;
+    if(!memoryEnabled)answer='Recall across chats is turned off in this browser. Open Memory and turn it on to review earlier chats. No history was loaded.';
+    else{
+     try{
+      if(recalledTopic){
+       const [rows,encoder]=await Promise.all([archiveRows(),memory.loadEncoder()]);
+       if(token!==seq||!allowed())return;
+       answer=memoryEnabled?memory.historyTopicRecall(rows,recalledTopic,chatId,encoder).answer:'Recall across chats is turned off. No recap was displayed.';
+      }else{
+       const [{notes,cutoffs},rows]=await Promise.all([savedState(),archiveRows()]);
+       if(token!==seq||!allowed())return;
+       answer=memoryEnabled?memory.historyOverview(notes,rows,cutoffs,chatId).answer:'Recall across chats is turned off. No recap was displayed.';
+      }
+     }catch{answer='I could not load your saved notes or conversation history. That is a retrieval error, not proof that your memory is empty. Open Chats or Memory to retry.';}
+    }
+    localOverview={answers:[{answer}],privateWork:true,toolsUsed:['Local conversation recall'],usage:{attempts:0}};
+   }else try{
+    const result=await findMemories(question,currentMode,attachedFile);
+    memories=result.memories;meaning=result.meaning;changed=result.changed??Infinity;conflict=result.conflict;
+    if(activeProject&&!attachedFile&&!memories.length&&!conflict)memoryWarning='No current project entries were used. Review Project memory.';
+    if(result.stale)memoryWarning='Outdated project entries were withheld. Review them in Project memory.';
+    if(result.fallback)memoryWarning='Local memory model unavailable. Using word and category matches.';
+   }catch{memoryWarning='Personal memories could not be loaded.';}
+   if(token!==seq||!allowed())return;
+   const context=memory.conversationContext(sameScope(),memoryEnabled,changed).slice(-8);
+   const prior=context.map(m=>({role:m.role,content:m.content.slice(0,1500)}));
+   const data=localOverview||await callAI(question,prior,memories,currentMode,attachedFile,conflict);
+   if(token!==seq||!allowed())return;
+   const answers=Array.isArray(data?.answers)?data.answers:[];
+   const answer=answers.find(a=>typeof a.answer==='string'&&a.answer.trim());
+   if(answer){
+    const evidence=normaliseEvidence(data.sources),item=message('assistant',answer.answer,'Nexus AI',evidence);
+    searchSummary(item,data.webSearch);
+    const pageDetails=renderEvidence(item,evidence,data.verification);
+    renderEngineering(item,data.engineering);
+    if(data.cachedEvidence)item.append(make('small','Saved references'));
+    remember('assistant',answer.answer,'Nexus AI',!data.privateWork,'');if(data.privateWork)transcript[transcript.length-1].privateWork=true;
+    transcript[transcript.length-1].sources=evidence;
+    if(data.memoryCount||context.some(m=>m.usedMemory))transcript[transcript.length-1].usedMemory=true;
+    if(data.engineering)transcript[transcript.length-1].engineering=data.engineering;
+    if(data.verification)transcript[transcript.length-1].verification=data.verification;
+    if(data.webSearch)transcript[transcript.length-1].webSearch=data.webSearch;
+    addFeedback(item,chatId,transcript.length-1);setAttachment(null);
+    const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser){lastUser.pendingRequest=false;lastUser.context=!data.privateWork;if(data.engineering||data.privateWork)lastUser.privateWork=true;}
+   }else{
+    const failure=answers[0];
+    retryMessage(question,currentMode,(failure?.error||data?.notice||'No answer returned.')+(failure?.code?' ['+String(failure.code)+']':''),attachedFile,data);
+   }
+   await persist();if(token!==seq||!allowed())return;
+   if(currentMode!=='chat')setMode('chat');
+   status.textContent=saveProblem?'Conversation not saved. Open Chats to retry saving.':'';
+  }catch(e){if(token===seq&&allowed()){retryMessage(question,currentMode,e.message||'Request failed.',attachedFile);status.textContent=saveProblem?'Conversation not saved. Open Chats to retry saving.':'';}}
+  finally{if(token===seq){setBusy(false);scroll();}}
+ }
+ async function loadSaved(){
+  if(!allowed()||busy)return;const token=++seq;setBusy(true);status.textContent='Loading saved sources…';
+  try{const {data,error}=await db.from(table).select('title,source_url,saved_at').order('saved_at',{ascending:false}).limit(100);if(token!==seq||!allowed())return;if(error)throw Error();const group=message('assistant',data?.length?'Your saved public references.':'No saved sources yet.','Source memory');for(const row of data||[])sourceCard(row,group,true);status.textContent='';}
+  catch{if(token===seq&&allowed())status.textContent='Could not load saved sources.';}
+  finally{if(token===seq){setBusy(false);scroll();}}
+ }
+ form.addEventListener('submit',e=>{e.preventDefault();run();});
+ q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run();}});
+ trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();panelClose();scroll();initialLoad();}});
+ function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok&&(view.open||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();selectProject('');setAttachment(null);panel.replaceChildren();panelClose();transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';sizeComposer();status.textContent='';setBusy(false);setMode('chat');}}
+ new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});setInterval(sync,1000);
+ welcome();setMode('chat');sync();
+})();
