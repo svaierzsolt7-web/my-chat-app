@@ -213,3 +213,7 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 
 ## 13 December 2026 — Individual release media candidate 19.1.11
 - [ ] All 126 changelog versions (124 existing plus 19.1.10 and 19.1.11) have dedicated version sections, unique illustrated thumbnails and on-demand local WebM video generation from their public notes. Unique historical assets retained; no repeated source images; archive records explicitly identify missing feature notes. Actual historic screen recordings are not available for all versions. Browser support for canvas VP8 encoding/decoding and full CI/live acceptance must be verified. No additional spending or backend changes.
+
+
+## 13 December 2026 — What’s new redesign candidate 19.1.12
+- [ ] Replace the per-version video players with a single overview for the current release batch. Preserve 127 unique illustrated historical thumbnails, keep original artwork behind its own archived version notes (Aurora Fox only 19.1.6), and prevent same-day history from entering the latest highlights. Apply the supplied dark-first design tokens to release history only; no framework migration or broader shell redesign. CI and live publication pending. No additional cost.
