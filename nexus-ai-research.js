@@ -1,6 +1,6 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
 import * as projects from './nexus-projects.mjs?v=4.0.0';
-import * as memory from './nexus-memory.mjs?v=4.3.0';
+import * as memory from './nexus-memory.mjs?v=4.4.0';
 (function(){
  'use strict';
  const owner='37181b5b-9893-4fa1-b358-781e10359bda',table='nx_ai_research_sources';
@@ -37,7 +37,7 @@ import * as memory from './nexus-memory.mjs?v=4.3.0';
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · v4.3'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · v4.4'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
@@ -511,9 +511,9 @@ import * as memory from './nexus-memory.mjs?v=4.3.0';
     else{
      try{
       if(recalledTopic){
-       const rows=await archiveRows();
+       const [rows,encoder]=await Promise.all([archiveRows(),memory.loadEncoder()]);
        if(token!==seq||!allowed())return;
-       answer=memoryEnabled?memory.historyTopicRecall(rows,recalledTopic,chatId).answer:'Recall across chats is turned off. No recap was displayed.';
+       answer=memoryEnabled?memory.historyTopicRecall(rows,recalledTopic,chatId,encoder).answer:'Recall across chats is turned off. No recap was displayed.';
       }else{
        const [{notes,cutoffs},rows]=await Promise.all([savedState(),archiveRows()]);
        if(token!==seq||!allowed())return;
