@@ -1,3 +1,11 @@
+# Nexus development tracker — current V19.1.5
+
+**Current whole-app checklist:** [NEXUS-ENGINEERING-ROADMAP.md](NEXUS-ENGINEERING-ROADMAP.md). Updated 13 December 2026 with all 14 platform workstreams, 54 recorded implementation/evidence items and 35 remaining implementation/acceptance work items. [AI-specific checklist](NEXUS-AI-ROADMAP.md) supplements it, rather than replacing the platform checklist.
+
+The original tracker below is retained as historical release documentation. Old pending items are not necessarily current; consult the master checklist and linked verification evidence first.
+
+---
+
 # Nexus development tracker — 10.9.5
 
 Implemented means code is present, not that production integration has been verified. Mock browser tests use fixture data. Install the matching database migrations before deploying the frontend.
