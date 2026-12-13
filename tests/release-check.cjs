@@ -33,3 +33,11 @@ assert.deepEqual(preview(c,'member',['r','p']),{visible:true,post:true});
 assert.deepEqual(preview(c,'admin',[]),{visible:true,post:true});
 assert.deepEqual(preview({...c,archived:true},'owner',[]),{visible:false,post:false});
 console.log('PASS: linked script parsing, release metadata, message grouping and channel preview. No live integration tests.');
+
+const media=read('release-media.js');
+const rows=new Function(take(changelog,'const NX_CHANGELOG = [','const NX_RELEASE_ART =')+';return NX_CHANGELOG;')();
+const generate=new Function(media+';return {spec:nxReleaseMediaSpec,poster:nxReleasePoster,webm:nxReleaseWebm};')();
+const unique=new Set();for(const row of rows){const spec=generate.spec(row),poster=generate.poster(spec);assert.ok(poster.startsWith('data:image/svg+xml;charset=utf-8,'));assert.ok(decodeURIComponent(poster).includes('V'+row[0]+'</text>'));assert.ok(!unique.has(poster));unique.add(poster);assert.ok(spec.notes.length);}
+assert.equal(unique.size,126);assert.equal(rows.length,unique.size);
+assert.ok(rows.filter(r=>r[2].some(n=>n.includes('Detailed feature notes were not retained'))).every(r=>generate.spec(r).archive));
+console.log('PASS: unique version-owned thumbnails and preview definitions across all '+rows.length+' releases.');

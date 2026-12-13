@@ -1,6 +1,12 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.11","Every update has its own media",[
+  "Each individual version now has a dedicated illustrated thumbnail and a playable release summary. Original unique release artwork is retained where available; earlier records with no feature details are labelled as archives."
+ ]],
+ ["19.1.10","Find related earlier conversations",[
+  "Topic recall can now recognise related wording privately when the local memory model is available."
+ ]],
  ["19.1.9","Find earlier AI discussions",[
   "Ask Nexus AI what you discussed about a specific topic to retrieve matching earlier messages privately, without an AI reservation."
  ]],
@@ -886,6 +892,8 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.11":"2026-12-13",
+ "19.1.10":"2026-12-13",
  "19.1.9":"2026-12-13",
  "19.1.8":"2026-12-13",
  "19.1.7":"2026-12-13",
@@ -1052,7 +1060,7 @@ function nxOpenReleaseNotes(automatic=false){
   heading.textContent=showHistory?'Update history':'What’s new in Nexus';
   intro.textContent=showHistory?'Explore Nexus updates by day.':'Here’s what’s new and what you can try.';
   history.hidden=showHistory;latest.hidden=!showHistory;search.hidden=!showHistory;
-  list.replaceChildren();
+  nxReleaseDisposeMedia();list.replaceChildren();
   const visible=showHistory?groups.filter(group=>nxReleaseGroupMatches(group,search.value)):groups.slice(0,1);
   for(const group of visible){
    const rows=group.rows,version=rows[0][0],daily=NX_DAILY_HIGHLIGHTS[group.day];
@@ -1068,8 +1076,13 @@ function nxOpenReleaseNotes(automatic=false){
    if(rows.some(row=>row[0]==='19.1.5'))notes.unshift('Update history now groups the day’s changes together, with shorter explanations and relevant media when available.');
    const copy=el('div','nx-release-points');
    for(const note of [...new Set(notes)])copy.append(el('p','',note));section.append(copy);
-   for(const {version:mediaVersion,item} of nxReleaseGroupMedia(group)){
-    const feature=nxReleaseFeature(...item,mediaVersion,current);if(feature)section.append(feature);
+   const originalMedia=nxReleaseGroupMedia(group);
+   for(const row of rows){
+    const media=nxReleaseVersionMedia(row,current&&row[0]===version);
+    for(const {version:mediaVersion,item} of originalMedia.filter(x=>x.version===row[0])){
+     const feature=nxReleaseFeature(...item,mediaVersion,current);if(feature)media.append(feature);
+    }
+    const detail=el('details','nx-release-version-details');detail.append(el('summary','','Full V'+row[0]+' notes'));const points=el('ul');for(const note of row[2])points.append(el('li','',note));detail.append(points);media.append(detail);section.append(media);
    }
    if(rows.some(row=>row[0]==='17.15.0')){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
    list.append(section);
@@ -1094,7 +1107,7 @@ function nxInstallReleaseNotes(){
  const intro=el('p','muted');intro.id='nxReleaseIntro';const search=el('input');search.id='nxReleaseSearch';search.type='search';search.placeholder='Search versions or changes';search.setAttribute('aria-label','Search update history');
  const list=el('section','nx-release-list');list.id='nxReleaseList';list.setAttribute('aria-label','Release notes');
  const footer=el('div','nx-release-footer');const history=btn('View all updates',null,'ghost');history.id='nxReleaseHistory';const latest=btn('Latest highlights',null,'ghost');latest.id='nxReleaseLatest';const done=btn('Got it',()=>dialog.close(),'primary');done.id='nxReleaseDone';footer.append(history,latest,done);
- dialog.append(top,intro,search,list,footer);document.body.append(dialog);
+ dialog.addEventListener('close',nxReleaseDisposeMedia);dialog.append(top,intro,search,list,footer);document.body.append(dialog);
  $('nxReleaseLogin')?.addEventListener('click',()=>nxOpenReleaseNotes());
  setInterval(nxMaybeShowReleaseNotes,1000);
 }

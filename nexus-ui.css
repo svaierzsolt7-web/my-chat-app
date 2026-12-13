@@ -1453,3 +1453,15 @@ html[data-nx-cosmetic-hidden] :is(.nx-cosmetic-profile,.nx-store-art,.nx-worn-pl
 #dialog .nx-studio-loop-actions button{display:inline-flex;align-items:center;justify-content:center;flex:1;gap:6px;min-height:42px;padding:4px 5px;font-size:12px}
 .nx-studio-loop-avatar{width:24px;height:24px;border-radius:50%;object-fit:cover}
 .nx-store-motion-link{justify-self:start}
+
+/* Individual release media: preserve daily sections, but never hide a version. */
+.nx-release-version-media{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);display:grid;gap:10px;min-width:0}
+.nx-release-version-title{font-size:16px;line-height:1.4;margin:0;color:var(--text)}
+.nx-release-thumbnail,.nx-release-generated-video{display:block;width:100%;aspect-ratio:9/5;object-fit:contain;height:auto;border-radius:10px;background:#141722}
+.nx-release-version-media [hidden]{display:none!important}
+.nx-release-version-media>button{justify-self:start;max-width:100%}
+.nx-release-version-media>small,.nx-release-media-status{font-size:12px;line-height:1.45;margin:0;overflow-wrap:anywhere}
+.nx-release-version-media .nx-release-feature{margin:0}
+.nx-release-version-details summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}
+.nx-release-version-details ul{margin:7px 0 0}
+@media(max-width:600px){.nx-release-version-media{padding:10px;gap:8px}.nx-release-version-media>button{width:100%;justify-self:stretch}}
