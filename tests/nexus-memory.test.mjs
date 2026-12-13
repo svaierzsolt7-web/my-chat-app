@@ -242,3 +242,27 @@ test('explicit previous-chat recap recognises owner wording and stays separate f
   assert.doesNotMatch(result.answer,/Rome|password|confidential project|upload a file|private task|unanswered request|arrange my desk/);
   assert.match(memory.historyOverview([],[],[],'current',now).answer,/does not mean your chat history is empty/);
 });
+
+
+test('explicit topic recall selects prior user messages and excludes private context',()=>{
+  assert.equal(memory.historyTopic('What did we discuss about profile artwork?'),'profile artwork');
+  assert.equal(memory.historyTopic('Search previous conversations for profile artwork'),'profile artwork');
+  assert.equal(memory.historyTopic('What do you remember of our past conversations?'),null);
+  const rows=[thread([
+    message('How do I design profile artwork?',recent),
+    message('How do I organise my files?'),
+    message('Review profile artwork privately',recent,{projectSession:'private'}),
+    message('Review profile artwork with a password',recent),
+    message('Review profile artwork',recent,{privateWork:true}),
+    message('How do I upload profile artwork?',recent,{attachmentName:'demo.txt'}),
+    message('What did we discuss about profile artwork?',recent),
+    message('Review unsent profile artwork',recent,{context:false}),
+    message('Profile artwork is finished',recent,{role:'assistant'})
+  ])];
+  const result=memory.historyTopicRecall(rows,'profile artwork','current');
+  assert.deepEqual(result.matches.map(m=>m.text),['How do I design profile artwork?']);
+  assert.match(result.answer,/2026-12-11/);
+  assert.equal(memory.historyTopicRecall(rows,'profile missing','current').matches.length,0);
+  assert.equal(memory.historyTopicRecall(rows,'profile artwork','previous').matches.length,0);
+  assert.equal(memory.historyTopicRecall(rows,'password','current').matches.length,0);
+});

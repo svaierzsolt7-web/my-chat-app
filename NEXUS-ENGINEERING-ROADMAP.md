@@ -199,3 +199,8 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 - [ ] Candidate 19.1.8 snapshots group attachment inputs, rechecks conversation/account/dialog and selection after file read, avoids closing unrelated dialogs, and preserves a newer group reply or draft when an earlier send completes. 13 isolated logic checks passed; shipped-source asynchronous regression added. Full CI, deployment and authenticated two-account testing pending. No change to storage limits, server permission checks or production data.
 
 - [x] Initial PR #39 runs: both stability audits and both Chromium/WebKit jobs passed. Both Firefox jobs failed only the release-artwork load assertion (11 tests, one error in each). Current-day artwork belonged to an earlier version and was lazy-loaded below the viewport. Correction sets eager loading for the current release group, keeps historical images lazy, scrolls the image into view and requires successful decoding. 8 isolated checks passed; full corrected CI pending. No test disabled.
+
+
+## 13 December 2026 — AI recall candidate 19.1.9
+- [x] PR #39 merged after corrected cross-browser and stability checks 49135998353 and 49135998334 passed.
+- [ ] AI v4.3 topic recall candidate. 13 isolated checks passed; full CI, publication and owner acceptance pending. No additional spend or backend changes.
