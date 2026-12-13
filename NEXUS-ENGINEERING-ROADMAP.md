@@ -184,6 +184,11 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 
 ## 13 December 2026 — 19.1.6 release delivery candidate
 - [x] Identified unchanged app release metadata and stale cache tags for the merged animated profile collections; 19.1.5 could not trigger its own updater for this change. Pages build for the prior merge and checklist reported success, not signed-in verification.
-- [ ] Candidate 19.1.6 bumps build and version, refreshes app/cosmetics/UI CSS/release history URLs and adds concise member-facing notes using actual collection artwork. Updated static and cross-browser regression assertions; full candidate CI, merge, publication and physical-device acceptance remain pending. No database, user-data or provider changes.
+- [ ] Candidate 19.1.6 bumps build and version, refreshes app/cosmetics/UI CSS/release history URLs and adds concise member-facing notes using actual collection artwork. Updated static and cross-browser regression assertions; candidate CI, merge and Pages publication passed (PR #37); physical-device acceptance remains pending. No database, user-data or provider changes.
 
-- [ ] Nexus AI v4.2 history-recall candidate addresses the owner-reported empty response to broad prior-chat questions. Local recap, source separation and opt-out tests added; CI/publication and signed-in acceptance pending. See [AI checklist](NEXUS-AI-ROADMAP.md).
+- [ ] Nexus AI v4.2 history-recall candidate addresses the owner-reported empty response to broad prior-chat questions. Local recap, source separation and opt-out tests passed CI and Pages publication; signed-in acceptance pending. See [AI checklist](NEXUS-AI-ROADMAP.md).
+
+
+## 13 December 2026 — call status candidate 19.1.7
+- [x] Verified merged PR #37 and successful Pages deployment [49132483093](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49132483093); cross-browser and stability workflows passed. AI v4.2 is published, but signed-in owner recall remains unverified.
+- [ ] Candidate: use a consistent peer media state, clear call counts on conversation/account change, ignore late counts, retain correct active-call labels across redraws and refresh status after signalling resumes. Fifteen isolated logic checks passed; shipped-source regression added. Full CI, merge and live device acceptance pending. No production TURN configuration, credentials, pricing, media quality guarantees or database changes.

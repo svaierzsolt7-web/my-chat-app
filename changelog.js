@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.7","Clearer call status",[
+  "Active-call indicators now stay with the right conversation when switching chats.",
+  "Call connection labels more consistently show when media is connected or reconnecting."
+ ]],
  ["19.1.6","Animated profile collections",[
   "Choose Aurora Fox, Neon Phantom or Ocean Bloom animated avatars and banners from Edit profile or the Store.",
   "This update refreshes profile assets on existing devices so the new collections can appear after updating.",
@@ -875,6 +879,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.7":"2026-12-13",
  "19.1.6":"2026-12-13",
  "19.1.5":"2026-12-11","19.1.4":"2026-12-11","19.1.3":"2026-12-11","19.1.2":"2026-12-11","19.1.1":"2026-12-11","19.1.0":"2026-12-11","19.0.9":"2026-12-11",
  "19.0.8":"2026-12-10","19.0.7":"2026-12-10","19.0.6":"2026-12-10",
