@@ -209,3 +209,7 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 ## 13 December 2026 — AI semantic recall candidate 19.1.10
 - [x] v19.1.9 PR #40 merged; both PR workflows passed. Live publication not yet verified.
 - [ ] v19.1.10 adds local meaning-based topic matching, prioritises literal matches, and labels related excerpts. CI, publication and signed-in acceptance pending.
+
+
+## 13 December 2026 — Individual release media candidate 19.1.11
+- [ ] All 126 changelog versions (124 existing plus 19.1.10 and 19.1.11) have dedicated version sections, unique illustrated thumbnails and on-demand local WebM video generation from their public notes. Unique historical assets retained; no repeated source images; archive records explicitly identify missing feature notes. Actual historic screen recordings are not available for all versions. Browser support for canvas VP8 encoding/decoding and full CI/live acceptance must be verified. No additional spending or backend changes.
