@@ -201,3 +201,8 @@ These are outstanding capabilities, not promises that they are connected or oper
 - [ ] Candidate browser regression checks exact wording, no external model request, private project exclusion and recall-off behavior. Full CI, publication and signed-in owner acceptance remain pending. Existing recall is bounded to the 40 most recent previous conversations and 500 notes; not unlimited history or model training.
 
 - [x] PR #37 merged; cross-browser and stability runs 49129041858 and 49129041809 passed; Pages run 49132483093 reported success. Owner-authenticated memory acceptance remains open.
+
+
+## v4.3 targeted conversation recall candidate — 13 December 2026
+- [x] Added explicit topic-specific retrieval of earlier user messages, matching words in up to 40 saved chats and returning up to five excerpts. Excludes private project/engineering turns, attachments, credential-like text, saved preference categories and earlier recall commands. Historical messages are distinguished from verified outcomes. No model reservation or public search. 13 isolated checks passed using shipped helpers.
+- [ ] Full browser/unit regression, Pages publication and signed-in owner acceptance. Local lexical retrieval, not full semantic indexing or assistant-answer summarisation. Existing memory opt-out remains in effect.

@@ -1,6 +1,9 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.9","Find earlier AI discussions",[
+  "Ask Nexus AI what you discussed about a specific topic to retrieve matching earlier messages privately, without an AI reservation."
+ ]],
  ["19.1.8","More reliable group messaging",[
   "Group attachments now check that your conversation and selected file are still current before sending.",
   "A message finishing in the background no longer clears a newer group reply or draft."
@@ -883,6 +886,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.9":"2026-12-13",
  "19.1.8":"2026-12-13",
  "19.1.7":"2026-12-13",
  "19.1.6":"2026-12-13",

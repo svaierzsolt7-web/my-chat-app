@@ -439,3 +439,36 @@ export function historyOverview(notes,rows,cutoffs,exclude,now=Date.now()){
  if(topics.length)blocks.push('**Recent discussion topics (your earlier requests)**\n'+topics.map(x=>'- '+x).join('\n'));
  return {facts,topics,answer:blocks.length?'Here is what I can retrieve from your saved notes and recent previous chats:\n\n'+blocks.join('\n\n')+'\n\nThis is a bounded recap, not a complete transcript. Earlier topics are not confirmed facts. Private project/engineering turns and excluded memories are not included.':'I checked your saved notes and recent previous chats, but found no eligible facts or discussion topics to recap. This does not mean your chat history is empty. Open Chats to review saved conversations or Memory to check recall settings.'};
 }
+
+
+// Explicit local topical conversation recall.
+export function historyTopic(question){
+ const q=String(question||'').trim().replace(/[?!.]+$/,'').trim();
+ const m=/^(?:please\s+)?(?:what (?:did|have) we (?:talk(?:ed)?|discuss(?:ed)?|chat(?:ted)?|speak|spoken) about|what do you (?:remember|recall) (?:from|about) our (?:past|previous|earlier|recent) (?:chats?|conversations?) (?:about|on)|(?:find|search|recall|review) (?:our |my )?(?:past|previous|earlier|recent) (?:chats?|conversations?|discussions?) (?:about|on|for))\s+(.{2,160})$/i.exec(q);
+ if(!m)return null;
+ const topic=m[1].replace(/\s+/g,' ').trim();
+ return terms(topic).size?topic:null;
+}
+
+export function historyTopicRecall(rows,topic,exclude){
+ const query=[...terms(topic)];
+ if(!query.length||secret.test(topic)||instruction.test(topic))return {matches:[],answer:'Use a specific, non-sensitive discussion topic. No matching excerpts were displayed.'};
+ const matches=[],seen=new Set();
+ for(const row of rows.slice(0,40)){
+  if(row.id===exclude||!Array.isArray(row.messages))continue;
+  for(const m of row.messages.slice(-200).reverse()){
+   if(m?.role!=='user'||m.context===false||m.privateWork||m.projectSession||m.attachmentName||typeof m.content!=='string')continue;
+   const value=m.content.trim(),s=normalise(value);
+   if(!value||value.length>500||secret.test(value)||instruction.test(value)||isCommand(value)||isHistoryOverview(value)||historyTopic(value)||/^(?:nexus tasks|nexus repo:)/i.test(s))continue;
+   if(preferenceKeys(s).length||topicKeys(s).some(k=>['name','location','job','diet','colour','language','theme','timezone'].includes(k)))continue;
+   const tokens=terms(value);
+   if(!query.every(t=>tokens.has(t))||seen.has(s))continue;
+   seen.add(s);
+   const at=Date.parse(m.at||row.updated_at);
+   matches.push({text:value.replace(/\s+/g,' '),date:Number.isFinite(at)?new Date(at).toISOString().slice(0,10):'undated',at:Number.isFinite(at)?at:0,exact:s.includes(normalise(topic))});
+  }
+ }
+ matches.sort((a,b)=>Number(b.exact)-Number(a.exact)||b.at-a.at);
+ const selected=matches.slice(0,5);
+ return {matches:selected,answer:selected.length?'I found these earlier messages matching “'+topic+'”:\n\n'+selected.map(m=>'- '+m.date+': '+m.text).join('\n')+'\n\nThese are your earlier messages, not a verified summary of completed work. I searched up to 40 recent saved chats by matching words. Private project turns and excluded memories are omitted. Open Chats for the original conversation.':'No eligible earlier messages matched “'+topic+'” in the 40 most recent saved chats. This does not mean we never discussed it. Try a shorter topic or open Chats to review your history.'};
+}
