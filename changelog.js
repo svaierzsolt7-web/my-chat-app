@@ -1,6 +1,9 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.10","Find related earlier conversations",[
+  "Topic recall can now recognise related wording privately when the local memory model is available."
+ ]],
  ["19.1.9","Find earlier AI discussions",[
   "Ask Nexus AI what you discussed about a specific topic to retrieve matching earlier messages privately, without an AI reservation."
  ]],
@@ -886,6 +889,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.10":"2026-12-13",
  "19.1.9":"2026-12-13",
  "19.1.8":"2026-12-13",
  "19.1.7":"2026-12-13",
