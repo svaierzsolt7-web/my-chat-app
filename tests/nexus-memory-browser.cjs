@@ -331,6 +331,7 @@ const fs = require('node:fs');
     await page.getByText(/Remove credential-like values before sending/).waitFor();
     assert.equal(calls.length, countBefore);
     assert.doesNotMatch(JSON.stringify(chats), /syntheticexample123/);
+    page.once('dialog',d=>d.accept());
     await click('New chat');
     failNext=true;
     const recoveryQuestion='Explain the water cycle.';
