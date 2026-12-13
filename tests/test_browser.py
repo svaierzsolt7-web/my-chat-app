@@ -109,7 +109,7 @@ class NexusBrowserTests(unittest.TestCase):
                 if self.cosmetic_save_error:
                     return route.fulfill(json={"error": {"message": "Temporary failure"}})
                 self.cosmetics = {
-                    key.removeprefix("p_"): value
+                    ("animated_avatar" if key == "p_avatar" else key.removeprefix("p_")): value
                     for key, value in route.request.post_data_json.items()
                 }
                 return route.fulfill(json={"data": None})
@@ -648,6 +648,42 @@ class NexusBrowserTests(unittest.TestCase):
         editor.get_by_role("button", name="Discard changes").click()
         expect(editor.get_by_label("Display name")).to_have_value("Winter_Luna")
         expect(save).to_be_disabled()
+        self.assertEqual(self.errors, [])
+
+
+    def test_builtin_animated_profile_collections(self):
+        self.page.set_viewport_size({"width": 390, "height": 860})
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.load()
+        self.page.evaluate("""() => {
+            user = {id:'test-user'};
+            me = {id:user.id, username:'Luna', bio:'Here for the art.', avatar_style:'initial'};
+            db.from = () => ({update: () => ({eq: async () => ({data:null,error:null})})});
+            refresh = async () => {};
+            $('auth').hidden=true; $('app').hidden=false;
+            $('myProfileBtn').click();
+        }""")
+        self.page.get_by_role("button", name="Edit profile").click()
+        editor = self.page.locator(".nx-profile-studio")
+        editor.get_by_role("button", name="Images", exact=True).click()
+        editor.get_by_role("button", name="Use Aurora Fox animated avatar").click()
+        expect(editor.get_by_role("button", name="Remove animated avatar", exact=True)).to_be_visible()
+        editor.get_by_role("button", name="Use Aurora Fox animated banner").click()
+        expect(editor.get_by_role("button", name="Remove banner", exact=True)).to_be_visible()
+        editor.get_by_role("button", name="Preview", exact=True).click()
+        card = editor.locator(".nx-studio-preview .profile-hero")
+        avatar = card.locator(".avatar .nx-animated-avatar")
+        banner = card.locator(".profile-banner .nx-profile-cover")
+        expect(avatar).to_have_attribute("src", re.compile(r"^data:image/gif;base64,"))
+        expect(banner).to_have_attribute("src", re.compile(r"^data:image/gif;base64,"))
+        editor.get_by_role("button", name="Save changes").click()
+        expect(editor.get_by_text("Profile saved", exact=True)).to_be_visible()
+        self.assertTrue(self.cosmetics["animated_avatar"].startswith("data:image/gif;base64,"))
+        self.assertTrue(self.cosmetics["banner"].startswith("data:image/gif;base64,"))
+        self.page.emulate_media(reduced_motion="reduce")
+        expect(avatar).to_have_count(0)
+        expect(banner).to_have_count(0)
+        expect(card.locator(".avatar > img")).to_have_attribute("src", re.compile(r"^data:image/jpeg;base64,"))
         self.assertEqual(self.errors, [])
 
     def test_profile_cosmetics_fit_the_name_and_content(self):

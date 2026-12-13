@@ -353,9 +353,17 @@ class NexusAcceptance(unittest.TestCase):
                 page.evaluate("""() => {
                     user={id:'fixture'}; $('auth').hidden=true; $('app').hidden=false;
                     window.nxFixtureStops=0;
-                    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async opts=>{
-                        if(opts.audio)throw new DOMException('Denied','NotAllowedError');
-                        return {getTracks:()=>[{kind:'video',label:'Fixture camera',stop:()=>window.nxFixtureStops++}]};
+                    window.nxFixtureMediaCalls=[];
+                    // Install a stable mediaDevices fixture on navigator itself. Some
+                    // WebKit contexts do not preserve overrides on the native object.
+                    // Use an explicitly named rejection rather than a native exception
+                    // constructor, so this test exercises the same error in every engine.
+                    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
+                        getUserMedia:async opts=>{
+                            window.nxFixtureMediaCalls.push(opts.audio?'audio':'video');
+                            if(opts.audio)throw Object.assign(new Error('Denied'),{name:'NotAllowedError'});
+                            return {getTracks:()=>[{kind:'video',label:'Fixture camera',stop:()=>window.nxFixtureStops++}]};
+                        }
                     }});
                     const originalRpc=rpc;
                     let privacy={friend_requests:true,group_invites:true,blocked:[]};
@@ -376,6 +384,7 @@ class NexusAcceptance(unittest.TestCase):
                 page.get_by_role("button",name="Test camera access").click()
                 expect(status).to_contain_text("Camera permission granted: Fixture camera")
                 self.assertEqual(page.evaluate("window.nxFixtureStops"),1)
+                self.assertEqual(page.evaluate("window.nxFixtureMediaCalls"),["audio","video"])
                 page.locator("#nxSettingsBack").click()
                 nav.get_by_role("button",name="Privacy & safety",exact=True).click()
                 content.get_by_role("button",name="Blocked accounts & contact requests",exact=True).click()

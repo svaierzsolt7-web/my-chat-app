@@ -1441,3 +1441,15 @@ html[data-nx-cosmetic-hidden] :is(.nx-cosmetic-profile,.nx-store-art,.nx-worn-pl
 .nx-migration-checklist label{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px;border:1px solid var(--line);border-radius:8px;}
 .nx-migration-checklist input{flex:none;width:20px!important;height:20px;}
 @media(max-width:480px){.nx-migration-filters{grid-template-columns:1fr;}.nx-migration-category button{max-width:55%;}}
+
+
+/* Built-in animated profile image collections. Keep the current cinematic effects. */
+.nx-studio-loops{display:grid;gap:10px}
+.nx-studio-loop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:10px}
+.nx-studio-loop-card{display:grid;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.nx-studio-loop-cover{width:100%;aspect-ratio:2.8;object-fit:cover;display:block}
+.nx-studio-loop-card h4{margin:8px 9px 4px;font-size:14px}
+.nx-studio-loop-actions{display:flex;flex-wrap:wrap;gap:5px;padding:0 6px 7px}
+#dialog .nx-studio-loop-actions button{display:inline-flex;align-items:center;justify-content:center;flex:1;gap:6px;min-height:42px;padding:4px 5px;font-size:12px}
+.nx-studio-loop-avatar{width:24px;height:24px;border-radius:50%;object-fit:cover}
+.nx-store-motion-link{justify-self:start}
