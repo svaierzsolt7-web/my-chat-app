@@ -408,9 +408,9 @@ class NexusAcceptance(unittest.TestCase):
         entry=page.locator("#nxReleaseList article")
         expect(entry).to_have_count(1)
         expect(entry).to_have_attribute("data-release-day","2026-12-13")
-        expect(entry.get_by_role("heading",name="Find related earlier conversations")).to_be_visible()
+        expect(entry.get_by_role("heading",name="Every update has its own media")).to_be_visible()
         expect(entry.get_by_text("Choose Aurora Fox",exact=False)).to_be_visible()
-        expect(entry.locator(".nx-release-points p")).to_have_count(9)
+        expect(entry.locator(".nx-release-points p")).to_have_count(10)
         expect(entry.get_by_text("Ask Nexus AI what you discussed",exact=False)).to_be_visible()
         expect(entry.get_by_text("Active-call indicators",exact=False)).to_be_visible()
         expect(entry.get_by_text("Group attachments now check",exact=False)).to_be_visible()
@@ -440,9 +440,29 @@ class NexusAcceptance(unittest.TestCase):
             return days.length>1&&new Set(days).size===days.length;
         }"""))
         self.assertTrue(page.evaluate("""() => {
-            const sources=[...document.querySelectorAll('#nxReleaseList article img')].map(i=>i.getAttribute('src'));
+            const sources=[...document.querySelectorAll('#nxReleaseList article img.nx-release-art')].map(i=>i.getAttribute('src'));
             return sources.every(s=>s.startsWith('./')&&!s.startsWith('data:'))&&new Set(sources).size===sources.length;
         }"""))
+        self.assertTrue(page.evaluate("""() => {
+          const cards=[...document.querySelectorAll('.nx-release-version-media')];
+          const rows=nxReleaseEntries();
+          const versions=cards.map(c=>c.dataset.releaseVersion);
+          const posters=cards.map(c=>c.querySelector('img.nx-release-thumbnail')?.src);
+          return cards.length===rows.length && cards.length===126 &&
+            new Set(versions).size===cards.length && new Set(posters).size===cards.length &&
+            cards.every(c=>c.querySelector('video[controls]') && c.querySelector('button') && c.querySelector('details'));
+        }"""))
+        if ENGINE=="chromium":
+            page.get_by_label("Search update history").fill("V19.1.11")
+            latest_card=page.locator('[data-release-version="19.1.11"]')
+            latest_card.get_by_role("button",name="Play V19.1.11 preview").click()
+            player=latest_card.locator("video")
+            expect(player).to_be_visible(timeout=20000)
+            page.wait_for_function("""() => {
+              const v=document.querySelector('[data-release-version="19.1.11"] video');
+              return v && v.readyState>=1 && Number.isFinite(v.duration) && v.duration>0 && v.videoWidth>0;
+            }""",timeout=20000)
+            page.get_by_label("Search update history").fill("")
         self.assertTrue(page.evaluate("""() => nxReleaseFeature('generated:settings','Demo','Fixture only','19.1.3')===null"""))
         self.assertEqual(page.evaluate("""() => {
           const file='assets/profile-motion/aurora_fox-banner.jpg';
