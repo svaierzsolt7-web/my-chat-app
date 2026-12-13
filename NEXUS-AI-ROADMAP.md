@@ -211,3 +211,8 @@ These are outstanding capabilities, not promises that they are connected or oper
 ## v4.4 semantic topic recall candidate — 13 December 2026
 - [x] PR #40 merged; both PR workflows passed (49137156447, 49137156446). Latest Pages publication and signed-in acceptance not verified.
 - [ ] v4.4 candidate uses the existing local encoder for explicit topic recall, up to 1,000 eligible messages for meaning comparison, preserving exact matches across 40 chats, privacy exclusions, opt-out and zero model reservations. Tests added for ranking, fallback and exclusions; CI and authenticated acceptance pending. No additional spend or backend changes.
+
+
+## v4.5 request recovery candidate — 13 December 2026
+- [x] v4.4 merged with PR #41; both CI workflows passed (49139806098, 49139806072).
+- [ ] A9: Persist pending request state, restore ordinary unanswered chat retry after reload, protect newer drafts, require successful save before provider requests, and block stale retries. Scoped, attachment and task requests require review before replay after reload. Added browser fixture for interrupted request, reload, draft preservation and successful nonduplicated retry. No server-side exactly-once guarantee: explicit retries may consume another reservation. CI, publication and owner acceptance pending.

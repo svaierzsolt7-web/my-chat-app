@@ -33,7 +33,7 @@ const fs = require('node:fs');
       ],
     }];
     const cutoffs = [];
-    let broken = false, downloads = 0, reads = 0;
+    let broken = false, downloads = 0, reads = 0, failNext = false;
     const tables = {
       nx_ai_personal_memory: notes,
       nx_ai_conversations: chats,
@@ -123,6 +123,7 @@ const fs = require('node:fs');
       if (url.pathname === '/functions/v1/nexus-ai-research') {
         const payload = req.postDataJSON();
         calls.push(payload);
+        if(failNext){failNext=false;return route.fulfill({status:503,body:'temporary fixture failure'});}
         if (payload.mode === 'engineering') {
           const answer = 'Example\n```js\nconst a = [1]; const b = a[0] ** 2; // <img> **more**\n```';
           return route.fulfill({
@@ -323,6 +324,30 @@ const fs = require('node:fs');
     await page.getByText(/Remove credential-like values before sending/).waitFor();
     assert.equal(calls.length, countBefore);
     assert.doesNotMatch(JSON.stringify(chats), /syntheticexample123/);
+    await click('New chat');
+    failNext=true;
+    const recoveryQuestion='Explain the water cycle.';
+    await ask(recoveryQuestion);
+    await button('Retry').waitFor();
+    assert.equal(chats[0].messages.length,1);
+    assert.equal(chats[0].messages[0].pendingRequest,true);
+    await open();
+    await button('Retry').waitFor();
+    const beforeRetry=calls.length;
+    await page.getByLabel('Message Nexus AI').fill('My unsent draft');
+    await click('Retry');
+    assert.equal(await page.getByLabel('Message Nexus AI').inputValue(),'My unsent draft');
+    assert.equal(calls.length,beforeRetry);
+    await page.getByLabel('Message Nexus AI').fill('');
+    await click('Retry');
+    await page.waitForFunction(() => !document.querySelector('.nxa-primary').disabled);
+    assert.equal(calls.length,beforeRetry+1);
+    assert.equal(chats[0].messages.length,2);
+    assert.equal(chats[0].messages[0].pendingRequest,false);
+    assert.equal(chats[0].messages[0].content,recoveryQuestion);
+    assert.equal(await button('Retry').count(),0);
+    await open();
+    assert.equal(await button('Retry').count(),0);
     assert.ok(requests.every((r) => new URL(r).origin === origin));
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [
       'nexus-ai-recall-37181b5b-9893-4fa1-b358-781e10359bda',

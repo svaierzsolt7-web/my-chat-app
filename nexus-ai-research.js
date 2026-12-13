@@ -37,7 +37,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · v4.4'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · v4.5'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
@@ -156,7 +156,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  function restore(row){
   resetChat();chatId=row.id;chatTitle=String(row.title||'Conversation');transcript=Array.isArray(row.messages)?row.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(0,200):[];
   for(const [i,m] of transcript.entries()){if(!m.at&&row.updated_at)m.at=row.updated_at;const refs=normaliseEvidence(m.sources),item=message(m.role,m.content,m.label,refs);if(m.role==='assistant'){searchSummary(item,m.webSearch);renderEvidence(item,refs,m.verification);renderEngineering(item,m.engineering);addFeedback(item,chatId,i);}if(m.attachmentName)item.append(make('small','Attachment: '+m.attachmentName+' (original text not retained)'));}
-  scroll();
+  restorePendingRequest();scroll();
  }
  async function openChat(id,token){
   const {data,error}=await db.from(conversationTable).select('id,title,messages,updated_at').eq('id',id).single();
@@ -186,10 +186,28 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   }catch(e){if(token===seq&&allowed())status.textContent=e.message||'History unavailable.';}
   finally{if(token===seq){setBusy(false);scroll();}}
  }
+ function pendingRequest(){const last=transcript[transcript.length-1];return last?.role==='user'&&last.pendingRequest===true&&!last.context?last:null;}
+ function taskCommand(question){return /^nexus tasks(?:\s*:|$)/i.test(question);}
+ function restorePendingRequest(){
+  const last=pendingRequest();if(!last)return;
+  if(last.projectSession||last.privateWork||last.attachmentName||last.requestMode!=='chat'||taskCommand(last.content)){
+   const item=message('assistant','This earlier request has no saved answer. Review the original scope, attachment or task state before sending a new request. Nothing has been resent.','Nexus AI');item.classList.add('nxa-retry-notice');return;
+  }
+  retryMessage(last.content,'chat','This question has no saved answer. Retry when ready; an earlier attempt may already have used a free reservation.');
+ }
  function retryMessage(question,currentMode,reason,originalAttachment=null,research=null){
-  const failedChat=chatId,failedScope=projectSession;const item=message('assistant',reason,'Nexus AI');
+  const failedChat=chatId,failedScope=projectSession,failedTurn=pendingRequest();
+  thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
+  const item=message('assistant',reason,'Nexus AI');item.classList.add('nxa-retry-notice');
   if(research?.webSearch){searchSummary(item,research.webSearch);renderEvidence(item,normaliseEvidence(research.sources));}
-  item.append(button('Retry',()=>{if(!allowed()||busy||failedChat!==chatId)return;if(failedScope!==projectSession){status.textContent='Project selection changed. Send a new message in the intended project.';return;}setMode(currentMode);setAttachment(originalAttachment);q.value=question;run(true);}));
+  if(taskCommand(question)){item.append(make('small','Check your task list before repeating a command. Its earlier result may not have been saved.'));return;}
+  if(!failedTurn||failedTurn.content!==question)return;
+  item.append(button('Retry',()=>{
+   if(!allowed()||busy||failedChat!==chatId)return;
+   if(failedScope!==projectSession||pendingRequest()!==failedTurn){status.textContent='This request is no longer the latest unanswered question in this scope.';return;}
+   if(q.value.trim()||attachment&&attachment!==originalAttachment){status.textContent='Finish or clear your current draft and attachment before retrying.';return;}
+   setMode(currentMode);setAttachment(originalAttachment);q.value=question;run(true);
+  }));
  }
  async function requestError(error){
   const code=error?.context?.status;
@@ -493,14 +511,16 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
   const currentMode=mode,attachedFile=attachment;
   if(transcript.length>=185||new TextEncoder().encode(JSON.stringify(transcript)).length>250000){status.textContent='This chat is full. Start a new chat; this one remains saved.';return;}
+  const last=pendingRequest();const sameRetry=retry&&last?.content===question;
+  if(retry&&!sameRetry){status.textContent='This request can no longer be retried. Send a new question.';return;}
   const token=++seq;
-  q.value='';sizeComposer();
-  const last=transcript[transcript.length-1];const sameRetry=retry&&last?.role==='user'&&last.content===question&&!last.context;
+  q.value='';sizeComposer();thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
   if(!sameRetry){const item=message('user',question);if(attachedFile)item.append(make('small','Attachment: '+attachedFile.name));}
   setBusy(true);
   try{
-   if(!sameRetry){remember('user',question,'',false);if(attachedFile)transcript[transcript.length-1].attachmentName=attachedFile.name;if(/^nexus tasks(?:\s*:|$)/i.test(question))transcript[transcript.length-1].privateWork=true;}
-   await persist();if(token!==seq||!allowed())return;
+   if(!sameRetry){if(last)last.pendingRequest=false;remember('user',question,'',false);const pending=transcript[transcript.length-1];pending.pendingRequest=true;pending.requestMode=currentMode;if(attachedFile)pending.attachmentName=attachedFile.name;if(taskCommand(question))pending.privateWork=true;}
+   const saved=await persist();if(token!==seq||!allowed())return;
+   if(!saved)throw Error('Your question could not be saved. Retry saving and sending when your connection is available. No AI request was sent.');
    status.textContent=currentMode==='development'?'Drafting an improvement proposal…':/\b(news|headlines|current events)\b/i.test(question)?'Looking for current headlines…':currentMode==='research'||/^(research|look up|search the web)/i.test(question)?'Researching public sources and consulting available free models…':'Nexus AI is thinking…';
    let memories=[],memoryWarning='',meaning=false,changed=Infinity,conflict=false;
    let localOverview=null;
@@ -566,7 +586,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
     if(data.verification)transcript[transcript.length-1].verification=data.verification;
     if(data.webSearch)transcript[transcript.length-1].webSearch=data.webSearch;
     addFeedback(item,chatId,transcript.length-1);setAttachment(null);
-    const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser){lastUser.context=!data.privateWork;if(data.engineering||data.privateWork)lastUser.privateWork=true;}
+    const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser){lastUser.pendingRequest=false;lastUser.context=!data.privateWork;if(data.engineering||data.privateWork)lastUser.privateWork=true;}
    }else{
     const failure=answers[0];
     retryMessage(question,currentMode,(failure?.error||data?.notice||'No free model is available right now.')+(failure?.code?' ['+String(failure.code)+']':''),attachedFile,data);

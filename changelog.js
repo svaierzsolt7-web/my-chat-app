@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.13","Recover interrupted AI conversations",[
+  "Retry an unanswered AI question after reopening a saved conversation.",
+  "Keep unsent drafts safe and avoid duplicating the same question when retrying.",
+  "A question must be saved before sending it to the AI service; private project and attachment requests need manual review after reopening."
+ ]],
  ["19.1.12","A cleaner look at what’s new",[
   "Watch one overview of the latest changes, with relevant images for each update and a searchable, dark-first release history."
  ]],
@@ -895,6 +900,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.13":"2026-12-13",
  "19.1.12":"2026-12-13",
  "19.1.11":"2026-12-13",
  "19.1.10":"2026-12-13",

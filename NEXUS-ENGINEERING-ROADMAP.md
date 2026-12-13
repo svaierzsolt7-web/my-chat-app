@@ -217,3 +217,8 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 
 ## 13 December 2026 — What’s new redesign candidate 19.1.12
 - [ ] Replace the per-version video players with a single overview for the current release batch. Preserve 127 unique illustrated historical thumbnails, keep original artwork behind its own archived version notes (Aurora Fox only 19.1.6), and prevent same-day history from entering the latest highlights. Apply the supplied dark-first design tokens to release history only; no framework migration or broader shell redesign. CI and live publication pending. No additional cost.
+
+
+## 13 December 2026 — AI request recovery candidate 19.1.13
+- [x] PR #42 merged, stability and cross-browser workflows passed (49141154615, 49141154654). Live publication not independently verified.
+- [ ] AI v4.5 restores pending ordinary chat retries, protects drafts and avoids duplicate user turns. Keeps a single latest overview video and unique historical images. CI and live acceptance pending; no additional spending.
