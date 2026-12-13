@@ -48,7 +48,7 @@ const fs = require('node:fs');
       return {};
     });
     await page.exposeFunction('insertFixture', (row) => {
-      notes.push({ ...row, created_at: new Date().toISOString(), id: 'new' });
+      notes.push({ ...row, created_at: new Date().toISOString(), id: row.id || 'new' });
       return {};
     });
     await page.exposeFunction('rpcFixture', (name, args) => {
@@ -101,7 +101,7 @@ const fs = require('node:fs');
         });
       }
       const path = url.pathname.slice(base.length);
-      if (['nexus-ai-research.js', 'nexus-memory.mjs'].includes(path)) {
+      if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs'].includes(path)) {
         return route.fulfill({
           path: require.resolve('../' + path),
           contentType: 'application/javascript',
@@ -121,6 +121,20 @@ const fs = require('node:fs');
       if (url.pathname === '/functions/v1/nexus-ai-research') {
         const payload = req.postDataJSON();
         calls.push(payload);
+        if (payload.mode === 'engineering') {
+          const answer = 'Example\n```js\nconst a = [1]; const b = a[0] ** 2; // <img> **more**\n```';
+          return route.fulfill({
+            json: {
+              memoryCount: 0,
+              answers: [{ answer }],
+              engineering: {
+                goal: 'implement',
+                checks: [{ kind: 'JavaScript', ok: true, detail: 'Parsed as an ES2025 module.' }],
+                missing: [],
+              },
+            },
+          });
+        }
         const answer = payload.memories.join(' ') || 'No remembered facts';
         return route.fulfill({ json: { memoryCount: payload.memories.length, answers: [{ answer }] } });
       }
@@ -211,13 +225,77 @@ const fs = require('node:fs');
     assert.match(fallback.memories[0], /vegan/);
     await page.getByText(/Local memory model unavailable/).waitFor();
     assert.equal(downloads, 2);
+    broken = false;
+    await click('Memory');
+    const expandProject = async () =>
+      page.locator('summary').filter({ hasText: 'Project memory' }).click();
+    await expandProject();
+    await page.getByLabel('Review project').selectOption({ label: 'New project' });
+    await page.getByLabel('Project name').fill('Atlas');
+    await page.getByLabel('Project topic').fill('Storage');
+    const value = page.getByLabel('Project decision or requirement');
+    await value.fill('Use SQLite');
+    await click('Save project entry');
+    await page.getByText(/Confirm that the entry is current/).waitFor();
+    const confirmEntry = () => page.getByRole('checkbox').check();
+    await confirmEntry();
+    await click('Save project entry');
+    await click('Use for this chat');
+    await click('Back to chat');
+    const scoped = await ask('Design the storage layer for my private dataset');
+    assert.equal(scoped.projectActive, true);
+    assert.deepEqual(scoped.history, []);
+    assert.equal(scoped.memories.length, 1);
+    assert.match(scoped.memories[0], /SQLite/);
+    await click('Memory');
+    await expandProject();
+    await click('Edit or renew');
+    await value.fill('Use PostgreSQL');
+    await confirmEntry();
+    await click('Save project changes');
+    await page.getByText('Project entry saved.').waitFor();
+    await click('Back to chat');
+    const revised = await ask('Review the storage choice');
+    assert.match(revised.memories[0], /PostgreSQL/);
+    assert.doesNotMatch(JSON.stringify(revised), /SQLite/);
+    await click('Memory');
+    await expandProject();
+    await click('Stop using project');
+    await click('Back to chat');
+    const ordinary = await ask('What do you remember about me?');
+    assert.equal(ordinary.projectActive, false);
+    assert.doesNotMatch(JSON.stringify(ordinary), /SQLite|Atlas|PostgreSQL|private dataset/);
+    await click('New chat');
+    await click('Engineer');
+    const proposal = await ask('Implement a square function');
+    assert.equal(proposal.mode, 'engineering');
+    assert.match(await page.locator('pre code').innerText(), /a = \[1\].*\*\* 2.*<img> \*\*more\*\*/);
+    assert.equal(await page.locator('pre img,pre strong,pre a').count(), 0);
+    await page.locator('summary').filter({ hasText: 'Engineering' }).click();
+    await page.getByText(/Parsed as an ES2025/).waitFor();
+    await open();
+    await page.locator('summary').filter({ hasText: 'Engineering' }).waitFor();
+    await click('Memory');
+    await expandProject();
+    await page.getByLabel('Review project').selectOption({ label: 'Atlas' });
+    page.once('dialog', (d) => d.accept());
+    await click('Forget entry');
+    await page.getByText('Project entry removed.').waitFor();
+    assert.ok(!notes.some((n) => n.note.includes('@nexus.project:')));
+    await click('Back to chat');
+    const countBefore = calls.length;
+    await page.getByLabel('Message Nexus AI').fill('api_key=syntheticexample123');
+    await click('Send');
+    await page.getByText(/Remove credential-like values before sending/).waitFor();
+    assert.equal(calls.length, countBefore);
+    assert.doesNotMatch(JSON.stringify(chats), /syntheticexample123/);
     assert.ok(requests.every((r) => new URL(r).origin === origin));
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [
       'nexus-ai-recall-37181b5b-9893-4fa1-b358-781e10359bda',
     ]);
     assert.deepEqual(errors, []);
     console.log(
-      'Mobile memory recall, review, edit, confirmed deletion, save, opt-out after reload and corrupt-model fallback passed.',
+      'Memory, reload, opt-out, fallback, project isolation, edits, deletion, literal code and pre-save checks passed.',
     );
   } finally {
     await browser.close();

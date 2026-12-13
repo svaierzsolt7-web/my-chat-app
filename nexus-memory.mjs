@@ -150,7 +150,7 @@ export function archiveCandidates(rows, exclude) {
     if (row.id === exclude || !Array.isArray(row.messages)) continue;
     for (const m of row.messages.slice().reverse()) {
       if (
-        m?.role !== 'user' || typeof m.content !== 'string' || !m.content.trim() ||
+        m?.role !== 'user' || m.projectSession || m.privateWork || typeof m.content !== 'string' || !m.content.trim() ||
         command.test(m.content)
       ) continue;
       list.push({

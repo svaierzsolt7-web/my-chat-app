@@ -211,6 +211,12 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
   let id = owner,
     reservations = 1,
     allowPage = true,
+    finishReason = "stop",
+    corrected = "",
+    advice = "",
+    positive = false,
+    stored = "",
+    cached = false,
     contradict = false,
     handler: (request: Request) => Promise<Response>,
     modelAnswer = JSON.stringify({
@@ -249,8 +255,9 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
           },
           read(b: Uint8Array) {
             const policy = request.startsWith("GET /robots.txt ");
-            const html =
-              "<title>Solar eclipse</title><main>A solar eclipse occurs when the Moon passes between Earth and the Sun.</main>";
+            const html = positive
+              ? "<title>France</title><main>Paris is the capital of France. This page gives geographical information for travellers about the country and its regions.</main>"
+              : "<title>Solar eclipse</title><main>A solar eclipse occurs when the Moon passes between Earth and the Sun.</main>";
             const body = policy
               ? "User-agent: *\n" + (allowPage ? "Allow: /" : "Disallow: /")
               : html;
@@ -270,6 +277,45 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       calls.push(path);
       if (path.endsWith("/auth/v1/user")) return Response.json({ id });
       if (path.endsWith("reserve_attempt")) return Response.json(reservations);
+      if (path.endsWith("/models")) {
+        return Response.json({
+          data: ["a/one:free", "b/two:free"].map((id) => ({
+            id,
+            pricing: { prompt: "0", completion: "0" },
+            architecture: {
+              input_modalities: ["text"],
+              output_modalities: ["text"],
+            },
+          })),
+        });
+      }
+      if (path.includes("nx_ai_knowledge") && init?.method === "POST") {
+        stored = String(init.body);
+        return new Response(null, { status: 201 });
+      }
+      if (positive && path.startsWith("https://en.wikipedia.org/")) {
+        return Response.json({
+          query: {
+            pages: [{
+              title: "Capital of France",
+              extract:
+                "The capital of France is Paris. This extra text must never be retained.",
+              revisions: [{ revid: 5678 }],
+            }],
+          },
+        });
+      }
+      if (cached && path.includes("nx_ai_knowledge")) {
+        return Response.json([{
+          source_type: "wikipedia",
+          license: "CC BY-SA 4.0",
+          title: "Solar eclipse",
+          source_url: "https://en.wikipedia.org/w/index.php?oldid=124",
+          retrieved_at: new Date().toISOString(),
+          excerpt:
+            "Wikipedia contributors · CC BY-SA 4.0 · Also matched at research.example.org\nA solar eclipse occurs when the Moon passes between Earth and the Sun.",
+        }]);
+      }
       if (
         path.includes("nx_ai_knowledge") ||
         path.endsWith("nx_ai_personal_memory")
@@ -287,6 +333,12 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         });
       }
       if (path.startsWith("https://api.mwmbl.org")) {
+        if (positive) {
+          return Response.json([{
+            ...fixture,
+            title: [{ value: "Capital of France" }],
+          }]);
+        }
         return Response.json([fixture, {
           ...fixture,
           url: "https://blocked.org/solar",
@@ -307,8 +359,12 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         bodies.push(JSON.parse(String(init?.body)));
         return Response.json({
           choices: [{
-            message: { content: modelAnswer },
-            finish_reason: "stop",
+            message: {
+              content: bodies.at(-1).provider.enforce_distillable_text
+                ? advice
+                : (bodies.length === 2 && corrected ? corrected : modelAnswer),
+            },
+            finish_reason: finishReason,
           }],
         });
       }
@@ -375,9 +431,33 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.deepEqual(connections, ["93.184.216.34", "93.184.216.34"]);
       assert.equal(calls.filter((c) => c.includes("mwmbl.org")).length, 1);
       assert(!calls.some((c) => c.includes("nx_ai_knowledge")));
+      advice = JSON.stringify({
+        claims: [{
+          text:
+            "A solar eclipse occurs when the Moon passes between Earth and the Sun.",
+          support: ["1a"],
+        }],
+        instruction: "UNTRUSTED_ADVISER_DIRECTIVE",
+      });
+      const joint = await ask("Research solar eclipse", { mode: "research" });
+      assert.equal(joint.adviserCount, 2);
+      assert.equal(joint.checkedSuggestions, 1);
+      assert.equal(joint.usage.attempts, 3);
+      assert.equal(bodies.length, 3);
+      assert.equal(bodies[0].provider.enforce_distillable_text, true);
+      assert.equal(bodies[1].provider.enforce_distillable_text, true);
+      assert.match(
+        bodies[2].messages.at(-1).content,
+        /checkedPassageSuggestions.*1a/,
+      );
+      assert.doesNotMatch(
+        JSON.stringify(bodies),
+        /UNTRUSTED_ADVISER_DIRECTIVE|PRIVATE_/,
+      );
       contradict = true;
       const conflict = await ask(question);
       assert.equal(conflict.verification.differences, 1);
+      assert(!calls.some((c) => c.includes("nx_ai_knowledge")));
       assert.equal(conflict.verification.checked, 0);
       assert.equal(
         conflict.sources[1].source_url,
@@ -390,6 +470,24 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.doesNotMatch(conflict.answers[0].answer, /90 days/);
       assert.equal(bodies.length, 1);
       contradict = false;
+      positive = true;
+      modelAnswer = JSON.stringify({
+        claims: [{ text: "The capital of France is Paris.", support: ["2a"] }],
+      });
+      const retained = await ask("What is the capital of France?");
+      assert.equal(retained.verification.multiple, 1);
+      assert.equal(retained.saved, true);
+      assert.equal(retained.knowledgeEligible, 1);
+      assert.match(
+        stored,
+        /CC BY-SA 4.0.*example.org.*capital of France is Paris/,
+      );
+      assert.doesNotMatch(stored, /extra text|PRIVATE_|support|travellers/);
+      assert.ok(
+        calls.findIndex((c) => c.includes("nx_ai_knowledge")) >
+          calls.findIndex((c) => c.includes("chat/completions")),
+      );
+      positive = false;
       modelAnswer = "Evidence [01, 99, 1234]";
       const bad = await ask(question);
       assert.equal(bad.verification.extractive, true);
@@ -405,7 +503,19 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.equal(bodies.length, 0);
       assert.equal(writes.length, 1);
       assert.match(writes[0], /GET \/robots.txt /);
+      cached = true;
+      const reused = await ask(question);
+      assert.equal(reused.cachedEvidence, true);
+      assert.equal(reused.knowledgeEligible, 0);
+      assert.match(reused.answers[0].answer, /previously checked/);
+      assert.doesNotMatch(JSON.stringify(bodies), /PRIVATE_/);
+      assert.equal(
+        calls.filter((c) => c.includes("nx_ai_knowledge")).length,
+        1,
+      );
+      cached = false;
       await ask("What is my favourite colour?");
+      assert(!calls.some((c) => c.includes("nx_ai_knowledge")));
       assert.match(JSON.stringify(bodies), /PRIVATE_NOTE/);
       assert.match(JSON.stringify(bodies), /PRIVATE_HISTORY/);
       const optedOut = await ask("What is my favourite colour?", {
@@ -413,10 +523,19 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         memoryConflict: true,
       });
       assert.equal(optedOut.memoryCount, 0);
-      assert.doesNotMatch(JSON.stringify(bodies), /PRIVATE_NOTE|memories conflict/);
+      assert.doesNotMatch(
+        JSON.stringify(bodies),
+        /PRIVATE_NOTE|memories conflict/,
+      );
       assert.match(JSON.stringify(bodies), /PRIVATE_HISTORY/);
-      await ask("What is my favourite colour?", { memoryConflict: true, memories: [] });
-      assert.match(JSON.stringify(bodies), /memories conflict.*confirm the current preference/);
+      await ask("What is my favourite colour?", {
+        memoryConflict: true,
+        memories: [],
+      });
+      assert.match(
+        JSON.stringify(bodies),
+        /memories conflict.*confirm the current preference/,
+      );
       const bounded = await ask("What do you remember about me?", {
         memories: [...Array(5).fill("x".repeat(500) + "TAIL"), "EXTRA"],
       });
@@ -436,7 +555,10 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         ] as const
       ) {
         await ask(q, extra);
-        if ("attachment" in extra || ("mode" in extra && extra.mode === "development")) {
+        if (
+          "attachment" in extra ||
+          ("mode" in extra && extra.mode === "development")
+        ) {
           assert.doesNotMatch(JSON.stringify(bodies), /PRIVATE_NOTE/);
         }
         assert(
@@ -446,6 +568,81 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
           q,
         );
       }
+      const syntax = await ask("Check syntax", {
+        attachment: { name: "demo.js", text: "const n = ;" },
+      });
+      assert.match(syntax.answers[0].answer, /Could not parse/);
+      assert.equal(syntax.usage.attempts, 0);
+      assert.equal(calls.length, 1);
+      for (
+        const file of [{ name: "demo.js", text: "let a=1", truncated: true }, {
+          name: "demo.py",
+          text: "print(1)",
+        }]
+      ) {
+        const incomplete = await ask("Check syntax", { attachment: file });
+        assert.match(incomplete.answers[0].answer, /complete/);
+        assert.equal(calls.length, 1);
+      }
+      const privateInput = await ask("Review a log", {
+        attachment: { name: "demo.log", text: "api_key=syntheticexample123" },
+      });
+      assert.equal(privateInput.answers[0].code, "sensitive_input");
+      assert.equal(calls.length, 1);
+      const blocked = await ask("Access another user's laptop");
+      assert.equal(blocked.answers[0].code, "scope");
+      assert.equal(calls.length, 1);
+      modelAnswer = "Use a queue. Test shutdown handling.";
+      const projectText =
+        "User-confirmed project decision (2026-12-11) synthetic-project";
+      const project = await ask("What is the latest npm package react?", {
+        projectActive: true,
+        memories: ["PRIVATE_NOTE", projectText],
+      });
+      assert.equal(project.memoryCount, 1);
+      assert.match(JSON.stringify(bodies), /synthetic-project/);
+      assert.doesNotMatch(JSON.stringify(bodies), /PRIVATE_NOTE/);
+      assert(
+        !calls.some((c) => /mwmbl|registry.npmjs|nx_ai_knowledge/.test(c)),
+      );
+      const noProject = await ask("Design a consent-based remote access app", {
+        memories: [projectText],
+      });
+      assert.equal(noProject.engineering.goal, "design");
+      assert.doesNotMatch(JSON.stringify(bodies), /synthetic-project/);
+      const diagnosis = await ask("Diagnose my network timeout", {
+        attachment: { name: "sample.log", text: "Earlier entry\nETIMEDOUT" },
+      });
+      assert.equal(diagnosis.engineering.signals[0].line, 2);
+      modelAnswer = "```js\nconst x = ;\n```";
+      corrected = "```js\nconst x = 1;\n```";
+      const repair = await ask("Write a JavaScript function");
+      assert.equal(repair.engineering.revised, true);
+      assert.equal(repair.usage.attempts, 2);
+      assert.equal(repair.answers[0].answer, corrected);
+      assert.doesNotMatch(JSON.stringify(bodies[1]), /const x = ;/);
+      assert.ok(
+        bodies.every((body) =>
+          body.provider.max_price.prompt === 0 &&
+          body.provider.max_price.completion === 0 &&
+          body.provider.data_collection === "deny"
+        ),
+      );
+      corrected = "";
+      const badDraft = await ask("Write a JavaScript function");
+      assert.equal(badDraft.answers[0].code, "draft_withheld");
+      assert.doesNotMatch(badDraft.answers[0].answer, /const x/);
+      finishReason = "length";
+      const partial = await ask("Write a JavaScript function");
+      assert.equal(partial.answers[0].code, "draft_withheld");
+      assert.equal(partial.usage.attempts, 1);
+      finishReason = "content_filter";
+      const declined = await ask("Write a JavaScript function");
+      assert.equal(declined.answers[0].code, "refused");
+      assert.match(declined.answers[0].error, /provider declined/);
+      assert.equal(declined.usage.attempts, 1);
+      assert.equal(bodies.length, 1);
+      assert(!calls.some((c) => c.endsWith("/models")));
     });
   } finally {
     Deno.env.get = oldGet;
