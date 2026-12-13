@@ -1080,7 +1080,7 @@ function nxOpenReleaseNotes(automatic=false){
    for(const row of rows){
     const media=nxReleaseVersionMedia(row,current&&row[0]===version);
     for(const {version:mediaVersion,item} of originalMedia.filter(x=>x.version===row[0])){
-     const feature=nxReleaseFeature(...item,mediaVersion,current&&row[0]===version);if(feature)media.append(feature);
+     const feature=nxReleaseFeature(...item,mediaVersion,current);if(feature)media.append(feature);
     }
     const detail=el('details','nx-release-version-details');detail.append(el('summary','','Full V'+row[0]+' notes'));const points=el('ul');for(const note of row[2])points.append(el('li','',note));detail.append(points);media.append(detail);section.append(media);
    }
