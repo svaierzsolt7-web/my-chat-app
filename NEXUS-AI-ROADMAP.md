@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-As of 13 December 2026, interface v4.0 is published and Supabase research function v22 is active. See the [Nexus AI architecture review](NEXUS-AI-ARCHITECTURE.md) for dependencies, test evidence, limits and rollback.
+As of 13 December 2026, interface v4.1 is published and Supabase research function v23 is active. See the [v4.0 architecture review](NEXUS-AI-ARCHITECTURE.md) for the underlying design and the v4.1 entry below for the latest changes and test evidence.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -32,11 +32,11 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags (v3.3 capability registry, v3.4 extended; live regression pending).
 - [ ] C2. Automatic live news retrieval with dated links (GDELT integration exists; no successful authenticated news lookup demonstrated).
 - [x] C3. Automatic general-purpose web search for relevant questions, without special trigger words. The v3.7 discovery and reader modules found a NASA page from a natural question using live Mwmbl results. See the separate owner-chat acceptance item below.
-- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.7 read a live NASA page via search. Blocked pages and timeouts passed fixture tests. Authenticated live retrieval pending).
+- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.7 read a live NASA page via search. Blocked pages and timeouts passed fixture tests. The v4.1 reader extracted the GitHub article and selected passages across sections. Authenticated live retrieval remains open).
 - [ ] C5. Automatic selection of suitable research sources and tools for each question.
 - [ ] C6. Current product prices, specifications, software documentation and other changing public information (v3.5 npm/PyPI release metadata implemented; prices, documentation and live retrieval tests outstanding).
 - [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time (v3.8 compares passages, separates reporting periods and labels publication and retrieval dates. General authority and freshness assessment remains open).
-- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (v3.8 matched a live NASA passage and withheld a fabricated figure in a controlled draft. Owner-chat acceptance and broader coverage pending).
+- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (v3.8 matched a live NASA passage and withheld a fabricated figure in a controlled draft. The v4.1 link reader groups cited passages under one source and preserves them on reload. Owner-chat acceptance and broader coverage remain open).
 - [ ] C9. Verify Wikipedia, Wikidata and Crossref live retrieval (integrations coded; Crossref only bibliographic metadata).
 - [ ] C10. Search and use appropriately licensed research papers where permitted (v3.4 Europe PMC open-access abstract retrieval; full papers and live test pending).
 - [ ] C11. Clear user-facing source failure explanations, without falsely claiming browsing success.
@@ -155,3 +155,12 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - [x] All 43 Deno tests, 22 Node tests, local PostgreSQL checks and both browser suites passed. The existing £0 model ceiling, paid-fallback prohibition and 45 daily reservations remain in place.
 - [x] [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49109069932) succeeded. Published scripts and model matched local files. Mobile and desktop fixtures loaded the published assets. The eight gateway files matched Supabase v22 with JWT verification. OPTIONS returned 204 and anonymous POST returned 401.
 - [ ] Authenticated owner acceptance of generated engineering answers, cross-device projects, provider routing, usage accounting and real knowledge save and reuse. Browser fixtures used synthetic data. No independent runtime, autonomous deployment or model training was added.
+
+## v4.1 · Pasted links and mobile reading · 13 December 2026
+
+- [x] [acd934f](https://github.com/svaierzsolt7-web/my-chat-app/commit/acd934f) gives a public link sent alone a short overview drawn from across the readable article. A question sent with a link prioritises matching passages. The model can choose passage IDs. Nexus takes the displayed text and single citation from the page and makes the original passages available under Source. One page does not establish independent corroboration.
+- [x] Replayed the downloaded [architecture page](https://github.com/svaierzsolt7-web/my-chat-app/blob/main/NEXUS-AI-ARCHITECTURE.md) and its robots rules through the gateway with synthetic authentication and model output. The overview used three passages, omitted repository controls and cited the page once. A malformed selection fell back to ranked excerpts. A daily-limit question found the 45-reservation passage. An unmatched topic returned no invented evidence.
+- [x] All 49 Deno tests and 22 memory and project tests passed. Existing browser tests covered search citations, private project mode and personal memory. The [mobile and desktop check](tests/nexus-page.cjs) covered the growing input, source expansion, privacy notice and chat reload at widths of 320, 360, 393 and 1366 pixels. Reload made no new AI request. Saved replies were left intact.
+- [x] Supabase v23 is active with JWT verification enabled. All nine gateway files matched the tested source. Live OPTIONS returned 204 and an anonymous POST returned 401. Existing page access rules, separate multi-source verification, the £0 model price ceiling and the 45-reservation daily limit remain in place.
+- [x] [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49111570840) succeeded. The published HTML and v4.1.0 script matched the release byte for byte. The replayed response passed all four browser sizes using those published files with synthetic account and database fixtures.
+- [ ] Signed-in owner acceptance remains open. In ordinary chat, resend the architecture link alone, then ask about the daily limit with that link. Confirm the citation, expanded passages and reservation count on the phone. The reader samples a bounded portion of the page. It may miss paraphrases or details outside that sample.
