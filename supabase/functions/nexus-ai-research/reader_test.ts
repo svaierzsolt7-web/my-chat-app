@@ -118,6 +118,9 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
     serve: Deno.serve,
   };
   const oldFetch = globalThis.fetch, oldGet = Deno.env.get;
+  let html =
+    "<title>News</title><nav>skip</nav><main>Fish &amp; chips<script>bad</script><p hidden>hidden</p></main>";
+  let completion = "Lunch [7]";
   let handler: any, model = "", wire = "", host = "", ip = "";
   try {
     Object.assign(Deno, {
@@ -138,9 +141,7 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
           },
           read(b: Uint8Array) {
             const rules = wire.startsWith("GET /robots.txt ");
-            const body = rules
-              ? "User-agent: *\nAllow: /"
-              : "<title>News</title><nav>skip</nav><main>Fish &amp; chips<script>bad</script><p hidden>hidden</p></main>";
+            const body = rules ? "User-agent: *\nAllow: /" : html;
             const response = new TextEncoder().encode(
               `HTTP/1.1 200 OK\r\nContent-Type: text/${
                 rules ? "plain" : "html"
@@ -167,7 +168,7 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
       }
       model = String(init?.body);
       return Response.json({
-        choices: [{ message: { content: "Lunch [7]" }, finish_reason: "stop" }],
+        choices: [{ message: { content: completion }, finish_reason: "stop" }],
       });
     };
     await import("./index.ts");
@@ -189,7 +190,7 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
     assert.equal(result.sources[0].source_url, url);
     assert.equal(
       result.answers[0].answer,
-      "I couldn’t confirm a complete answer. These are the closest passages I found.\n\n“Fish & chips” [1]",
+      "This page supplied only a short excerpt.\n\n“Fish & chips” [1]",
     );
     assert.equal(ip, (await dns())[0]);
     assert.equal(host, "example.com");
@@ -197,6 +198,60 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
     assert.doesNotMatch(wire, /fixture/);
     assert.doesNotMatch(model, /PRIVATE/);
     assert.match(model, /Fish & chips/);
+    assert.equal(result.verification.pageMode, "summary");
+
+    const link =
+      "https://github.com/svaierzsolt7-web/my-chat-app/blob/main/NEXUS-AI-ARCHITECTURE.md";
+    html = `<title>Repository on GitHub</title><main>Repository navigation
+      <article><h1>Nexus AI architecture and verification</h1>
+      <h2>Getting started</h2><li>Choose Engineer for your next task. Supply the goal and a small example. A proposal has no authority to run commands.</li>
+      <h2>Architecture review</h2><p>The review covered the Nexus AI tools, persistence and verification.</p>
+      <h2>Cost boundaries</h2><p>Free generation has a daily limit of 45 reservations.</p>
+      <h2>Limitations</h2><p>The engineering route plans and checks proposals. It needs a language model to generate a solution.</p>
+      </article></main>`;
+    completion = '{"passages":["p1","p2","p3"]}';
+    const summary = await ask(link);
+    assert.equal(summary.sources[0].source_url, link);
+    assert.equal(
+      summary.sources[0].title,
+      "Nexus AI architecture and verification",
+    );
+    assert.equal(summary.verification.pageMode, "summary");
+    assert.equal(summary.verification.checked, 0);
+    assert.equal(summary.usage.attempts, 1);
+    assert.equal(summary.memoryCount, 0);
+    assert.equal(summary.saved, false);
+    assert.deepEqual(summary.toolsUsed, ["Public page reader"]);
+    assert.match(summary.answers[0].answer, /The review covered/);
+    assert.equal(summary.answers[0].answer.match(/\[1\]/g)?.length, 1);
+    assert.equal(summary.sources[0].passages.length, 3);
+    assert.doesNotMatch(
+      model,
+      /Repository navigation|PRIVATE|svaierzsolt7-web|A proposal has/,
+    );
+    assert.match(model, /Summarise the supplied page/);
+    assert.equal(JSON.parse(model).provider.data_collection, "deny");
+    assert.deepEqual(JSON.parse(model).provider.max_price, {
+      prompt: 0,
+      completion: 0,
+    });
+
+    completion = '{"passages":["p1"]}';
+    const answer = await ask("What is the daily limit? " + link);
+    assert.equal(answer.verification.pageMode, "question");
+    assert.match(answer.answers[0].answer, /45 reservations\. \[1\]$/);
+    assert.doesNotMatch(
+      answer.answers[0].answer,
+      /engineering route|review covered/,
+    );
+    assert.doesNotMatch(model, /PRIVATE|svaierzsolt7-web/);
+    assert.match(model, /What is the daily limit/);
+    model = "";
+    const missing = await ask("Are there any elephants? " + link);
+    assert.equal(model, "");
+    assert.deepEqual(missing.sources[0].passages, []);
+    assert.equal(missing.sources[0].preview, "");
+    assert.match(missing.answers[0].answer, /couldn’t find/);
   } finally {
     Object.assign(Deno, saved);
     globalThis.fetch = oldFetch;

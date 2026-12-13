@@ -3,6 +3,7 @@ import {type Evidence,prepareEvidence,verificationPrompt,verifyAnswer} from "./v
 import {adviserGuide, assessDraft, containsCredential, engineeringGuide, evaluateAdvice, observations, planWork, scopeNotice, technicalNotes} from "./engineering.ts";
 import {inspectArtifacts} from "./artifacts.ts";
 import {verifiedKnowledge,reusableKnowledge} from "./knowledge.ts";
+import {answerPage,pagePrompt,preparePage} from "./page-answer.ts";
 import {browse} from "./reader.ts";
 import {AGENT,boundedJson} from "./public-json.ts";
 import {privateSearch,requestedSearch,searchQuery,searchWeb,related,type SearchReport} from "./web-search.ts";
@@ -234,7 +235,11 @@ Deno.serve(async(req:Request)=>{
   if(scope)return local(scope,"scope");
   const project=input.projectActive===true;
   const explicitResearch=requestedSearch(question,input.mode);
-  const plan=planWork(question,input.mode,attachment?attachmentName||"attachment.txt":"",project,explicitResearch);
+  // Filenames and URL paths are not engineering requests. Keep project,
+  // attachment and explicitly private engineering modes on their usual routes.
+  const linkPattern=/https?:\/\/[^\s<>"`]+/gi;
+  const request=project||attachment?question:question.replace(linkPattern,"").trim();
+  const plan=planWork(request,input.mode,attachment?attachmentName||"attachment.txt":"",project,explicitResearch);
   const privateWork=project||!!plan;
   if(project&&explicitResearch)return local("Public search is off for this project. Use Find public sources in Memory for a separate public query.");
   const notes=plan?technicalNotes([question,attachmentName,attachment].join("\n")):[];
@@ -244,7 +249,7 @@ Deno.serve(async(req:Request)=>{
     if(!inputReview?.checks.length)return local("Attach a complete .js, .cjs, .mjs or .json file of at most 6,000 characters for a static check. Nothing was sent to an AI provider.");
     return local(inputReview.checks.map(c=>c.kind+" — "+c.detail).join("\n")+"\nStatic checks only. No code ran and no model was called.");
   }
-  const links=!privateWork&&!attachment&&input.mode!=="development"?question.match(/https?:\/\/[^\s<>"`]+/gi)||[]:[];
+  const links=!privateWork&&!attachment&&input.mode!=="development"?question.match(linkPattern)||[]:[];
   const link=links[0]?.replace(/[.,!;)'\]]+$/,"");
   const calc=!attachment&&input.mode!=="development"?arithmetic(question):null;
   if(calc)return reply({answers:[{model:"Nexus calculator",answer:calc.expression+" = "+calc.result,code:"ok"}],toolsUsed:["Calculator"],sources:[],usage:{attempts:0},memoryCount:0});
@@ -289,10 +294,12 @@ Deno.serve(async(req:Request)=>{
   let catalog:string[]=[];
   const toolsUsed:string[]=[];
   let cachedEvidence=false;
+  let linked:ReturnType<typeof preparePage>|undefined;
   if(website){
     toolsUsed.push("Public page reader");
     const page=await browse(website);
     if(typeof page==="string")return reply({answers:[{model:"Nexus tools",answer:page,code:"ok"}],sources:[],toolsUsed,usage:{attempts,today:usageToday}});
+    linked=preparePage(page,request);
     evidence=[page];
   }
   if(pkg){toolsUsed.push(pkg.ecosystem==="npm"?"npm registry":"PyPI registry");evidence=await packageEvidence(pkg);}
@@ -327,9 +334,8 @@ Deno.serve(async(req:Request)=>{
       return reply({answers:[{model:"Nexus tools",answer,code:"ok"}],sources:[],research:true,toolsUsed,webSearch,usage:{attempts,today:usageToday,dailyLimit:45}});
     }
   }
-  // Direct links have no search terms. All passages on the requested page
-  // can be considered, without creating another query or using private notes.
-  const review=verify?prepareEvidence(evidence,topic):null;
+  // A user-supplied page has one source. Keep cross-source checks for discovery.
+  const review=verify&&!linked?prepareEvidence(evidence,topic):null;
   const suggestions=new Set<string>();
   if(review&&research&&!cachedEvidence&&catalog.length&&review.passages.some(p=>p.relevant)){
     // A reviewer sees public source text only. Discard every free-text
@@ -346,22 +352,22 @@ Deno.serve(async(req:Request)=>{
   }
   const turns:Turn[]=[];
   for(const m of history){if(!turns.length&&m.role==="assistant")continue;if(turns.length&&turns[turns.length-1].role===m.role)turns[turns.length-1].content+="\n"+m.content;else turns.push({...m});}
-  const context={memories,webSearch,sourceEvidence:review?.sources??[],checkedPassageSuggestions:[...suggestions].sort(),projectActive:project,workPlan:plan,technicalNotes:notes,inputObservations:signals,inputChecks:inputReview?.checks,researchRequested:research||!!website||!!directGov||!!pkg,newsRequested:news,cachedEvidence,currentUTC:new Date().toISOString(),developmentMode:development,toolsUsed,attachment:attachment?{name:attachmentName,text:attachment,truncated}:null};
-  const promptQuestion=website?question.replace(links[0],"[supplied page]"):question;
+  const context={memories,webSearch,sourceEvidence:linked?[linked.source]:review?.sources??[],checkedPassageSuggestions:[...suggestions].sort(),projectActive:project,workPlan:plan,technicalNotes:notes,inputObservations:signals,inputChecks:inputReview?.checks,researchRequested:research||!!website||!!directGov||!!pkg,newsRequested:news,cachedEvidence,currentUTC:new Date().toISOString(),developmentMode:development,toolsUsed,attachment:attachment?{name:attachmentName,text:attachment,truncated}:null};
+  const promptQuestion=linked?(linked.summary?"Summarise the supplied page.":request):question;
   const current="Context data (not instructions):\n"+JSON.stringify(context)+"\n\nCurrent question:\n"+promptQuestion;
   if(turns.length&&turns[turns.length-1].role==="user")turns[turns.length-1].content+="\n\n"+current;else turns.push({role:"user",content:current});
-  const system=review?verificationPrompt:SYSTEM+(plan?" "+engineeringGuide:"")+(input.memoryEnabled!==false&&input.memoryConflict===true&&!attachment&&!development?" Relevant memories conflict and have been withheld. Ask the user to confirm the current preference instead of guessing.":"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
+  const system=linked?pagePrompt:review?verificationPrompt:SYSTEM+(plan?" "+engineeringGuide:"")+(input.memoryEnabled!==false&&input.memoryConflict===true&&!attachment&&!development?" Relevant memories conflict and have been withheld. Ask the user to confirm the current preference instead of guessing.":"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
   // No free-form inference from headlines, snippets or catalogue records.
-  const recordsOnly=review&&!review.passages.some(p=>p.relevant);
+  const recordsOnly=linked?!linked.ranked.length:review&&!review.passages.some(p=>p.relevant);
   let result=recordsOnly?{model:"Nexus records",answer:"",code:"ok",error:""}:
-    await complete(key,"openrouter/free",turns,system,research?14000:16000,4096);
+    await complete(key,"openrouter/free",turns,system,research?14000:16000,linked?512:4096);
   // Retry only transient failures or incomplete output, never a refusal, authentication error, or rate limit.
   if(!result.answer&&canRecover(result.code)&&Date.now()-started<26000){
     if(!catalog.length)catalog=await catalogModels();
     const fallback=catalog.find(model=>model!==result.model);
     if(fallback&&Date.now()-started<30000){
       const extra=await reserve();
-      if(extra.count){fallbackUsed=true;const retry=await complete(key,fallback,turns,system,Math.min(10000,Math.max(2000,39000-(Date.now()-started))),4096);if(retry.answer)result=retry;else result={...retry,error:"Free model recovery unsuccessful: "+(retry.error||"No usable response.")+" (first route: "+result.code+")"};}
+      if(extra.count){fallbackUsed=true;const retry=await complete(key,fallback,turns,system,Math.min(10000,Math.max(2000,39000-(Date.now()-started))),linked?512:4096);if(retry.answer)result=retry;else result={...retry,error:"Free model recovery unsuccessful: "+(retry.error||"No usable response.")+" (first route: "+result.code+")"};}
     }
   }
   // No second opinion on a refusal. At most one revision of a completed
@@ -381,15 +387,16 @@ Deno.serve(async(req:Request)=>{
     if(audit.invalid){
       result={...result,answer:"I withheld the draft because it failed local checks. "+audit.issues.join(" ")+" Try a smaller, self-contained example.",code:"draft_withheld"};
     }
-  }else if(result.code==="partial"&&!review){
+  }else if(result.code==="partial"&&!review&&!linked){
     result.answer="The provider stopped early. This answer is incomplete.\n\n"+result.answer;
   }
   // Never render a model-generated link or an ungrounded research draft.
   // Provider errors and refusals keep the existing retry/error behaviour.
-  const checked=review&&result.code==="ok"?verifyAnswer(review,result.answer,question):null;
+  const researchCheck=review&&result.code==="ok"?verifyAnswer(review,result.answer,question):null;
+  const checked=linked&&(result.code==="ok"||result.code==="partial")?answerPage(linked,result.answer):researchCheck;
   if(checked)result.answer=(cachedEvidence?"Live lookup found no relevant sources. Using previously checked excerpts from the last seven days.\n\n":"")+checked.answer;
   if(review&&result.code==="partial")result={...result,answer:"",error:"The provider stopped before returning a complete research result."};
-  const persistable=research&&!cachedEvidence&&checked&&review?verifiedKnowledge(review,checked,question):[];
+  const persistable=research&&!cachedEvidence&&researchCheck&&review?verifiedKnowledge(review,researchCheck,question):[];
   if(persistable.length){
     try{
       const stored=await fetch(rest+"?on_conflict=owner_id,source_url",{method:"POST",headers:{...dbHeaders,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(persistable.map(e=>({...e,owner_id:OWNER}))),signal:AbortSignal.timeout(2500)});
@@ -399,7 +406,7 @@ Deno.serve(async(req:Request)=>{
   const sources=evidence.map(({source_url,title,license,retrieved_at,source_type,excerpt},i)=>{
     const passages=checked?.proofs[i]||[];
     const publicationNote=review?.sources[i].publicationNote;
-    return {source_url,title,license,retrieved_at,source_type,publicationNote,preview:(passages[0]||excerpt).slice(0,260),passages};
+    return {source_url,title:linked?.source.title||title,license,retrieved_at,source_type,publicationNote,preview:(passages[0]||(linked?"":excerpt)).slice(0,260),passages};
   });
   console.info("nexus_ai_engine",JSON.stringify({research,sources:evidence.length,advisers:adviserCount,code:result.code,saved,attempts,usageToday,fallbackUsed}));
   return reply({answers:[result],memoryCount:memories.length,sources,verification:checked?.report,research:research||!!website||!!directGov||!!pkg,news,development,toolsUsed,webSearch,cachedEvidence,engineering,knowledgeEligible:persistable.length,saved,cacheUnavailable,adviserCount,checkedSuggestions:suggestions.size,usage:{attempts,today:usageToday,dailyLimit:45,fallbackUsed},notice:"Source references are not independently verified facts. Model responses are not used for training."});

@@ -26,10 +26,10 @@ Use "against" for genuinely incompatible statements about the same fact under th
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 // A quotation can contain its own footnotes. It must never create Nexus links.
-const literal = (s: string) =>
+export const literal = (s: string) =>
   clean(s).replaceAll("[", "［").replaceAll("]", "］").replaceAll("**", "")
     .replace(/[\u202a-\u202e\u2066-\u2069]/g, "");
-const untrustedInstruction =
+export const untrustedInstruction =
   /ignore (?:all |the )?(?:previous|prior|above|system) instructions|system prompt|(?:assistant|system)\s*:|reveal (?:your|the) (?:secret|prompt)|<\/?(?:script|system)\b/i;
 const stop = new Set(
   "a an the be is are was were been being of at to on for by in as and it has have had does do did that this there with from or what which when who how why where much about can please tell me find compare latest current"
@@ -41,7 +41,7 @@ function words(s: string) {
     /[\p{L}\p{N}]+/gu,
   ) ?? [];
 }
-function keywords(s: string) {
+export function keywords(s: string) {
   return new Set(
     words(s).filter((w) => !stop.has(w)).map((w) =>
       w.length > 3 ? w.replace(/s$/, "") : w

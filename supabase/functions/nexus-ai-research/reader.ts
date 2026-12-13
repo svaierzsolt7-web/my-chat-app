@@ -131,66 +131,134 @@ async function request(u: URL, ip: string, signal: AbortSignal): Promise<Page> {
 
 const blocked =
   /\b(none|noindex|nosnippet|noai|noarchive|nocache)\b|max-snippet\s*:\s*\d/i;
-export function extract(page: Page, u: URL) {
+export type Block = { tag: string; text: string };
+const blockTag =
+  /^(?:main|article|section|header|div|h[1-6]|p|li|dt|dd|pre|blockquote|tr|br|hr)$/;
+const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+
+export function extract(page: Page, u: URL): {
+  source_url: string;
+  source_type: "website";
+  title: string;
+  excerpt: string;
+  blocks?: Block[];
+  license: string;
+  retrieved_at: string;
+} {
   const type = page.headers.get("content-type")?.split(";")[0].trim()
     .toLowerCase();
   if (
     blocked.test(page.headers.get("x-robots-tag") || "") ||
     page.headers.has("content-disposition")
   ) throw new Refusal(restricted);
-  let title = "", body = "", main = "";
-  if (type === "text/plain") body = page.text;
-  else if (type === "text/html") {
-    let depth = 0, skip = 0, focus = 0, inTitle = false;
+  let title = "";
+  let blocks: Block[] = [];
+  if (type === "text/plain") {
+    for (const line of page.text.split(/\r?\n/)) {
+      const text = clean(line);
+      if (!text) continue;
+      const heading = /^(#{1,6}) (.+)$/.exec(text);
+      blocks.push(
+        heading
+          ? { tag: "h" + heading[1].length, text: heading[2] }
+          : { tag: "p", text },
+      );
+      if (blocks.length >= 2000) break;
+    }
+  } else if (type === "text/html") {
+    const body: Block[] = [], main: Block[] = [], article: Block[] = [];
+    let depth = 0,
+      skip = 0,
+      focus = 0,
+      inArticle = 0,
+      articles = 0,
+      inTitle = false;
+    let tag = "", buffer = "";
+    function flush() {
+      const text = clean(buffer);
+      buffer = "";
+      if (!text) return;
+      const block = { tag, text };
+      if (body.length < 2000) body.push(block);
+      if (focus && main.length < 2000) main.push(block);
+      if (inArticle && article.length < 2000) article.push(block);
+    }
     new Parser({
-      onopentag(tag, a) {
+      onopentag(name, a) {
         if (++depth > 150) throw Error();
         if (
-          tag === "meta" &&
+          name === "meta" &&
           /^(robots|nexusai|googlebot)$/i.test(a.name || "") &&
           blocked.test(a.content || "")
         ) throw new Refusal(restricted);
-        if (tag === "title") inTitle = true;
+        if (name === "title" && !title) inTitle = true;
         if (
           !skip &&
-          (/^(head|title|script|style|noscript|template|svg|iframe|nav|footer|aside|form|dialog|canvas)$/
-            .test(tag) ||
+          (/^(head|title|script|style|noscript|template|svg|iframe|nav|footer|aside|form|dialog|canvas|button)$/
+            .test(name) ||
             "hidden" in a || "data-nosnippet" in a ||
             a["aria-hidden"] === "true" ||
             /display\s*:\s*none|visibility\s*:\s*hidden/i.test(a.style || ""))
         ) skip = depth;
-        if (
-          !skip && !focus && (/^(article|main)$/.test(tag) || a.role === "main")
-        ) focus = depth;
+        if (skip) return;
+        if (blockTag.test(name) || a.role === "main") {
+          flush();
+          tag = name;
+        }
+        if (!focus && (name === "main" || a.role === "main")) focus = depth;
+        if (!inArticle && name === "article") {
+          inArticle = depth;
+          articles++;
+        }
+        if (name === "td" || name === "th") {
+          if (name === "th") tag = "th";
+          if (/\S/.test(buffer)) buffer += " · ";
+        }
       },
       ontext(t) {
         if (inTitle) title += t;
-        if (!skip) {
-          body += " " + t;
-          if (focus) main += " " + t;
-        }
+        // Preserve inline formatting boundaries without injecting spaces
+        // before punctuation or between pieces of the same word.
+        if (!skip) buffer += t;
       },
-      onclosetag(tag) {
-        if (tag === "title") inTitle = false;
-        if (skip === depth) skip = 0;
+      onclosetag(name) {
+        if (name === "title") inTitle = false;
+        if (!skip && (blockTag.test(name) || focus === depth)) {
+          flush();
+          tag = "";
+        }
+        if (inArticle === depth) inArticle = 0;
         if (focus === depth) focus = 0;
+        if (skip === depth) skip = 0;
         depth--;
       },
     }).end(page.text);
+    flush();
+    // A document viewer can wrap its single article in several screens of
+    // controls. On feeds with multiple articles, keep the main region.
+    blocks = articles === 1 && article.length
+      ? article
+      : main.length
+      ? main
+      : body;
   } else throw new Refusal("Only HTML and plain-text pages are supported.");
-  const clean = (s: string) => s.replace(/\s+/g, " ").trim();
-  const excerpt = (clean(main) || clean(body)).slice(0, 6000);
+
+  const excerpt = blocks.map((b) => b.text).join(" ").slice(0, 6000);
   if (
     !excerpt ||
     /^(just a moment|access denied|sign in|captcha|verify you are human)/i.test(
       clean(title) || excerpt,
     )
   ) throw new Refusal("No readable public text was available.");
+  const headline = blocks.find((b) => b.tag === "h1" && b.text.length <= 160)
+    ?.text;
   return {
     source_url: u.href,
     source_type: "website" as const,
-    title: clean(title).slice(0, 200) || u.hostname,
+    title: headline || clean(title).slice(0, 200) || u.hostname,
     excerpt,
+    // For local ranking only. The whole block list is never sent to providers.
+    blocks,
     license: "Public page excerpt",
     retrieved_at: new Date().toISOString(),
   };

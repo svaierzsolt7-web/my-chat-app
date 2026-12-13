@@ -12,25 +12,64 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
  const styles=make('style');
  styles.textContent='#nxResearchAiDialog{position:fixed!important;inset:0!important;margin:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;padding:0!important;background:#191b23!important;color:#e7e9ef!important;box-sizing:border-box;overflow:hidden;font:inherit}#nxResearchAiDialog[open]{display:flex!important;flex-direction:column}#nxResearchAiDialog::backdrop{background:#191b23}#nxResearchAiDialog *{box-sizing:border-box}#nxResearchAiDialog .nxa-head{display:flex;align-items:center;gap:12px;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));border-bottom:1px solid #343642;background:#222530;flex:none}#nxResearchAiDialog .nxa-brand{width:40px;height:40px;border-radius:14px;background:#7660df;display:grid;place-items:center;font-weight:800;flex:none}#nxResearchAiDialog .nxa-title{flex:1;min-width:0}#nxResearchAiDialog h2,#nxResearchAiDialog h3,#nxResearchAiDialog p{margin:0}#nxResearchAiDialog h2{font-size:18px}#nxResearchAiDialog small{color:#aeb3c5;font-size:12px}#nxResearchAiDialog .nxa-tools{display:flex;gap:8px;padding:10px max(14px,calc((100% - 850px)/2));overflow-x:auto;border-bottom:1px solid #343642;flex:none}#nxResearchAiDialog button{font:inherit;cursor:pointer;border:0;border-radius:9px;background:#343743;color:#eee;padding:9px 13px;white-space:nowrap}#nxResearchAiDialog button:disabled{opacity:.45;cursor:default}#nxResearchAiDialog .nxa-primary,#nxResearchAiDialog button[aria-pressed=true]{background:#8067ed;color:white}#nxResearchAiDialog .nxa-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px max(16px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:22px}#nxResearchAiDialog .nxa-msg{max-width:100%;width:100%;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}#nxResearchAiDialog .nxa-user{align-self:flex-end;width:fit-content;max-width:85%;background:#343743;padding:12px 16px;border-radius:16px 16px 4px 16px}#nxResearchAiDialog .nxa-msgbody{white-space:pre-wrap;line-height:1.6;font-size:15px}#nxResearchAiDialog .nxa-author{font-size:12px;font-weight:700;color:#c5b6ff}#nxResearchAiDialog .nxa-card{padding:12px;border:1px solid #3d4050;border-radius:12px;display:flex;flex-direction:column;gap:8px}#nxResearchAiDialog .nxa-card a{color:#baadff}#nxResearchAiDialog .nxa-card button{align-self:flex-start}#nxResearchAiDialog .nxa-welcome{margin:auto 0;text-align:center;display:flex;flex-direction:column;gap:12px}#nxResearchAiDialog .nxa-welcome h3{font-size:26px}#nxResearchAiDialog .nxa-bottom{flex:none;padding:10px max(14px,calc((100% - 850px)/2));padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid #343642;background:#191b23}#nxResearchAiDialog .nxa-form{display:flex;align-items:flex-end;gap:8px;padding:9px;background:#292c36;border:1px solid #454858;border-radius:16px}#nxResearchAiDialog textarea{min-width:0;flex:1;resize:none;border:0;background:transparent;color:#f4f4fa;font:inherit;padding:8px;max-height:120px;outline:none}#nxResearchAiDialog .nxa-status{font-size:12px;color:#b5b9c9;margin:0 0 8px;min-height:1em}#nxResearchAiDialog .nxa-privacy{display:block;text-align:center;margin-top:8px}';
  styles.textContent+='#nxResearchAiDialog .nxa-msgbody a,#nxResearchAiDialog .nxa-search a{color:#c3baff;text-underline-offset:3px}#nxResearchAiDialog .nxa-msgbody a{font-weight:600}';
+ styles.textContent+=`
+ #nxResearchAiDialog .nxa-form{align-items:center;padding:7px}
+ #nxResearchAiDialog .nxa-form:focus-within{border-color:#a696ff}
+ #nxResearchAiDialog .nxa-form textarea{flex:1 1 0;padding:9px 2px;min-height:40px;max-height:min(128px,22dvh);font-size:16px;line-height:22px;overflow-y:auto}
+ #nxResearchAiDialog .nxa-form textarea::placeholder{color:#b5b9c9;opacity:1}
+ #nxResearchAiDialog .nxa-form button{min-height:40px;min-width:40px;flex:none}
+ #nxResearchAiDialog .nxa-status:empty{display:none}
+ #nxResearchAiDialog .nxa-privacy{font-size:12px;line-height:1.5;color:#b5b9c9}
+ #nxResearchAiDialog .nxa-privacy small{display:block;max-height:20dvh;overflow:auto;margin-top:6px}
+ #nxResearchAiDialog .nxa-privacy summary,#nxResearchAiDialog .nxa-page summary{cursor:pointer}
+ #nxResearchAiDialog .nxa-page{display:block;margin:4px 0;font-size:14px;line-height:1.5}
+ #nxResearchAiDialog .nxa-page summary{color:#cec6ff;font-weight:600}
+ #nxResearchAiDialog .nxa-page[open]>:not(summary){display:block;margin-top:8px}
+ #nxResearchAiDialog .nxa-page p{border-left:2px solid #696085;padding-left:10px}
+ #nxResearchAiDialog .nxa-linked .nxa-msgbody strong{color:#f3f1ff}
+ #nxResearchAiDialog .nxa-linked .nxa-msgbody strong:first-child{font-size:17px}
+ @media(max-width:380px){#nxResearchAiDialog .nxa-tools{gap:5px;padding:8px}
+ #nxResearchAiDialog .nxa-tools>button{padding:9px 5px}
+ #nxResearchAiDialog .nxa-head{gap:8px;padding-inline:12px}
+ #nxResearchAiDialog .nxa-form{gap:5px}
+ #nxResearchAiDialog .nxa-bottom{padding-inline:10px}}
+ `;
  document.head.append(styles);
  const view=make('dialog');view.id='nxResearchAiDialog';view.setAttribute('aria-labelledby','nxResearchAiHeading');
  const head=make('header',undefined,'nxa-head'),brand=make('div','N','nxa-brand'),titleBox=make('div',undefined,'nxa-title'),title=make('h2','Nexus AI');
- title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · Intelligence engine · v4.0'));
+ title.id='nxResearchAiHeading';titleBox.append(title,make('small','Private workspace · v4.1'));
  const close=button('Back',()=>view.close());close.setAttribute('aria-label','Return to Nexus');head.append(brand,titleBox,close);
  const tools=make('nav',undefined,'nxa-tools');tools.setAttribute('aria-label','AI conversation tools');
  const thread=make('section',undefined,'nxa-thread');thread.setAttribute('role','log');thread.setAttribute('aria-label','AI conversation');
  const bottom=make('footer',undefined,'nxa-bottom'),status=make('p','','nxa-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Ask a question or paste a public HTTPS link…';q.setAttribute('aria-label','Message Nexus AI');
+ const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Ask or paste a link…';q.setAttribute('aria-label','Message Nexus AI');
  const send=make('button','Send','nxa-primary');send.type='submit';form.append(q,send);
  const fileInput=make('input');fileInput.type='file';fileInput.accept='.txt,.md,.csv,.json,.log,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.rs,.go,.java,.c,.cpp,.sql,.yaml,.yml,text/plain,text/markdown,text/csv,application/json';fileInput.hidden=true;
  const attachBtn=button('+',()=>{if(allowed()&&!busy)fileInput.click();});attachBtn.setAttribute('aria-label','Attach plain text file');form.insertBefore(attachBtn,q);
  const attached=make('div',undefined,'nxa-status');attached.hidden=true;
- const privacy=make('small','Chats are saved privately. Relevant context goes to the AI provider. Public questions may send keywords to Mwmbl, Wiby and reference services. Search excludes chat history and memories. Attached text can go to the AI provider. Project mode keeps web search off. Avoid sensitive details. Free routes only.','nxa-privacy');
+ const privacy=make('details',undefined,'nxa-privacy');
+ privacy.append(make('summary','Avoid sensitive details · Privacy and AI use'),make('small','Chats are saved privately. Relevant context goes to the AI provider. Public questions may send keywords to Mwmbl, Wiby and reference services. Search excludes chat history and memories. Attached text can go to the AI provider. Project mode keeps web search off. Avoid sensitive details. Free routes only.'));
  bottom.append(status,attached,fileInput,form,privacy);view.append(head,tools,thread,bottom);document.body.append(view);
  let seq=0,busy=false,mode='chat',transcript=[],chatId=null,chatTitle='',loaded=false,saveProblem=false;
  let memoryEnabled=true,attachment=null,attachmentSeq=0;
  try{memoryEnabled=localStorage.getItem('nexus-ai-recall-'+owner)!=='off';}catch{}
- const scroll=()=>{thread.scrollTop=thread.scrollHeight;};
+ function sizeComposer(){
+  if(!q.clientWidth)return;
+  q.style.height='auto';
+  q.style.height=(q.value?Math.max(40,q.scrollHeight):40)+'px';
+  if(!q.value)q.scrollTop=0;
+ }
+ q.addEventListener('input',sizeComposer);
+ if(typeof ResizeObserver!=='undefined'){
+  let width=0;
+  new ResizeObserver(()=>{if(q.clientWidth!==width){width=q.clientWidth;sizeComposer();}}).observe(q);
+ }
+ function scroll(){
+  const last=thread.lastElementChild;
+  if(last?.classList.contains('nxa-linked')&&last.offsetHeight>thread.clientHeight-32){
+   thread.scrollTop+=last.getBoundingClientRect().top-thread.getBoundingClientRect().top-16;
+  }else thread.scrollTop=thread.scrollHeight;
+ }
  function externalLink(label,url){
   const link=make('a',label);link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link;
  }
@@ -76,7 +115,7 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
  }
  function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [memoryBtn,newBtn,historyBtn,engineerBtn,projectTag])btn.disabled=on; }
- function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));q.placeholder=mode==='engineering'?'Describe software to design, build or debug…':mode==='research'?'Search public sources…':mode==='development'?'Describe a Nexus improvement…':'Ask a question or paste a public HTTPS link…';}
+ function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));q.placeholder=mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
  function setAttachment(value){
   ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
   if(value)attached.append(make('span',value.name+' · '+value.text.length+' characters'+(value.truncated?' (truncated)':'')+' · sent with next message '),button('Remove',()=>{if(!busy)setAttachment(null);}));
@@ -101,7 +140,7 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
   catch{if(token===attachmentSeq&&allowed())status.textContent='Could not read the text file.';}
  });
  const conversationTable='nx_ai_conversations';
- function resetChat(){selectProject('');setAttachment(null);transcript=[];chatId=null;chatTitle='';saveProblem=false;welcome();status.textContent='';setMode('chat');q.value='';}
+ function resetChat(){selectProject('');setAttachment(null);transcript=[];chatId=null;chatTitle='';saveProblem=false;welcome();status.textContent='';setMode('chat');q.value='';sizeComposer();}
  const newBtn=button('New chat',()=>{if(busy||!allowed())return;if(saveProblem){status.textContent='This conversation has unsaved messages. Retry saving before starting a new chat.';return;}resetChat();panelClose();q.focus();});
  const historyBtn=button('Chats',()=>showHistory());
  async function persist(){
@@ -386,6 +425,20 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
  }
  function renderEvidence(item,rows,review){
   if(!rows.length)return;
+  if(rows.length===1&&rows[0].source_type==='website'&&['summary','question'].includes(review?.pageMode)){
+   const row=rows[0],box=make('details',undefined,'nxa-card nxa-page');
+   item.classList.add('nxa-linked');
+   box.append(make('summary','Source · '+new URL(row.source_url).hostname),externalLink(row.title,row.source_url));
+   box.append(make('small',row.license+(row.retrieved_at?' · Retrieved '+row.retrieved_at.slice(0,10):'')));
+   box.append(make('small',row.passages.length?'Excerpts from this page only. No independent verification.':'No matching passage was selected.'));
+   for(const text of row.passages)box.append(make('p',text,'nxa-memorytext'));
+   box.addEventListener('toggle',()=>{
+    if(box.open&&box.getBoundingClientRect().bottom>thread.getBoundingClientRect().bottom){
+     box.scrollIntoView({block:box.offsetHeight>thread.clientHeight?'start':'nearest'});
+    }
+   });
+   item.append(box);return box;
+  }
   const box=make('div',undefined,'nxa-card');
   box.append(make('strong',review?'Evidence check':'References retrieved'));
   if(review){
@@ -441,7 +494,7 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
   const currentMode=mode,attachedFile=attachment;
   if(transcript.length>=185||new TextEncoder().encode(JSON.stringify(transcript)).length>250000){status.textContent='This chat is full. Start a new chat; this one remains saved.';return;}
   const token=++seq;
-  q.value='';
+  q.value='';sizeComposer();
   const last=transcript[transcript.length-1];const sameRetry=retry&&last?.role==='user'&&last.content===question&&!last.context;
   if(!sameRetry){const item=message('user',question);if(attachedFile)item.append(make('small','Attachment: '+attachedFile.name));}
   setBusy(true);
@@ -467,11 +520,15 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
    if(answer){
     const evidence=normaliseEvidence(data.sources),item=message('assistant',answer.answer,'Nexus AI',evidence);
     searchSummary(item,data.webSearch);
-    renderEvidence(item,evidence,data.verification);renderEngineering(item,data.engineering);
-    if(Array.isArray(data.toolsUsed)&&data.toolsUsed.length)item.append(make('small','Tools used or attempted: '+data.toolsUsed.join(', ')));
+    const pageDetails=renderEvidence(item,evidence,data.verification);
+    renderEngineering(item,data.engineering);
+    if(Array.isArray(data.toolsUsed)&&data.toolsUsed.length)(pageDetails||item).append(make('small','Tools used or attempted: '+data.toolsUsed.join(', ')));
     if(data.news)item.append(make('small',evidence.length?evidence.length+' headlines indexed in the past 24 hours · article text not retrieved':'No usable recent headlines returned by the news index.'));
     if(data.development)item.append(make('small','Development proposal only · not executed or deployed.'));
-    if(data.research)item.append(make('small',Number(data.adviserCount||0)+' eligible AI consultations completed · '+evidence.length+' public references · free-only routes'));
+    if(data.research&&!pageDetails&&evidence.length){
+     const reviews=Number(data.adviserCount||0);
+     item.append(make('small',evidence.length+(evidence.length===1?' public reference':' public references')+(reviews?' · '+reviews+(reviews===1?' additional AI review':' additional AI reviews'):'')+' · Free routes only'));
+    }
     if(data.knowledgeEligible>0&&data.saved===false)item.append(make('small','Some references may not have been saved to the knowledge database.'));
     if(data.research&&!evidence.length)item.append(make('small','The selected online services returned no usable references. This answer is not source-verified.'));
     if(data.saved)item.append(make('small','Saved corroborated, attributed excerpts to Research knowledge.'));
@@ -480,7 +537,7 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
     if(data.citationWarnings)item.append(make('small','Some numbered references could not be matched to retrieved sources.'));
     if(data.cacheUnavailable)item.append(make('small','The knowledge database was temporarily unavailable.'));
     if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+(data.memoryCount===1?' memory':' memories')+(meaning?' · includes a match by meaning':'')));
-    if(data.usage){item.append(make('small',Number(data.usage.attempts||0)+' AI reservations'+(Number.isFinite(data.usage.today)?' · '+data.usage.today+' / 45 today':'')+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
+    if(data.usage){const count=Number(data.usage.attempts||0);(pageDetails||item).append(make('small',count+(count===1?' AI reservation':' AI reservations')+(Number.isFinite(data.usage.today)?' · '+data.usage.today+' / 45 today':'')+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
     if(conflict&&!data.research&&!data.news)item.append(make('small','Conflicting personal details were left out. Review them in Memory to confirm which is current.'));
     if(memoryWarning)item.append(make('small',memoryWarning));
     remember('assistant',answer.answer,'Nexus AI',true,'');
@@ -510,7 +567,7 @@ import * as memory from './nexus-memory.mjs?v=4.0.0';
  form.addEventListener('submit',e=>{e.preventDefault();run();});
  q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run();}});
  trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();panelClose();scroll();initialLoad();}});
- function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok&&(view.open||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();selectProject('');setAttachment(null);panel.replaceChildren();panelClose();transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';status.textContent='';setBusy(false);setMode('chat');}}
+ function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok&&(view.open||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();selectProject('');setAttachment(null);panel.replaceChildren();panelClose();transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';sizeComposer();status.textContent='';setBusy(false);setMode('chat');}}
  new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});setInterval(sync,1000);
  welcome();setMode('chat');sync();
 })();
