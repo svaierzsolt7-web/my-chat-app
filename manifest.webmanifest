@@ -20,5 +20,16 @@
       "type": "image/png",
       "purpose": "any"
     }
-  ]
+  ],
+  "description": "Private messaging, voice calls and community tools in Nexus.",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "social",
+    "communication",
+    "productivity"
+  ],
+  "orientation": "any"
 }

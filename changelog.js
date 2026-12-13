@@ -1,9 +1,192 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
- ["17.7.0","Animated profile collections",[
-   "Equip a looping avatar or banner from the Aurora Fox, Neon Phantom or Ocean Bloom collections, or upload your own GIF.",
-   "Profile reveals extend from the banner around the card, while moving nameplates and avatar decorations also appear in direct-message headers."
+ ["19.1.5","A simpler update history",["Updates from the same day are together, with shorter explanations and relevant pictures or videos when available."]],
+ ["19.1.4","A clearer look for server and channel settings",[
+ "Server and channel settings have clearer layered panels and a flat fallback when reduced motion is enabled.",
+ "Every update has its own relevant visual, including labelled illustrations for older releases.",
+ "Conversations remain flat and readable; reduced motion stays respected."
+ ]],
+ ["19.1.3","Easier settings navigation",[
+ "On mobile, choose a settings category to see its options, or select All settings to browse everything.",
+ "Search still finds settings across every category.",
+ "Update history is more concise, with relevant visuals only."
+ ]],
+ ["19.1.2","Sign-in and reliability improvements",[
+ "Clearer email verification errors and easier form navigation.",
+ "Updates keep pending invitations and notifications, and show the correct version.",
+ "Server creation and invitations no longer interrupt other open menus."
+ ]],
+ ["19.1.1","More reliable notifications",[
+ "Mention notifications open your inbox.",
+ "Notifications wait until sign-in or your current menu is finished."
+ ]],
+ ["19.1.0","Consolidated stability release",[
+ "Unified unread inbox for servers, direct messages, groups and mentions. Navigation protects unsent drafts.",
+ "Search server members by name, nickname or role. Preview configured channel access without changing permissions.",
+ "Low-resource mode pauses decorative profile motion and spatial effects without removing saved preferences.",
+ "Invitation actions recheck the current dialog, membership and friend before sending. Replies are kept separate in grouped chat.",
+ "Added repeatable release checks for JavaScript parsing, build consistency, message grouping and permission preview. Real multi-account and call tests remain required."
+ ]],
+ ["19.0.9","Conversation layout and keyboard controls",[
+ "Optional grouping for nearby consecutive messages in classic server and direct chats, with compact spacing in group conversations.",
+ "Browse uploaded images from the current message page through Messaging tools, without external preview requests.",
+ "Choose a push-to-talk keyboard key and disable the desktop settings shortcut if desired.",
+ "A consolidated engineering roadmap tracks existing features, unresolved work and production verification separately."
+ ]],
+ ["19.0.8","Settings navigation and classic appearance",[
+ "Mobile settings now show all groups in a scrollable directory rather than hiding categories behind unavailable navigation.",
+ "Search settings by common terms such as keybinds, DMs and compact layout. Server settings group access, engagement and moderation separately.",
+ "New Classic slate colour preset, optional device-theme matching and a dedicated accessibility page with live controls.",
+ "Desktop keyboard shortcut reference and Ctrl/Cmd + comma to open settings."
+ ]],
+ ["19.0.7","Nexus interface system",[
+ "Refined server icons, channel rows, category controls, profile dock, message composer and dialogs with a consistent shape and spacing system.",
+ "Create channels directly from a category. Category headings show channel counts and remain collapsible.",
+ "Compact, Default and Spacious density now cover navigation, member rows and messages, with a live preview in Appearance settings.",
+ "Reduced inline badge visual size while keeping profile badges and accessible controls. Mobile chat has more room for typing."
+ ]],
+ ["19.0.6","Global CEO moderation and member invitations",[
+ "Global CEO mode applies to existing server memberships without joining servers or clearing previous bans or timeouts.",
+ "Force Join remains a separate, explicit audited action. Official CEO badges are visible across chats and profiles during global mode.",
+ "All current members can create single-use invitations valid for 24 hours and send them to friends. Owners and admins retain permanent invitation management. Existing join protections still apply."
+ ]],
+ ["19.0.2","Profile effects playback",[
+ "Equipped effects start when a full profile opens and the animation is ready. Replay starts from the first frame, and switching previews cancels playback.",
+ "Snow Bloom Frost and Solar Crown render above the full profile card. If their WebP animation fails, Nexus tries the original animated PNG before showing a still.",
+ "The Store includes legacy effects, and profile previews explain loading failures and reduced-motion settings."
+ ]],
+ ["19.0.1","Dictation and creator catalogue fixes",[
+ "Stopping dictation while the browser checks language support cancels the pending microphone start.",
+ "Closing or switching dialogs ends dictation. Microphone errors appear in the dictation panel.",
+ "Retry failed catalogue loads and report or remove older bot listings that the current builder cannot open."
+ ]],
+ ["19.0.0","Combined creator, accessibility and platform release",[
+ "Free creator catalogue for owner-approved visual bot templates, explicitly published by their authors. Copy templates to private drafts and run batch simulations. Creators can also submit safe appearance presets for owner review and free publication. Paid transactions and live bot execution remain disabled.",
+ "New creator fee estimate, on-device dictation in messaging tools, larger text, line spacing, reading width, link underlines and keyboard focus controls.",
+ "New personal chat backgrounds and server branding shortcut. Existing compact mobile navigation is retained.",
+ "Streaming bandwidth planner, adaptive detail-stream frame rate, and cross-platform PWA installation centre and expanded app manifest.",
+ "Native packages, 24/7 bot hosting and checkout remain infrastructure-dependent and are not enabled."
+ ]],
+ ["18.0.0","Developer Studio preview and compact mobile navigation",[
+ "Mobile navigation uses consistent 44px buttons and smaller icons. Join, create and import are grouped at the top of Discover; Ideas and Finance remain available in Explore Nexus.",
+ "Developer Studio offers a visual rule builder, local sample-event simulation, source code editor and device-local drafts.",
+ "Submit a title, summary, immutable source and requested permissions for owner review. Track decisions and withdraw pending submissions.",
+ "Platform owners can review source, record a decision and reason. Design approval does not execute, install, publish or grant permissions to a bot.",
+ "Bot runtime, hosting, marketplace transactions and automated security scanning are not enabled."
+ ]],
+ ["17.19.0","Community migration review and handover",[
+ "Search imported channels, categories and roles. Filter text, voice and channels with source permission overrides; select visible channels by category.",
+ "Copy a migration review listing selected structure, skipped items and permission review requirements.",
+ "After a successful import, open a device-local migration checklist for channel access, roles, branding, integrations, testing and member invitations. Reopen it from Server tools.",
+ "Import still creates a new private server and uses the existing validated transaction. Member accounts, messages, attachments, bots, custom emojis and original permissions are not automatically transferred."
+ ]],
+ ["17.18.0","Nexus Guardian — reporting foundation",[
+ "Categorized safety reports for server messages, direct messages, groups and accounts.",
+ "Guardian dashboard filters recent reports by status and source, and searches by reason, account or reference.",
+ "Reported text and image previews are collapsed by default. Report resolution requires confirmation.",
+ "Contextual reporting and automated illegal-content detection are not enabled. Additional private evidence requires separate security and integration verification."
+ ]],
+ ["17.17.0","Community suggestions and development roadmap",[
+ "Open Ideas from Nexus navigation to submit platform-wide suggestions, bug reports and accessibility or design requests.",
+ "Members can vote yes or no, change their vote, search and sort suggestions. Each account has one ballot per suggestion.",
+ "The owner can publish a status and decision reason, including planned, in development, testing, completed or declined. Accepted ideas appear on the roadmap.",
+ "Suggestions and votes are stored in Nexus with server-enforced access controls and submission limits. Other users cannot see individual ballots."
+ ]],
+ ["17.16.0","Communication stability and accessible reading",[
+ "Incoming direct and server messages trigger a follow-up sync after an active history request, including after realtime reconnection.",
+ "Offline and reconnecting indicators reflect connection failures; automatic sync backs off during repeated failures and resumes when online.",
+ "Voice call controls distinguish connecting, partial connectivity and signalling interruptions. The call resumes signalling promptly when connectivity returns.",
+ "Read messages aloud using an available on-device speech voice from the message actions menu. Remote speech voices are not used.",
+ "Group history restores its previous cursor when an older-message request fails."
+ ]],
+ ["17.15.1","Optional onboarding and easy reading",[
+ "A skippable tour introduces friends, communities, calls and settings. Replay it from Settings → Advanced → Getting started.",
+ "Appearance & accessibility includes an Easy reading chat font with wider letter, word and line spacing.",
+ "Tutorial choices stay on this browser and account. No changes to message storage or permissions."
+ ]],
+ ["17.15.0","Cinematic effects and clearer profiles",[
+ "Solar Crown and Snow Bloom Frost have new eight-second effects rendered offline in Blender Cycles. The other collections keep their existing artwork and use the repaired effect player.",
+ "Profile frames use separate, proportionally sized crests. Nameplates give long and right-to-left usernames a dedicated, readable space. Store details show the full bundle on a real Nexus profile.",
+ "Compact identity rows use smaller animated WebP files with a visible playback limit. Hidden tabs and reduced-motion settings use stills. Effect replay starts from frame one and releases the temporary decoder when the profile closes.",
+ "Brief signaling interruptions keep calls open for reconnection. Server-reported access removal or expiry still ends the call immediately."
+ ]],
+ ["17.14.0","Articulated cosmetics and profile fit",[
+ "Nameplates reserve a separate safe text area and wrap long usernames. Profile frames connect the top rail and side edges, with a separately sized crest.",
+ "Seven collection reveals use transparent 120-frame APNGs with independently moving, shaded butterflies, crystals, flames, energy shards, bubbles and hearts. Replay starts the animation again; motion is loaded only on demand.",
+ "Seven avatar loops now contain independently moving themed objects; nameplates and frames use traveling reflections and banners gain a transparent motion layer. Existing original artwork and reduced-motion fallbacks are preserved. Device and visual regression checks remain required."
+ ]],
+ ["17.13.0","Cinematic collection restoration",[
+ "Seven collection avatar decorations restore their original illustrated designs with independent transparent APNG highlights and matching still fallbacks.",
+ "Profile opening effects use eight-second layered illustrated reveals, without simple floating SVG shapes over the illustrated scenes.",
+ "Existing bundles, avatar choices and reduced-motion settings remain available. Real-device performance and visual checks are still required."
+ ]],
+ ["17.12.1","Spatial motion and performance",[
+ "Refined spatial lighting, material depth and keyboard focus across the workspace.",
+ "Existing transparent avatar decorations use matching still images when offscreen, in background tabs or with reduced motion, and resume when visible.",
+ "Added a browser regression test for animation visibility. Full real-device performance and integration verification remain outstanding."
+ ]],
+ ["17.12.0","A deeper Nexus",[
+ "The welcome page has original 3D artwork, and spatial depth gives the signed-in workspace clearer layers and raised controls.",
+ "Orbit, Prism and the seven collection decorations use transparent APNG and animated WebP loops. Reduced motion uses a still image.",
+ "Switching conversations preserves the correct draft, mobile members are easier to navigate by keyboard, and support replies open their linked ticket."
+ ]],
+ ["17.11.0","Community safety and support staff",[
+ "CEO can appoint or revoke dedicated support agents. Their authority is limited to ordinary support tickets; safety appeals and platform enforcement remain CEO-only.",
+ "Server owners and admins can pause new joins, set minimum account age and limit distinct mentions per message. Existing phrase filters and slow mode remain available.",
+ "CEO server deletion now generates official notices for affected members. Servers with retained reports remain protected against deletion to preserve evidence."
+ ]],
+ ["17.10.0","Complete animated bundle environments",[
+ "All seven bundles now equip five matching items, including a persistent profile background.",
+ "Midnight Hare and Snow Bloom use the scenic region of their original concept artwork, and the other collections use their matching illustrated art. Backgrounds extend behind the profile with readable shading, cinematic drift, light and spatial particles.",
+ "The store and profile editor include a background picker. Uploaded banners are retained, and complete previously equipped bundles with generic backgrounds are upgraded."
+ ]],
+ ["17.9.2","Spatial depth",[
+ "Optional spatial interface styling adds raised controls, layered panels, and subtle depth to profiles and official messages.",
+ "Existing cosmetic ornaments gain perspective rotation and depth motion, including decorations, frames, banners, nameplates and profile effects.",
+ "Spatial depth is adjustable under Appearance & accessibility and respects both device and app reduced-motion preferences."
+ ]],
+ ["17.9.1","Official inbox and continuing support",[
+ "Moderation and support emails have been retired. Official in-app messages remain available, and account verification and password recovery emails are unchanged.",
+ "The official message inbox now has All, Unread, Support and Safety filters, search, unread counts and open support request totals.",
+ "Closed support requests can be continued through linked follow-up tickets, preserving original decisions. Support staff can search and filter tickets."
+ ]],
+ ["17.9.0","Official messages and cleaner settings",[
+ "Support replies and report review outcomes automatically create private official messages; earlier closed support replies are included.",
+ "A new email outbox and mail worker prepare account and support notification emails when a verified sender and provider are configured.",
+ "User settings now contain focused account, privacy, appearance, notification, voice and advanced categories. Store, reminders, notes, support and release history remain accessible from Explore Nexus."
+ ]],
+ ["17.8.2","Fair enforcement and case review",[
+ "CEO staff can revoke individual moderation cases from account history or the new platform case review queue. Revoked records remain auditable.",
+ "Appeals now have explicit approve and deny decisions. Approving revokes the action, and users receive a new decision notice with the outcome.",
+ "Matching restrictions can be removed, and eligible display-name changes reversed. Removed content is not retained for automatic restoration.",
+ "The Safety Center consolidates account standing, notices, help, privacy and community safety rules."
+ ]],
+ ["17.8.1","Illustrated moderation notices",[
+ "Platform profile enforcement, warnings, violations, account restrictions and CEO server member actions create private notices with reasons, dates and case references.",
+ "Users receive an illustrated acknowledgement dialog during online checks or when returning, with a persistent notice inbox and an appeal route.",
+ "Timed platform suspensions expire automatically. Restricted accounts can view notices and support tickets without reopening normal app access."
+ ]],
+ ["17.8.0","Trust & Safety and support",[
+ "CEO account controls now include platform-wide display name changes, removal of avatars, uploaded banners, biographies and custom statuses, and recorded warnings or violations.",
+ "Users can review safety case history, request reviews, and submit support tickets. The CEO can respond to and close tickets, and browse the platform audit log.",
+ "Existing global bans and server moderation remain available. New privileged actions require a reason and server-side owner authorization."
+ ]],
+ ["17.7.2","Living cosmetics",[
+ "All seven original collections now include independently animated SVG ornaments, including moving moons, snow crystals, sunbursts, holograms, bubbles, jewels and hearts.",
+ "Avatar decorations, full profile frames, profile banners and nameplates animate in their supported profile, store and conversation surfaces.",
+ "Profile opening effects now play across the full profile card and can be replayed. Accessibility settings and device reduced motion still disable cosmetic animations."
+ ]],
+ ["17.7.1","Your identity follows you",[
+ "Equipped nameplates now decorate server member rows, the friends list, joined group member lists, voice rosters and your account bar. Direct message plates appear on hover or when selected.",
+ "Avatar decorations now appear on regular profile avatars in conversations and member lists, with compact overlays that leave presence indicators visible.",
+ "Appearance updates use the existing authorized profile service, with a session cache and bounded background loading. Saving or equipping your own cosmetic refreshes your visible identity immediately."
+ ]],
+ ["17.7.0","A familiar workspace, original Nexus style",[
+ "A compact circular server rail, clearer channel navigation, tighter chat spacing and improved member and account panels.",
+ "Friends, settings, action menus and existing voice/video controls receive a consistent visual refresh.",
+ "Six illustrated banner colour presets, metallic avatar details, nameplate material finishes and additional cinematic light layers; your uploaded artwork and saved cosmetic selections remain intact.",
+ "Release history now uses feature-specific illustrations, including distinct artwork for older entries without dedicated pictures."
  ]],
  ["17.6.0","A new profile editor",[
    "Edit your name, bio, availability, avatar, banner, and cosmetics in one place. Save your draft together or discard it.",
@@ -567,6 +750,26 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "19.1.4":[["generated:settings","Server and channel settings","Illustration of the layered management interface."]],
+ "19.1.3":[["assets/releases/19.1.3/settings-categories.svg","Find the right setting","Illustration of the mobile category selector and its focused settings list."]],
+ "17.15.0":[["assets/releases/17.15.0/solar-reveal.webp","Solar Crown eclipse","A frame from the new offline render inside the Nexus Store preview."],["assets/releases/17.15.0/nameplate-comparison.webp","A readable nameplate","The mobile frame and nameplate before and after the upgrade."]],
+ "17.12.0":[["assets/nexus-conversations-720.webp","A place to hang out","Original Nexus artwork for the welcome page and its dimensional workspace."],["assets/decorations/violet-orbit-still.png","Transparent avatar decorations","Looping decorations appear on profiles and in the workspace, with stills for reduced motion."]],
+ "17.11.0":[["generated:review","Community protection","Server join controls, mention limits and delegated support access."]],
+ "17.10.0":[["generated:living","Complete collection environments","Matching illustrated backgrounds, atmospheric depth and five-piece bundle previews."]],
+ "17.9.2":[["generated:living","Spatial cosmetics","Layered profile art, perspective motion and dimensional surfaces."]],
+ "17.9.1":[["generated:history","Your official inbox","Find support replies, moderation decisions and unread messages in one place."],["generated:review","Continue a support request","Linked follow-up tickets keep the original conversation and decision intact."]],
+ "17.9.0":[["generated:settings","A cleaner settings experience","Focused settings categories and relocated app tools."],["generated:review","Official messages","Support replies and case outcomes appear in a private message inbox."]],
+ "17.8.2":[["generated:review","Review, reverse and explain","Case review, appeal decisions, and transparent enforcement history."]],
+ "17.8.1":[["generated:settings","A clear explanation for every action","Illustrated safety notices, reasons, acknowledgement, and review options."]],
+ "17.8.0":[["generated:settings","Trust & Safety","Platform profile moderation, account history and audited enforcement."],["generated:history","Help & support","Submit tickets and review staff responses."]],
+ "17.7.2":[["generated:living","Living profile cosmetics","Independent ornament movement, animated borders, moving banners and full-profile cinematic effects."]],
+ "17.7.1":[["generated:identity","Your nameplate, beyond the profile","See equipped cosmetics on member rows, the account bar and selected direct messages."]],
+ "17.7.0":[
+  ["generated:workspace","A more familiar workspace","Compact servers, channel categories and a clearer conversation layout."],
+  ["generated:cosmetics","Make your profile yours","Illustrated covers, avatar details, nameplates and cinematic effects."],
+  ["generated:settings","A consistent settings experience","Refined menus, controls and settings navigation."],
+  ["generated:calls","Stay connected","Refreshed existing voice and video controls and call tiles."]
+ ],
   "17.1.3":[["release-combined-badges.svg","Smaller badges, same style","Illustrative preview of compact badges and the CEO label in moderation mode."],["release-combined-ceo.svg","Switch moderation on or off","Normal membership and visible, audited CEO moderation are separate."]],
   "17.1.2":[["release-template-transfer.svg","Bring your server structure across","Paste a synced Discord template, review its channels and cosmetic roles, and create a new private Nexus server."]],
   "17.1.1":[["release-owner-delete.svg","Delete your own server","Open Server settings, find Danger zone and confirm the exact server ID. This permanently removes the eligible server."]],
@@ -663,6 +866,72 @@ const NX_RELEASE_ART = {
     ]
   ]
 };
+// Dates are recorded repository release/merge dates, not inferred deployment times.
+// Unknown historical dates remain separate until verified.
+const NX_RELEASE_DAYS = {
+ "19.1.5":"2026-12-11","19.1.4":"2026-12-11","19.1.3":"2026-12-11","19.1.2":"2026-12-11","19.1.1":"2026-12-11","19.1.0":"2026-12-11","19.0.9":"2026-12-11",
+ "19.0.8":"2026-12-10","19.0.7":"2026-12-10","19.0.6":"2026-12-10",
+ "19.0.2":"2026-12-09","19.0.1":"2026-12-09","19.0.0":"2026-12-09","18.0.0":"2026-12-09","17.19.0":"2026-12-09","17.18.0":"2026-12-09","17.17.0":"2026-12-09","17.16.0":"2026-12-09","17.15.1":"2026-12-09",
+ "17.15.0":"2026-12-07","17.14.0":"2026-12-07","17.13.0":"2026-12-07","17.12.1":"2026-12-07","17.12.0":"2026-12-07",
+ "17.11.0":"2026-12-06","17.10.0":"2026-12-06","17.9.2":"2026-12-06"
+};
+// Public highlights describe what members can use, rather than implementation or test details.
+const NX_DAILY_HIGHLIGHTS = {
+ "2026-12-11":{title:"A smoother Nexus experience", notes:[
+  "Settings are easier to browse and search, especially on mobile. Server and channel settings have a clearer layout.",
+  "Catch up on unread chats and mentions in one place. You can group messages, browse shared pictures and choose your push-to-talk key.",
+  "Signing in, invitations and notifications are more reliable. Unsent drafts stay with the right conversation.",
+  "Server teams can find members by name or role and preview channel access. Low-resource mode keeps decorative effects out of the way."
+ ]},
+ "2026-12-10":{title:"Make Nexus feel like home",notes:[
+  "A cleaner chat and server layout gives you more room to talk. Choose compact or spacious layouts, a classic colour theme and accessibility preferences.",
+  "Find settings faster, use keyboard shortcuts and create channels directly inside categories.",
+  "Server members can send friends single-use invitations. Platform moderation remains separate from normal membership."
+ ]},
+ "2026-12-09":{title:"More ways to create and connect",notes:[
+  "Try the Developer Studio preview to design and test bot ideas, or browse free creator templates. Live bot hosting and paid purchases aren't available yet.",
+  "Bring selected channels and roles from an existing community into a new private Nexus server. Messages and members are not transferred automatically.",
+  "Share ideas, vote on suggestions and report safety concerns. Read messages aloud, use dictation, or try easier reading options.",
+  "Enjoy more reliable profile effects and clearer connection status during chats and calls."
+ ]},
+ "2026-12-07":{title:"Profiles with more personality",notes:[
+  "Explore richer animated profile collections, better-fitting nameplates and more readable previews on phones.",
+  "Enjoy a layered workspace and smoother decorations. Reduced motion keeps the experience comfortable.",
+  "Switch chats without losing your draft, and reopen support replies more easily."
+ ]},
+ "2026-12-06":{title:"More control over communities and profiles",notes:[
+  "Personalise your profile with matching backgrounds and animated collections, or adjust spatial depth and motion in Appearance.",
+  "Community teams have additional join and mention controls, and dedicated support staff can help with tickets."
+ ]}
+};
+function nxReleaseDayGroups(rows){
+ const groups=[], byDay=new Map();
+ for(const row of rows){
+  const day=NX_RELEASE_DAYS[row[0]]||'';
+  if(day&&byDay.has(day)){byDay.get(day).rows.push(row);continue;}
+  const group={day,rows:[row]};groups.push(group);if(day)byDay.set(day,group);
+ }
+ return groups;
+}
+function nxReleaseGroupMatches(group,query){
+ const words=String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const daily=NX_DAILY_HIGHLIGHTS[group.day];
+ const hay=[group.day,...(daily?[daily.title,...daily.notes]:[]),...group.rows.flatMap(([v,t,n])=>['v'+v,t,...n])].join(' ').toLowerCase();
+ return words.every(word=>hay.includes(word));
+}
+function nxReleaseGroupMedia(group){
+ const counts=new Map();
+ for(const items of Object.values(NX_RELEASE_ART))for(const item of items)counts.set(item[0],(counts.get(item[0])||0)+1);
+ const out=[];
+ for(const [version] of group.rows){
+  for(const item of NX_RELEASE_ART[version]||[]){
+   const file=item[0];
+   if(!file||file.startsWith('generated:')||file==='release-illustrated.svg'||counts.get(file)!==1)continue;
+   out.push({version,item});
+  }
+ }
+ return out;
+}
 function nxReleaseMatches(row,query){const [version,title,notes]=row;const art=NX_RELEASE_ART[version]||[];const hay=['v'+version,title,...notes,...art.flatMap(x=>x.slice(1))].join(' ').toLowerCase();return String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean).every(word=>hay.includes(word));}
 const NX_RELEASE_SEEN_KEY='nx-release-notes-seen-v1';
 let nxReleaseNotesReady=false, nxReleaseSeenInMemory='';
@@ -680,35 +949,109 @@ function nxMarkReleaseSeen(){
 }
 function nxReleaseEntries(){
  const rows=NX_CHANGELOG.filter(r=>nxCompareReleaseVersions(r[0],NX_VERSION)<=0);
- if(!rows.some(r=>nxCompareReleaseVersions(r[0],NX_VERSION)===0))rows.push([NX_VERSION,'Release notes unavailable',['This version has been installed, but detailed notes have not been published yet.']]);
  return rows.sort((a,b)=>nxCompareReleaseVersions(b[0],a[0]));
 }
-function nxReleaseFeature(file,label,detail){
- const feature=el('figure','nx-release-feature'),img=el('img','nx-release-art');
- img.src='./'+file;img.alt=label+' (illustration)';img.loading='lazy';img.decoding='async';img.width=720;img.height=300;img.onerror=()=>{img.hidden=true;};
- const copy=el('figcaption','nx-release-feature-copy');copy.append(el('h4','',label),el('p','',detail));feature.append(img,copy);return feature;
+function nxReleaseIllustration(version,label,kind){
+ const s=(version+' '+label).split('').reduce((n,x)=>(n*31+x.charCodeAt(0))>>>0,7);
+ const palettes=[['#151b38','#7458c7','#b5a5ff'],['#112b32','#278c89','#a0eadb'],['#292037','#a24f75','#ffc6d4'],['#28241b','#a87538','#ffdf9d'],['#152536','#4375b1','#9ad8ff']];
+ const [dark,accent,light]=palettes[s%palettes.length];
+ const words=label.toLowerCase();
+ const type=kind||(/profile|avatar|effect|cosmetic|banner|nameplate|style/.test(words)?'cosmetics':/voice|video|call|stream|screen share/.test(words)?'calls':/setting|security|moderation|role|permission|account|admin/.test(words)?'settings':/discover|community|server|channel|chat|message|friend|navigation/.test(words)?'workspace':'history');
+ const rect=(x,y,w,h,fill='#ffffff',op=.12,rx=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+fill+'" opacity="'+op+'"/>';
+ const circle=(x,y,r,fill,op=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" opacity="'+op+'"/>';
+ let scene='';
+ if(type==='review'){
+  scene=rect(125,32,470,235,'#111525',1,15)+rect(139,45,442,35,accent,.7,8)+rect(153,58,143,8,light,.9);
+  for(let i=0;i<3;i++){let y=93+i*51;scene+=rect(139,y,442,43,'#ffffff',.08,7)+circle(163,y+21,11,i===1?'#7bdcb1':light,.9)+rect(183,y+11,180-i*20,8,light,.8)+rect(183,y+25,120,5,light,.35)+rect(466,y+11,98,21,i===1?'#327e63':accent,.95,6);}
+  scene+='<path d="M510 165l7 7 15-16" fill="none" stroke="#d9ffec" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M100 170q-44-36 0-72m-18 0h18v18" stroke="'+light+'" fill="none" stroke-width="4" stroke-linecap="round"/>';
+ }else if(type==='living'){
+  scene=rect(245,21,230,258,'#101522',1,16)+rect(255,32,210,93,accent,.85,8)+circle(292,121,30,light)+circle(292,121,25,dark)+rect(263,166,184,27,accent,.75,6)+rect(275,176,100,6,light,.9)+rect(263,211,182,6,light,.45)+rect(263,230,141,6,light,.25);
+  scene+='<rect x="246" y="22" width="228" height="255" rx="15" fill="none" stroke="'+light+'" stroke-width="3" stroke-dasharray="24 7"/><path d="M86 180Q170 35 260 95M462 225Q540 90 635 53" fill="none" stroke="'+light+'" stroke-opacity=".65" stroke-width="2" stroke-dasharray="7 8"/>';
+  for(let i=0;i<12;i++){const x=105+(i*103)%515,y=22+(i*67)%255;scene+='<path d="M'+x+' '+(y-10)+'l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="'+light+'" opacity=".8"/>';}
+ }else if(type==='identity'){
+  scene=rect(99,24,522,251,'#101522',1,16)+rect(112,36,154,224,dark,1,9)+rect(275,36,331,224,'#202636',1,9);
+  scene+=rect(124,53,128,9,light,.55)+rect(124,72,111,6,light,.25);
+  for(let i=0;i<4;i++){const y=91+i*36;scene+=circle(136,y+13,10,accent)+rect(152,y+9,84,7,light,.65);}
+  for(let i=0;i<4;i++){const y=52+i*48;scene+=rect(288,y,305,40,i%2?dark:accent,.85,8)+circle(311,y+20,15,light)+circle(311,y+20,12,dark)+rect(335,y+13,106-i*8,8,light,.95)+rect(335,y+25,65+i*12,4,light,.45)+'<path d="M560 '+(y+5)+'l5 10 12 5-12 5-5 10-5-10-12-5 12-5Z" fill="'+light+'" opacity=".8"/>';}
+  scene+=rect(121,235,136,22,accent,.9,6);
+ }else if(type==='cosmetics'){
+  scene=rect(232,28,255,244,'#111522',1,18)+rect(244,40,231,86,accent,1,11)+'<path d="M244 108L300 65 337 104 389 59 475 100V126H244Z" fill="'+dark+'" opacity=".65"/>'+circle(420,63,21,light,.84)+circle(286,126,36,dark)+circle(286,126,31,light,.9)+circle(286,126,24,accent)+rect(252,170,180,30,accent,.58,8)+rect(265,180,118,7,light,.95,3)+rect(254,216,198,6,light,.4)+rect(254,234,145,6,light,.25);
+  for(let i=0;i<9;i++){const x=188+(i*89+s)%345,y=15+(i*63+s)%269;scene+='<path d="M'+x+' '+(y-8)+'l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="'+light+'" opacity=".75"/>';}
+ }else if(type==='calls'){
+  scene=rect(93,39,534,222,'#101522',1,15);
+  for(let i=0;i<4;i++){let x=109+(i%2)*253,y=54+Math.floor(i/2)*79;scene+=rect(x,y,245,72,i%2?accent:dark,1,9)+circle(x+122,y+32,20,light,.9)+circle(x+122,y+27,8,dark)+ '<path d="M'+(x+108)+' '+(y+46)+'q14 -19 28 0" fill="'+dark+'"/>';}
+  for(let i=0;i<5;i++)scene+=circle(298+i*32,239,12,i===4?'#e75e70':accent)+rect(292+i*32,236,12,5,'#fff',.88,2);
+ }else if(type==='settings'){
+  scene=rect(112,30,496,240,'#111522',1,13)+rect(112,30,145,240,dark,1,13);
+  for(let i=0;i<6;i++)scene+=rect(128,54+i*29,111,19,i===2?accent:light,i===2?.9:.17);
+  scene+=rect(278,52,140,12,light,.9);
+  for(let i=0;i<4;i++)scene+=rect(278,84+i*38,306,27,'#fff',.08)+rect(292,94+i*38,112,6,light,.48)+rect(540,90+i*38,32,15,i%2?accent:'#55596b',1,8)+circle(548+(i%2)*15,97+i*38,6,'#fff');
+ }else if(type==='workspace'){
+  scene=rect(71,29,578,241,'#111522',1,12)+rect(71,29,56,241,dark,1,12)+rect(127,29,147,241,'#202636',1,2)+rect(274,29,375,34,accent,.35,2);
+  for(let i=0;i<5;i++)scene+=circle(99,56+i*41,16,i===1?accent:light,i===1?1:.25);
+  for(let i=0;i<6;i++)scene+=rect(138,73+i*28,124,18,i===2?accent:light,i===2?.65:.12);
+  for(let i=0;i<4;i++)scene+=circle(296,83+i*37,10,accent,.85)+rect(315,76+i*37,76+(i%2)*35,7,light,.78)+rect(315,88+i*37,220-(i%3)*40,5,light,.27);
+  scene+=rect(285,232,352,25,'#fff',.09,8);
+ }else{
+  scene=rect(190,35,340,230,'#101522',1,15)+rect(211,54,298,27,accent,.8);
+  for(let i=0;i<4;i++)scene+=circle(232,108+i*38,10,accent)+rect(254,102+i*38,230-(i%3)*30,8,light,.68)+rect(254,115+i*38,130+i*17,5,light,.25);
+ }
+ const dots=Array.from({length:20},(_,i)=>circle((i*71+s)%720,(i*53+s)%300,1+i%3,light,.15)).join('');
+ const v=String(version).replace(/[^0-9.]/g,'');
+ const xml=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));
+ const caption=xml(label.length>62?label.slice(0,59)+'…':label);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="'+dark+'"/><stop offset="1" stop-color="'+accent+'"/></linearGradient></defs><rect width="720" height="300" fill="url(#bg)"/>'+dots+scene+'<rect x="0" y="258" width="720" height="42" fill="'+dark+'"/><text x="18" y="284" font-family="system-ui,sans-serif" font-size="15" font-weight="bold" fill="'+light+'">'+caption+'</text><text x="700" y="284" text-anchor="end" font-family="system-ui,sans-serif" font-size="12" fill="'+light+'">V'+v+'</text></svg>';
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+
+function nxReleaseFeature(file,label,detail,version){
+ const feature=el('figure','nx-release-feature'),copy=el('figcaption','nx-release-feature-copy');
+ copy.append(el('h4','',label),el('p','',detail));
+ // Only release-owned local video files are eligible; no autoplay or remote embeds.
+ const videoPath=/^assets\/releases\/[0-9.]+\/[a-zA-Z0-9_-]+\.(mp4|webm)$/i;
+ if(videoPath.test(file)&&file.startsWith('assets/releases/'+version+'/')){
+  const video=el('video','nx-release-video');video.src='./'+file;video.controls=true;video.preload='none';video.playsInline=true;video.setAttribute('aria-label',label);
+  video.addEventListener('error',()=>{video.remove();copy.append(el('small','muted','Video unavailable.'));},{once:true});
+  feature.append(video,copy);return feature;
+ }
+ // Do not substitute a generated picture for missing media.
+ if(!file||file.startsWith('generated:')||file==='release-illustrated.svg')return null;
+ const img=el('img','nx-release-art'),illustrated=file.toLowerCase().endsWith('.svg');
+ img.src='./'+file;
+ if(illustrated)copy.append(el('small','muted','Illustration · not a screenshot'));
+ img.alt=label+(illustrated?' (illustration)':'');img.loading=version===NX_VERSION?'eager':'lazy';img.decoding='async';img.width=720;img.height=300;
+ img.onerror=()=>{feature.remove();};
+ feature.append(img,copy);return feature;
 }
 function nxOpenReleaseNotes(automatic=false){
  const dialog=$('nxReleaseDialog');if(!dialog||dialog.open)return false;
  const list=$('nxReleaseList'),search=$('nxReleaseSearch'),heading=$('nxReleaseHeading'),history=$('nxReleaseHistory'),latest=$('nxReleaseLatest'),intro=$('nxReleaseIntro');
- let showHistory=!automatic;const entries=nxReleaseEntries();
+ let showHistory=!automatic;const groups=nxReleaseDayGroups(nxReleaseEntries());
  function render(){
   heading.textContent=showHistory?'Update history':'What’s new in Nexus';
-  intro.textContent=showHistory?'Find out how Nexus has grown, one update at a time.':'Here’s what’s changed and what you can try next.';
+  intro.textContent=showHistory?'Explore Nexus updates by day.':'Here’s what’s new and what you can try.';
   history.hidden=showHistory;latest.hidden=!showHistory;search.hidden=!showHistory;
   list.replaceChildren();
-  const visible=showHistory?entries.filter(row=>nxReleaseMatches(row,search.value)):entries.filter(row=>nxCompareReleaseVersions(row[0],NX_VERSION)===0);
-  for(const [version,title,notes] of visible){
-   const current=nxCompareReleaseVersions(version,NX_VERSION)===0;
+  const visible=showHistory?groups.filter(group=>nxReleaseGroupMatches(group,search.value)):groups.slice(0,1);
+  for(const group of visible){
+   const rows=group.rows,version=rows[0][0],daily=NX_DAILY_HIGHLIGHTS[group.day];
+   const current=rows.some(row=>nxCompareReleaseVersions(row[0],NX_VERSION)===0);
    const section=el('article','nx-release-entry'+(current?' nx-release-current':''));
-   const head=el('div','nx-release-entry-head');head.append(el('span','nx-release-version','V'+version));if(current)head.append(el('span','nx-release-current-tag','Your version'));
-   section.append(head,el('h3','nx-release-title',title));
-   for(const item of NX_RELEASE_ART[version]||[['release-illustrated.svg','Nexus release history','Release illustration — read the notes below for the actual changes.']])section.append(nxReleaseFeature(...item));
-   const ul=el('ul','nx-release-points');for(const note of notes)ul.append(el('li','',note));section.append(ul);list.append(section);
-  }
-  if(!showHistory&&visible[0]?.[0]==='15.4'){
-   const recent=el('section','nx-release-recent');recent.append(el('h3','','In case you missed it'));
-   for(const item of NX_RELEASE_ART['15.3'])recent.append(nxReleaseFeature(...item));list.append(recent);
+   if(group.day)section.dataset.releaseDay=group.day;
+   const head=el('div','nx-release-entry-head');
+   if(group.day)head.append(el('span','nx-release-version',new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'Europe/London'}).format(new Date(group.day+'T12:00:00Z'))));
+   head.append(el('span','nx-release-version',rows.length>1?'V'+rows[rows.length-1][0]+' – V'+version:'V'+version));
+   if(current)head.append(el('span','nx-release-current-tag','Your version'));
+   section.append(head,el('h3','nx-release-title',daily?daily.title:rows[0][1]));
+   const notes=daily?[...daily.notes]:rows.flatMap(row=>row[2]);
+   if(rows.some(row=>row[0]==='19.1.5'))notes.unshift('Update history now groups the day’s changes together, with shorter explanations and relevant media when available.');
+   const copy=el('div','nx-release-points');
+   for(const note of [...new Set(notes)])copy.append(el('p','',note));section.append(copy);
+   for(const {version:mediaVersion,item} of nxReleaseGroupMedia(group)){
+    const feature=nxReleaseFeature(...item,mediaVersion);if(feature)section.append(feature);
+   }
+   if(rows.some(row=>row[0]==='17.15.0')){const more=el('a','nx-release-detail-link','Illustrated release report');more.href='./release-17-15.html';section.append(more);}
+   list.append(section);
   }
   if(!list.childElementCount)list.append(el('p','muted nx-release-empty','No updates match your search. Try a different word.'));
  }
@@ -719,7 +1062,8 @@ function nxOpenReleaseNotes(automatic=false){
  $('nxReleaseDone').focus({preventScroll:true});nxMarkReleaseSeen();return true;
 }
 function nxMaybeShowReleaseNotes(){
- if(!nxReleaseNotesReady||nxReleaseAlreadySeen()||nxPendingVersion||nxUpdateNavigating||!nxCanUpdate())return;
+ if(!user||!nxReleaseNotesReady||nxReleaseAlreadySeen()||nxPendingVersion||nxUpdateNavigating||!nxCanUpdate())return;
+ if(!NX_CHANGELOG.some(row=>nxCompareReleaseVersions(row[0],NX_VERSION)===0))return;
  if(document.activeElement?.matches('input,textarea,[contenteditable=true]'))return;
  nxOpenReleaseNotes(true);
 }
@@ -730,6 +1074,6 @@ function nxInstallReleaseNotes(){
  const list=el('section','nx-release-list');list.id='nxReleaseList';list.setAttribute('aria-label','Release notes');
  const footer=el('div','nx-release-footer');const history=btn('View all updates',null,'ghost');history.id='nxReleaseHistory';const latest=btn('Latest highlights',null,'ghost');latest.id='nxReleaseLatest';const done=btn('Got it',()=>dialog.close(),'primary');done.id='nxReleaseDone';footer.append(history,latest,done);
  dialog.append(top,intro,search,list,footer);document.body.append(dialog);
- const login=nxIconButton(btn('Update history',()=>nxOpenReleaseNotes(),'ghost nx-release-login'),'clock','Update history');login.id='nxReleaseLogin';$('authError').before(login);
+ $('nxReleaseLogin')?.addEventListener('click',()=>nxOpenReleaseNotes());
  setInterval(nxMaybeShowReleaseNotes,1000);
 }

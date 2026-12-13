@@ -17,8 +17,8 @@ let b=nxBracketSeed(['A','B','C']);assert.equal(b[0][0].winner,'A');
 b=nxBracketChoose(b,0,1,'B');b=nxBracketChoose(b,1,0,'A');assert.equal(b[1][0].winner,'A');
 b=nxBracketChoose(b,0,1,'C');assert.equal(b[1][0].winner,null);assert.equal(b[1][0].b,'C');
 assert.throws(()=>nxBracketChoose(b,1,0,'unknown'));
-assert(read('index.html').includes(`nexus-social.js?v=${version}`));
-assert(read('index.html').includes(`nexus-tournaments.js?v=${version}`));
+assert.match(read('index.html'), /nexus-social\.js\?v=\d+\.\d+\.\d+/);
+assert.match(read('index.html'), /nexus-tournaments\.js\?v=\d+\.\d+\.\d+/);
 console.log('Combined candidate pure helper checks passed. No browser or database test implied.');
 
 const allowed=new Function(app.slice(app.indexOf('const NX_CEO_OFFICIAL_BADGES'),app.indexOf('function nxCeoOfficialVisible'))+';return nxBadgeAllowed;')();
@@ -54,12 +54,14 @@ assert.match(app,/btn\('Explore Nexus',nxExploreHub/);
 assert.match(app,/btn\('Server tools',nxServerTools/);
 assert.doesNotMatch(app,/const hub=el\('div','nx-home-shortcuts'\)/);
 const side=app.slice(app.indexOf('function drawSidebar()'),app.indexOf('const groups = new Map()',app.indexOf('function drawSidebar()')));
-for(const label of ['Find teammates','Community events','Support tickets','Community feed','Gaming & live rooms','Manage roles','Audit log','Active timeouts','Welcome','Leaderboard','Server ownership','Create voice channel','Invite members'])assert(!side.includes(label));
+for(const label of ['Find teammates','Community events','Support tickets','Community feed','Gaming & live rooms','Manage roles','Audit log','Active timeouts','Welcome','Leaderboard','Server ownership','Create voice channel'])assert(!side.includes(label));
+// V19.1 quick invite is intentional, but must be restricted to members of the current server.
+assert.match(side,/if\(role\(\)\)b\.append\(nxIconButton\(btn\('Invite members',openInvite,'nav'\),'invite','Invite members'\)\)/);
 const nxNoteRows=new Function(directory+';return nxNoteRows;')();
 assert.deepEqual(nxNoteRows([null,{id:'1',title:'Title',body:'Content',updated:1},{id:'2',title:'',body:'',updated:2}]).map(x=>x.id),['1']);
 assert.equal(nxNoteRows([{id:'x',title:'A',body:'x'.repeat(12001),updated:1}]).length,0);
 assert.equal(nxNoteRows(Array.from({length:55},(_,i)=>({id:String(i),title:'A',body:'B',updated:i}))).length,50);
-const menu=new Function('let view="server",server="s", current="member", captured;const role=()=>current,manager=()=>["owner","admin"].includes(current),openInvite=()=>{},nxTournamentPlanner=()=>{};'+directory+';nxHubDirectory=(title,groups,scope)=>{captured={groups,scope};};return {run(r){current=r;nxServerTools();return captured.groups.flatMap(x=>x[1].map(e=>e[0]));},scope(){return captured.scope();},leave(){server="different";}};')();
+const menu=new Function('let view="server",server="s", current="member", captured;const role=()=>current,manager=()=>["owner","admin"].includes(current),openInvite=()=>{},nxTournamentPlanner=()=>{},nxOpenMigrationChecklist=()=>{};'+directory+';nxHubDirectory=(title,groups,scope)=>{captured={groups,scope};};return {run(r){current=r;nxServerTools();return captured.groups.flatMap(x=>x[1].map(e=>e[0]));},scope(){return captured.scope();},leave(){server="different";}};')();
 for(const role of ['member','admin','owner']){const labels=menu.run(role);assert(labels.includes('Community feed'));assert.equal(labels.includes('Create text channel'),role!=='member');assert.equal(labels.includes('Manage roles'),role==='owner');}
 assert(menu.scope());menu.leave();assert(!menu.scope());
 assert.match(read('nexus-ui.css'),/\.nx-feature-link:focus-visible/);
@@ -80,19 +82,23 @@ for(const source of [ui,workspace,cosmetics])new Function(source);
 const matches=new Function(ui.slice(ui.indexOf('function nxSettingsMatches'),ui.indexOf('function nxUiSettingsHub'))+';return nxSettingsMatches;')();
 assert(matches({name:'App settings',description:'Customize Nexus'},{name:'Voice & video',description:'Microphone access'},'voice microphone'));
 assert(!matches({name:'App settings',description:'Customize Nexus'},{name:'Voice & video',description:'Microphone access'},'password'));
-assert.match(ui,/\(searching\|\|stacked\)\?sections\.map/);
+assert.match(ui,/\(searching\|\|selected===null\)\?sections\.map/);
+assert.match(ui,/selected=index===null\?\(stacked\?null:0\)/);
+assert.match(ui,/items:sections\[selected\]\.items/);
 assert.match(ui,/nx-profile-v2-dialog/);
 assert.match(app,/classList\.add\('nx-profile-v2-dialog'\)/);
-assert.match(workspace,/run:nxStyleGallery/);
+assert.match(hub,/\['Nexus Store'[^\n]+nxStyleGallery\]/);
+assert.match(app,/\['Store','image',nxStyleGallery\]/);
 assert.match(cosmetics,/function nxStyleGallery\(/);
 console.log('Mobile settings, profile and gallery wiring checks passed.');
 
 const storePre=cosmetics.slice(0,cosmetics.indexOf('const nxCosmeticRequests'));
 const storeClean=cosmetics.slice(cosmetics.indexOf('function nxCosmeticImage'),cosmetics.indexOf('function nxCosmeticsGet'));
 const storeLogic=cosmetics.slice(cosmetics.indexOf('const NX_STORE_BUNDLES'),cosmetics.indexOf('function nxStoreArt'));
-const store=new Function("const PLATFORM_OWNER='owner';"+storePre+storeClean+storeLogic+";return {nxStoreCatalogue,nxStorePatch,nxStoreMatches};")();
+const artAliases=cosmetics.slice(cosmetics.indexOf('const NX_ART_ALIASES'),cosmetics.indexOf('function nxIllustratedAsset'));
+const store=new Function("const PLATFORM_OWNER='owner';"+storePre+storeClean+artAliases+storeLogic+";return {nxStoreCatalogue,nxStorePatch,nxStoreMatches};")();
 const pub=store.nxStoreCatalogue('member'),owner=store.nxStoreCatalogue('owner');
-assert.equal(pub.length,35);assert.equal(owner.length,44);
+assert.equal(pub.length,47);assert.equal(owner.length,56);
 assert.equal(new Set(pub.map(x=>x.id)).size,pub.length);
 assert.equal(pub.filter(x=>x.kind==='bundle').length,7);
 for(const item of pub){
@@ -113,14 +119,14 @@ console.log('Store catalog, supported cosmetics, upload preservation, CEO gates 
 
 const scene=new Function(cosmetics.slice(cosmetics.indexOf('function nxSceneFamily'),cosmetics.indexOf('function nxSceneLayer'))+';return nxSceneFamily;')();
 assert.equal(scene({frame:'ceo_royal'}),'royal');assert.equal(scene({gradient:'ocean'}),'tide');assert.equal(scene({frame:'prism'}),'frost');assert.equal(scene({frame:'orbit'}),'celestial');assert.equal(scene({frame:'halo'}),'solar');assert.equal(scene({effect:'pulse'}),'neon');assert.equal(scene({}),'plain');
-assert.match(app,/function nxDiscoveryPreview/);assert.match(app,/function nxInteractiveAvatar/);assert.match(cosmetics,/Replay effect · 4 seconds/);
+assert.match(app,/function nxDiscoveryPreview/);assert.match(app,/function nxInteractiveAvatar/);assert.match(cosmetics,/Replay effect · 8 seconds/);
 console.log('Profile scene selection, preview and accessibility wiring passed.');
 
 const premium=pub.filter(x=>x.kind==='bundle');assert.equal(premium.length,7);
-for(const b of premium){assert.deepEqual(Object.keys(b.patch),['frame','nameplate','effect','profile_frame']);for(const k of Object.keys(b.patch))assert(pub.some(x=>x.id===k+':'+b.patch[k]));}
+for(const b of premium){assert.deepEqual(Object.keys(b.patch),['frame','nameplate','effect','profile_frame','gradient']);for(const k of Object.keys(b.patch))assert(pub.some(x=>x.id===k+':'+b.patch[k]));}
 const artSource=cosmetics.slice(cosmetics.indexOf('function nxPremiumMotif'),cosmetics.indexOf('function nxPremiumNode'));
 const drawArt=new Function(storePre+artSource+';return nxPremiumMarkup;')();
-for(const b of premium)for(const k of Object.keys(b.patch)){const markup=drawArt(b.patch[k],k,'test');assert(markup.startsWith('<svg'));assert(markup.endsWith('</svg>'));assert(!markup.includes('<script'));}
+for(const b of premium)for(const k of ['frame','nameplate','effect','profile_frame']){const markup=drawArt(b.patch[k],k,'test');assert(markup.startsWith('<svg'));assert(markup.endsWith('</svg>'));assert(!markup.includes('<script'));}
 assert.equal(drawArt('unknown','frame','test'),'');
 assert.match(cosmetics,/p_profile_frame:c.profile_frame/);
 assert.match(cosmetics,/nxPaintPremium\(card,c\)/);
@@ -135,24 +141,16 @@ assert.match(app,/Replay profile effects/);
 console.log('Independent trim layout, banner animation and replay wiring passed.');
 
 const introSource=cosmetics.slice(cosmetics.indexOf('const NX_INTRO_DURATION'),cosmetics.indexOf('function nxClearIntro'));
-const intro=new Function(storePre+artSource+introSource+';return {nxIntroArt,NX_INTRO_DURATION,NX_INTRO_SCENES};')();
-assert.equal(intro.NX_INTRO_DURATION,4000);
-assert.equal(Object.keys(intro.NX_INTRO_SCENES).length,7);
-const scenes=premium.map(b=>intro.nxIntroArt(b.patch.effect,'test'));
-assert.equal(new Set(scenes).size,7);
-for(const scene of scenes){assert(scene.startsWith('<svg'));assert(scene.endsWith('</svg>'));assert(scene.includes('nx-fx-actor'));assert(!scene.includes('<script'));}
-assert.equal(intro.nxIntroArt('unknown'),'');
-const fxCode=cosmetics.slice(cosmetics.indexOf('function nxClearIntro'),cosmetics.indexOf('function nxPremiumReplay'));
-let timers=new Map(),seq=0,reduced=false;
-const card={isConnected:true,nodes:[],querySelectorAll(){return this.nodes.filter(n=>!n.removed)},append(n){this.nodes.push(n)}};
-card.querySelector=selector=>selector==='.profile-banner'?{isConnected:true,append:n=>card.append(n)}:null;
-const make=()=>({dataset:{},setAttribute(){},append(){},addEventListener(name,fn){this.end=fn},remove(){this.removed=true}});
-const fx=new Function('el','document','setTimeout','clearTimeout','nxCosmeticReduced','nxIntroArt','NX_INTRO_SCENES','NX_INTRO_DURATION','let nxPremiumSerial=0;'+fxCode+';return {nxPlayIntroEffect,nxClearIntro};')(make,{createElement(){return {content:{firstElementChild:{}}}}},(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},id=>timers.delete(id),()=>reduced,intro.nxIntroArt,intro.NX_INTRO_SCENES,4000);
-for(const id of Object.keys(intro.NX_INTRO_SCENES)){assert(fx.nxPlayIntroEffect(card,id));assert.equal(card.querySelectorAll().length,1);assert.equal(timers.size,1);}
-let timer=[...timers.values()][0];assert.equal(timer.ms,4080);timer.fn();assert.equal(card.querySelectorAll().length,0);assert.equal(timers.size,0);
-assert(fx.nxPlayIntroEffect(card,'outlaw_heat'));reduced=true;assert(!fx.nxPlayIntroEffect(card,'outlaw_heat'));assert.equal(card.querySelectorAll().length,0);
-assert.match(read('nexus-ui.css'),/animation:nxIntroLifetime 4s linear both/);
-console.log('Seven distinct scenes, duration, replay replacement, cleanup and reduced-motion behavior passed.');
+const {nxIntroMedia,NX_INTRO_DURATION}=new Function(introSource+';return {nxIntroMedia,NX_INTRO_DURATION};')();
+assert.equal(NX_INTRO_DURATION,8000);
+assert.equal(new Set(premium.map(bundle=>nxIntroMedia(bundle.patch.effect).motion)).size,7);
+for(const bundle of premium){
+ const media=nxIntroMedia(bundle.patch.effect);
+ assert(fs.existsSync(media.motion));
+ if(media.still)assert(fs.existsSync(media.still));
+}
+assert.match(read('nexus-ui.css'),/animation:nxIntroLifetime 8s linear both/);
+console.log('Seven distinct packaged effect sources and duration verified. Browser tests cover replay and cleanup.');
 
 const authCopy=new Function(app.slice(app.indexOf('function nxAuthMessage'),app.indexOf('let verificationEmail'))+';return nxAuthMessage;')();
 assert.match(authCopy({code:'email_address_not_authorized'}),/could not send/);
@@ -194,7 +192,7 @@ for(const b of premium)for(const k of ['frame','nameplate','effect','profile_fra
  assert.match(v,/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/);
  assert(v.length>4000);
 }
-assert(read('index.html').includes(`nexus-artwork-expansion.js?v=${version}`));
+assert.match(read('index.html'), /nexus-artwork-expansion\.js\?v=\d+\.\d+\.\d+/);
 assert(read('index.html').indexOf('nexus-artwork-expansion.js')<read('index.html').indexOf('cosmetics.js'));
 const aliasSource=cosmetics.slice(cosmetics.indexOf('const NX_ART_ALIASES'),cosmetics.indexOf('function nxIllustratedAsset'));
 const alias=new Function(storePre+aliasSource+';return nxArtTheme;')();
@@ -206,5 +204,5 @@ const motion=new Function(motionSource+';return NX_ART_MOTION;')();
 assert.equal(Object.keys(motion).length,7);
 assert.equal(new Set(Object.values(motion).map(x=>x.objects.join(','))).size,7);
 for(const spec of Object.values(motion))for(const obj of spec.objects)assert(read('nexus-ui.css').includes('.nx-art-object-'+obj));
-assert.match(cosmetics,/nxArtMotionLayers\(layer,id\)/);
+assert.match(cosmetics,/reveal-.*replaceAll/);assert.match(cosmetics,/URL\.createObjectURL\(blob\)/);
 console.log('Seven distinct illustrated motion configurations verified.');

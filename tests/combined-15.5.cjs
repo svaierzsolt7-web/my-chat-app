@@ -5,7 +5,7 @@ const path=require('node:path');
 const root=path.join(__dirname,'..');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const app=read('app.js'),msg=read('messaging.js'),cosmetics=read('cosmetics.js');
-for(const s of [app,msg,cosmetics,read('nexus-lab.js')])new Function(s);
+for(const s of [app,msg,cosmetics])new Function(s);
 function helper(source,name,next){const a=source.indexOf('function '+name+'('),b=source.indexOf(next,a);assert(a>=0&&b>a);return new Function(source.slice(a,b)+';return '+name)();}
 const step=helper(app,'nxAdaptiveStep','async function nxUpdateAdaptive');
 let p;

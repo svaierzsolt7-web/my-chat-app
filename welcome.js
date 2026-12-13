@@ -18,3 +18,72 @@ async function nxShowInstall(){
 }
 document.querySelectorAll('[data-nx-install]').forEach(b=>b.addEventListener('click',()=>nxShowInstall()));
 nxInstallLabels();
+
+// Optional interactive onboarding, scoped to an account on this browser.
+// No tutorial action sends messages, creates servers, or changes settings.
+const nxTutorialSeenHere=new Set();
+let nxTutorialTimer=0;
+const nxTutorialSteps=[
+ {title:'Friends and direct messages',body:'Open DMs to find your friends, add new friends or continue a conversation.',target:'homeBtn',label:'Open DMs'},
+ {title:'Your communities',body:'Discover public servers, join with an invitation, or create your own. Joining is always your choice.',target:'discoverBtn',label:'Discover servers'},
+ {title:'Voice and screen sharing',body:'Open a voice channel or a conversation to find call controls. Microphone, camera and screen sharing only start when you choose them.',target:null},
+ {title:'Make Nexus yours',body:'Open Settings for appearance, accessibility, privacy, account security and device controls.',target:'settingsBtn',label:'Open Settings'}
+];
+function nxTutorialSeen(uid){
+ if(nxTutorialSeenHere.has(uid))return true;
+ try{return localStorage.getItem('nexus.tutorial.v1:'+uid)==='done';}catch{return false;}
+}
+function nxTutorialMark(uid){
+ nxTutorialSeenHere.add(uid);
+ try{localStorage.setItem('nexus.tutorial.v1:'+uid,'done');}catch{}
+}
+function nxOpenTutorial(){
+ if(!user?.id||$('app').hidden)return;
+ const uid=user.id,token=epoch;
+ nxTutorialMark(uid);
+ clearTimeout(nxTutorialTimer);
+ let step=-1;
+ function valid(){return user?.id===uid&&epoch===token&&!$('app').hidden;}
+ function openTarget(id){
+  if(!valid())return;
+  const target=$(id);
+  if(target&&!target.disabled&&!target.hidden){$('dialog').close();target.click();}
+ }
+ function render(){
+  if(!valid())return;
+  const item=nxTutorialSteps[step];
+  const d=modal(item?item.title:'Welcome to Nexus');
+  const body=el('section','nx-tutorial-content');
+  body.append(el('p','muted',item?'Step '+(step+1)+' of '+nxTutorialSteps.length:'Optional introduction'));
+  body.append(el('p','',item?item.body:'Would you like a quick interactive tour of Nexus? You can skip it and reopen it later in Settings → Advanced → Getting started.'));
+  if(item?.target)body.append(btn(item.label,()=>openTarget(item.target),'ghost'));
+  const controls=el('div','nx-tutorial-actions');
+  if(step>=0)controls.append(btn('Back',()=>{step--;render();},'ghost'));
+  controls.append(btn(step<0?'No, thanks':'Exit tour',()=>{$('dialog').close();},'ghost'));
+  controls.append(btn(step===nxTutorialSteps.length-1?'Finish':step<0?'Start tutorial':'Next',()=>{
+   if(!valid())return;
+   if(step===nxTutorialSteps.length-1){$('dialog').close();return;}
+   step++;render();
+  },'primary'));
+  body.append(controls);d.append(body);
+  controls.lastElementChild?.focus();
+ }
+ render();
+}
+function nxOfferTutorial(){
+ clearTimeout(nxTutorialTimer);
+ if(!user?.id)return;
+ const uid=user.id,token=epoch;
+ if(nxTutorialSeen(uid))return;
+ // Don't interrupt an invitation, release notes, typing, a call or another dialog.
+ const deadline=Date.now()+60000;
+ function attempt(){
+  if(user?.id!==uid||epoch!==token||$('app').hidden||nxTutorialSeen(uid)||Date.now()>deadline)return;
+  const dialogOpen=!!document.querySelector('dialog[open]');
+  if(dialogOpen||document.hidden||voice||voiceStarting||busy||$('message')?.value.trim()||document.activeElement?.matches('input,textarea,[contenteditable=true]')){
+   nxTutorialTimer=setTimeout(attempt,1500);return;
+  }
+  nxOpenTutorial();
+ }
+ nxTutorialTimer=setTimeout(attempt,1800);
+}

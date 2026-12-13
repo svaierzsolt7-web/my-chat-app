@@ -1,0 +1,3 @@
+# Nexus owner task records
+
+Commands: `Nexus tasks: help`, `Nexus tasks: list`, `Nexus tasks: add Example | due 2026-12-20`, `Nexus tasks: done <ID>`, `Nexus tasks: reopen <ID>`, `Nexus tasks: delete <ID> confirm`. Explicit owner-authenticated commands with caller JWT, RLS and narrow table privileges; no arbitrary SQL, service-role key, external model requests or automatic job execution. Dates are planning fields, not notifications. Updated client excludes task turns from recall and subsequent model context; gateway also excludes task-prefixed history and memories. Transcripts may retain turns. Do not enter secrets. Authenticated owner acceptance pending.

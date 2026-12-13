@@ -1,3 +1,30 @@
+Nexus 19.1.3 — settings and release media checks
+
+Run full stability and cross-browser acceptance workflows. At 320, 390, 720 and 1024 CSS pixels verify each settings category displays only its own items; test All settings, global search, clear search, and returning from Accessibility. Verify the latest release image decodes, the public notes are concise, and no video is listed unless genuine tested footage is present. Fixture screenshots are test evidence, not physical-device validation.
+
+--- Prior checks ---
+
+Nexus V19.1.2 — deeper acceptance candidate
+
+Run the existing stability workflow plus the Chromium/Firefox/WebKit acceptance matrix. Inspect the screenshots, source inventory, runtime inventory and fixture metrics in the GitHub Actions artifacts. A passing fixture test is not a production authorization or physical-device test.
+Verify real email delivery and the actual registration/recovery process with disposable accounts, and perform multi-account permissions, messaging, server lifecycle and cross-network voice tests before public rollout. No new SQL migration is required for this candidate.
+
+--- V19.1.1 acceptance checklist retained below ---
+
+Nexus 19.1.1 — current acceptance checks (disposable accounts only)
+
+1. Confirm the final candidate CI run passes, version references agree, and no required database change was introduced. Do not run candidate optional limit migrations on production.
+2. In a non-production environment test registration, confirmation, password recovery, MFA, login persistence, logout and session revocation with two test accounts. Do not use the only CEO account for initial MFA enrollment.
+3. Verify ordinary, moderator, admin, owner and CEO actions in a disposable private server. Check direct RPC/REST denial for non-members, revoked roles, blocked accounts, banned accounts and unauthorized report reads. Verify removal stops new reads/sends/voice participation.
+4. Send, edit, reply, forward, search, delete, react and attach a harmless file in channels, DMs and groups. Verify the recipient and unauthorized third account. Current production limits are 2,000 characters and 4 MiB.
+5. Deliver a harmless mention. Test notification click when Nexus is open, closed, signed out, showing a dialog, and when only verification/recovery is open. Confirm the inbox opens when safe; existing dialogs are not replaced. Verify actual push delivery and service worker behavior separately.
+6. On physical Android, iOS and desktop browsers test microphone, audio output, video, screen share, mute/deafen, network interruption, reconnection and cross-network TURN. Local automated RTP tests do not prove production relay performance.
+7. Test creator, moderation, support, cosmetics, finance and local preferences. Verify disabled features remain disabled. Preserve data and do not disclose credentials or real user content in test logs.
+
+See NEXUS-AUDIT-19.1.1.md for evidence and remaining scope.
+
+--- Historical V12.4 checks retained below; use only when applicable ---
+
 Nexus V12.4 installation and authorization checks (test accounts only)
 
 1. Confirm V12.4 is live, and a normal account with no MFA can sign in, send a message, and log out. Also test password recovery before enrolling an authenticator. Existing SMTP settings are unchanged.

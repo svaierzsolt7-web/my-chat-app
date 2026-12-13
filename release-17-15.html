@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#151824">
+<title>Nexus 17.15.0 release report</title>
+<style>
+  :root{color-scheme:dark;font:16px/1.58 system-ui,sans-serif;background:#131624;color:#f1f0fb}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 12% 0%,#27314a,transparent 42%),#131624}
+  main{width:min(1060px,100% - 36px);margin:auto;padding:32px 0 64px}
+  a{color:#c5baff;text-underline-offset:.2em}
+  a:focus-visible{outline:2px solid #b8a9ff;outline-offset:4px}
+  h1,h2,h3{line-height:1.13;text-wrap:balance}
+  h1{font-size:clamp(2.4rem,6vw,4.5rem);letter-spacing:-.057em;margin:.3em 0}
+  h2{font-size:clamp(1.5rem,4vw,2.15rem);letter-spacing:-.035em;margin:0 0 14px}
+  h3{margin-top:0}
+  p{max-width:76ch}
+  header{padding:30px 0 32px}
+  header p{font-size:1.15rem;color:#d4cde8}
+  section{margin-top:24px;padding:clamp(14px,4vw,30px);border:1px solid #8d81c343;border-radius:22px;background:#1b2030;box-shadow:0 14px 36px #0a0d1860}
+  time,figcaption,small{color:#c5bed6}
+  figure{margin:16px 0}
+  figcaption{padding:.6em 0}
+  img,video{display:block;width:100%;height:auto;border-radius:12px;background:#111520}
+  video{max-height:520px}
+  .scenes,.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .scenes figure{max-width:430px}
+  .table{overflow:auto}
+  table{width:100%;min-width:360px;border-collapse:collapse;text-align:left}
+  th,td{padding:8px 10px;border-bottom:1px solid #a19abb40;vertical-align:top}
+  li+li{margin-top:7px}
+  footer{margin-top:28px}
+  @media(max-width:640px){.scenes,.pairs{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <a href="./">← Back to Nexus</a>
+  <header>
+    <p><strong>Nexus 17.15.0</strong> · <time datetime="2026-12-07">7 December 2026</time></p>
+    <h1>Cinematic effects and clearer profiles</h1>
+    <p>Two new offline-rendered profile effects, clearer cosmetic layouts across all seven bundles, and a player that controls when animations load, play, and release memory.</p>
+  </header>
+
+  <section aria-labelledby="art">
+    <h2 id="art">New Solar Crown and Snow Bloom Frost effects</h2>
+    <div class="scenes">
+      <figure>
+        <video controls playsinline preload="none" poster="assets/releases/17.15.0/solar-reveal.webp" aria-label="Solar Crown effect recording">
+          <source src="assets/releases/17.15.0/solar-preview.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>Solar Crown.</strong> The moon crosses a textured solar disc. Thin plasma loops build near totality and the corona drops away as the eclipse ends.</figcaption>
+      </figure>
+      <figure>
+        <video controls playsinline preload="none" poster="assets/releases/17.15.0/snow-reveal.webp" aria-label="Snow Bloom Frost effect recording">
+          <source src="assets/releases/17.15.0/snow-preview.mp4" type="video/mp4">
+        </video>
+        <figcaption><strong>Snow Bloom Frost.</strong> Polar curtains drift above faceted ice. Branches grow at different rates, flakes pass at different depths, and shards separate and fall.</figcaption>
+      </figure>
+    </div>
+    <p>Blender 4.3.2 Cycles rendered both scenes on CPU at 336 × 448 and 12 fps. Each plays as an eight-second RGBA WebP with a separate still. The Solar Crown animation is about 1.8 MB and Snow Bloom Frost is about 1.9 MB. These are stylized 3D scenes. The aurora, crystal growth, fragments, and plasma use authored geometry and motion rather than full physical simulations. The other five collections retain their existing animated assets.</p>
+    <p>The videos above record the animated effects inside the Nexus Store. The app uses the transparent WebPs during profile playback.</p>
+  </section>
+
+  <section aria-labelledby="comparison">
+    <h2 id="comparison">Before and after</h2>
+    <div class="pairs">
+      <figure>
+        <img src="assets/releases/17.15.0/nameplate-comparison.webp" loading="lazy" alt="Two mobile Snow Bloom Frost profiles. The newer nameplate keeps both username lines inside the plate and the crest sits above the lettering.">
+        <figcaption>Snow Bloom Frost at 390 px. Left is 17.14.0. Right is 17.15.0.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/releases/17.15.0/welcome-comparison.webp" loading="lazy" alt="Two desktop welcome pages showing the updated navigation divider, feature icons, and cooler sign-in surface.">
+        <figcaption>Desktop welcome page. Top is 17.14.0. Bottom is 17.15.0.</figcaption>
+      </figure>
+    </div>
+    <figure>
+      <img src="assets/releases/17.15.0/collections.webp" loading="lazy" alt="Nexus Store previews of all seven themes with artwork, avatar, nameplate, and frame.">
+      <figcaption>All seven bundle previews in Chromium using a sample Nexus profile.</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/releases/17.15.0/workspace-comparison.webp" loading="lazy" alt="Desktop Nexus chat before and after the updated panel and composer treatment.">
+      <figcaption>Desktop chat with sample messages. Top is 17.14.0. Bottom is 17.15.0.</figcaption>
+    </figure>
+    <p>Login, Store, workspace, settings, and commonly used dialogs share revised lighting, borders, focus rings, and foreground contrast. Frame crests and nameplate crests have their own proportionally sized artwork. The nameplate’s center grows with the text and wraps long names. Bundle background illustrations stay in place while foreground effects and lighting animate independently.</p>
+  </section>
+
+  <section aria-labelledby="engineering">
+    <h2 id="engineering">Playback, calls, and repository changes</h2>
+    <ul>
+      <li>Profile effects look up their own media, including when optional illustration data is missing. Replay uses a fresh decoder source. Closing the dialog, replaying, switching profiles, and hiding the tab dispose of the previous playback. A load failure shows a still or matching illustration.</li>
+      <li>Member rows and Store thumbnails use 80 px WebP variants. Visible compact loops cap at eight, or three on devices that report limited memory or data-saving mode. Offscreen and background-tab loops switch to stills. The identity cache is capped at 256 entries per session.</li>
+      <li>Camera and screen sender updates are serialized per peer. Calls recover from brief signaling outages. Nexus still ends a call immediately when Supabase reports an expired session or revoked access. The grace period is 38 seconds after observing the first transient failure.</li>
+      <li>The Supabase browser library is pinned to the byte-identical 2.120.0 build, which was the version served by the previous floating reference. A read-only production schema check found row-level security enabled on all 12 public tables and confirmed the installed cosmetic save, import, and voice polling functions. This check did not establish policy correctness across real accounts.</li>
+    </ul>
+    <p>The baseline was main commit <code>4acc542</code> and Pages run 228. Two cancelled intermediate runs preceded a successful publish during 17.12.1. The remaining open pull request was one commit ahead and 124 commits behind main at review. This release uses current main and leaves the older branch available for comparison. <a href="https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/47801856080">Baseline Pages run</a> · <a href="https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/47718351534">Cancelled run</a> · <a href="https://github.com/svaierzsolt7-web/my-chat-app/pull/15">Open pull request</a></p>
+  </section>
+
+  <section aria-labelledby="verification">
+    <h2 id="verification">Verification and measured performance</h2>
+    <p>All 24 Chromium tests and the Node and asset suites passed. Chromium tested all seven bundle previews, profile save and equipment fixtures, mobile and desktop layouts, long and right-to-left names, reduced motion, replay and failure recovery, navigation, messaging, support, and template import. A separate test sent real screen-video RTP between two local Chromium peers over a loopback TURN relay. The stress fixture mounted 240 decorated entries during the same RTP test.</p>
+    <div class="table">
+      <table>
+        <caption>Two warm trials on the same Chromium host during local screen RTP</caption>
+        <thead><tr><th scope="col">Measure</th><th scope="col">17.14.0</th><th scope="col">17.15.0</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Animated compact entries</th><td>132</td><td>8</td></tr>
+          <tr><th scope="row">Seven compact loop files combined</th><td>554,637 bytes</td><td>379,722 bytes</td></tr>
+          <tr><th scope="row">95th-percentile animation-frame interval</th><td>16.8 ms</td><td>16.8 ms</td></tr>
+          <tr><th scope="row">Mean animation-frame rate</th><td>59.1–59.8 Hz</td><td>59.6–59.8 Hz</td></tr>
+          <tr><th scope="row">JavaScript heap</th><td>4.97 MiB</td><td>5.08 MiB</td></tr>
+          <tr><th scope="row">Received screen video</th><td>320 × 180, 20–23 fps</td><td>320 × 180, 23 fps</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Compact loops were 31.5% smaller by file bytes and the count of actively animated entries fell 94%. An earlier single trial without a settling period measured 33.3 ms for the release candidate versus 16.8 ms for the baseline at the 95th percentile. These results support the reduced animation count and payload. They do not establish a consistent improvement in frame pacing or memory.</p>
+    <p>These results describe the test browser and fixture. The reported heap is JavaScript heap and excludes native image decoder memory. Real concurrent accounts, physical call devices, production TURN, and cross-account persistence require live integration tests.</p>
+  </section>
+
+  <section aria-labelledby="provenance">
+    <h2 id="provenance">Art provenance and reference sources</h2>
+    <p>The eclipse and ice scenes were authored for Nexus using Blender Cycles, with Pillow used to encode and prepare WebP media. The compact variants and 14 crest images are derivatives of existing Nexus repository assets. No third-party artwork or templates were added to the release. No new public art license is asserted for the existing Nexus assets. <a href="https://docs.blender.org/manual/en/latest/render/cycles/">Cycles manual</a> · <a href="https://developers.google.com/speed/webp/docs/riff_container">WebP format</a></p>
+    <p>Discord documentation and public previews informed category separation and preview behavior. Elwey and Decor were used as visual references. Their assets were not bundled. <a href="https://support.discord.com/hc/en-us/articles/17162747936663-Shop-FAQ">Discord Shop</a> · <a href="https://support.discord.com/hc/en-us/articles/17828465914263-Profile-Effects">Discord Profile Effects</a> · <a href="https://elwey.fr/effects/">Elwey</a> · <a href="https://decor.gg/">Decor</a></p>
+    <p>Poly Haven and ambientCG publish CC0 assets. LottieFiles publishes its animation license separately, and Mixkit licenses vary by item and use. Motion and native visibility APIs were reviewed for playback. The Blender and Blender Studio homepages returned HTTP 403 during automated access, so the installed renderer and Blender manual provided the rendering reference. <a href="https://polyhaven.com/license">Poly Haven</a> · <a href="https://ambientcg.com/index.php?site=license">ambientCG</a> · <a href="https://lottiefiles.com/page/license">LottieFiles</a> · <a href="https://mixkit.co/license/">Mixkit</a> · <a href="https://motion.dev/">Motion</a> · <a href="https://studio.blender.org/">Blender Studio</a> · <a href="https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API">MDN</a></p>
+  </section>
+
+  <section aria-labelledby="remaining">
+    <h2 id="remaining">Remaining work</h2>
+    <p>Five effects and the other cosmetic categories still need new offline-rendered art to meet the full visual brief. The screen-by-screen redesign, broader motion and real-device coverage, and complete live authorization audit are also open.</p>
+    <p>Phrase filtering, server join controls, limited support staff permissions, Discord template import, game recruitment, local media search, browser calling, and PWA installation already have implementations. Automatic raid and scam detection, advanced platform staff roles, a bot API and directory, external gaming integrations, forum and stage channels, collaborative documents, Moments, native packages, and application-level end-to-end encryption are outside this release. Online GIF and sticker search remains gated by its provider. Larger production limits, account security, and database authorization need separate integration and security work. Nexus AI remains disabled.</p>
+    <p>Review covered the accessible repository, feature tracker, release history, public GitHub records, the current public site, and read-only Supabase metadata. Separate conversations and real member sessions were unavailable. This release requires no new paid service, applies no database migration, and adds no subscription or advertisements.</p>
+  </section>
+  <footer><a href="./">Open Nexus</a> · <a href="./version.json">Live version manifest</a> · <a href="https://github.com/svaierzsolt7-web/my-chat-app/tree/main">View the source</a></footer>
+</main>
+</body>
+</html>

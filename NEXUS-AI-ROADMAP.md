@@ -1,0 +1,166 @@
+# Nexus AI — master development checklist
+
+As of 13 December 2026, interface v4.1 is published and Supabase research function v23 is active. See the [v4.0 architecture review](NEXUS-AI-ARCHITECTURE.md) for the underlying design and the v4.1 entry below for the latest changes and test evidence.
+Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
+
+## Status rules
+- [x] Completed means supported by an actual observed result or a specific verified configuration.
+- [ ] Unchecked means unfinished, partially implemented, or awaiting acceptance testing. Notes distinguish these states.
+- On every future Nexus AI update: read this file, preserve open requirements, update only the items whose acceptance criteria have passed, and record the evidence, version and blockers. Do not equate a source-code commit or a mock test with an end-to-end result.
+
+## A. Working foundation
+- [x] A1. Full-screen, mobile-friendly AI conversation UI.
+- [x] A2. New chat, Chats and Memory navigation; no manual model comparison button.
+- [x] A3. Free OpenRouter model responses in the live app.
+- [x] A4. Persistent conversation database: previous inspection confirmed saved conversations and messages.
+- [ ] A5. Restore and continue saved chats reliably after reload and on a second device (UI implemented; full acceptance test pending).
+- [ ] A6. Verify individual chat deletion and retention boundaries (UI implemented).
+- [ ] A7. Clear, accurate failure diagnostics for browser, provider, quota, authentication and timeout errors (implemented in part; intermittent failures unresolved).
+- [x] A8. Automatic recovery using another free model: observed in the v3.2 screenshot.
+- [ ] A9. Robust retry, cancellation and recovery without losing or duplicating messages.
+
+## B. Personal memory
+- [ ] B1. Automatic cross-chat recall of relevant user statements. v3.9 passed a mobile browser test with synthetic conversations. A live multi-chat test with the owner account remains open.
+- [ ] B2. Searchable memory UI and recall controls. Search by meaning or words and the browser's opt-out setting passed fixture tests, including reload. Owner acceptance remains open.
+- [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history. v4.0 adds owner-confirmed project entries. Signed-in and second-device acceptance remain open.
+- [ ] B4. Semantic retrieval, relevance ranking and contradiction resolution. Verify broader corrections and the final answer in an authenticated chat.
+  - [x] The published browser model retrieved a paraphrase and chose the newer of two saved locations. Local tests covered saved preference priority, expiry and unresolved conflicts.
+- [ ] B5. Review, edit, forget, export and disable personal memory. Editing, confirmed deletion and opt-out passed fixture tests. Export, consistent deletion across conversations and live acceptance remain open.
+- [ ] B6. Avoid leaking personal memory to public research services and minimise provider context. Gateway tests covered exclusion from public lookups and bounded personal recall. End-to-end privacy acceptance remains open.
+
+## C. Online access
+- [ ] C1. Accurate capability awareness: explain which online tools Nexus has and which were used, without exposing internal flags (v3.3 capability registry, v3.4 extended; live regression pending).
+- [ ] C2. Automatic live news retrieval with dated links (GDELT integration exists; no successful authenticated news lookup demonstrated).
+- [x] C3. Automatic general-purpose web search for relevant questions, without special trigger words. The v3.7 discovery and reader modules found a NASA page from a natural question using live Mwmbl results. See the separate owner-chat acceptance item below.
+- [ ] C4. Read permitted public pages and extract relevant passages safely; handle blocked pages and timeouts (v3.7 read a live NASA page via search. Blocked pages and timeouts passed fixture tests. The v4.1 reader extracted the GitHub article and selected passages across sections. Authenticated live retrieval remains open).
+- [ ] C5. Automatic selection of suitable research sources and tools for each question.
+- [ ] C6. Current product prices, specifications, software documentation and other changing public information (v3.5 npm/PyPI release metadata implemented; prices, documentation and live retrieval tests outstanding).
+- [ ] C7. Source relevance, freshness, authority and disagreement checks; distinguish event date from publication/index time (v3.8 compares passages, separates reporting periods and labels publication and retrieval dates. General authority and freshness assessment remains open).
+- [ ] C8. Accurate clickable citations tied to individual claims; never invent sources (v3.8 matched a live NASA passage and withheld a fabricated figure in a controlled draft. The v4.1 link reader groups cited passages under one source and preserves them on reload. Owner-chat acceptance and broader coverage remain open).
+- [ ] C9. Verify Wikipedia, Wikidata and Crossref live retrieval (integrations coded; Crossref only bibliographic metadata).
+- [ ] C10. Search and use appropriately licensed research papers where permitted (v3.4 Europe PMC open-access abstract retrieval; full papers and live test pending).
+- [ ] C11. Clear user-facing source failure explanations, without falsely claiming browsing success.
+
+## D. Multi-model intelligence
+- [x] D1. Automatic free model routing behind one Nexus AI identity.
+- [ ] D2. Consult multiple eligible models internally and deliver one coherent answer. A two-adviser fixture passed. Live model synthesis remains open.
+- [ ] D3. Analyse competing claims and independently research them. v4.0 checks adviser claims before synthesis. Further investigation of unresolved differences remains open.
+- [ ] D4. Evaluate evidence and identify uncertainty, errors and contradictions. Textual support and static checks cover specific patterns. Broader semantic evaluation remains open.
+- [ ] D5. Add other genuinely free AI providers and compatible open-weight models, respecting privacy, provider terms and compute limits.
+- [ ] D6. Select task-appropriate models and minimise request consumption.
+- [ ] D7. Robust evaluation of model accuracy, answer quality and instruction following.
+- [ ] D8. Integrate local inference on the owner's computer when hardware is available.
+
+## E. Knowledge and learning
+- [x] E1. Separate persistent source-knowledge database and owner-restricted access policies created.
+- [ ] E2. Automatically retrieve and save permitted, attributed evidence. v4.0 passed positive and negative write fixtures. Live owner acceptance remains open.
+- [ ] E3. Reuse relevant research knowledge. v4.0 rechecks eligible excerpts during public lookup failures. Live acceptance remains open.
+- [ ] E4. Maintain source provenance, licences, retrieval dates and confidence levels.
+- [ ] E5. Correct outdated knowledge, resolve conflicts and refresh when needed. v4.0 excludes stale or conflicting results. Automatic refresh remains open.
+- [ ] E6. Learn from owner feedback and verified corrections without treating model agreement as proof (v3.3 rating/note storage implemented; automatic learning and evaluation pending).
+- [ ] E7. Bounded, opt-in knowledge refresh with a request budget and audit trail.
+- [ ] E8. Evaluate improvements over time; optional licensed model training/fine-tuning only with adequate compute and evaluation.
+
+## F. Development and testing
+- [ ] F1. Development lab and software proposals with checks, tests and rollback guidance. Authenticated model output still needs acceptance.
+- [ ] F2. Read approved repository files and identify relevant components for maintenance.
+- [ ] F3. Generate reviewable, bounded patches for owner-approved maintenance tasks.
+- [ ] F4. Isolated test workspace; no production credentials or access to unrelated private data.
+- [ ] F5. Automated syntax checks, unit tests and regression tests for proposed patches. v4.0 parses labelled JavaScript and JSON. Execution in isolation remains open.
+- [ ] F6. Review diffs, test results and limitations before changes are approved.
+- [ ] F7. Owner-approved pull requests, protected deployment and rollback; no unrestricted self-modification, autonomous production deployment or changes to access/safety/cost controls.
+- [ ] F8. Record approved changes, versions, known defects and verification evidence.
+
+## G. Costs, security and reliability
+- [x] G1. No additional paid API or hosting purchases made in these updates.
+- [x] G2. Zero-price route ceiling, no paid fallback and provider data-collection restriction configured in backend.
+- [x] G3. Daily usage reservation counter and recovery indicator observed live.
+- [ ] G4. 45-reservation daily limit and usage history dashboard (implemented; authenticated limit/reset and dashboard acceptance pending).
+- [x] G5. Owner-only backend authentication and RLS policies configured and inspected.
+- [ ] G6. End-to-end security checks, non-owner denial, secret isolation and privacy tests.
+- [ ] G7. Provider health, availability, latency and request monitoring; accurate user-visible status.
+- [ ] G8. Regression test each new release, verify GitHub Pages publication and retain rollback version.
+- [ ] G9. Mobile and desktop acceptance tests, including intermittent connections.
+- [ ] G10. Clearly distinguish free model requests from hosting, infrastructure and future training expenses.
+
+## H. Additional assistant capabilities
+- [ ] H1. File and document upload, extraction and analysis. v4.0 accepts text source files, logs and manifests up to 6,000 characters per request. PDFs and other formats remain open.
+- [ ] H2. Image and screenshot understanding.
+- [ ] H3. Voice input, speech output and voice conversations.
+- [ ] H4. Coding assistance, formatting and useful code blocks. Literal fenced code and static checks passed browser and gateway fixtures. Real project acceptance remains open.
+- [ ] H5. Personal tasks, reminders and approved integrations.
+- [ ] H6. Accessible interface, search, export and performance improvements.
+- [ ] H7. Cross-platform application packaging and distribution (separate from AI intelligence; costs need review).
+
+## Immediate priority
+C1–C4 and C11: fix capability reporting and verify a real current-information query before expanding the feature set. Then B1/B3, D2/D3, E2/E3 and F1–F5. Keep free-only limits and owner-only access.
+
+## Verification log
+- v3.2: screenshots show updated UI, live AI replies, daily reservations and fallback recovery. They also show that the assistant describes itself as lacking internet access and cannot independently modify its deployment. General web browsing is unfinished; no successful live news lookup evidenced.
+- Prior database inspection confirmed 4 conversations and 25 messages. Current count not rechecked for this checklist.
+- Repository inspection confirmed v3.2 entry point, news/Crossref integrations, knowledge and usage controls, and development lab source. This is code evidence, not live feature acceptance.
+
+## v3.3–3.4 update evidence
+- [x] Configured capability registry and deterministic calculator: implementation and unit tests passed (not full live acceptance).
+- [x] Personal memory and feedback tables created; owner policies inspected.
+- [ ] Live test of calculator, automatic lookup, explicit memory save/recall, text attachments and feedback.
+- [ ] Live test of GOV.UK page retrieval and Europe PMC abstracts; nine backend helper tests and frontend syntax/link checks passed. No unrestricted URL fetch or deployment credentials added.
+- [ ] Broad web index provider setup, permitted article retrieval and claim-level citation verification. Brave offers limited free monthly credits but requires payment details; no account or key configured and no payment authorised.
+- Backend v15 ACTIVE, matches repository. Frontend v3.4 committed; Pages publication and authenticated end-to-end tests remain unverified. Additional purchases: none.
+
+## v3.5 update evidence
+- [x] Implemented npm/PyPI registry metadata and Open Library catalogue lookup; package-name validation, record parsing and ranking helper tests passed.
+- [x] Implemented improved saved-note relevance and duplicate filtering; frontend memory-selection and source-link tests passed.
+- [x] Added numbered-reference diagnostics and saved-source labels; code-level validation passed.
+- [ ] Authenticated live acceptance of these lookups and cross-chat memory; publication of latest Pages build not independently confirmed.
+- [ ] General web-wide search, arbitrary website reading, semantic memory, and independent claim verification remain open.
+- Backend v17 ACTIVE, matches GitHub. Frontend v3.5 committed; no new API keys, paid routes or purchases. No additional provider subscription configured.
+
+## v3.6 public page reader — 12 December 2026
+- [x] Implemented one explicit public HTTPS link per chat or research request in 55f6daf. The reader uses Google Public DNS for hostnames, pins a validated public IPv4 address for TLS, checks robots.txt at each hop and enforces page reuse directives. No JavaScript, cookies, login, custom ports or paid services. Saved memories and prior turns are excluded from page analysis.
+- [x] Six Deno tests passed with controlled responses, including blocked addresses, DNS changes on redirect, site restrictions, unsupported content, timeout, HTML extraction, citation fallback, context isolation and calculator regression. Frontend syntax and reference URL filtering passed.
+- [x] Supabase nexus-ai-research v18 ACTIVE with JWT verification. Both deployed files matched the tested source. Live OPTIONS returned 204.
+- [x] GitHub Pages deployment succeeded for 55f6daf. Live HTML referenced v3.6.0 and the published script SHA-256 matched the tested file.
+- [ ] Owner-authenticated live acceptance for C4, C8 and C11. Check a permitted page against its linked excerpt and claims, then confirm a denied page produces an explanation without citations. The cloud workspace refused direct TCP to example.com. No authenticated owner session was available for a hosted chat test.
+
+
+## v3.7 automatic public web search — 12 December 2026
+- [x] Discovery in 1d1755a uses short public keywords from the current question. It queries [Mwmbl](https://mwmbl.org/privacy) and falls back to [Wiby](https://wiby.me/json/) if no relevant page text is retrieved and time remains. No paid provider, API key purchase or extra model call is required for discovery. The owner gate, 45 daily reservations and free model restrictions remain in place.
+- [x] [Live discovery check](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48995292367) on a GitHub runner asked “How does a solar eclipse work?” in chat mode. Mwmbl returned candidates for “solar eclipse”. The existing reader attempted two pages and extracted 667 characters from science.nasa.gov. The workspace could query both indexes but refused direct page connections. The runner used the same address, TLS, redirect and site-policy checks.
+- [x] All 12 Deno tests passed. Fixtures covered automatic routing, private queries, memory isolation and ordinary recall, owner and budget gates, Wiby fallback, unsafe destinations, blocked pages, unavailable providers, timeouts and citation numbering. A Chromium fixture verified clickable references and provider credits before and after restoring a saved chat.
+- [x] Supabase v19 ACTIVE with JWT verification. All four deployed files matched the tested source. Live OPTIONS returned 204 and an anonymous POST returned 401. [GitHub Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48995351925) succeeded. Live HTML loaded v3.7.0 and the script SHA-256 matched the tested file.
+- [ ] Owner-authenticated acceptance for C4, C8 and C11. Verify a live model answer in Nexus against the linked passages, then confirm that an inaccessible result is clearly distinguished from a page read. The live discovery check did not use owner credentials or call the model. Search coverage depends on the free indexes and website permissions.
+
+## v3.8 research verification — 12 December 2026
+- [x] In 0ff580c the gateway checks individual claims against numbered passages and constructs the citations from retrieved records. Possible disagreements show both excerpts with their references. Different periods are flagged separately. Missing or unsupported drafts fall back to attributed excerpts or a clear statement of insufficient evidence.
+- [x] The checks preserve the existing public reader, owner access, free-only routing, privacy settings and daily reservation limit. Verification runs locally after generation with no additional model requests. Search descriptions, headlines and catalogue records are limited to their stated scope.
+- [x] [Verification run](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48997954860) passed 24 Deno tests locally and on a clean GitHub runner. Fixtures covered mismatched references, duplicated material, reversed roles, figures, units, uncertainty, opposing statements, dates, source restrictions and private context. A Chromium fixture checked expandable passages, citation numbering after filtering an invalid link and restoring the saved chat.
+- [x] Live discovery through Mwmbl retrieved 667 characters from science.nasa.gov. The verifier accepted one passage and withheld a fabricated price added to a controlled draft. This exercised the live reader and local verifier. The draft did not come from a live owner session.
+- [x] Supabase v20 ACTIVE with JWT verification. All five deployed files matched the tested code. Live OPTIONS returned 204 and an anonymous POST returned 401. [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48998038038) succeeded. Live HTML referenced v3.8.0 and the published script SHA-256 matched the tested frontend.
+- [ ] Check an authenticated, model-generated research answer against the linked passages in Nexus. Conservative wording checks may omit valid paraphrases, and the comparison can miss subtle conflicts. Agreement between pages cannot establish independent provenance or factual truth.
+
+## v3.9 persistent memory — 12 December 2026
+- [x] [2b04125](https://github.com/svaierzsolt7-web/my-chat-app/commit/2b04125) runs [Model2Vec](assets/memory/README.md) in the browser. Automatic recall considers up to 500 saved notes and 40 recent chats. It sends at most five selected memories of up to 500 characters each to the existing AI gateway. No external embedding service, stored personal vectors, extra AI requests or new spending. The £0 limit and existing free routes remain in force.
+- [x] Newer saved preferences take priority within recognised categories. Expired and superseded entries remain visible for review. Ties and possible corrections can trigger a request for confirmation. The model is tuned for English. The rules can miss subtle changes or group independent facts together.
+- [x] All 15 memory tests and 24 gateway, search, reader and verification tests passed. Mobile Chromium fixtures exercised cross-chat recall, search, review, save, edit, cancelling and confirming deletion, opt-out across reload, fallback after a model checksum failure and saved chat restoration.
+- [x] The [memory migration](supabase/migrations/20261212171500_nexus_memory_revisions.sql) is live. PostgreSQL tests with synthetic rows verified revision checks, access restrictions, rollback and deletion. Live schema checks confirmed owner row security and no anonymous access to revision controls. Forgetting a note retains the chat transcript. Category timestamps keep older values in 14 recognised categories from returning after an edit or deletion.
+- [x] Supabase v21 is active with JWT verification. All five files matched the tested code. The live gateway returned 204 for OPTIONS and 401 for an anonymous POST. [GitHub Pages](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49004405463) published v3.9. Both scripts and the model matched the local SHA-256 checksums. Chromium loaded the live module and model, matched “vehicle” to “automobile” and resolved a changed location using synthetic notes.
+- [ ] Owner-authenticated acceptance remains open. Save a preference with “Remember that”, ask in a new chat using different wording, correct it, then forget it. Check the response and the disabled-recall case after reloading. No live personal notes were read or changed during deployment.
+
+## v4.0 engineering, independent checks and project memory — 13 December 2026
+- [x] [Architecture review](NEXUS-AI-ARCHITECTURE.md) covers the browser, model routing, public tools, storage, active and paused gateways, provider dependencies, cost limits, remaining gaps and rollback.
+- [x] [fafab78](https://github.com/svaierzsolt7-web/my-chat-app/commit/fafab78) adds engineering plans, input diagnostics, checked reference notes and bounded draft revision. A provider decline is identified separately from a technical limitation. Generated code is never executed.
+- [x] In tests, only supported passage IDs from advisers reached the writer. A corroborated, attributed Wikipedia sentence qualified for storage. Disputed material did not. The public fallback excluded stale, unverified and conflicting rows.
+- [x] Project decisions and requirements require explicit confirmation. Previously active project context was absent after switching out. Duplicate topics and records over 180 days old were withheld. Editing and deletion retained owner controls.
+- [x] All 43 Deno tests, 22 Node tests, local PostgreSQL checks and both browser suites passed. The existing £0 model ceiling, paid-fallback prohibition and 45 daily reservations remain in place.
+- [x] [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49109069932) succeeded. Published scripts and model matched local files. Mobile and desktop fixtures loaded the published assets. The eight gateway files matched Supabase v22 with JWT verification. OPTIONS returned 204 and anonymous POST returned 401.
+- [ ] Authenticated owner acceptance of generated engineering answers, cross-device projects, provider routing, usage accounting and real knowledge save and reuse. Browser fixtures used synthetic data. No independent runtime, autonomous deployment or model training was added.
+
+## v4.1 · Pasted links and mobile reading · 13 December 2026
+
+- [x] [acd934f](https://github.com/svaierzsolt7-web/my-chat-app/commit/acd934f) gives a public link sent alone a short overview drawn from across the readable article. A question sent with a link prioritises matching passages. The model can choose passage IDs. Nexus takes the displayed text and single citation from the page and makes the original passages available under Source. One page does not establish independent corroboration.
+- [x] Replayed the downloaded [architecture page](https://github.com/svaierzsolt7-web/my-chat-app/blob/main/NEXUS-AI-ARCHITECTURE.md) and its robots rules through the gateway with synthetic authentication and model output. The overview used three passages, omitted repository controls and cited the page once. A malformed selection fell back to ranked excerpts. A daily-limit question found the 45-reservation passage. An unmatched topic returned no invented evidence.
+- [x] All 49 Deno tests and 22 memory and project tests passed. Existing browser tests covered search citations, private project mode and personal memory. The [mobile and desktop check](tests/nexus-page.cjs) covered the growing input, source expansion, privacy notice and chat reload at widths of 320, 360, 393 and 1366 pixels. Reload made no new AI request. Saved replies were left intact.
+- [x] Supabase v23 is active with JWT verification enabled. All nine gateway files matched the tested source. Live OPTIONS returned 204 and an anonymous POST returned 401. Existing page access rules, separate multi-source verification, the £0 model price ceiling and the 45-reservation daily limit remain in place.
+- [x] [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49111570840) succeeded. The published HTML and v4.1.0 script matched the release byte for byte. The replayed response passed all four browser sizes using those published files with synthetic account and database fixtures.
+- [ ] Signed-in owner acceptance remains open. In ordinary chat, resend the architecture link alone, then ask about the daily limit with that link. Confirm the citation, expanded passages and reservation count on the phone. The reader samples a bounded portion of the page. It may miss paraphrases or details outside that sample.

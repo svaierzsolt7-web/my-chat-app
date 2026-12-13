@@ -46,22 +46,27 @@ function nxUiArrangeMessageMenu(d) {
     if(danger.length){const section=el('div','nx-menu-section nx-menu-danger');section.setAttribute('role','group');section.setAttribute('aria-label','Moderation and removal');danger.forEach(b=>section.append(b));d.append(section);}
 }
 
-function nxSettingsMatches(section,item,query){const words=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const hay=[section.name,section.description,item.name,item.description].join(' ').toLowerCase();return words.every(word=>hay.includes(word));}
-function nxUiSettingsHub(title, sections, active = 0) {
+function nxSettingsMatches(section,item,query){const words=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const hay=[section.name,section.description,item.name,item.description,item.keywords||''].join(' ').toLowerCase();return words.every(word=>hay.includes(word));}
+function nxUiSettingsHub(title, sections, active = null) {
     nxUiReturn=null;nxUiSettingsState=null;nxUiSettingsAbort.abort();nxUiSettingsAbort=new AbortController();
     const d=modal(title),dialog=$('dialog');dialog.classList.add('nx-settings-dialog','nx-full-settings','nx-settings-home');
     const shell=el('div','nx-settings-shell'),nav=el('nav','nx-settings-nav'),content=el('section','nx-settings-content');
     nav.setAttribute('aria-label',title+' categories');
     const lead=el('div','nx-settings-sidebar-head');lead.append(el('strong','',title),el('small','muted',title==='Server settings'?'Community management':'Your Nexus experience'));
     const search=el('input','nx-settings-search');search.type='search';search.placeholder='Search settings';search.setAttribute('aria-label','Search settings');lead.append(search);nav.append(lead);
-    const buttons=[],links=el('div','nx-settings-category-list');nav.append(links);
+    const buttons=[],links=el('div','nx-settings-category-list');nav.append(links);const resultStatus=el('p','nx-settings-result-status muted');resultStatus.setAttribute('role','status');resultStatus.hidden=true;lead.append(resultStatus);
     const mobile=matchMedia('(max-width:720px)');
+    const all=nxIconButton(btn('All settings',()=>{search.value='';render(null);},'nx-settings-tab'),'gear','All settings');links.append(all);
     function render(index){
         active=index;
         const query=search.value.trim(),searching=!!query,stacked=mobile.matches;
-        buttons.forEach((b,i)=>{b.classList.toggle('active',!searching&&i===index);if(!searching&&i===index)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-        content.replaceChildren();if(!stacked)content.append(el('h3','nx-settings-heading',searching?'Search results':sections[index].name),el('p','muted nx-settings-description',searching?'Find a setting across all categories.':sections[index].description));
-        const visible=(searching||stacked)?sections.map((s,i)=>({s,i,items:s.items.filter(item=>nxSettingsMatches(s,item,query))})).filter(x=>x.items.length):[{s:sections[index],i:index,items:sections[index].items}];
+        const selected=index===null?(stacked?null:0):Math.max(0,Math.min(index,sections.length-1));
+        all.hidden=!stacked;all.classList.toggle('active',!searching&&stacked&&selected===null);
+        if(!searching&&stacked&&selected===null)all.setAttribute('aria-current','page');else all.removeAttribute('aria-current');
+        buttons.forEach((b,i)=>{b.classList.toggle('active',!searching&&i===selected);if(!searching&&i===selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+        content.replaceChildren();if(!stacked)content.append(el('h3','nx-settings-heading',searching?'Search results':sections[selected].name),el('p','muted nx-settings-description',searching?'Find a setting across all categories.':sections[selected].description));
+        const visible=(searching||selected===null)?sections.map((s,i)=>({s,i,items:s.items.filter(item=>nxSettingsMatches(s,item,query))})).filter(x=>x.items.length):[{s:sections[selected],i:selected,items:sections[selected].items}];
+        resultStatus.hidden=!searching;resultStatus.textContent=searching?visible.reduce((n,g)=>n+g.items.length,0)+' matching settings':'';
         if(!visible.length)content.append(el('p','nx-settings-empty','No matching settings. Try another search.'));
         for(const {s,i,items} of visible){
             const group=el('section','nx-settings-page-group');if(stacked)content.append(el('h3','nx-mobile-settings-caption',s.name));else if(searching)group.append(el('h4','nx-setting-section-title',s.name));
@@ -72,35 +77,55 @@ function nxUiSettingsHub(title, sections, active = 0) {
         }
     }
     sections.forEach((s,i)=>{const b=nxIconButton(btn(s.name,()=>{search.value='';render(i);},'nx-settings-tab'),s.icon,s.name);buttons.push(b);links.append(b);});
-    search.addEventListener('input',()=>render(active));
+    search.addEventListener('input',()=>render(active));search.addEventListener('keydown',e=>{if(e.key==='Escape'&&search.value){e.preventDefault();e.stopPropagation();search.value='';render(active);}});
     mobile.addEventListener('change',()=>{if(shell.isConnected)render(active);},{signal:nxUiSettingsAbort.signal});
-    shell.append(nav,content);d.append(shell);render(Math.max(0,Math.min(active,sections.length-1)));
+    if(title==='Nexus settings')shell.classList.add('nx-clean-settings');shell.append(nav,content);d.append(shell);render(active);
 }
 function nxUiServerHub() {
     if (view !== 'server' || role() !== 'owner') return;
     const id = server;
     const safe = fn => () => { if (!ownsCurrentServer(id)) throw Error('Server access changed.'); return fn(); };
     nxUiSettingsHub('Server settings', [
-        {name:'General',icon:'gear',description:'Manage your server identity and visibility.',items:[
+        {name:'Server profile',icon:'gear',description:'Manage your server identity and visibility.',items:[
             {name:'Overview',icon:'gear',description:'Name, description and public or private access.',run:safe(nxUiServerOverview)},
             {name:'Export server configuration',icon:'download',description:'Download a configuration inventory without messages or member data.',run:safe(()=>nxServerConfigExport(id))},
             {name:'Appearance',icon:'image',description:'Upload or change the server icon and banner.',run:safe(()=>nxOpenServerArt(id))},
-            {name:'Invitations',icon:'plus',description:'Share or rotate your existing invitation code.',run:safe(openInvite)},
+             ]},
+        {name:'Invites & access',icon:'plus',description:'Manage invitation links and join settings.',items:[
+            {name:'Invitations',icon:'plus',description:'Share or rotate your existing invitation code.',keywords:'invite links add friends',run:safe(openInvite)},
             {name:'Expiring invitations',icon:'invite',description:'Create and revoke links with expiration and use limits.',run:safe(()=>nxOpenLimitedInvites(id))}]},
         {name:'Access & roles',icon:'people',description:'Manage the people and permissions in this community.',items:[
             {name:'Members',icon:'people',description:'Assign roles, manage members and moderation.',run:safe(openMembers)},
             {name:'Ownership transfer',icon:'people',description:'Offer ownership to another current member.',run:safe(()=>nxOpenOwnership(id))},
-            {name:'Slow mode',icon:'clock',description:'Limit how frequently members send server messages.',run:safe(()=>nxOpenSlowMode(id))},
-            {name:'Community automation',icon:'gear',description:'Configure welcome messages and opt-in XP.',run:safe(()=>nxOpenCommunitySettings(id))},
+            
             {name:'Roles',icon:'gear',description:'Create roles and edit their colors.',run:safe(()=>openCustomRoles(id))},
-            {name:'Channels & permissions',icon:'gear',description:'Create channels or change role-based access.',run:safe(()=>nxUiChannels(id))}]},
-        {name:'Safety',icon:'report',description:'Review and manage moderation activity.',items:[
+            {name:'Channels & permissions',icon:'gear',description:'Create channels or change role-based access.',run:safe(()=>nxUiChannels(id))},
+            {name:'Channel permission preview',icon:'eye',description:'Estimate channel visibility and posting access for selected roles.',run:safe(()=>nxPermissionPreview(id))}]},
+        {name:'Community & engagement',icon:'people',description:'Set up onboarding and conversation controls.',items:[
+            {name:'Slow mode',icon:'clock',description:'Limit how frequently members send server messages.',run:safe(()=>nxOpenSlowMode(id))},
+            {name:'Community automation',icon:'gear',description:'Configure welcome messages and opt-in XP.',run:safe(()=>nxOpenCommunitySettings(id))}]},
+        {name:'Moderation & safety',icon:'report',description:'Review and manage moderation activity.',items:[
             {name:'Audit log',icon:'report',description:'Review recorded actions by server staff.',run:safe(()=>nxOpenServerAudit(id))},
             {name:'Automatic moderation',icon:'report',description:'Configure a server message phrase filter.',run:safe(()=>nxOpenPhraseRules(id))},
+            {name:'Security actions',icon:'report',description:'Pause joins, require older accounts and limit mention spam.',run:safe(()=>nxOpenServerSafety(id))},
             {name:'Active timeouts',icon:'clock',description:'Review or remove temporary restrictions.',run:safe(()=>nxOpenTimeoutList(id))},
             {name:'Server bans',icon:'block',description:'Review and remove server bans.',run:safe(()=>openServerBans(id))}]},
         ...(id===OFFICIAL_COMMUNITY?[]:[{name:'Danger zone',icon:'trash',description:'Permanent server deletion.',items:[{name:'Delete server',icon:'trash',danger:true,description:'Permanently remove this server and its content. Only the current owner can do this.',run:safe(nxOwnDeleteDialog)}]}])
     ]);
+}
+function nxPreviewChannel(c,baseRole,assignedIds){
+    const staff=['owner','admin'].includes(baseRole);
+    const visible=!!c&&!c.archived&&(!c.nx_private||staff||(c.nx_allowed_roles||[]).some(id=>assignedIds.includes(id)));
+    return {visible,post:visible&&nxCanPostFor(c,baseRole,assignedIds)};
+}
+function nxPermissionPreview(id){
+    if(!ownsCurrentServer(id))return;
+    const d=modal('Channel permission preview'),roles=el('select'),root=el('div','nx-permission-preview'),choices=el('div');
+    d.append(el('p','muted','Preview configured channel role rules only. This does not change permissions, reveal another account’s messages, simulate timeouts or verify database policies.'));
+    for(const [v,label] of [['member','Member'],['admin','Administrator'],['owner','Owner']]){const o=el('option','',label);o.value=v;roles.append(o);}roles.setAttribute('aria-label','Base role');d.append(roles,choices,root);
+    const checks=(customRoleState.roles||[]).map(r=>[r.id,check(choices,r.name,false)]);
+    const render=()=>{if(!ownsCurrentServer(id)||!root.isConnected)return;root.replaceChildren();const ids=checks.filter(x=>x[1].checked).map(x=>x[0]);for(const c of channels){const p=nxPreviewChannel(c,roles.value,ids),row=el('div','nx-unread-row');row.append(el('strong','',c.name),el('small','muted',!p.visible?'Hidden / archived':c.kind==='voice'?'Visible voice channel':p.post?'Read and post':'Read only'));root.append(row);}};
+    roles.onchange=render;checks.forEach(x=>x[1].onchange=render);render();
 }
 function nxUiChannels(id) {
     if (!ownsCurrentServer(id)) return;
@@ -145,6 +170,12 @@ function nxUiOrganizeSidebar() {
             group.dataset.nxCategory=name;
             const summary = el('summary','nx-category-toggle');
             summary.append(nxUiIcon('arrow'),el('span','',name));
+            const categoryCount=el('small','nx-category-count',String(channels.filter(c=>(c.archived?'Archived':c.category)===name).length));summary.append(categoryCount);
+            if(manager()&&name!=='Archived'){
+                const add=nxIconButton(btn('Add channel',()=>{},'ghost nx-category-add'),'plus','Create channel in '+name,true);
+                add.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(view==='server'&&manager())openChannel(null,'text',name);});
+                summary.append(add);
+            }
             group.open = !nxUiCollapsed.has(key);
             const current = group;
             current.addEventListener('toggle',()=>{ if (current.open) nxUiCollapsed.delete(key); else nxUiCollapsed.add(key); });
@@ -205,30 +236,19 @@ function nxUiInstall() {
 
     const dmProfile=btn('',()=>{const f=friends.find(x=>x.id===dmId&&x.state==='accepted');if(view==='dm'&&f)openProfile(friendProfile(f));},'nx-dm-top-avatar ghost');dmProfile.hidden=true;$('title').before(dmProfile);
     const conversationTitle=$('title');
-    let dmStyle=null;
-    dmProfile._nxProfileMotion=()=>{if(dmStyle)nxPaintDmCosmetics(dmProfile,conversationTitle,dmStyle.profile,dmStyle.data);};
     const previousSidebar=drawSidebar;
     drawSidebar=function(){previousSidebar();nxUiOrganizeSidebar();
         const f=view==='dm'?friends.find(x=>x.id===dmId&&x.state==='accepted'):null;
         dmProfile.hidden=!f;document.documentElement.dataset.nxChatView=view||'';
-        if(!f){
-            if(dmStyle)nxPaintDmCosmetics(dmProfile,conversationTitle,null,null);
-            dmStyle=null;
-            return;
+        if(f){
+            const p=friendProfile(f);
+            dmProfile.replaceChildren(avatarNode(p,true));
+            dmProfile.setAttribute('aria-label','Open profile of '+p.username);
+            nxWearIdentity(conversationTitle,p.id);
+        }else{
+            dmProfile.replaceChildren();
+            nxWearClear(conversationTitle);
         }
-        const profile=friendProfile(f);
-        const key=epoch+':'+f.id+':'+profile.id;
-        dmProfile.setAttribute('aria-label','Open profile of '+profile.username);
-        if(dmStyle?.key===key){
-            if(dmStyle.profile!==profile){dmStyle.profile=profile;dmProfile._nxProfileMotion();}
-            return;
-        }
-        const request={key,profile,data:null};
-        dmStyle=request;dmProfile._nxProfileMotion();
-        nxCosmeticsGet(profile.id).then(data=>{
-            if(request!==dmStyle||view!=='dm'||f.id!==dmId||request.key!==epoch+':'+f.id+':'+profile.id)return;
-            request.data=data;dmProfile._nxProfileMotion();
-        }).catch(()=>{});
     };
     const oldOpen=openSidebar,oldClose=closeSidebar,rail=document.querySelector('.rail'),side=$('side');
     const mobile=matchMedia('(max-width:1000px)');

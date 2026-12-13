@@ -52,7 +52,15 @@ function nxDrawGroup(m) {
     const shell=el('section','nx-group-shell');
     const top=el('div','nx-group-top');top.append(el('h2','',g.name),btn('Members & settings',()=>guarded(()=>nxManageGroup(g.id),dialogError),'ghost'));
     const nav=el('div','nx-group-top nx-group-pagination');
-    const older=btn('Older messages',()=>guarded(async()=>{if(!nxGroupRows.length)return;const r=nxGroupRows[0];nxGroupBefore={at:r.created_at,id:r.id};await nxLoadGroup(true);}), 'ghost');older.id='nxGroupOlder';
+    const older=btn('Older messages',()=>guarded(async()=>{
+        if(!nxGroupRows.length||older.disabled)return;
+        const previous=nxGroupBefore,r=nxGroupRows[0],token=epoch;
+        older.disabled=true;latest.disabled=true;
+        const cursor={at:r.created_at,id:r.id};nxGroupBefore=cursor;
+        try{await nxLoadGroup(true);}
+        catch(e){if(token===epoch&&nxGroupId===g.id&&history.isConnected&&nxGroupBefore===cursor)nxGroupBefore=previous;throw e;}
+        finally{if(token===epoch&&nxGroupId===g.id&&history.isConnected){older.disabled=nxGroupRows.length<100;nxGroupUpdateLatest(history,latest);}}
+    }), 'ghost');older.id='nxGroupOlder';
     const latest=btn('Jump to latest',()=>guarded(async()=>{
         if(!history.isConnected||nxGroupId!==g.id||latest.disabled)return;
         if(nxGroupBefore){
@@ -97,9 +105,10 @@ async function nxLoadGroup(force=false) {
         const nearBottom=history.scrollHeight-history.scrollTop-history.clientHeight<100;
         const oldTop=history.scrollTop;history.replaceChildren();
         if(!nxGroupRows.length)history.append(el('p','muted','No messages yet. Say hello!'));
+        let previousMessage=null;
         for(const r of nxGroupRows){
-            const row=el('article','nx-group-message');row.id='nx-message-'+r.id;row.classList.toggle('nx-message-own',r.sender_id===user.id);
-            const head=el('div','nx-group-message-head');head.append(el('strong','',r.username),nxCompactBadges(r.sender_id,null),el('small','muted',new Date(r.created_at).toLocaleString()+(r.edited_at?' · edited':'')),nxIconButton(btn('⋯',()=>nxGroupMenu(r),'ghost'),'more','Group message actions',true));
+            const row=el('article','nx-group-message');row.classList.toggle('nx-message-continuation',nxConsecutiveMessage(previousMessage,r,'sender_id'));previousMessage=r;row.id='nx-message-'+r.id;row.classList.toggle('nx-message-own',r.sender_id===user.id);
+            const head=el('div','nx-group-message-head');head.append(el('strong','',r.username));if(r.sender_id===PLATFORM_OWNER)head.append(nxCeoMarker(r.sender_id,null));head.append(nxCompactBadges(r.sender_id,null),el('small','muted',new Date(r.created_at).toLocaleString()+(r.edited_at?' · edited':'')),nxIconButton(btn('⋯',()=>nxGroupMenu(r),'ghost'),'more','Group message actions',true));
             if(r.forwarded)row.append(el('small','nx-forward-label','↪ Forwarded message'));
             if(r.reply_body)row.append(el('small','nx-group-quote',(r.reply_author||'Member')+': '+r.reply_body.slice(0,180)));
             const text=nxMFormat(r.body==='[attachment]'?'':r.body,false,'nx-group-text');
@@ -131,11 +140,12 @@ function nxGroupMenu(r){
     const id=nxGroupId,d=modal('Group message');d.append(el('p','nx-action-summary',r.body));
     action(d,'Reply',()=>{$('dialog').close();if(view==='group'&&nxGroupId===id)nxGroupSetReply(r);});
     action(d,'Copy text',()=>navigator.clipboard.writeText(r.body));
+    nxAddReadingActions(d,readableMessage(r.body,false));
     if(r.sender_id===user.id){
         action(d,'Edit message',()=>{const edit=modal('Edit group message'),value=el('textarea');value.maxLength=nxMessageLimit();value.value=r.body;edit.append(value);action(edit,'Save edit',async()=>{await rpc('nx_group_message',{p_group:id,p_action:'edit',p_message:r.id,p_body:value.value});$('dialog').close();await nxLoadGroup(true);});});
         action(d,'Delete message',async()=>{if(!confirm('Delete this message?'))return;await rpc('nx_group_message',{p_group:id,p_action:'delete',p_message:r.id});$('dialog').close();await nxLoadGroup(true);});
     }else{
-        action(d,'Report message',()=>{const report=modal('Report group message'),reason=field(report,'Reason','',480);report.append(el('p','muted','Only this selected message and your reason will be sent to platform moderation.'));action(report,'Submit report',async()=>{await rpc('nx_group_report',{p_group:id,p_message:r.id,p_reason:reason.value});$('dialog').close();notice('Report submitted.');});});
+        action(d,'Report message',()=>nxGuardianReportForm('Report group message','Only the selected group message text and your reason are submitted to platform moderation.',reason=>rpc('nx_group_report',{p_group:id,p_message:r.id,p_reason:reason}),480));
         action(d,'Block sender',()=>nxConfirmBlock(r.sender_id,r.username));
     }
     nxMMenu(d,{kind:'group',scope:id},r);
@@ -149,7 +159,7 @@ async function nxManageGroup(id){
         const list=el('select');for(const f of friends.filter(x=>x.state==='accepted'&&!rows.some(r=>r.id===otherId(x)))){const o=el('option','',friendProfile(f).username);o.value=otherId(f);list.append(o);}d.append(el('label','','Invite a friend'),list);const invite=action(d,'Send invitation',async()=>{await nxGroupAction(id,'invite',list.value);await nxRefreshGroups();await nxManageGroup(id);});invite.disabled=!list.options.length;
     }
     d.append(el('h3','','Members'));
-    for(const r of rows){const row=el('div','nx-group-member');row.append(el('strong','',r.username+(r.id===g.owner_id?' · Owner':r.state==='invited'?' · Invited':'')));
+    for(const r of rows){const row=el('div','nx-group-member');row.append(el('strong','',r.username+(r.id===g.owner_id?' · Owner':r.state==='invited'?' · Invited':'')));if(r.state==='joined')nxWearIdentity(row,r.id);
         if(r.id!==user.id){if(owner){row.append(btn(r.state==='invited'?'Cancel invite':'Remove',()=>guarded(async()=>{if(!confirm('Remove '+r.username+' from this group?'))return;await nxGroupAction(id,'remove',r.id);await nxRefreshGroups();await nxManageGroup(id);},dialogError),'danger'));if(r.state==='joined')row.append(btn('Transfer ownership',()=>guarded(async()=>{if(!confirm('Transfer group ownership to '+r.username+'?'))return;await nxGroupAction(id,'transfer',r.id);await nxRefreshGroups();await nxManageGroup(id);},dialogError),'ghost'));}if(r.state==='joined')row.append(btn('Block',()=>nxConfirmBlock(r.id,r.username),'ghost'));}d.append(row);
     }
     action(d,'Leave group',async()=>{if(!confirm(owner?'Leave? Ownership passes to another active member, or the group and its messages are deleted if nobody remains.':'Leave this group? You will lose access to its messages.'))return;await nxGroupAction(id,'leave');$('dialog').close();await nxRefreshGroups();await setView('home');});
@@ -159,11 +169,40 @@ function nxConfirmBlock(id,name){
     action(d,'Block account',async()=>{await rpc('nx_block_set',{p_target:id,p_block:true});$('dialog').close();await refresh(true);notice('Account blocked. Manage blocks in Privacy & safety.');});
 }
 async function nxContactSettings(){
-    const d=modal('Contact privacy'),cfg=await rpc('nx_privacy_get',{});
-    if(!$('dialog').open||$('dialogTitle').textContent!=='Contact privacy')return;
+    const d=modal('Contact privacy');
+    const status=el('p','muted','Loading contact preferences…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');d.append(status);
+    const account=user?.id;
+    const current=()=>status.isConnected&&$('dialog').open&&$('dialogTitle').textContent==='Contact privacy'&&user?.id===account;
+    let cfg;
+    try{cfg=await rpc('nx_privacy_get',{});}
+    catch(e){if(current()){status.textContent='Could not load your contact preferences.';action(d,'Try again',nxContactSettings);}return;}
+    if(!current())return;
+    if(!cfg||typeof cfg.friend_requests!=='boolean'||typeof cfg.group_invites!=='boolean'){
+        status.textContent='Contact preferences are unavailable. No changes have been made.';
+        action(d,'Try again',nxContactSettings);return;
+    }
+    status.textContent='Choose who can contact you.';
     const req=check(d,'Accept new friend requests',cfg.friend_requests),groups=check(d,'Allow friends to invite me to groups',cfg.group_invites);
-    action(d,'Save privacy preferences',async()=>{await rpc('nx_privacy_set',{p_requests:req.checked,p_groups:groups.checked});notice('Privacy preferences saved.');});
+    action(d,'Save privacy preferences',async()=>{
+        if(!current())return;
+        const requests=req.checked,invites=groups.checked;
+        req.disabled=groups.disabled=true;status.textContent='Saving preferences…';
+        try{
+            await rpc('nx_privacy_set',{p_requests:requests,p_groups:invites});
+            if(current())status.textContent='Privacy preferences saved.';
+        }catch(e){if(current())status.textContent='Could not save preferences. Try again.';}
+        finally{req.disabled=groups.disabled=false;}
+    });
     d.append(el('h3','','Blocked accounts'),el('p','muted','Shared servers and existing joined groups are unaffected. Unblocking may restore access to an existing friendship.'));
-    for(const p of cfg.blocked||[]){const row=el('div','nx-group-member');row.append(el('strong','',p.username),btn('Unblock',()=>guarded(async()=>{await rpc('nx_block_set',{p_target:p.id,p_block:false});await refresh(true);await nxContactSettings();},dialogError),'ghost'));d.append(row);}
+    for(const p of cfg.blocked||[]){
+        const row=el('div','nx-group-member');
+        const unblock=btn('Unblock',()=>guarded(async()=>{
+            if(!current()||unblock.disabled)return;
+            unblock.disabled=true;
+            try{await rpc('nx_block_set',{p_target:p.id,p_block:false});await refresh(true);if(current())await nxContactSettings();}
+            finally{unblock.disabled=false;}
+        },e=>{if(current())dialogError(e); }),'ghost');
+        unblock.setAttribute('aria-label','Unblock '+p.username);row.append(el('strong','',p.username),unblock);d.append(row);
+    }
     if(!cfg.blocked?.length)d.append(el('p','muted','No blocked accounts.'));
 }

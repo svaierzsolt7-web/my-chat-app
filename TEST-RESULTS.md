@@ -223,3 +223,37 @@ Long-message preflight: six live message length constraints found (five current 
 Follow-up inspection replaced the generic action wrapper for profile saving so its disabled state follows dirty/busy state, and added discard confirmation on settings navigation and close/Escape. Added polish for existing friend rows, composer, reply preview and call tiles. No browser execution performed.
 
 Visual changelog: 9 isolated data/search checks passed, JavaScript parsed and original artwork references checked. Added browser regression covering highlights/history navigation and version search; browser and real mobile layout not executed here.
+
+## 19.0.1 stability cycle
+
+- Baseline: 19.0.0 at Git commit `08a46a3`. GitHub Pages reported build 190000 before this patch.
+- Reviewed the static Pages entry point, version updater, service worker and manifest, plus the 19.0.0 Creator, Developer Studio, dictation, streaming settings and Supabase migration wiring. Older feature tracker entries describe their original release and are historical.
+- Chromium fixtures verified pending dictation cancellation, manual transcript insertion, catalogue retry, and management controls for incompatible templates. The mobile importer test now follows Discovery, and the realtime fixture checks that reopening a DM leaves one active subscription.
+- Node syntax checks and the checked-in Node fixture scripts passed. Chromium's local media test could not establish ICE with the environment's managed non-proxied UDP restriction. The repository's TCP TURN fixture requires a local relay.
+- Live account sessions, cross-account messaging and access control, microphone language packs, physical-device capture and cross-network calls remain unverified. The browser tests use fixture account and API responses. Production Supabase policy tests require an authorized staging project or designated test accounts. This patch requires no new SQL migration.
+- The bot builder remains simulation-only. Paid sales and payouts, hosted bot execution, native installers, broader Discord transfer and Guardian investigation tooling remain outside this patch.
+
+## 19.0.2 profile effects
+
+- Baseline: deployed 19.0.1, GitHub merge commit `14788d6`. The full-profile playback marker was set before the image loaded, cosmetic repaints removed active effects, and the two Cycles effects were behind profile content. Playback now starts after a successful image load, uses a fresh decoder per replay, and releases it on completion, cancellation or fallback. The same full-card layer is used for every effect.
+- Decoded all seven APNGs and both animated WebPs. Each APNG has 120 frames. The Snow Bloom Frost and Solar Crown WebPs have 94 and 96 frames respectively. Four decoded samples per file differed. Both WebP effects can use the existing APNG when WebP loading fails.
+- Desktop Chromium and Pixel 7 Chromium emulation rendered visibly different frames for all 12 selectable effects. Browser fixtures covered the Store, editor, personal profile, other members' profiles, reload, repeated replay, failed media, changing previews and reduced motion. The 28 applicable browser regressions and checked-in Node suites passed. The unrelated WebRTC loopback was excluded because this Cloud browser restricts direct UDP.
+- Live Supabase verified all 10 public effect IDs through the authenticated save RPC and readback as both author and accepted friend. Two synthetic identities and their rows were created inside a rolled-back transaction. Verified zero fixture identities remained. The live constraint reserves the two CEO IDs for the platform owner. Their playback was verified in Chromium, and live saves as the platform owner were not exercised.
+- Android coverage used browser emulation. A physical Android Chrome device and a real-account logout/sign-in flow were unavailable. This release needs no database migration, and ships the existing artwork and media.
+
+## 19.0.4 voice relay repair
+
+- Deployed baseline 19.0.3 had a STUN-only default and no deployed `nexus-turn` endpoint, so ICE restarts could repeat the same unreachable path. The polling order could also roll back before handling an answer already returned in that poll. The repaired client applies waiting SDP first, buffers candidates by negotiation round and ICE username fragment, and can restart with TURN-only transport when direct media fails. Automatic TURN is the default; a new explicit opt-out remains available.
+- The local Chromium fixture used two independent browser contexts, real WebRTC and a loopback-only coturn server over TCP. It deliberately withheld direct candidates, observed a new relay negotiation, verified relay candidates on both ends, and checked received audio packets and decoded audio energy in both directions. Synthetic camera and screen tracks decoded concurrently, and a distinct tone from the screen-audio mixer was detected at the receiver. The existing rendered-screen RTP loopback also passed.
+- Node fixtures covered ICE generation ordering and Cloudflare credential exchange with stubbed provider responses. The live Supabase gate accepted a recent owned session, rejected another user's session and expired sessions, enforced the hourly quota, and denied anonymous execution. Test identities and rows were rolled back. The deployed function returned 204 on preflight, 401 without login, and 503 with the provider disabled.
+- The local media fixture does not establish Cloudflare production connectivity. Managed relay activation awaits Cloudflare TURN secrets and account billing confirmation. The Android Chrome 5G to macOS Safari call on separate networks still requires the authorized participants in `voice-lounge`.
+
+
+## 2026-12-11 — V19.1.1 stability audit baseline
+
+Audit branch functional commit 00fedc3ce7140f36e4cee6ab67d476010e0f670f: [successful GitHub Actions run](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/48736062728).
+- 33 root JavaScript syntax checks, 10 Node regression scripts: PASS.
+- 29 of 30 distinct Chromium fixture cases: PASS, 1 conditional TURN skip. The skipped TURN case passed in its separate local relay run (all 30 distinct cases passed).
+- Local RTP, relay recovery, bidirectional synthetic audio, camera/screen video and mixed screen audio passed. External networks/providers are not verified by this test.
+- Read-only database metadata and selected negative authorization probes completed; no production DDL or user-data modifications.
+- See NEXUS-AUDIT-19.1.1.md for the complete scope, limitations and final release gate. Candidate metadata changes are checked by the subsequent CI run.
