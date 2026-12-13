@@ -1,6 +1,10 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.6","Animated profile collections",[
+  "Choose Aurora Fox, Neon Phantom or Ocean Bloom animated avatars and banners from Edit profile or the Store.",
+  "This update refreshes profile assets on existing devices so the new collections can appear after updating."
+ ]],
  ["19.1.5","A simpler update history",["Updates from the same day are together, with shorter explanations and relevant pictures or videos when available."]],
  ["19.1.4","A clearer look for server and channel settings",[
  "Server and channel settings have clearer layered panels and a flat fallback when reduced motion is enabled.",
@@ -750,6 +754,7 @@ const NX_CHANGELOG = [
   ]
 ];
 const NX_RELEASE_ART = {
+ "19.1.6":[["assets/profile-motion/aurora_fox-banner.jpg","Aurora Fox","Still artwork from the new animated profile banner collection."]],
  "19.1.4":[["generated:settings","Server and channel settings","Illustration of the layered management interface."]],
  "19.1.3":[["assets/releases/19.1.3/settings-categories.svg","Find the right setting","Illustration of the mobile category selector and its focused settings list."]],
  "17.15.0":[["assets/releases/17.15.0/solar-reveal.webp","Solar Crown eclipse","A frame from the new offline render inside the Nexus Store preview."],["assets/releases/17.15.0/nameplate-comparison.webp","A readable nameplate","The mobile frame and nameplate before and after the upgrade."]],
@@ -869,6 +874,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.6":"2026-12-13",
  "19.1.5":"2026-12-11","19.1.4":"2026-12-11","19.1.3":"2026-12-11","19.1.2":"2026-12-11","19.1.1":"2026-12-11","19.1.0":"2026-12-11","19.0.9":"2026-12-11",
  "19.0.8":"2026-12-10","19.0.7":"2026-12-10","19.0.6":"2026-12-10",
  "19.0.2":"2026-12-09","19.0.1":"2026-12-09","19.0.0":"2026-12-09","18.0.0":"2026-12-09","17.19.0":"2026-12-09","17.18.0":"2026-12-09","17.17.0":"2026-12-09","17.16.0":"2026-12-09","17.15.1":"2026-12-09",

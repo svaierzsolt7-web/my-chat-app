@@ -180,3 +180,8 @@ Cross-engine fixture acceptance, responsive layouts, screenshots, source/runtime
 - [x] [PR #15](https://github.com/svaierzsolt7-web/my-chat-app/pull/15) merged into main at 435ef6f on 13 December 2026. The older DM-specific animation implementation was not reinstated.
 - [ ] Verify Pages publication and live profile selection, saving and reduced motion.
 - [ ] Remaining platform-wide workstreams above remain open; do not infer completion from the passing PR checks. For AI-specific status see [master AI checklist](NEXUS-AI-ROADMAP.md).
+
+
+## 13 December 2026 — 19.1.6 release delivery candidate
+- [x] Identified unchanged app release metadata and stale cache tags for the merged animated profile collections; 19.1.5 could not trigger its own updater for this change. Pages build for the prior merge and checklist reported success, not signed-in verification.
+- [ ] Candidate 19.1.6 bumps build and version, refreshes app/cosmetics/UI CSS/release history URLs and adds concise member-facing notes using actual collection artwork. Updated static and cross-browser regression assertions; full candidate CI, merge, publication and physical-device acceptance remain pending. No database, user-data or provider changes.
