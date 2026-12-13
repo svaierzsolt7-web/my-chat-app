@@ -1,6 +1,6 @@
 # Nexus AI — master development checklist
 
-As of 12 December 2026, interface v3.9 is published and Supabase research function v21 is active.
+As of 13 December 2026, interface v4.0 is published and Supabase research function v22 is active. See the [Nexus AI architecture review](NEXUS-AI-ARCHITECTURE.md) for dependencies, test evidence, limits and rollback.
 Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves a change.
 
 ## Status rules
@@ -22,7 +22,7 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 ## B. Personal memory
 - [ ] B1. Automatic cross-chat recall of relevant user statements. v3.9 passed a mobile browser test with synthetic conversations. A live multi-chat test with the owner account remains open.
 - [ ] B2. Searchable memory UI and recall controls. Search by meaning or words and the browser's opt-out setting passed fixture tests, including reload. Owner acceptance remains open.
-- [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history. v3.9 tracks note revisions and keeps explicit saves separate from conversations. Confirm the full save, edit and recall cycle with the owner account.
+- [ ] B3. Durable preferences, facts, corrections and ongoing projects, distinct from chat history. v4.0 adds owner-confirmed project entries. Signed-in and second-device acceptance remain open.
 - [ ] B4. Semantic retrieval, relevance ranking and contradiction resolution. Verify broader corrections and the final answer in an authenticated chat.
   - [x] The published browser model retrieved a paraphrase and chose the newer of two saved locations. Local tests covered saved preference priority, expiry and unresolved conflicts.
 - [ ] B5. Review, edit, forget, export and disable personal memory. Editing, confirmed deletion and opt-out passed fixture tests. Export, consistent deletion across conversations and live acceptance remain open.
@@ -43,9 +43,9 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 
 ## D. Multi-model intelligence
 - [x] D1. Automatic free model routing behind one Nexus AI identity.
-- [ ] D2. Consult multiple eligible models internally and deliver one coherent answer (research pipeline coded; live synthesis verification pending).
-- [ ] D3. Analyse competing claims and independently research them, rather than simply relay answers. The v3.8 comparison uses retrieved sources. Further investigation of unresolved differences remains open.
-- [ ] D4. Evaluate evidence and identify uncertainty, errors and contradictions. The v3.8 checks below cover selected patterns. Broader semantic evaluation remains open.
+- [ ] D2. Consult multiple eligible models internally and deliver one coherent answer. A two-adviser fixture passed. Live model synthesis remains open.
+- [ ] D3. Analyse competing claims and independently research them. v4.0 checks adviser claims before synthesis. Further investigation of unresolved differences remains open.
+- [ ] D4. Evaluate evidence and identify uncertainty, errors and contradictions. Textual support and static checks cover specific patterns. Broader semantic evaluation remains open.
 - [ ] D5. Add other genuinely free AI providers and compatible open-weight models, respecting privacy, provider terms and compute limits.
 - [ ] D6. Select task-appropriate models and minimise request consumption.
 - [ ] D7. Robust evaluation of model accuracy, answer quality and instruction following.
@@ -53,20 +53,20 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 
 ## E. Knowledge and learning
 - [x] E1. Separate persistent source-knowledge database and owner-restricted access policies created.
-- [ ] E2. Automatically retrieve and save attributed, permitted public-source evidence (pipeline coded; live save/reuse acceptance pending).
-- [ ] E3. Reuse relevant research knowledge in later chats (keyword cache coded; acceptance pending).
+- [ ] E2. Automatically retrieve and save permitted, attributed evidence. v4.0 passed positive and negative write fixtures. Live owner acceptance remains open.
+- [ ] E3. Reuse relevant research knowledge. v4.0 rechecks eligible excerpts during public lookup failures. Live acceptance remains open.
 - [ ] E4. Maintain source provenance, licences, retrieval dates and confidence levels.
-- [ ] E5. Correct inaccurate or outdated knowledge, resolve conflicts, and refresh when needed.
+- [ ] E5. Correct outdated knowledge, resolve conflicts and refresh when needed. v4.0 excludes stale or conflicting results. Automatic refresh remains open.
 - [ ] E6. Learn from owner feedback and verified corrections without treating model agreement as proof (v3.3 rating/note storage implemented; automatic learning and evaluation pending).
 - [ ] E7. Bounded, opt-in knowledge refresh with a request budget and audit trail.
 - [ ] E8. Evaluate improvements over time; optional licensed model training/fine-tuning only with adequate compute and evaluation.
 
 ## F. Development and testing
-- [ ] F1. Development lab: draft suggested code, tests and rollback proposals (UI and prompt implemented; live test pending).
+- [ ] F1. Development lab and software proposals with checks, tests and rollback guidance. Authenticated model output still needs acceptance.
 - [ ] F2. Read approved repository files and identify relevant components for maintenance.
 - [ ] F3. Generate reviewable, bounded patches for owner-approved maintenance tasks.
 - [ ] F4. Isolated test workspace; no production credentials or access to unrelated private data.
-- [ ] F5. Automated syntax checks, unit tests and regression tests for proposed patches.
+- [ ] F5. Automated syntax checks, unit tests and regression tests for proposed patches. v4.0 parses labelled JavaScript and JSON. Execution in isolation remains open.
 - [ ] F6. Review diffs, test results and limitations before changes are approved.
 - [ ] F7. Owner-approved pull requests, protected deployment and rollback; no unrestricted self-modification, autonomous production deployment or changes to access/safety/cost controls.
 - [ ] F8. Record approved changes, versions, known defects and verification evidence.
@@ -84,10 +84,10 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 - [ ] G10. Clearly distinguish free model requests from hosting, infrastructure and future training expenses.
 
 ## H. Additional assistant capabilities
-- [ ] H1. File and document upload, extraction and analysis (v3.3 plain-text attachments up to 6,000 characters; PDFs and other formats pending).
+- [ ] H1. File and document upload, extraction and analysis. v4.0 accepts text source files, logs and manifests up to 6,000 characters per request. PDFs and other formats remain open.
 - [ ] H2. Image and screenshot understanding.
 - [ ] H3. Voice input, speech output and voice conversations.
-- [ ] H4. Coding assistance, formatting and useful code blocks.
+- [ ] H4. Coding assistance, formatting and useful code blocks. Literal fenced code and static checks passed browser and gateway fixtures. Real project acceptance remains open.
 - [ ] H5. Personal tasks, reminders and approved integrations.
 - [ ] H6. Accessible interface, search, export and performance improvements.
 - [ ] H7. Cross-platform application packaging and distribution (separate from AI intelligence; costs need review).
@@ -146,3 +146,12 @@ C1–C4 and C11: fix capability reporting and verify a real current-information 
 - [x] The [memory migration](supabase/migrations/20261212171500_nexus_memory_revisions.sql) is live. PostgreSQL tests with synthetic rows verified revision checks, access restrictions, rollback and deletion. Live schema checks confirmed owner row security and no anonymous access to revision controls. Forgetting a note retains the chat transcript. Category timestamps keep older values in 14 recognised categories from returning after an edit or deletion.
 - [x] Supabase v21 is active with JWT verification. All five files matched the tested code. The live gateway returned 204 for OPTIONS and 401 for an anonymous POST. [GitHub Pages](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49004405463) published v3.9. Both scripts and the model matched the local SHA-256 checksums. Chromium loaded the live module and model, matched “vehicle” to “automobile” and resolved a changed location using synthetic notes.
 - [ ] Owner-authenticated acceptance remains open. Save a preference with “Remember that”, ask in a new chat using different wording, correct it, then forget it. Check the response and the disabled-recall case after reloading. No live personal notes were read or changed during deployment.
+
+## v4.0 engineering, independent checks and project memory — 13 December 2026
+- [x] [Architecture review](NEXUS-AI-ARCHITECTURE.md) covers the browser, model routing, public tools, storage, active and paused gateways, provider dependencies, cost limits, remaining gaps and rollback.
+- [x] [fafab78](https://github.com/svaierzsolt7-web/my-chat-app/commit/fafab78) adds engineering plans, input diagnostics, checked reference notes and bounded draft revision. A provider decline is identified separately from a technical limitation. Generated code is never executed.
+- [x] In tests, only supported passage IDs from advisers reached the writer. A corroborated, attributed Wikipedia sentence qualified for storage. Disputed material did not. The public fallback excluded stale, unverified and conflicting rows.
+- [x] Project decisions and requirements require explicit confirmation. Previously active project context was absent after switching out. Duplicate topics and records over 180 days old were withheld. Editing and deletion retained owner controls.
+- [x] All 43 Deno tests, 22 Node tests, local PostgreSQL checks and both browser suites passed. The existing £0 model ceiling, paid-fallback prohibition and 45 daily reservations remain in place.
+- [x] [Pages deployment](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/49109069932) succeeded. Published scripts and model matched local files. Mobile and desktop fixtures loaded the published assets. The eight gateway files matched Supabase v22 with JWT verification. OPTIONS returned 204 and anonymous POST returned 401.
+- [ ] Authenticated owner acceptance of generated engineering answers, cross-device projects, provider routing, usage accounting and real knowledge save and reuse. Browser fixtures used synthetic data. No independent runtime, autonomous deployment or model training was added.
