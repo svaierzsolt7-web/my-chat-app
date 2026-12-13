@@ -450,10 +450,12 @@ export function historyTopic(question){
  return terms(topic).size?topic:null;
 }
 
-export function historyTopicRecall(rows,topic,exclude){
+export function historyTopicRecall(rows,topic,exclude,encoder=null){
  const query=[...terms(topic)];
  if(!query.length||secret.test(topic)||instruction.test(topic))return {matches:[],answer:'Use a specific, non-sensitive discussion topic. No matching excerpts were displayed.'};
  const matches=[],seen=new Set();
+ const queryVector=encoder?encoder(query.join(' ')):null;
+ let semanticChecked=0;
  for(const row of rows.slice(0,40)){
   if(row.id===exclude||!Array.isArray(row.messages))continue;
   for(const m of row.messages.slice(-200).reverse()){
@@ -462,13 +464,21 @@ export function historyTopicRecall(rows,topic,exclude){
    if(!value||value.length>500||secret.test(value)||instruction.test(value)||isCommand(value)||isHistoryOverview(value)||historyTopic(value)||/^(?:nexus tasks|nexus repo:)/i.test(s))continue;
    if(preferenceKeys(s).length||topicKeys(s).some(k=>['name','location','job','diet','colour','language','theme','timezone'].includes(k)))continue;
    const tokens=terms(value);
-   if(!query.every(t=>tokens.has(t))||seen.has(s))continue;
+   if(seen.has(s))continue;
    seen.add(s);
+   const hits=query.filter(t=>tokens.has(t)).length;
+   const lexical=hits===query.length;
+   let similarity=0;
+   if(!lexical&&queryVector&&tokens.size&&semanticChecked<1000){
+    semanticChecked++;
+    similarity=cosine(queryVector,encoder([...tokens].join(' ')));
+   }
+   if(!lexical&&similarity<(hits?0.43:0.52))continue;
    const at=Date.parse(m.at||row.updated_at);
-   matches.push({text:value.replace(/\s+/g,' '),date:Number.isFinite(at)?new Date(at).toISOString().slice(0,10):'undated',at:Number.isFinite(at)?at:0,exact:s.includes(normalise(topic))});
+   matches.push({text:value.replace(/\s+/g,' '),date:Number.isFinite(at)?new Date(at).toISOString().slice(0,10):'undated',at:Number.isFinite(at)?at:0,exact:s.includes(normalise(topic)),lexical,similarity});
   }
  }
- matches.sort((a,b)=>Number(b.exact)-Number(a.exact)||b.at-a.at);
+ matches.sort((a,b)=>Number(b.exact)-Number(a.exact)||Number(b.lexical)-Number(a.lexical)||b.similarity-a.similarity||b.at-a.at);
  const selected=matches.slice(0,5);
- return {matches:selected,answer:selected.length?'I found these earlier messages matching “'+topic+'”:\n\n'+selected.map(m=>'- '+m.date+': '+m.text).join('\n')+'\n\nThese are your earlier messages, not a verified summary of completed work. I searched up to 40 recent saved chats by matching words. Private project turns and excluded memories are omitted. Open Chats for the original conversation.':'No eligible earlier messages matched “'+topic+'” in the 40 most recent saved chats. This does not mean we never discussed it. Try a shorter topic or open Chats to review your history.'};
+ return {matches:selected,answer:selected.length?'I found these earlier messages matching “'+topic+'”:\n\n'+selected.map(m=>'- '+m.date+': '+m.text+(m.lexical?'':' (related meaning)')).join('\n')+'\n\nThese are your earlier messages, not a verified summary of completed work. I searched up to 40 recent saved chats by matching words'+(encoder?' and compared up to 1,000 eligible messages by meaning':' (local meaning model unavailable)')+'. Private project turns and excluded memories are omitted. Open Chats for the original conversation.':'No eligible earlier messages matched “'+topic+'” in the 40 most recent saved chats. This does not mean we never discussed it. Try a shorter topic or open Chats to review your history.'+(!encoder?' The local meaning model was unavailable; only words were matched.':'')+''};
 }
