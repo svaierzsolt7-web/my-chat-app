@@ -414,7 +414,7 @@ Deno.serve(async(req:Request)=>{
   const recordsOnly=false;
   if(!FREE_ONLY&&!catalog.length)catalog=await catalogModels();
   const primary=FREE_ONLY?"openrouter/free":(catalog[0]||PRIORITY[0]||"openrouter/free");
-  const maxTokens=linked?512:!review&&(mode==="chat"||mode==="engineering")?8000:4096;
+  const maxTokens=linked?512:!review&&(mode==="chat"||mode==="engineering")?(FREE_ONLY ? 4096 : 8000):4096;
   let result=recordsOnly?{model:"Nexus records",answer:"",code:"ok",error:""}:
     await complete(key,primary,turns,system,research?14000:16000,maxTokens);
   // Retry transient failures, incomplete output and refusals on a second route.
