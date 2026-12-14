@@ -7,7 +7,8 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
   const calls: string[] = [];
   const models = ["first/chat:free", "second/chat:free", "third/chat:free"];
   let script: string[] = [];
-  const ask = async (responses: string[], delay = 0, limit = 3) => {
+  let slow = Promise.withResolvers<void>();
+  const request = async (responses: string[], delay = 0, limit = 3, keepAlive = false) => {
     reservations = 0;
     calls.length = 0;
     allowance = limit;
@@ -16,11 +17,13 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
     const response = await handler(new Request("https://fixture.example/gateway", {
       method: "POST",
       headers: { Authorization: "Bearer fixture" },
-      body: JSON.stringify({ mode: "chat", question: "Write a poem about autumn." }),
+      body: JSON.stringify({ mode: "chat", question: "Write a poem about autumn.", keepAlive }),
     }));
     assert.equal(response.status, 200);
-    return response.json();
+    return response;
   };
+  const ask = async (responses: string[], delay = 0, limit = 3) =>
+    (await request(responses, delay, limit)).json();
   try {
     Object.assign(Deno, { serve(fn: typeof handler) { handler = fn; } });
     Date.now = () => time;
@@ -44,6 +47,10 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
       calls.push(body.model);
       assert.equal(reservations, calls.length);
       assert.deepEqual(body.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0 } });
+      if (script[0] === "slow") {
+        script.shift();
+        await slow.promise;
+      }
       const content = script.shift();
       if (content === "timeout") {
         time += 20000;
@@ -77,6 +84,32 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
     const ordinary = await ask(["", ""]);
     assert.equal(ordinary.usage.attempts, 2);
     assert.equal(calls.length, 2);
+
+    // A connected client gets whitespace while the backup is still generating.
+    const stream = await request(["timeout", "slow", "Autumn leaves."], 0, 3, true);
+    assert.match(stream.headers.get("Content-Type")!, /application\/json/);
+    const reader = stream.clone().body!.getReader();
+    const first = new TextDecoder().decode((await reader.read()).value);
+    assert.match(first, /^\s+$/);
+    slow.resolve();
+    const data = await stream.json();
+    await reader.cancel();
+    assert.equal(data.answers[0].answer, "Autumn leaves.");
+    assert.equal(data.usage.attempts, 2);
+    assert.equal(data.usage.fallbackUsed, true);
+    assert.equal(calls.length, 2);
+
+    // Closing the response while waiting must not start a new backup.
+    slow = Promise.withResolvers<void>();
+    const interrupted = await request(["slow", "timeout", "Unused."], 0, 3, true);
+    await interrupted.body!.cancel();
+    slow.resolve();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(calls.length, 1);
+    assert.equal(reservations, 1);
+    const cappedStream = await request([], 0, 0, true);
+    assert.equal((await cappedStream.json()).answers[0].code, "daily_limit");
+    assert.equal(calls.length, 0);
   } finally {
     Object.assign(Deno, { serve });
     Deno.env.get = get;

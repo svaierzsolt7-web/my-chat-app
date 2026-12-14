@@ -530,10 +530,19 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(session.error||!jwt)throw Error('Authentication failed: sign in again.');
   const start=Date.now();
   let res;
-  try{res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:AbortSignal.timeout(50000),cache:'no-store'});}
-  catch(e){if(e?.name==='TimeoutError'||e?.name==='AbortError')throw Error('AI gateway timed out after 50 seconds. Retry to send the message again.');if(navigator.onLine===false)throw Error('Your device is offline. Reconnect and retry.');throw Error('No HTTP response from the AI gateway (network, browser CORS or interrupted connection). Retry; exact cause unavailable.');}
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),50000);
+  let data;
+  try{
+   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,keepAlive:currentMode==='chat',projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
+   if(res.ok)data=await res.json();
+  }catch(e){
+   if(controller.signal.aborted||e?.name==='TimeoutError'||e?.name==='AbortError')throw Error('No complete reply arrived in 50 seconds. Your question is saved. Retry when ready.');
+   if(navigator.onLine===false)throw Error('Your device is offline. Reconnect and retry.');
+   if(e?.name==='SyntaxError')throw Error('The AI gateway returned an incomplete or unreadable reply. Retry when ready.');
+   throw Error('The connection dropped before the reply arrived. Your question is saved. Retry sends it again and may use another request.');
+  }finally{clearTimeout(timeout);}
   if(!res.ok){throw Error(await requestError({context:{status:res.status}}));}
-  let data;try{data=await res.json();}catch{throw Error('The AI gateway returned an unreadable response.');}
   if(!data||!Array.isArray(data.answers))throw Error('The AI gateway returned an unexpected response.');
   return {...data,elapsed:Date.now()-start};
  }
