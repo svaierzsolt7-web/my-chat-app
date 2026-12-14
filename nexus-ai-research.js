@@ -121,15 +121,15 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const result=report.status==='read'?(report.read===2?'2 relevant pages read':'1 relevant page read'):report.status==='unreadable'?'No relevant page text could be retrieved':report.status==='no_matches'?'No relevant public links returned':'Search unavailable';
   summary.append(' · '+result);item.append(summary);
  }
- function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask for cited research or paste a public HTTPS link. Choose Engineer for a software proposal without web search. Open Memory to select a project or save preferences.'));thread.append(w);}
+ function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Chat gives direct answers. Choose Research for checked sources, type “Research” followed by a topic, or paste a public HTTPS link. Choose Engineer for a software proposal.'));thread.append(w);}
  function message(role,content,label,refs=[]){
   thread.querySelector('.nxa-welcome')?.remove();
   const item=make('article',undefined,'nxa-msg '+(role==='user'?'nxa-user':'nxa-assistant'));
   if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
  }
- function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [memoryBtn,newBtn,historyBtn,engineerBtn,rawBtn,projectTag])btn.disabled=on; }
- function setMode(value){mode=['research','development','engineering','raw'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));rawBtn.setAttribute('aria-pressed',String(mode==='raw'));q.placeholder=mode==='raw'?'Unfiltered — no review…':mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
+ function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [memoryBtn,newBtn,historyBtn,engineerBtn,researchBtn,projectTag])btn.disabled=on; }
+ function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));researchBtn.setAttribute('aria-pressed',String(mode==='research'));q.placeholder=mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
  function setAttachment(value){
   ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
   if(value)attached.append(make('span',value.name+' · '+value.text.length+' characters'+(value.truncated?' (truncated)':'')+' · sent with next message '),button('Remove',()=>{if(!busy)setAttachment(null);}));
@@ -287,9 +287,13 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   return 'The connection to the AI service was interrupted or timed out.';
  }
  const engineerBtn=button('Engineer',()=>{if(!allowed()||busy)return;panelClose();setMode(mode==='engineering'?'chat':'engineering');q.focus();});
- const rawBtn = button('Raw', () => setMode(mode === 'raw' ? 'chat' : 'raw'));
+ const researchBtn=button('Research',()=>{
+  if(!allowed()||busy)return;
+  if(activeProject){status.textContent='Public search is off for this project. Start a new chat to research a public topic.';return;}
+  panelClose();setMode(mode==='research'?'chat':'research');q.focus();
+ });
  const memoryBtn=button('Memory',()=>showMemory());
- tools.append(newBtn,historyBtn,memoryBtn,engineerBtn,rawBtn);
+ tools.append(newBtn,historyBtn,memoryBtn,engineerBtn,researchBtn);
  styles.textContent+='#nxResearchAiDialog pre{max-width:100%;white-space:pre;overflow:auto;padding:14px;background:#101219;border-radius:8px;font:13px/1.55 monospace}#nxResearchAiDialog .nxa-tools{flex-wrap:wrap}#nxResearchAiDialog .nxa-tools button{font-size:13px;padding:9px 7px}#nxResearchAiDialog .nxa-card{flex-shrink:0}#nxResearchAiDialog .nxa-bottom button{max-width:100%;white-space:normal;overflow-wrap:anywhere}';
  const panel=make('section',undefined,'nxa-thread');panel.hidden=true;panel.setAttribute('aria-label','Memory and chats');view.insertBefore(panel,bottom);
  function panelOpen(){panel.replaceChildren();thread.hidden=true;panel.hidden=false;bottom.hidden=true;}
@@ -591,7 +595,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    if(!sameRetry){if(last)last.pendingRequest=false;remember('user',question,'',false);const pending=transcript[transcript.length-1];pending.pendingRequest=true;pending.requestMode=currentMode;if(attachedFile)pending.attachmentName=attachedFile.name;if(taskCommand(question))pending.privateWork=true;}
    const saved=await persist();if(token!==seq||!allowed())return;
    if(!saved)throw Error('Your question could not be saved. Retry saving and sending when your connection is available. No AI request was sent.');
-   status.textContent=currentMode==='development'?'Drafting an improvement proposal…':/\b(news|headlines|current events)\b/i.test(question)?'Looking for current headlines…':currentMode==='research'||/^(research|look up|search the web)/i.test(question)?'Researching public sources and consulting available free models…':'Nexus AI is thinking…';
+   status.textContent=currentMode==='development'?'Drafting an improvement proposal…':currentMode==='research'||/^(research|look up|search the web)/i.test(question)?'Checking public sources…':'Nexus AI is thinking…';
    let memories=[],memoryWarning='',meaning=false,changed=Infinity,conflict=false;
    let localOverview=null;
    const recalledTopic=memory.historyTopic(question);
@@ -628,6 +632,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    const answer=answers.find(a=>typeof a.answer==='string'&&a.answer.trim());
    if(answer){
     const evidence=normaliseEvidence(data.sources),item=message('assistant',answer.answer,'Nexus AI',evidence);
+    if(answer.code==='partial'&&currentMode==='chat'&&!data.research&&!data.news)item.append(make('small','The provider stopped before finishing this reply.'));
     searchSummary(item,data.webSearch);
     const pageDetails=renderEvidence(item,evidence,data.verification);
     renderEngineering(item,data.engineering);
