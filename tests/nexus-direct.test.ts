@@ -6,11 +6,11 @@ Deno.test("Chat preserves provider text and only researches on request", async (
   const question = "How does a solar eclipse work?";
   const fact = "A solar eclipse occurs when the Moon passes between Earth and the Sun.";
   let handler: (req: Request) => Promise<Response>;
-  const ask = async (question: string, mode?: string) => {
+  const ask = async (question: string, mode?: string, preferences?: unknown) => {
     const res = await handler(new Request("https://fixture.example/gateway", {
       method: "POST",
       headers: { Authorization: "Bearer fixture" },
-      body: JSON.stringify({ question, mode, memories: ["PRIVATE_NOTE"] }),
+      body: JSON.stringify({ question, mode, preferences, memories: ["PRIVATE_NOTE"] }),
     }));
     assert.equal(res.status, 200);
     return res.json();
@@ -53,6 +53,8 @@ Deno.test("Chat preserves provider text and only researches on request", async (
     }
     const first = JSON.parse(requests[0]);
     assert.match(first.messages[0].content, /Answer directly and candidly/);
+    assert.match(first.messages[0].content, /Give a thorough answer/);
+    assert.match(JSON.parse(requests[2]).messages[0].content, /Be blunt/);
     assert.match(requests[0], /PRIVATE_NOTE/);
     assert.deepEqual(first.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0 } });
     content = "I'm sorry, I cannot help with that.";
@@ -76,13 +78,31 @@ Deno.test("Chat preserves provider text and only researches on request", async (
 
     finish = "stop";
     content = JSON.stringify({ claims: [{ text: fact, support: ["1a"] }] });
+    const raw = { style: "raw", personality: "dark", length: "brief" };
+    const lastSystem = () => JSON.parse(requests.at(-1)!).messages[0].content;
     for (const mode of ["chat", "research"]) {
-      const checked = await ask(mode === "chat" ? "Research solar eclipse" : question, mode);
+      const checked = await ask(mode === "chat" ? "Research solar eclipse" : question, mode, raw);
       assert.equal(checked.research, true);
       assert.equal(checked.verification.checked, 1);
       assert.equal(checked.answers[0].answer, fact + " [1]");
       assert.doesNotMatch(requests.at(-1)!, /PRIVATE_NOTE/);
+      assert.doesNotMatch(lastSystem(), /Be blunt|Use dark humour|Be brief/);
     }
+
+    content = "A short reply.";
+    assert.equal((await ask(question, "chat", raw)).answers[0].answer, content);
+    assert.match(lastSystem(), /Be blunt/);
+    assert.match(lastSystem(), /Use dark humour/);
+    assert.match(lastSystem(), /Be brief/);
+    assert.doesNotMatch(lastSystem(), /Give a thorough answer/);
+    await ask("Design a queue.", "engineering", {
+      style: "structured", personality: "analytical", length: "balanced",
+    });
+    assert.match(lastSystem(), /Organise complex replies/);
+    assert.match(lastSystem(), /Be precise and methodical/);
+    assert.match(lastSystem(), /Match the depth/);
+    await ask(question, "chat", { style: "untrusted text", personality: "__proto__", length: ["brief"] });
+    assert.equal(lastSystem(), first.messages[0].content);
   } finally {
     Deno.serve = serve;
     Deno.env.get = get;
