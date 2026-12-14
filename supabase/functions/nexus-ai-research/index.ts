@@ -441,16 +441,18 @@ Deno.serve(async(req:Request)=>{
   const primary=FREE_ONLY?"openrouter/free":(catalog[0]||PRIORITY[0]||"openrouter/free");
   const maxTokens=linked?512:!review&&(mode==="chat"||mode==="engineering")?(FREE_ONLY ? 4096 : 8000):4096;
   const freeChat=FREE_ONLY&&direct&&!privateWork&&!attachment;
+  let disconnected=false;
+  const generate=async()=>{
   let result=recordsOnly?{model:"Nexus records",answer:"",code:"ok",error:""}:
     await complete(key,primary,turns,system,freeChat?20000:research?14000:16000,maxTokens);
   // Recover from transient failures and empty completions, not provider refusals.
   const firstCode=result.code;
-  if(!result.answer&&canRecover(result.code)&&Date.now()-started<26000){
+  if(!disconnected&&!result.answer&&canRecover(result.code)&&Date.now()-started<26000){
     if(!catalog.length)catalog=await catalogModels();
     const tried=new Set([primary,result.model]);
     // Only a free chat timeout followed by an empty stop can use a second backup.
     const backups=freeChat&&firstCode==="model_timeout"?2:1;
-    for(let i=0;i<backups&&Date.now()-started<30000;i++){
+    for(let i=0;i<backups&&!disconnected&&Date.now()-started<30000;i++){
       const fallback=catalog.find(model=>!tried.has(model));
       if(!fallback)break;
       const extra=await reserve();
@@ -459,7 +461,7 @@ Deno.serve(async(req:Request)=>{
         break;
       }
       const remaining=39000-(Date.now()-started);
-      if(remaining<=0)break;
+      if(disconnected||remaining<=0)break;
       fallbackUsed=true;
       tried.add(fallback);
       result=await complete(key,fallback,turns,system,Math.min(freeChat?14000:10000,remaining),maxTokens);
@@ -510,5 +512,31 @@ Deno.serve(async(req:Request)=>{
   });
   console.info("nexus_ai_engine",JSON.stringify({research,sources:evidence.length,advisers:adviserCount,code:result.code,firstCode,saved,attempts,usageToday,fallbackUsed}));
   return reply({answers:[result],memoryCount:memories.length,sources,verification:checked?.report,research:research||!!website||!!directGov||!!pkg,news,development,toolsUsed,webSearch,cachedEvidence,engineering,knowledgeEligible:persistable.length,saved,cacheUnavailable,adviserCount,checkedSuggestions:suggestions.size,usage:{attempts,today:usageToday,dailyLimit:45,fallbackUsed},notice:""});
+  };
+  if(!direct||input.keepAlive!==true)return await generate();
+  // JSON allows leading whitespace. Keep idle connections active without exposing a draft.
+  const pulse=new TextEncoder().encode(" ".repeat(1023)+"\n");
+  let timer:ReturnType<typeof setInterval>;
+  const stream=new ReadableStream<Uint8Array>({
+    start(controller){
+      controller.enqueue(pulse);
+      timer=setInterval(()=>controller.enqueue(pulse),8000);
+      const finish=(body:Uint8Array)=>{
+        clearInterval(timer);
+        if(disconnected)return;
+        controller.enqueue(body);
+        controller.close();
+      };
+      generate().then(response=>response.arrayBuffer()).then(
+        body=>finish(new Uint8Array(body)),
+        e=>{
+          console.warn("nexus_ai_engine_error",e instanceof Error?e.name:"unknown");
+          finish(new TextEncoder().encode(JSON.stringify({answers:[],notice:"The gateway could not finish the reply. Please retry."})));
+        },
+      );
+    },
+    cancel(){disconnected=true;clearInterval(timer);},
+  });
+  return new Response(stream,{headers:{...headers,"Cache-Control":"no-store, no-transform","X-Accel-Buffering":"no"}});
  }catch(e){console.warn("nexus_ai_engine_error",e instanceof Error?e.name:"unknown");return reply({error:"The research gateway could not complete the request."},503);}
 });
