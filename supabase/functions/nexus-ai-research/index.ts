@@ -414,8 +414,9 @@ Deno.serve(async(req:Request)=>{
   const recordsOnly=false;
   if(!FREE_ONLY&&!catalog.length)catalog=await catalogModels();
   const primary=FREE_ONLY?"openrouter/free":(catalog[0]||PRIORITY[0]||"openrouter/free");
+  const maxTokens=linked?512:!review&&(mode==="chat"||mode==="engineering")?8000:4096;
   let result=recordsOnly?{model:"Nexus records",answer:"",code:"ok",error:""}:
-    await complete(key,primary,turns,system,research?14000:16000,linked?512:4096);
+    await complete(key,primary,turns,system,research?14000:16000,maxTokens);
   // Retry transient failures, incomplete output and refusals on a second route.
   if((!result.answer||result.reason==="refused")&&canRecover(result.code)&&Date.now()-started<26000){
     if(!catalog.length)catalog=await catalogModels();
@@ -426,7 +427,7 @@ Deno.serve(async(req:Request)=>{
         : catalog.find((model) => model !== result.model);
     if(fallback&&Date.now()-started<30000){
       const extra=await reserve();
-      if(extra.count){fallbackUsed=true;const retry=await complete(key,fallback,turns,system,Math.min(10000,Math.max(2000,39000-(Date.now()-started))),linked?512:4096);if(retry.answer)result=retry;else result={...retry,error:"Recovery unsuccessful: "+(retry.error||"No usable response.")+" (first route: "+result.code+")"};}
+      if(extra.count){fallbackUsed=true;const retry=await complete(key,fallback,turns,system,Math.min(10000,Math.max(2000,39000-(Date.now()-started))),maxTokens);if(retry.answer)result=retry;else result={...retry,error:"Recovery unsuccessful: "+(retry.error||"No usable response.")+" (first route: "+result.code+")"};}
     }
   }
   // At most one revision of a completed draft using local diagnostics,
@@ -436,7 +437,7 @@ Deno.serve(async(req:Request)=>{
     let audit=assessDraft(plan,result.answer,result.code==="partial"),revised=false;
     if(audit.invalid&&!fallbackUsed&&Date.now()-started<25000&&result.code==="ok"&&(await reserve()).count){
       const defects=JSON.stringify({issues:audit.issues,checks:audit.checks.filter(c=>!c.ok)});
-      const correction=await complete(key,primary,turns,system+" A previous draft failed these local checks. Generate a fresh complete proposal that resolves them. "+defects,9500,4096);
+      const correction=await complete(key,primary,turns,system+" A previous draft failed these local checks. Generate a fresh complete proposal that resolves them. "+defects,9500,maxTokens);
       if(correction.code==="ok"&&correction.answer){
         const next=assessDraft(plan,correction.answer);
         if(!next.invalid){result=correction;audit=next;revised=true;}

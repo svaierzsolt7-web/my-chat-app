@@ -166,7 +166,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  }
  function remember(role,content,label,context=false,model=''){
   if(!chatId){chatId=crypto.randomUUID();chatTitle=String(content).trim().slice(0,100)||'Conversation';}
-  transcript.push({role,...(projectSession?{projectSession}:{}),...(['development','engineering'].includes(mode)?{privateWork:true}:{}),at:new Date().toISOString(),content:String(content).slice(0,12000),label:String(label||'').slice(0,200),context:!!context,model:String(model||'').slice(0,200)});
+  transcript.push({role,...(projectSession?{projectSession}:{}),...(['development','engineering'].includes(mode)?{privateWork:true}:{}),at:new Date().toISOString(),content:String(content).slice(0,32000),label:String(label||'').slice(0,200),context:!!context,model:String(model||'').slice(0,200)});
  }
  function restore(row){
   resetChat();chatId=row.id;chatTitle=String(row.title||'Conversation');transcript=Array.isArray(row.messages)?row.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(0,200):[];
