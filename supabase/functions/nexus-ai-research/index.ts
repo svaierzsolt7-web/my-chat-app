@@ -24,7 +24,8 @@ function readCompletion(data: any){
   const answer=typeof content==="string"?content.trim():Array.isArray(content)?content.filter((p: any)=>p?.type==="text"||p?.type==="output_text").map((p: any)=>typeof p.text==="string"?p.text:"").join("\n").trim():"";
   if(data?.error||choice?.error||reason==="error")return {model,reason,answer:"",retry:false,error:"Provider returned a generation error."};
   // A refusal keeps its text when the provider supplied one, and is always worth a second model.
-  if(reason==="content_filter"||choice?.message?.refusal||/^(?:i(?:’m|'m| am) sorry[, .]*\s*)?i (?:cannot|can’t|can't) (?:assist|comply|help) with (?:this|that|your request)[.! ]*$/i.test(answer))return {model,reason:"refused",answer,retry:true,error:""};
+  if (reason === "content_filter" || choice?.message?.refusal || refused(answer))
+    return { model, reason: "refused", answer, retry: true, error: "" };
   if(answer)return {model,reason,answer,retry:false,error:""};
   return {model,reason,answer:"",retry:reason==="length"||reason==="stop",error:reason==="length"?"The model ran out of response tokens.":reason==="tool_calls"?"The model requested an unsupported tool.":"The model returned no answer ("+reason+")."};
 }
@@ -236,6 +237,12 @@ Unfiltered stance:
 - Refuse only when the request is genuinely ambiguous or a required tool is absent.
 - When the user asks for the unfiltered version, give that, not a summary of it.
 `;
+
+const REFUSAL =
+  /^(?:i(?:'m|’m| am) sorry[,.]?\s*)?i (?:cannot|can'?t|can not|am unable to|'m unable to) (?:assist|comply|help|do (?:this|that|so))/i;
+
+// A long answer that merely mentions a limit is not a refusal.
+const refused = (answer: string) => REFUSAL.test(answer.trim()) && answer.trim().length < 600;
 const SYSTEM=SYSTEM_BASE+STANCE;
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
