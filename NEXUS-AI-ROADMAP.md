@@ -76,7 +76,7 @@ Owner-only pilot. Additional AI budget: £0 unless the owner explicitly approves
 
 ## G. Costs, security and reliability
 - [x] G1. No additional paid API or hosting purchases made in these updates.
-- [x] G2. Zero-price route ceiling, no paid fallback and provider data-collection restriction configured in backend.
+- [ ] G2. Zero-price route ceiling, no paid fallback and provider data-collection restriction configured in backend. PR #46 changed routing and removed the data-collection restriction; a repair candidate restores the privacy restriction and free-only example. Live configuration and deployment require verification.
 - [x] G3. Daily usage reservation counter and recovery indicator observed live.
 - [ ] G4. 45-reservation daily limit and usage history dashboard (implemented; authenticated limit/reset and dashboard acceptance pending).
 - [x] G5. Owner-only backend authentication and RLS policies configured and inspected.
@@ -221,3 +221,11 @@ These are outstanding capabilities, not promises that they are connected or oper
 ## v4.6 chat library candidate — 13 December 2026
 - [x] v4.5 merged with PR #43; both CI workflows passed (49158282085, 49158282112); Pages run 49158789949 succeeded on retry. Independent live URL and signed-in acceptance remain open.
 - [ ] A5/A9: title search across loaded conversation metadata, 50-row pagination, sort, title-only conditional update, and draft discard confirmation for switching chats. Added mobile fixture covering search, rename, preserved transcript, older page loading and draft protection. No provider requests for library operations. Full CI and live acceptance pending.
+
+
+## 14 December 2026 — PR #46 review and reliability repair candidate
+- [x] PR #46 merged at 9be20a16; cross-browser acceptance (49251091670), stability audit (49251091744) and Pages publication (49252077560) succeeded. PR #45 compatibility repair is included in its history.
+- [x] Identified regressions in gateway credential/scope screening, provider privacy settings, refusal handling and ordinary-chat evidence checks. The repair candidate restores those controls; longer response limits and saved-chat improvements remain.
+- [ ] G2/G6: run gateway privacy, pricing, refusal and evidence regression tests; confirm deployed function and free-only live configuration. No backend deployment or configuration change is claimed.
+- [ ] A5/A9/B1–B6: signed-in owner acceptance and cross-device persistence remain open despite earlier browser fixtures.
+- [ ] G8/G9: repair-candidate CI and live publication pending; do not mark full acceptance based solely on repository checks.
