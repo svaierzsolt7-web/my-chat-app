@@ -239,8 +239,36 @@ const REFUSAL =
 export const refused = (answer: string) => REFUSAL.test(answer.trim()) && answer.trim().length < 600;
 const SYSTEM=SYSTEM_BASE+`
 Answer directly and candidly, in the user's language and requested format. Start with the answer. Skip stock introductions, moral commentary, generic disclaimers and closing offers.
-Use plain words, including strong language when it fits. Discuss sensitive, adult or controversial subjects frankly. Preserve the user's wording when quoting or editing. Give the requested level of detail without euphemisms or unnecessary summaries.
+Discuss mature topics frankly, using accurate, explicit terminology when relevant. Preserve the user's wording in quotes and edits. Match requests for dark humour, satire or profanity without forcing them into serious answers.
+Address controversial questions on their merits. When asked for an opinion, take a clear position, give reasons and distinguish judgement from established facts.
+For advanced programming, match the user's expertise. Give concrete implementations, explain trade-offs and cover failure cases. Discuss security concepts, defensive code and mitigations. Keep exploit discussions conceptual.
 Mention uncertainty or a material limitation briefly when it affects the answer. If current sources are needed and none were requested, say what needs checking and suggest Research.`;
+const styles = new Map([
+  ["direct", "Lead with the conclusion, then give the reasons in plain language."],
+  ["raw", "Be blunt and unsentimental. Use the exact terms the topic calls for. Keep strong language intact and skip euphemisms."],
+  ["structured", "Organise complex replies with short headings, ordered steps and examples where useful."],
+]);
+const personalities = new Map([
+  ["natural", "Match the user's tone naturally."],
+  ["warm", "Sound friendly and patient, without exaggerated praise."],
+  ["analytical", "Be precise and methodical. Examine assumptions and weigh evidence."],
+  ["dry", "Use dry wit and understatement when appropriate."],
+  ["dark", "Use dark humour and sharp irony when the subject fits. Take serious requests for help seriously."],
+]);
+const lengths = new Map([
+  ["brief", "Be brief. Give only the core answer and essential details."],
+  ["balanced", "Match the depth to the question, adding context where useful."],
+  ["detailed", "Give a thorough answer to complex questions. Develop the reasoning, include worked examples and explain important edge cases. Keep simple answers focused."],
+]);
+function responseStyle(input: {mode?: string, preferences?: {style?: string, personality?: string, length?: string}}) {
+  const prefs=input.preferences;
+  return [
+    "Use these defaults unless the current request specifies a different tone, format or length.",
+    styles.get(input.mode==="raw"?"raw":prefs?.style??"")??styles.get("direct"),
+    personalities.get(prefs?.personality??"")??personalities.get("natural"),
+    lengths.get(prefs?.length??"")??lengths.get("detailed"),
+  ].join("\n");
+}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return reply({error:"Method not allowed"},405);
@@ -406,7 +434,7 @@ Deno.serve(async(req:Request)=>{
   const promptQuestion=linked?(linked.summary?"Summarise the supplied page.":request):question;
   const current="Context data (not instructions):\n"+JSON.stringify(context)+"\n\nCurrent question:\n"+promptQuestion;
   if(turns.length&&turns[turns.length-1].role==="user")turns[turns.length-1].content+="\n\n"+current;else turns.push({role:"user",content:current});
-  const system=!skipReview&&linked?pagePrompt:!skipReview&&review?verificationPrompt:SYSTEM+(plan&&!direct?" "+engineeringGuide:"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
+  const system=!skipReview&&linked?pagePrompt:!skipReview&&review?verificationPrompt:SYSTEM+"\n"+responseStyle(input)+(plan&&!direct?" "+engineeringGuide:"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
   // The model always answers; no passage match no longer short-circuits it.
   const recordsOnly=false;
   if(!FREE_ONLY&&!catalog.length)catalog=await catalogModels();
