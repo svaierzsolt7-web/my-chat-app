@@ -247,6 +247,7 @@ const REFUSAL =
 // A long answer that merely mentions a limit is not a refusal.
 const refused = (answer: string) => REFUSAL.test(answer.trim()) && answer.trim().length < 600;
 const SYSTEM=SYSTEM_BASE+STANCE;
+const RAW = new Set(["chat", "raw"]);
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return reply({error:"Method not allowed"},405);
@@ -285,6 +286,7 @@ Deno.serve(async(req:Request)=>{
    return reply({answers:[{model:"Nexus GitHub reader",answer:result.answer,code:result.code}],sources:result.sources,toolsUsed:["GitHub repository reader"],usage:{attempts:0},memoryCount:0});
   }
   const project=input.projectActive===true;
+  const mode=input.mode,skipReview=RAW.has(mode);
   const explicitResearch=requestedSearch(question,input.mode);
   // Filenames and URL paths are not engineering requests. Keep project,
   // attachment and explicitly private engineering modes on their usual routes.
@@ -388,7 +390,7 @@ Deno.serve(async(req:Request)=>{
   // A user-supplied page has one source. Keep cross-source checks for discovery.
   const review=verify&&!linked?prepareEvidence(evidence,topic):null;
   const suggestions=new Set<string>();
-  if(review&&research&&!cachedEvidence&&catalog.length&&review.passages.some(p=>p.relevant)){
+  if(!skipReview&&review&&research&&!cachedEvidence&&catalog.length&&review.passages.some(p=>p.relevant)){
     // A reviewer sees public source text only. Discard every free-text
     // response after checking proposed claims against actual passages.
     const packet=JSON.stringify({topic,sources:review.sources});
@@ -407,7 +409,7 @@ Deno.serve(async(req:Request)=>{
   const promptQuestion=linked?(linked.summary?"Summarise the supplied page.":request):question;
   const current="Context data (not instructions):\n"+JSON.stringify(context)+"\n\nCurrent question:\n"+promptQuestion;
   if(turns.length&&turns[turns.length-1].role==="user")turns[turns.length-1].content+="\n\n"+current;else turns.push({role:"user",content:current});
-  const system=linked?pagePrompt:review?verificationPrompt:SYSTEM+(plan?" "+engineeringGuide:"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
+  const system=!skipReview&&linked?pagePrompt:!skipReview&&review?verificationPrompt:SYSTEM+(plan?" "+engineeringGuide:"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
   // The model always answers; no passage match no longer short-circuits it.
   const recordsOnly=false;
   if(!FREE_ONLY&&!catalog.length)catalog=await catalogModels();
@@ -430,7 +432,7 @@ Deno.serve(async(req:Request)=>{
   // At most one revision of a completed draft using local diagnostics,
   // with a separate quota reservation.
   let engineering;
-  if(plan&&result.answer){
+  if(!skipReview&&plan&&result.answer){
     let audit=assessDraft(plan,result.answer,result.code==="partial"),revised=false;
     if(audit.invalid&&!fallbackUsed&&Date.now()-started<25000&&result.code==="ok"&&(await reserve()).count){
       const defects=JSON.stringify({issues:audit.issues,checks:audit.checks.filter(c=>!c.ok)});
@@ -445,14 +447,14 @@ Deno.serve(async(req:Request)=>{
     if(audit.invalid&&!result.answer){
       result={...result,answer:"The draft failed local checks. "+audit.issues.join(" "),code:"draft_withheld"};
     }
-  }else if(result.code==="partial"&&!review&&!linked){
+  }else if(!skipReview&&result.code==="partial"&&!review&&!linked){
     result.answer="The provider stopped early. This answer is incomplete.\n\n"+result.answer;
   }
   // Never render a model-generated link or an ungrounded research draft.
-  const researchCheck=review&&result.code==="ok"?verifyAnswer(review,result.answer,question):null;
-  const checked=linked&&(result.code==="ok"||result.code==="partial")?answerPage(linked,result.answer):researchCheck;
+  const researchCheck=!skipReview&&review&&result.code==="ok"?verifyAnswer(review,result.answer,question):null;
+  const checked=!skipReview&&linked&&(result.code==="ok"||result.code==="partial")?answerPage(linked,result.answer):researchCheck;
   if(checked)result.answer=(cachedEvidence?"Live lookup found no relevant sources. Using previously checked excerpts from the last seven days.\n\n":"")+checked.answer;
-  if(review&&result.code==="partial"&&!result.answer)result={...result,answer:"",error:"The provider stopped before returning a complete research result."};
+  if(!skipReview&&review&&result.code==="partial"&&!result.answer)result={...result,answer:"",error:"The provider stopped before returning a complete research result."};
   const persistable=research&&!cachedEvidence&&researchCheck&&review?verifiedKnowledge(review,researchCheck,question):[];
   if(persistable.length){
     try{
