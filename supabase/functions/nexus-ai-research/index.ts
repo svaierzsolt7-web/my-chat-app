@@ -245,7 +245,7 @@ const REFUSAL =
   /^(?:i(?:'m|’m| am) sorry[,.]?\s*)?i (?:cannot|can'?t|can not|am unable to|'m unable to) (?:assist|comply|help|do (?:this|that|so))/i;
 
 // A long answer that merely mentions a limit is not a refusal.
-const refused = (answer: string) => REFUSAL.test(answer.trim()) && answer.trim().length < 600;
+export const refused = (answer: string) => REFUSAL.test(answer.trim()) && answer.trim().length < 600;
 const SYSTEM=SYSTEM_BASE+STANCE;
 const RAW = new Set(["chat", "raw"]);
 Deno.serve(async(req:Request)=>{
