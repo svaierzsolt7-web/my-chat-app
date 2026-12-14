@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+
+Deno.test("Free chat recovers from a timeout and an empty stop within the remaining budget", async () => {
+  const { serve } = Deno, get = Deno.env.get, fetch = globalThis.fetch, now = Date.now;
+  let handler: (request: Request) => Promise<Response>;
+  let time = 0, reservations = 0, allowance = 3, elapsed = 0;
+  const calls: string[] = [];
+  const models = ["first/chat:free", "second/chat:free", "third/chat:free"];
+  let script: string[] = [];
+  const ask = async (responses: string[], delay = 0, limit = 3) => {
+    reservations = 0;
+    calls.length = 0;
+    allowance = limit;
+    elapsed = delay;
+    script = responses;
+    const response = await handler(new Request("https://fixture.example/gateway", {
+      method: "POST",
+      headers: { Authorization: "Bearer fixture" },
+      body: JSON.stringify({ mode: "chat", question: "Write a poem about autumn." }),
+    }));
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  try {
+    Object.assign(Deno, { serve(fn: typeof handler) { handler = fn; } });
+    Date.now = () => time;
+    Deno.env.get = (name) => name === "SUPABASE_URL" ? "https://db.example.org"
+      : ["SUPABASE_ANON_KEY", "NEXUS_AI_KEY"].includes(name) ? "fixture" : undefined;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return Response.json({ id: "37181b5b-9893-4fa1-b358-781e10359bda" });
+      }
+      if (url.endsWith("reserve_attempt")) {
+        return Response.json(reservations < allowance ? ++reservations : 0);
+      }
+      if (url.endsWith("/models")) {
+        return Response.json({ data: ["paid/model", ...models].map(id => ({
+          id, pricing: { prompt: id.endsWith(":free") ? "0" : "1", completion: "0" },
+          architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+        })) });
+      }
+      const body = JSON.parse(String(init?.body));
+      calls.push(body.model);
+      assert.equal(reservations, calls.length);
+      assert.deepEqual(body.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0 } });
+      const content = script.shift();
+      if (content === "timeout") {
+        time += 20000;
+        throw new DOMException("Timed out", "TimeoutError");
+      }
+      if (calls.length === 2) time += elapsed;
+      return Response.json({ model: body.model, choices: [{ finish_reason: "stop", message: { content } }] });
+    };
+    await import("../supabase/functions/nexus-ai-research/index.ts");
+    const recovered = await ask(["timeout", "  ", "Autumn leaves."]);
+    assert.deepEqual(calls, ["openrouter/free", models[0], models[1]]);
+    assert.equal(recovered.answers[0].answer, "Autumn leaves.");
+    assert.equal(recovered.usage.attempts, 3);
+    assert.equal(recovered.usage.fallbackUsed, true);
+
+    const exhausted = await ask(["timeout", "", ""]);
+    assert.equal(calls.length, 3);
+    assert.equal(exhausted.answers[0].code, "stop");
+    assert.match(exhausted.answers[0].error, /timed out.*Retry/);
+
+    const late = await ask(["timeout", ""], 10500);
+    assert.equal(late.usage.attempts, 2);
+    assert.equal(calls.length, 2);
+    const capped = await ask(["timeout", ""], 0, 2);
+    assert.equal(capped.answers[0].code, "daily_limit");
+    assert.equal(calls.length, 2);
+
+    const declined = await ask(["timeout", "I cannot help with that."]);
+    assert.equal(declined.answers[0].code, "refused");
+    assert.equal(calls.length, 2);
+    const ordinary = await ask(["", ""]);
+    assert.equal(ordinary.usage.attempts, 2);
+    assert.equal(calls.length, 2);
+  } finally {
+    Object.assign(Deno, { serve });
+    Deno.env.get = get;
+    globalThis.fetch = fetch;
+    Date.now = now;
+  }
+});

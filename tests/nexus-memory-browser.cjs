@@ -130,6 +130,10 @@ const fs = require('node:fs');
       if (url.pathname === '/functions/v1/nexus-ai-research') {
         const payload = req.postDataJSON();
         calls.push(payload);
+        if(failNext==='stop'){
+          failNext=false;
+          return route.fulfill({json:{answers:[{code:'stop',answer:'',error:'Free model recovery unsuccessful: The model returned no answer (stop). (first route: model_timeout)'}],usage:{attempts:2,fallbackUsed:true}}});
+        }
         if(failNext){failNext=false;return route.fulfill({status:503,body:'temporary fixture failure'});}
         if (payload.mode === 'engineering') {
           const answer = 'Example\n```js\nconst a = [1]; const b = a[0] ** 2; // <img> **more**\n```';
@@ -347,9 +351,14 @@ const fs = require('node:fs');
     assert.equal(await page.getByLabel('Message Nexus AI').inputValue(),'My unsent draft');
     assert.equal(calls.length,beforeRetry);
     await page.getByLabel('Message Nexus AI').fill('');
+    failNext='stop';
+    await click('Retry');
+    await page.getByText('No reply came back. Your question is saved. Select Retry to try again.').waitFor();
+    assert.equal(chats[0].messages.length,1);
+    assert.equal(chats[0].messages[0].pendingRequest,true);
     await click('Retry');
     await page.waitForFunction(() => !document.querySelector('.nxa-primary').disabled);
-    assert.equal(calls.length,beforeRetry+1);
+    assert.equal(calls.length,beforeRetry+2);
     assert.equal(chats[0].messages.length,2);
     assert.equal(chats[0].messages[0].pendingRequest,false);
     assert.equal(chats[0].messages[0].content,recoveryQuestion);
