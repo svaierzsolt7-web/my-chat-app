@@ -22,14 +22,15 @@ function readCompletion(data: any){
   const content=choice?.message?.content;
   const model=typeof data?.model==="string"?data.model:null;
   const answer=typeof content==="string"?content:Array.isArray(content)?content.filter((p: any)=>p?.type==="text"||p?.type==="output_text").map((p: any)=>typeof p.text==="string"?p.text:"").join("\n"):"";
-  if(data?.error||choice?.error||reason==="error")return {model,reason,answer:"",retry:false,error:"Provider returned a generation error."};
+  if(data?.error||choice?.error||reason==="error")return {model,reason:"error",answer:"",retry:false,error:"Provider returned a generation error."};
   // A provider refusal is a final outcome, not a transient service failure.
   if (reason === "content_filter" || choice?.message?.refusal || refused(answer)) {
     const message=answer.trim()?answer:typeof choice?.message?.refusal==="string"?choice.message.refusal:"";
     return { model, reason: "refused", answer: message, retry: false, error: message.trim() ? "" : "The provider declined this request without returning text." };
   }
   if(answer.trim())return {model,reason,answer,retry:false,error:""};
-  return {model,reason,answer:"",retry:reason==="length"||reason==="stop",error:reason==="length"?"The model ran out of response tokens.":reason==="tool_calls"?"The model requested an unsupported tool.":"The model returned no answer ("+reason+")."};
+  if(reason==="stop")return {model,reason,answer:"",retry:true,error:"The model returned no text. Select Retry to try again."};
+  return {model,reason,answer:"",retry:reason==="length",error:reason==="length"?"The model ran out of response tokens.":reason==="tool_calls"?"The model requested an unsupported tool.":"The model returned no answer ("+reason+")."};
 }
 function selectModels(rows:any[],configured:string[]){
  const ok=(m:any)=>typeof m?.id==="string"&&m.architecture?.output_modalities?.includes("text")&&m.architecture?.input_modalities?.includes("text")&&(!FREE_ONLY||(m.pricing?.prompt!=null&&Number(m.pricing.prompt)===0&&Number(m.pricing.completion)===0));
@@ -411,15 +412,34 @@ Deno.serve(async(req:Request)=>{
   if(!FREE_ONLY&&!catalog.length)catalog=await catalogModels();
   const primary=FREE_ONLY?"openrouter/free":(catalog[0]||PRIORITY[0]||"openrouter/free");
   const maxTokens=linked?512:!review&&(mode==="chat"||mode==="engineering")?(FREE_ONLY ? 4096 : 8000):4096;
+  const freeChat=FREE_ONLY&&direct&&!privateWork&&!attachment;
   let result=recordsOnly?{model:"Nexus records",answer:"",code:"ok",error:""}:
-    await complete(key,primary,turns,system,research?14000:16000,maxTokens);
+    await complete(key,primary,turns,system,freeChat?20000:research?14000:16000,maxTokens);
   // Recover from transient failures and empty completions, not provider refusals.
+  const firstCode=result.code;
   if(!result.answer&&canRecover(result.code)&&Date.now()-started<26000){
     if(!catalog.length)catalog=await catalogModels();
-    const fallback=catalog.find((model) => model !== result.model);
-    if(fallback&&Date.now()-started<30000){
+    const tried=new Set([primary,result.model]);
+    // Only a free chat timeout followed by an empty stop can use a second backup.
+    const backups=freeChat&&firstCode==="model_timeout"?2:1;
+    for(let i=0;i<backups&&Date.now()-started<30000;i++){
+      const fallback=catalog.find(model=>!tried.has(model));
+      if(!fallback)break;
       const extra=await reserve();
-      if(extra.count){fallbackUsed=true;const retry=await complete(key,fallback,turns,system,Math.min(10000,Math.max(2000,39000-(Date.now()-started))),maxTokens);if(retry.answer)result=retry;else result={...retry,error:"Recovery unsuccessful: "+(retry.error||"No usable response.")+" (first route: "+result.code+")"};}
+      if(!extra.count){
+        result={...result,code:extra.error.startsWith("The Nexus daily")?"daily_limit":"usage_unavailable",error:extra.error};
+        break;
+      }
+      const remaining=39000-(Date.now()-started);
+      if(remaining<=0)break;
+      fallbackUsed=true;
+      tried.add(fallback);
+      result=await complete(key,fallback,turns,system,Math.min(freeChat?14000:10000,remaining),maxTokens);
+      if(result.answer||result.code!=="stop")break;
+      tried.add(result.model);
+    }
+    if(firstCode==="model_timeout"&&result.code==="stop"&&!result.answer){
+      result={...result,error:"The first model timed out and no backup returned text. Select Retry to try again."};
     }
   }
   // At most one revision of a completed draft using local diagnostics,
@@ -460,7 +480,7 @@ Deno.serve(async(req:Request)=>{
     const publicationNote=review?.sources[i].publicationNote;
     return {source_url,title:linked?.source.title||title,license,retrieved_at,source_type,publicationNote,preview:(passages[0]||(linked?"":excerpt)).slice(0,260),passages};
   });
-  console.info("nexus_ai_engine",JSON.stringify({research,sources:evidence.length,advisers:adviserCount,code:result.code,saved,attempts,usageToday,fallbackUsed}));
+  console.info("nexus_ai_engine",JSON.stringify({research,sources:evidence.length,advisers:adviserCount,code:result.code,firstCode,saved,attempts,usageToday,fallbackUsed}));
   return reply({answers:[result],memoryCount:memories.length,sources,verification:checked?.report,research:research||!!website||!!directGov||!!pkg,news,development,toolsUsed,webSearch,cachedEvidence,engineering,knowledgeEligible:persistable.length,saved,cacheUnavailable,adviserCount,checkedSuggestions:suggestions.size,usage:{attempts,today:usageToday,dailyLimit:45,fallbackUsed},notice:""});
  }catch(e){console.warn("nexus_ai_engine_error",e instanceof Error?e.name:"unknown");return reply({error:"The research gateway could not complete the request."},503);}
 });
