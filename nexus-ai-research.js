@@ -128,8 +128,8 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
  }
- function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [memoryBtn,newBtn,historyBtn,engineerBtn,projectTag])btn.disabled=on; }
- function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));q.placeholder=mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
+ function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [memoryBtn,newBtn,historyBtn,engineerBtn,rawBtn,projectTag])btn.disabled=on; }
+ function setMode(value){mode=['research','development','engineering','raw'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));rawBtn.setAttribute('aria-pressed',String(mode==='raw'));q.placeholder=mode==='raw'?'Unfiltered — no review…':mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
  function setAttachment(value){
   ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
   if(value)attached.append(make('span',value.name+' · '+value.text.length+' characters'+(value.truncated?' (truncated)':'')+' · sent with next message '),button('Remove',()=>{if(!busy)setAttachment(null);}));
@@ -166,7 +166,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  }
  function remember(role,content,label,context=false,model=''){
   if(!chatId){chatId=crypto.randomUUID();chatTitle=String(content).trim().slice(0,100)||'Conversation';}
-  transcript.push({role,...(projectSession?{projectSession}:{}),...(['development','engineering'].includes(mode)?{privateWork:true}:{}),at:new Date().toISOString(),content:String(content).slice(0,12000),label:String(label||'').slice(0,200),context:!!context,model:String(model||'').slice(0,200)});
+  transcript.push({role,...(projectSession?{projectSession}:{}),...(['development','engineering'].includes(mode)?{privateWork:true}:{}),at:new Date().toISOString(),content:String(content).slice(0,32000),label:String(label||'').slice(0,200),context:!!context,model:String(model||'').slice(0,200)});
  }
  function restore(row){
   resetChat();chatId=row.id;chatTitle=String(row.title||'Conversation');transcript=Array.isArray(row.messages)?row.messages.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(0,200):[];
@@ -287,8 +287,9 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   return 'The connection to the AI service was interrupted or timed out.';
  }
  const engineerBtn=button('Engineer',()=>{if(!allowed()||busy)return;panelClose();setMode(mode==='engineering'?'chat':'engineering');q.focus();});
+ const rawBtn = button('Raw', () => setMode(mode === 'raw' ? 'chat' : 'raw'));
  const memoryBtn=button('Memory',()=>showMemory());
- tools.append(newBtn,historyBtn,memoryBtn,engineerBtn);
+ tools.append(newBtn,historyBtn,memoryBtn,engineerBtn,rawBtn);
  styles.textContent+='#nxResearchAiDialog pre{max-width:100%;white-space:pre;overflow:auto;padding:14px;background:#101219;border-radius:8px;font:13px/1.55 monospace}#nxResearchAiDialog .nxa-tools{flex-wrap:wrap}#nxResearchAiDialog .nxa-tools button{font-size:13px;padding:9px 7px}#nxResearchAiDialog .nxa-card{flex-shrink:0}#nxResearchAiDialog .nxa-bottom button{max-width:100%;white-space:normal;overflow-wrap:anywhere}';
  const panel=make('section',undefined,'nxa-thread');panel.hidden=true;panel.setAttribute('aria-label','Memory and chats');view.insertBefore(panel,bottom);
  function panelOpen(){panel.replaceChildren();thread.hidden=true;panel.hidden=false;bottom.hidden=true;}
