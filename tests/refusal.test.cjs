@@ -16,7 +16,11 @@ test('short refusal', async () => {
 
 test('long answer that mentions a limit', async () => {
   const {refused} = await gateway;
-  assert.equal(refused("I can't help with the licence question, but here is how the cache works. " + 'x'.repeat(700)), false);
+  const prefix = "I can't help with the licence question, but here is how the cache works. ";
+  const filler = 'x'.repeat(700);
+  assert.ok(filler.length > 600, 'The filler alone must exceed 600 characters');
+  assert.equal(refused(prefix), true);
+  assert.equal(refused(prefix + filler), false);
 });
 
 test('empty answer', async () => {
