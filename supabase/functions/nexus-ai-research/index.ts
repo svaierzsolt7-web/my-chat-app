@@ -36,7 +36,7 @@ function selectModels(rows:any[],configured:string[]){
  const pool=rows.filter(ok).map(m=>m.id);
  const candidates=[...new Set([...configured.filter(id=>pool.includes(id)),...PRIORITY.filter(id=>pool.includes(id)),...pool])];
  const first=candidates[0],second=candidates.find(id=>id.split("/")[0]!==first?.split("/")[0])||candidates[1];
- return [first,second].filter(Boolean);
+ return [...new Set([first,second,...pool])].filter(Boolean);
 }
 
 type Turn={role:string,content:string};
@@ -420,7 +420,8 @@ Deno.serve(async(req:Request)=>{
   // Retry transient failures, incomplete output and refusals on a second route.
   if((!result.answer||result.reason==="refused")&&canRecover(result.code)&&Date.now()-started<26000){
     if(!catalog.length)catalog=await catalogModels();
-    const uncensored = catalog.filter((id) => /uncensored|dolphin|hermes/i.test(id));
+    const PREFERRED = /venice-uncensored|uncensored|dolphin|hermes/i;
+    const uncensored = catalog.filter((id) => PREFERRED.test(id));
     const fallback =
       result.reason === "refused"
         ? uncensored.find((id) => id !== result.model) ?? catalog.find((m) => m !== result.model)
