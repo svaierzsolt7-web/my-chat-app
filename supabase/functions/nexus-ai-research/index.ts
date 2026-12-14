@@ -219,7 +219,8 @@ async function complete(key:string,model:string,turns:Turn[],system:string,ms:nu
   const body:any={model,stream:false,max_tokens:max,temperature:0.8,messages:[{role:"system",content:system},...turns]};
   if(BASE.includes("openrouter.ai")){
    body.reasoning={effort:"low",exclude:true};
-   body.provider={data_collection:"deny",...(FREE_ONLY?{max_price:{prompt:0,completion:0}}:{}),...(adviser?{enforce_distillable_text:true}:{})};
+   body.provider = { ...(FREE_ONLY ? { max_price: { prompt: 0, completion: 0 } } : {}) };
+   if (adviser) body.provider.enforce_distillable_text = true;
   }else if(BASE.includes("api.venice.ai"))body.venice_parameters={include_venice_system_prompt:false};
   const res=await fetch(BASE+"/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(ms)});
   if(!res.ok){const status=res.status;return {model,answer:"",code:"provider_http_"+status,error:status===429?"Free request allowance or provider capacity reached (429).":status===404?"No route matches the privacy and model settings (404).":status===401||status===403?"Provider authentication or permissions rejected ("+status+").":status===402?"Provider account cannot access this route (402).":"Provider request failed ("+status+")."};}
