@@ -664,7 +664,10 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
     const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser){lastUser.pendingRequest=false;lastUser.context=!data.privateWork;if(data.engineering||data.privateWork)lastUser.privateWork=true;}
    }else{
     const failure=answers[0];
-    retryMessage(question,currentMode,(failure?.error||data?.notice||'No free model is available right now.')+(failure?.code?' ['+String(failure.code)+']':''),attachedFile,data);
+    const reason=failure?.code==='stop'
+     ?'No reply came back. Your question is saved. Select Retry to try again.'
+     :(failure?.error||data?.notice||'No free model is available right now.')+(failure?.code?' ['+String(failure.code)+']':'');
+    retryMessage(question,currentMode,reason,attachedFile,data);
    }
    await persist();if(token!==seq||!allowed())return;
    if(currentMode!=='chat')setMode('chat');
