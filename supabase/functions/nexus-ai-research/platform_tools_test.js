@@ -29,8 +29,8 @@ Deno.test("platform module commands: intent parsing and read-only routing",async
  if(dev.code!=="ok"||!dev.answer.includes("Helper bot")||!dev.answer.includes("read_channel")||dev.answer.includes("unknown_perm")||dev.answer.includes("SECRET_SUBMITTED_SOURCE")||!dev.answer.includes("not install"))throw Error("dev output");
 
  // Community snapshot: own records only, strict shape checks and bounded text.
- const community=await runPlatform(platformIntent("Nexus community: snapshot"),ctx(async()=>Response.json({xp:[{server_id:item,xp:20}],eventRSVPs:[{title:"Game night",starts_at:"2026-12-20T19:00:00Z",cancelled:false},{title:"Bad"}],ownTicketMessages:[{body:"My support question",created_at:"2026-12-13T12:00:00Z"},{body:42}]})));
- if(community.code!=="ok"||!community.answer.includes("XP records: 1")||!community.answer.includes("Game night")||community.answer.includes("Bad")||!community.answer.includes("My support question"))throw Error("community output");
+ const community=await runPlatform(platformIntent("Nexus community: snapshot"),ctx(async()=>Response.json({xp:[{server_id:item,xp:20},{server_id:owner,xp:32},{server_id:"invalid",xp:42},{server_id:item,xp:-5}],eventRSVPs:[{title:"Game night",starts_at:"2026-12-20T19:00:00Z",cancelled:false},{title:"Bad"}],ownTicketMessages:[{body:"My support question",created_at:"2026-12-13T12:00:00Z"},{body:42}]})));
+ if(community.code!=="ok"||!community.answer.includes("XP records: 2")||!community.answer.includes("XP across returned records: 52")||!community.answer.includes("Game night")||community.answer.includes("Bad")||!community.answer.includes("My support question"))throw Error("community output");
 
  // AI usage: today's local allowance and recent days only.
  const today=new Date().toISOString().slice(0,10);

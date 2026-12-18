@@ -56,7 +56,7 @@ Deno.test("Chat preserves provider text and only researches on request", async (
     assert.match(first.messages[0].content, /Give a thorough answer/);
     assert.match(JSON.parse(requests[2]).messages[0].content, /Be blunt/);
     assert.match(requests[0], /PRIVATE_NOTE/);
-    assert.deepEqual(first.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0 } });
+    assert.deepEqual(first.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0, request: 0, image: 0 } });
     content = "I'm sorry, I cannot help with that.";
     const declined = await ask("Write a short poem.", "chat");
     assert.equal(declined.answers[0].answer, content);

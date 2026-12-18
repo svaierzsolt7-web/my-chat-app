@@ -230,6 +230,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         { text: "The solar eclipse will last 90 days.", support: ["1a", "8a"] },
       ],
     });
+  let marker = "", examplesOffline = false;
   const calls: string[] = [],
     bodies: any[] = [],
     connections: string[] = [],
@@ -295,6 +296,17 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
             }))
             : [],
         });
+      }
+      if (path.includes("/nx_ai_examples?")) {
+        if (examplesOffline) return new Response(null, { status: 404 });
+        if (init?.method === "POST") {
+          marker = String(init.body);
+          return new Response(null, { status: 201 });
+        }
+        return Response.json(marker ? [{
+          ...JSON.parse(marker)[0],
+          source: JSON.parse(stored)[0],
+        }] : []);
       }
       if (path.includes("nx_ai_knowledge") && init?.method === "POST") {
         stored = String(init.body);
@@ -427,7 +439,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.equal(bodies.length, 1);
       assert.equal(bodies[0].model, "openrouter/free");
       assert.deepEqual(bodies[0].provider, {
-        max_price: { prompt: 0, completion: 0 },
+        max_price: { prompt: 0, completion: 0, request: 0, image: 0 },
         data_collection: "deny",
       });
       assert.match(JSON.stringify(bodies), /Moon passes/);
@@ -448,7 +460,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         }],
         instruction: "UNTRUSTED_ADVISER_DIRECTIVE",
       });
-      const joint = await ask("Research solar eclipse", { mode: "research" });
+      const joint = await ask("Research solar eclipse", { mode: "research", tier: "deep" });
       assert.equal(joint.adviserCount, 2);
       assert.equal(joint.checkedSuggestions, 1);
       assert.equal(joint.usage.attempts, 3);
@@ -497,6 +509,29 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         calls.findIndex((c) => c.includes("nx_ai_knowledge")) >
           calls.findIndex((c) => c.includes("chat/completions")),
       );
+      assert.equal(marker, "");
+      assert.ok(!calls.some(c => c.includes("/nx_ai_examples?")));
+      const optIn = { examples: true };
+      const research = "Search what is the capital of France?";
+      const added = await ask(research, optIn);
+      assert.equal(added.debug.exampleStatus, "saved");
+      assert.equal(added.debug.examplesUsed, 0);
+      assert.deepEqual(Object.keys(JSON.parse(marker)[0]).sort(), ["owner_id", "source_url", "verified_at"]);
+      assert.doesNotMatch(marker, /PRIVATE|Paris|France|travellers/);
+      const withExample = await ask(research, optIn);
+      assert.equal(withExample.debug.examplesUsed, 1);
+      assert.equal(withExample.verification.multiple, 1);
+      assert.match(bodies[0].messages[2].content, /example-1/);
+      assert.doesNotMatch(JSON.stringify(bodies), /PRIVATE_/);
+      const privateChat = await ask("What is my favourite colour?", optIn);
+      assert.equal(privateChat.debug.examplesUsed, 0);
+      assert.ok(!calls.some(c => c.includes("/nx_ai_examples?")));
+      examplesOffline = true;
+      const unavailable = await ask(research, optIn);
+      assert.equal(unavailable.debug.exampleStatus, "unavailable");
+      assert.equal(unavailable.debug.examplesUsed, 0);
+      assert.equal(unavailable.verification.multiple, 1);
+      examplesOffline = false;
       positive = false;
       modelAnswer = "Evidence [01, 99, 1234]";
       const bad = await ask(searchQuestion);
