@@ -20,7 +20,7 @@ const read = file => readFileSync(require.resolve('../supabase/' + file), 'utf8'
       "grant usage on schema auth to authenticated; " +
       "create table nx_ai_knowledge(owner_id uuid,source_url text,primary key(owner_id,source_url));");
     await db.query('insert into nx_ai_knowledge values ($1,$3),($2,$3)', [owner,other,source]);
-    const migration = read('migrations/20261218172000_nexus_ai_examples.sql');
+    const migration = read('migrations/20261218173929_nexus_ai_examples.sql');
     await run(migration);
     await run("set role authenticated; set test.uid='" + owner + "'");
     await insert(owner);
