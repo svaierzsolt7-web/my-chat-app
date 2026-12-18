@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.15","Join by server ID and safer messages",[
+  "Join a public server by its server ID from the normal Join button, or keep using an invite link or code. Clear messages now tell you when nothing matches.",
+  "Security update: channel messages can only be edited by their author, and sensitive owner actions ask for your second step when you have one set up.",
+  "The Join dialog and the updated app files load fresh on your next visit. No reinstall is needed."
+ ]],
  ["19.1.14","Find and organise saved AI chats",[
   "Search saved conversation titles and sort your loaded chats by date or name.",
   "Rename chats without changing their messages, and load older conversations in batches.",
@@ -905,6 +910,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.15":"2026-12-18",
  "19.1.14":"2026-12-13",
  "19.1.13":"2026-12-13",
  "19.1.12":"2026-12-13",

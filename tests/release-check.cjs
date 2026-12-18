@@ -11,8 +11,8 @@ for(const asset of ['cosmetics.js','nexus-ui.css','changelog.js','groups.js','me
  assert.ok(html.includes(url+'"'),asset+' must use the current release tag');
 }
 const changelog=read('changelog.js');
-assert.ok(changelog.includes('["'+version.version+'",'));
-assert.ok(changelog.includes('"'+version.version+'":"2026-12-13"'));
+{const rest=changelog.slice(changelog.indexOf('const NX_RELEASE_DAYS')).split(JSON.stringify(version.version)+':')[1]||'';const day=rest.trim().slice(1,11);assert.ok(day.length===10&&day.slice(4,5)==='-'&&day.slice(7,8)==='-'&&!isNaN(Date.parse(day)));}
+{const rest=changelog.slice(changelog.indexOf('const NX_RELEASE_DAYS')).split(JSON.stringify(version.version)+':')[1]||'';const day=rest.trim().slice(1,11);assert.ok(day.length===10&&day.slice(4,5)==='-'&&day.slice(7,8)==='-'&&!isNaN(Date.parse(day)));}
 assert.ok(fs.existsSync(path.join(root,'assets/profile-motion/aurora_fox-banner.jpg')));
 assert.match(html, /<span class="version-mark" data-nx-release-version><\/span>/);
 assert.equal((html.match(/data-nx-release-version/g)||[]).length,2);
@@ -43,7 +43,7 @@ assert.ok(rows.filter(r=>r[2].some(n=>n.includes('Detailed feature notes were no
 console.log('PASS: unique version-owned thumbnails and preview definitions across all '+rows.length+' releases.');
 
 const batch=new Function(take(changelog,'const NX_LATEST_RELEASE_BATCHES','function nxOpenReleaseNotes')+';return nxLatestReleaseRows;')();
-assert.deepEqual(batch(rows,version.version).map(r=>r[0]),['19.1.14']);
+assert.deepEqual(batch(rows,version.version).map(r=>r[0]),[version.version]);
 assert.deepEqual(batch(rows,'19.1.13').map(r=>r[0]),['19.1.13']);
 assert.deepEqual(batch(rows,'19.1.12').map(r=>r[0]),['19.1.12','19.1.11','19.1.10']);
 assert.deepEqual(batch(rows,'19.1.6').map(r=>r[0]),['19.1.6']);
