@@ -16,9 +16,22 @@ function nxCommunityCard(parent,title,meta){const c=el('article','nx-community-c
 function nxCommunityLoader(ctx,list,fetchRows,render){let seq=0;return async()=>{const n=++seq;try{const data=await fetchRows();if(!ctx.valid()||n!==seq)return;list.replaceChildren();render(data);}catch(e){if(ctx.valid()&&n===seq){list.replaceChildren(el('p','muted','Unable to load. Use Refresh to retry.'));dialogError(e);}}};}
 const NX_INVITE_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function nxLimitedInviteURL(code){if(!NX_INVITE_UUID.test(code))throw Error('Invalid invitation');const u=new URL('./index.html',location.href);u.searchParams.set('invite','nx:'+code);return u.href;}
-function nxParseInvite(value){let code=String(value||'').trim();if(/^https?:/i.test(code)){const u=new URL(code),base=new URL('./',location.href);if(u.origin!==base.origin||![base.pathname,base.pathname+'index.html'].includes(u.pathname))throw Error('Use a Nexus invitation link');code=u.searchParams.get('invite')||'';}const limited=code.startsWith('nx:');if(limited)code=code.slice(3);if(!NX_INVITE_UUID.test(code))throw Error('Invalid Nexus invitation code');return {limited,code};}
-function nxOpenJoinInput(){const d=modal('Join a server'),code=field(d,'Invitation code or link','',500);try{code.value=new URL(location.href).searchParams.get('invite')||'';}catch(_){}const uid=user?.id,token=epoch;d.append(el('p','muted','Paste a Nexus invitation link or code. Joining requires a signed-in account.'));
- action(d,'Join server',async()=>{if(!uid||uid!==user?.id||token!==epoch)throw Error('Account changed');const parsed=nxParseInvite(code.value);const id=await rpc(parsed.limited?'nx_limited_invite_join':'nx_join_server',{p_code:parsed.code});if(uid!==user?.id||token!==epoch||!code.isConnected||!$('dialog').open)return;try{const u=new URL(location.href);u.searchParams.delete('invite');history.replaceState(null,'',u.href);}catch(_){}$('dialog').close();await refresh(true);if(uid===user?.id&&token===epoch&&!$('dialog').open){await openServer(id);if(uid===user?.id&&token===epoch&&!$('dialog').open)await nxOpenWelcome(id,{automatic:true}).catch(()=>{});}});}
+const NX_JOIN_UNAVAILABLE=/not available/i;
+function nxParseInvite(value){let code=String(value||'').trim();if(/^https?:/i.test(code)){const u=new URL(code),base=new URL('./',location.href);if(u.origin!==base.origin||![base.pathname,base.pathname+'index.html'].includes(u.pathname))throw Error('Use a Nexus invitation link');code=u.searchParams.get('invite')||'';}const limited=code.startsWith('nx:');if(limited)code=code.slice(3);if(!NX_INVITE_UUID.test(code))throw Error('Enter a Nexus invitation link, an invitation code, or a server ID');return {limited,code};}
+async function nxJoinByCodeOrId(parsed){
+ if(parsed.limited)return rpc('nx_limited_invite_join',{p_code:parsed.code});
+ try{return await rpc('nx_join_server',{p_code:parsed.code});}
+ catch(e){
+  if(!NX_JOIN_UNAVAILABLE.test(String(e&&e.message||e)))throw e;
+  try{return await rpc('nx_join_server',{p_server:parsed.code});}
+  catch(e2){
+   if(!NX_JOIN_UNAVAILABLE.test(String(e2&&e2.message||e2)))throw e2;
+   throw Error('No invite or public server matches that code. Private servers need an invitation.');
+  }
+ }
+}
+function nxOpenJoinInput(){const d=modal('Join a server'),code=field(d,'Invitation code, invite link, or server ID','',500);try{const v=new URL(location.href).searchParams.get('invite');if(v)code.value=v;}catch(_){}const uid=user?.id,token=epoch;d.append(el('p','muted','Paste a Nexus invitation link or code, or the ID of a public server. Joining requires a signed-in account.'));
+ action(d,'Join server',async()=>{if(!uid||uid!==user?.id||token!==epoch)throw Error('Account changed');const id=await nxJoinByCodeOrId(nxParseInvite(code.value));if(uid!==user?.id||token!==epoch||!code.isConnected||!$('dialog').open)return;try{const u=new URL(location.href);u.searchParams.delete('invite');history.replaceState(null,'',u.href);}catch(_){}$('dialog').close();await refresh(true);if(uid===user?.id&&token===epoch&&!$('dialog').open){await openServer(id);if(uid===user?.id&&token===epoch&&!$('dialog').open)await nxOpenWelcome(id,{automatic:true}).catch(()=>{});}});}
 function nxOfferInviteLink(){try{const v=new URL(location.href).searchParams.get('invite');if(v&&user&&!$('dialog').open){nxParseInvite(v);nxOpenJoinInput();}}catch(_){} }
 async function nxOpenLimitedInvites(id=server){if(!manager())return;const ctx=nxCommunityPanel('Expiring invitations',id);if(!ctx)return;const {root,valid}=ctx;
  root.append(el('p','muted','Create separate time-limited invitations. Your existing permanent code remains valid until rotated.'));
