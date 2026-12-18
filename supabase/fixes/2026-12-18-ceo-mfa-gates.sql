@@ -1,0 +1,12 @@
+-- Nexus database fix — APPLIED to production on 18 December 2026.
+-- Tracked migration: 20261218035621 nexus_require_mfa_for_ceo_restrict_badges_report_file
+--
+-- Adds the existing public.nx_mfa_allowed() check (CEO + MFA-verified session) to three
+-- CEO-only functions that lacked it, matching nx_ceo_mode_set, nx_staff_set and server delete:
+--   nexus_private.nx_platform_restrict (platform ban / suspend / restore)
+--   public.nx_badges_set                (award / remove CEO badges)
+--   public.nx_get_report_file           (read reported attachments)
+-- nx_mfa_allowed() returns true when the signed-in user has no verified second factor,
+-- so accounts without MFA enrolled are not locked out.
+-- Verified after apply: all three functions contain the check and keep their EXECUTE grants.
+-- Full SQL is recorded in supabase_migrations.schema_migrations (version 20261218035621).
