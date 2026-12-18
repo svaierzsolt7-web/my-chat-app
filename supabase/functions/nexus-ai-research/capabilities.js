@@ -32,6 +32,11 @@ const CAPABILITIES=[
     "Owner-scoped memory, knowledge and personal task operations. Nexus tasks: help lists task commands. No general SQL console or arbitrary table access."
   ],
   [
+    "Free platform modules",
+    "Available, read-only",
+    "Nexus modules: help lists deterministic commands for community feedback, Developer Studio submissions, your community snapshot and AI usage. Uses your signed-in permissions; no model call, no writes and no other users' private messages."
+  ],
+  [
     "Internet",
     "Available, limited",
     "Public web search and permitted HTTPS reading; private project and engineering queries excluded from general search."
