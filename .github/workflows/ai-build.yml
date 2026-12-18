@@ -1,0 +1,76 @@
+name: Build AI gateway
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.ai-build/**'
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.9
+      - name: Apply pending AI changes
+        run: |
+          set -euo pipefail
+          test -f .ai-build/trigger.json
+          python3 .ai-build/apply.py
+          for f in platform-tools.js platform_tools_test.js; do
+            if [ -f ".ai-build/$f" ]; then cp ".ai-build/$f" "supabase/functions/nexus-ai-research/$f"; fi
+          done
+          rm -rf .ai-build
+          git config user.name "nexus-ai-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "Changed files:"
+          git status --short
+      - name: Test gateway helpers
+        run: |
+          set -euo pipefail
+          cd supabase/functions/nexus-ai-research
+          deno check --node-modules-dir=auto index.ts
+          deno test --node-modules-dir=auto platform_tools_test.js capabilities_test.js owner_tasks_test.js
+          cd "$GITHUB_WORKSPACE"
+          rm -rf supabase/functions/nexus-ai-research/node_modules
+      - name: Commit source to main
+        run: |
+          set -euo pipefail
+          git add -A
+          if git diff --cached --quiet; then echo "No source change to commit"; exit 0; fi
+          git commit -m "feat(ai): apply pending AI gateway changes"
+          git push origin HEAD:main
+      - name: Bundle gateway
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/aib && cd /tmp/aib
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund esbuild@0.28.2 acorn@8.15.0 ipaddr.js@2.2.0 robots-parser@3.0.1 htmlparser2@10.0.0 http-parser-js@0.5.10
+          cp -r "$GITHUB_WORKSPACE/supabase/functions/nexus-ai-research" src
+          rm -rf src/node_modules
+          rm -f src/*_test.* src/web_search_smoke.ts
+          sed -i 's#"npm:acorn@8.15.0"#"acorn"#; s#"npm:ipaddr.js@2.2.0"#"ipaddr.js"#; s#"npm:robots-parser@3.0.1"#"robots-parser"#; s#"npm:htmlparser2@10.0.0"#"htmlparser2"#; s#"npm:http-parser-js@0.5.10"#"http-parser-js"#' src/*.ts src/*.js
+          ./node_modules/.bin/esbuild src/index.ts --bundle --format=esm --platform=node --target=es2022 --outfile=/tmp/aib/nexus-ai-gateway-bundle.js --log-level=warning
+          sha256sum /tmp/aib/nexus-ai-gateway-bundle.js
+          ls -l /tmp/aib/nexus-ai-gateway-bundle.js
+      - name: Publish bundle branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/bundlepush && mkdir -p /tmp/bundlepush && cd /tmp/bundlepush
+          git init -q -b ai-bundle
+          cp /tmp/aib/nexus-ai-gateway-bundle.js .
+          git add nexus-ai-gateway-bundle.js
+          git -c user.name="nexus-ai-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "build: AI gateway bundle"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/svaierzsolt7-web/my-chat-app.git" HEAD:refs/heads/ai-bundle
