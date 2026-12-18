@@ -229,3 +229,13 @@ These are outstanding capabilities, not promises that they are connected or oper
 - [ ] G2/G6: run gateway privacy, pricing, refusal and evidence regression tests; confirm deployed function and free-only live configuration. No backend deployment or configuration change is claimed.
 - [ ] A5/A9/B1–B6: signed-in owner acceptance and cross-device persistence remain open despite earlier browser fixtures.
 - [ ] G8/G9: repair-candidate CI and live publication pending; do not mark full acceptance based solely on repository checks.
+
+## 18 December 2026 — free platform module commands (gateway v29)
+
+- [x] Added `platform-tools.js` with read-only deterministic commands for free Nexus modules: `Nexus modules: help`, `Nexus feedback: list|top|roadmap [keyword]`, `Nexus dev: queue|mine`, `Nexus community: snapshot` and `Nexus ai: usage`. Each uses the caller's JWT with existing RPC/RLS rules. No model reservation, no writes, no new SQL permissions or credentials. The commands never read other users' private messages; Developer submission source is not returned.
+- [x] Gateway prompt, capability report and capability answer list the new commands. Responses are marked private work, so later AI recall excludes them.
+- [x] Deno 2.9.9 checks passed: `deno check index.ts` and tests `platform_tools_test.js`, `capabilities_test.js`, `owner_tasks_test.js` (3 passed). A bundled single-file gateway harness passed with mocked authentication and RPC services (no model calls, strict filtering, no leaked source, error paths, calculator and capability regressions).
+- [x] [GitHub Actions run 50292163892](https://github.com/svaierzsolt7-web/my-chat-app/actions/runs/50292163892) succeeded and pushed the source to main plus bundle `9f854b4b8127c4a30c829284a645eb4147f87e68ad7bf69772cdb0147bbbb312` to the `ai-bundle` branch.
+- [x] Supabase `nexus-ai-research` v29 is ACTIVE with JWT verification. Live OPTIONS returned 204; anonymous and invalid-token POST returned 401. No app version change; the frontend stays 19.1.15.
+- [ ] Signed-in owner acceptance of the live commands (feedback, dev queue/mine, community snapshot, AI usage) is pending; no owner session was available. Two pre-existing Deno tests (`reader_test.ts`, `web_search_test.ts`) fail on the earlier unfiltered-routing candidate and were not changed here.
+- Rollback: redeploy the v28 bundle or revert this commit and redeploy; no database change is needed.
