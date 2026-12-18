@@ -8,5 +8,6 @@
     "Security update: channel messages can only be edited by their author, and sensitive owner actions ask for your second step when you have one set up.",
     "The Join dialog and the updated app files load fresh on your next visit. No reinstall is needed."
   ],
-  "alsoRefresh": [["community-tools.js", "19.1.2"]]
+  "alsoRefresh": [["community-tools.js", "19.1.2"]],
+  "trigger": 2
 }
