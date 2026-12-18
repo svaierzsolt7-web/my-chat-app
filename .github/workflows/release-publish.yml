@@ -1,0 +1,43 @@
+name: Publish release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.release/*.json'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply release spec
+        run: |
+          set -euo pipefail
+          SPEC=$(ls .release/*.json | head -n 1)
+          echo "Spec: $SPEC"
+          node scripts/apply-release.cjs "$SPEC"
+      - name: Validate release
+        run: |
+          set -euo pipefail
+          node --check app.js
+          node --check changelog.js
+          node tests/release-check.cjs
+          node tests/join-by-id.cjs
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "nexus-release-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "Nothing to commit"; exit 0; }
+          git commit -m "release: publish version $(node -p "require('./version.json').version")"
+          git push origin HEAD:main

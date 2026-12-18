@@ -1,0 +1,12 @@
+{
+  "version": "19.1.15",
+  "build": 190115,
+  "date": "2026-12-18",
+  "title": "Join by server ID and safer messages",
+  "notes": [
+    "Join a public server by its server ID from the normal Join button, or keep using an invite link or code. Clear messages now tell you when nothing matches.",
+    "Security update: channel messages can only be edited by their author, and sensitive owner actions ask for your second step when you have one set up.",
+    "The Join dialog and the updated app files load fresh on your next visit. No reinstall is needed."
+  ],
+  "alsoRefresh": [["community-tools.js", "19.1.2"]]
+}
