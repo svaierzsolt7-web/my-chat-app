@@ -385,6 +385,7 @@ function installWorkspace() {
             {name:'Voice & video',icon:'headphones',description:'Configure your media devices and calls.',items:[
                 {name:'Voice & video',icon:'headphones',description:'Microphone, camera and device tests.',run:mediaSettings},
                 {name:'Call & streaming',icon:'gear',description:'Devices, resolution, frame rate and push-to-talk.',run:nxVoiceSettings},{name:'Streaming planner',icon:'eye',description:'Estimate upload bandwidth per viewer.',run:nxStreamingPlanner}]},
+            ...(window.nxAiSettings?.() || []),
             {name:'Advanced',icon:'gear',description:'Application information and device controls.',items:[
                 {name:'Keyboard shortcuts',icon:'gear',description:'View supported desktop navigation shortcuts.',keywords:'keybinds hotkeys keyboard controls',run:shortcutSettings},
                 {name:'Getting started',icon:'people',description:'Replay the optional interactive Nexus tutorial.',run:nxOpenTutorial},

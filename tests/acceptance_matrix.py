@@ -407,8 +407,17 @@ class NexusAcceptance(unittest.TestCase):
         page.evaluate("nxOpenReleaseNotes(true)")
         entry=page.locator("#nxReleaseList article")
         expect(entry).to_have_count(1)
-        expect(entry).to_have_attribute("data-release-day","2026-12-13")
-        expect(entry.get_by_role("heading",name="Find and organise saved AI chats",exact=True)).to_be_visible()
+        # Check the latest card against version.json and the published release map.
+        # Keep the prior AI release covered separately in the dated history.
+        current = VERSION["version"]
+        day, title = page.evaluate("""version => [
+            NX_RELEASE_DAYS[version], NX_CHANGELOG.find(row => row[0] === version)?.[1]
+        ]""", current)
+        self.assertRegex(day, r"^\d{4}-\d{2}-\d{2}$")
+        self.assertTrue(title)
+        expect(entry).to_have_attribute("data-release-day", day)
+        expect(entry.locator(".nx-release-version-media")).to_have_attribute("data-release-version", current)
+        expect(entry.get_by_role("heading", name=title, exact=True)).to_be_visible()
         expect(entry.locator(".nx-release-points p")).to_have_count(3)
         expect(entry.locator(".nx-release-overview video")).to_have_count(1)
         expect(entry.locator(".nx-release-version-media")).to_have_count(1)
@@ -426,6 +435,14 @@ class NexusAcceptance(unittest.TestCase):
             }""",timeout=20000)
         self.capture(page,"release-history-daily")
         page.get_by_role("button",name="View all updates").click()
+        page.get_by_label("Search update history").fill("V19.1.15")
+        expect(entry).to_have_count(1)
+        expect(entry).to_have_attribute("data-release-day","2026-12-18")
+        expect(entry.get_by_text("Join by server ID and safer messages", exact=True).first).to_be_visible()
+        page.get_by_label("Search update history").fill("V19.1.14")
+        expect(entry).to_have_count(1)
+        expect(entry).to_have_attribute("data-release-day","2026-12-13")
+        expect(entry.get_by_role("heading", name="Find and organise saved AI chats", exact=True)).to_be_visible()
         page.get_by_label("Search update history").fill("V19.1.2")
         expect(entry).to_have_count(1)
         expect(entry).to_have_attribute("data-release-day","2026-12-11")
@@ -476,5 +493,6 @@ class NexusAcceptance(unittest.TestCase):
         expect(page.get_by_text("No updates match your search.",exact=False)).to_be_visible()
         page.get_by_role("button",name="Latest highlights").click()
         expect(entry).to_have_count(1)
-        expect(entry).to_have_attribute("data-release-day","2026-12-13")
+        expect(entry).to_have_attribute("data-release-day", day)
+        expect(entry.get_by_role("heading", name=title, exact=True)).to_be_visible()
         self.assertEqual(self.errors,[])

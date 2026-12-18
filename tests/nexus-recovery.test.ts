@@ -46,7 +46,7 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
       const body = JSON.parse(String(init?.body));
       calls.push(body.model);
       assert.equal(reservations, calls.length);
-      assert.deepEqual(body.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0 } });
+      assert.deepEqual(body.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0, request: 0, image: 0 } });
       if (script[0] === "slow") {
         script.shift();
         await slow.promise;

@@ -234,6 +234,8 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
     assert.deepEqual(JSON.parse(model).provider.max_price, {
       prompt: 0,
       completion: 0,
+      request: 0,
+      image: 0,
     });
 
     completion = '{"passages":["p1"]}';

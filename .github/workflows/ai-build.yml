@@ -6,11 +6,46 @@ on:
     paths:
       - '.ai-build/**'
 
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/ai/**'
+      - 'supabase/functions/nexus-ai-research/**'
+      - 'tests/nexus-*.test.ts'
+      - 'scripts/bundle-ai.cjs'
+      - '.github/workflows/ai-build.yml'
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.9
+      - name: Check and test gateway against fixtures
+        run: |
+          deno check --node-modules-dir=auto supabase/functions/nexus-ai-research/index.ts
+          deno test --node-modules-dir=auto --allow-read supabase/functions/nexus-ai-research tests/nexus-*.test.ts
+      - name: Verify bundle without publishing
+        run: |
+          npm install --prefix "$RUNNER_TEMP/deps" --ignore-scripts --no-audit --no-fund esbuild@0.28.2 acorn@8.15.0 ipaddr.js@2.2.0 robots-parser@3.0.1 htmlparser2@10.0.0 http-parser-js@0.5.10
+          NODE_PATH="$RUNNER_TEMP/deps/node_modules" node scripts/bundle-ai.cjs "$RUNNER_TEMP/gateway.mjs"
+          node --check "$RUNNER_TEMP/gateway.mjs"
   bundle:
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +75,7 @@ jobs:
           set -euo pipefail
           cd supabase/functions/nexus-ai-research
           deno check --node-modules-dir=auto index.ts
-          deno test --node-modules-dir=auto platform_tools_test.js capabilities_test.js owner_tasks_test.js
+          deno test --node-modules-dir=auto --allow-read . ../../../tests/nexus-*.test.ts
           cd "$GITHUB_WORKSPACE"
           rm -rf supabase/functions/nexus-ai-research/node_modules
       - name: Commit source to main
@@ -56,11 +91,7 @@ jobs:
           mkdir -p /tmp/aib && cd /tmp/aib
           npm init -y >/dev/null
           npm install --no-audit --no-fund esbuild@0.28.2 acorn@8.15.0 ipaddr.js@2.2.0 robots-parser@3.0.1 htmlparser2@10.0.0 http-parser-js@0.5.10
-          cp -r "$GITHUB_WORKSPACE/supabase/functions/nexus-ai-research" src
-          rm -rf src/node_modules
-          rm -f src/*_test.* src/web_search_smoke.ts
-          sed -i 's#"npm:acorn@8.15.0"#"acorn"#; s#"npm:ipaddr.js@2.2.0"#"ipaddr.js"#; s#"npm:robots-parser@3.0.1"#"robots-parser"#; s#"npm:htmlparser2@10.0.0"#"htmlparser2"#; s#"npm:http-parser-js@0.5.10"#"http-parser-js"#' src/*.ts src/*.js
-          ./node_modules/.bin/esbuild src/index.ts --bundle --format=esm --platform=node --target=es2022 --outfile=/tmp/aib/nexus-ai-gateway-bundle.js --log-level=warning
+          NODE_PATH=/tmp/aib/node_modules node "$GITHUB_WORKSPACE/scripts/bundle-ai.cjs" /tmp/aib/nexus-ai-gateway-bundle.js
           sha256sum /tmp/aib/nexus-ai-gateway-bundle.js
           ls -l /tmp/aib/nexus-ai-gateway-bundle.js
       - name: Publish bundle branch

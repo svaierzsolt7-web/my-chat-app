@@ -81,7 +81,10 @@ function communityAnswer(data){
  const xp=Array.isArray(data.xp)?data.xp:[],rsvps=Array.isArray(data.eventRSVPs)?data.eventRSVPs:[],messages=Array.isArray(data.ownTicketMessages)?data.ownTicketMessages:[];
  const events=rsvps.filter(e=>e&&typeof e.title==="string"&&typeof e.starts_at==="string"&&/^\d{4}-\d{2}-\d{2}/.test(e.starts_at)).slice(0,10).map(e=>"• "+text(e.title,120)+" — starts "+e.starts_at.slice(0,16).replace("T"," ")+" UTC"+(e.cancelled?" (cancelled)":""));
  const notes=messages.filter(m=>m&&typeof m.body==="string").slice(0,5).map(m=>"• "+text(m.body,160)+(typeof m.created_at==="string"&&/^\d{4}-\d{2}-\d{2}/.test(m.created_at)?" ("+m.created_at.slice(0,10)+")":""));
- const parts=["Nexus community snapshot · your own records only","XP records: "+xp.length,"Event RSVPs: "+rsvps.length+(events.length?"\n"+events.join("\n"):""),"Support messages you wrote: "+messages.length+(notes.length?"\n"+notes.join("\n"):"")];
+ const awards=xp.slice(0,200).filter(r=>UUID.test(r?.server_id)&&Number.isSafeInteger(r?.xp)&&r.xp>=0);
+ const total=awards.reduce((sum,r)=>sum+r.xp,0);
+ const points=Number.isSafeInteger(total)?String(total):"unavailable";
+ const parts=["Nexus community snapshot · your own records only","XP records: "+awards.length,"XP across returned records: "+points,"Event RSVPs: "+rsvps.length+(events.length?"\n"+events.join("\n"):""),"Support messages you wrote: "+messages.length+(notes.length?"\n"+notes.join("\n"):"")];
  return {answer:parts.join("\n")+"\n\nFree read-only command. No message was sent and nothing was changed.",code:"ok",tools:["Nexus community snapshot"]};
 }
 

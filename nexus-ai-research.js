@@ -124,7 +124,9 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(busy||!allowed())return;
   const draft={...preferences};
   const heading=make('h2','Reply style');heading.id='nxaStyleTitle';
-  styleDialog.replaceChildren(heading,make('p','Applies to Chat and Engineer.'));
+  const styleLead=make('p','Applies to Chat and Engineer. ');
+  styleLead.append(button('AI model tiers',openModels,'nxt-style-link'));
+  styleDialog.replaceChildren(heading,styleLead);
   const hints={
    direct:'Answer first, then explain why.',
    raw:'Blunt wording, explicit terms and strong language when appropriate.',
@@ -219,7 +221,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
  }
- function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [styleBtn,memoryBtn,newBtn,historyBtn,engineerBtn,researchBtn,projectTag])btn.disabled=on; }
+ function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [styleBtn,memoryBtn,newBtn,historyBtn,engineerBtn,researchBtn,projectTag,tierBtn,debugBtn])btn.disabled=on; }
  function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));researchBtn.setAttribute('aria-pressed',String(mode==='research'));q.placeholder=mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
  function setAttachment(value){
   ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
@@ -395,7 +397,141 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   panelClose();setMode(mode==='research'?'chat':'research');q.focus();
  });
  const memoryBtn=button('Memory',()=>showMemory());
- tools.append(newBtn,historyBtn,memoryBtn,engineerBtn,researchBtn);
+ // Only preferences persist. Reply diagnostics live in this signed-in tab.
+ const modelKey='nexus-ai-budget-v1-'+owner;
+ const tierOptions=[
+  ['fast','Fast','Short answers','1,024 tokens · One attempt'],
+  ['balanced','Balanced','Everyday chat','2,048 tokens · Up to one research reviewer'],
+  ['deep','Deep','Complex questions','4,096 tokens · Up to two research reviewers']
+ ];
+ const validTier=value=>tierOptions.some(([id])=>value===id);
+ let tier='balanced',examples=false,lastDebug=null;
+ try{
+  const saved=JSON.parse(localStorage.getItem(modelKey));
+  if(validTier(saved?.tier)){tier=saved.tier;examples=saved.examples===true;}
+ }catch{}
+ const modelDialog=make('dialog');modelDialog.id='nxModelTiers';
+ modelDialog.setAttribute('aria-labelledby','nxTiersHeading');
+ const debugDialog=make('dialog');debugDialog.id='nxAiDebug';
+ debugDialog.setAttribute('aria-label','Reply diagnostics');
+ document.body.append(modelDialog,debugDialog);
+ const tierName=()=>tierOptions.find(([id])=>id===tier)[1];
+ const tierBtn=button(tierName(),openModels);
+ tierBtn.setAttribute('aria-haspopup','dialog');tierBtn.title='AI model tiers';
+ const debugBtn=button('Debug',openDebug);debugBtn.setAttribute('aria-haspopup','dialog');
+ styles.textContent+=`
+ #nxModelTiers,#nxAiDebug{box-sizing:border-box;color:#f5f4fc;background:#20222d;border:1px solid #45475b;border-radius:20px;box-shadow:0 20px 72px #0009;width:min(486px,94vw);max-height:94dvh;overflow:auto;padding:clamp(16px,4vw,26px);margin:auto;font:15px/1.45 system-ui,sans-serif;text-align:left;color-scheme:dark}
+ #nxModelTiers::backdrop,#nxAiDebug::backdrop{background:#090b13bc}
+ #nxModelTiers *{box-sizing:border-box}
+ #nxModelTiers h2{font-size:24px;letter-spacing:-.025em;line-height:1.2;margin:4px 0 8px}
+ #nxModelTiers p,#nxModelTiers small{display:block;font-size:13px;line-height:1.45;color:#bdc2d4;margin:0}
+ #nxModelTiers .nxt-scope{font-size:11px;color:#b2a0ff;text-transform:uppercase;font-weight:700;letter-spacing:.11em}
+ #nxModelTiers fieldset{padding:0;border:0;display:grid;gap:9px;margin:18px 0;min-width:0}
+ #nxModelTiers label{display:flex;gap:12px;align-items:center;cursor:pointer;margin:0;min-width:0}
+ #nxModelTiers fieldset label{padding:12px;border-radius:12px;background:#2a2d3b;border:1px solid #414657}
+ #nxModelTiers fieldset label:has(:checked){background:#383253;border-color:#ad98ff}
+ #nxModelTiers input{width:18px;height:18px;min-width:18px;flex:0 0 18px;accent-color:#b9a8ff;margin:0;padding:0;appearance:auto}
+ #nxModelTiers label:focus-within,#nxModelTiers button:focus-visible,#nxAiDebug button:focus-visible{outline:2px solid #cfbfff;outline-offset:3px}
+ #nxModelTiers strong{font-size:15px;font-weight:650;color:#f9f8ff}
+ #nxModelTiers .nxt-tag{margin-inline-start:9px;color:#cfcbde;font-size:12px}
+ #nxModelTiers .nxt-actions{display:flex;justify-content:flex-end;gap:8px;align-items:center;border-top:1px solid #393d4e;padding-top:16px;margin-top:18px}
+ #nxModelTiers button,#nxAiDebug button{height:42px;border:0;border-radius:10px;background:#36394a;color:#f6f5ff;font:600 14px system-ui,sans-serif;padding:0 16px;cursor:pointer}
+ #nxModelTiers button:last-child{background:#7052d3}
+ #nxModelTiers .nxt-note{margin-top:14px}
+ #nxAiDebug{padding:0;overflow:hidden;width:min(550px,94vw)}
+ #nxAiDebug iframe{display:block;width:100%;height:min(575px,80dvh);border:0}
+ #nxAiDebug footer{padding:12px 20px;text-align:right;border-top:1px solid #383c4e}
+ #nxResearchAiDialog .nxa-styles .nxt-style-link{background:none;color:#d0c1ff;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:0 4px}
+ #nxResearchAiDialog .nxa-tools button[title="AI model tiers"]{color:#d8ccff;background:#3a3456}
+ @media(max-width:365px){#nxModelTiers .nxt-tag{display:none}}
+ @media(max-height:720px){
+  #nxModelTiers{padding:13px}
+  #nxModelTiers h2{font-size:21px;margin:2px 0 4px}
+  #nxModelTiers p,#nxModelTiers small{line-height:1.3}
+  #nxModelTiers fieldset{margin:11px 0;gap:6px}
+  #nxModelTiers fieldset label{padding:8px}
+  #nxModelTiers .nxt-note{margin-top:9px}
+  #nxModelTiers .nxt-actions{margin-top:10px;padding-top:10px}
+ }
+ `;
+ function openModels(){
+  if(!allowed()||busy||modelDialog.open)return;
+  const heading=make('h2','AI model tiers');heading.id='nxTiersHeading';
+  const list=make('fieldset');list.setAttribute('aria-label','Choose a tier');
+  let selected=tier;
+  for(const [id,name,tag,detail] of tierOptions){
+   const row=make('label'),input=make('input'),copy=make('span');
+   input.name='nxWorkerTier';input.type='radio';input.value=id;input.checked=tier===id;
+   input.setAttribute('aria-label',name);input.addEventListener('change',()=>{selected=id;});
+   copy.append(make('strong',name),make('span',tag,'nxt-tag'),make('small',detail));
+   row.append(input,copy);list.append(row);
+  }
+  const enable=make('input'),option=make('label'),copy=make('span');
+  enable.type='checkbox';enable.checked=examples;
+  enable.setAttribute('aria-label','Reuse public examples');
+  copy.append(make('strong','Reuse public examples'),make('small','Use verified public excerpts as examples for up to 7 days. Remove sources in Memory → Research knowledge.'));
+  option.append(enable,copy);
+  const actions=make('div',undefined,'nxt-actions');
+  actions.append(button('Cancel',()=>modelDialog.close()),button('Save tier',()=>{
+   if(!allowed()||busy)return;
+   tier=selected;examples=enable.checked;tierBtn.textContent=tierName();
+   try{localStorage.setItem(modelKey,JSON.stringify({tier,examples}));}
+   catch{status.textContent='The tier applies to this tab only. Browser storage is unavailable.';}
+   modelDialog.close();
+  }));
+  modelDialog.replaceChildren(make('p','Nexus AI · Free only','nxt-scope'),heading,
+   make('p','Choose a tier for this browser. Available free models may change.'),list,option,
+   make('p','Reviews and retries count towards your 45 daily requests.','nxt-note'),actions);
+  modelDialog.showModal();
+ }
+ window.nxAiSettings=()=>allowed()?[{
+   name:'Nexus AI',icon:'gear',description:'Choose how your private assistant answers.',items:[
+    {name:'AI model tiers',icon:'gear',description:'Fast, Balanced or Deep and optional public examples.',keywords:'Nexus AI research free model budget',overlay:true,run:openModels}
+   ]
+ }]:[];
+ function captureDebug(data){
+  const d=data?.debug;
+  if(!d||!validTier(d.tier))return null;
+  const id=value=>typeof value==='string'&&/^[\w.-]{1,49}\/[\w.:-]{1,96}$/.test(value)?value:null;
+  const metric=value=>Number.isSafeInteger(value)&&value>=0?value:0;
+  return {tier:d.tier,model:id(d.model),worker:id(d.worker),attempts:metric(data.usage?.attempts),
+   retries:metric(d.retries),fallbacks:metric(d.fallbacks),examplesUsed:metric(d.examplesUsed),
+   exampleStatus:['ready','saved','unavailable'].includes(d.exampleStatus)?d.exampleStatus:'off',
+   elapsedMs:metric(d.elapsedMs)};
+ }
+ async function openDebug(){
+  if(!allowed()||busy||debugDialog.open)return;
+  const token=seq;
+  let validated;
+  try{validated=await db.auth.getUser();}catch{}
+  if(token!==seq||!allowed()||!view.open||debugDialog.open)return;
+  if(validated?.error||validated?.data?.user?.id!==owner){
+   lastDebug=null;status.textContent='Sign in as the owner to view diagnostics.';return;
+  }
+  const frame=make('iframe'),footer=make('footer');
+  frame.title='Last reply';frame.src='./debug/';
+  frame.addEventListener('load',()=>{
+   if(!allowed()||!debugDialog.open||!frame.isConnected||token!==seq)return;
+   // Send a projected object only to this document in our own project.
+   try{
+    if(frame.contentWindow.location.href!==frame.src)return;
+    frame.contentWindow.postMessage({type:'nx-reply-stats',value:lastDebug},location.origin);
+   }catch{}
+  },{once:true});
+  footer.append(button('Close',()=>debugDialog.close()));
+  debugDialog.replaceChildren(frame,footer);
+  debugDialog.showModal();
+ }
+ debugDialog.addEventListener('close',()=>{if(!debugDialog.open)debugDialog.replaceChildren();});
+ function clearDiagnostics(){
+  lastDebug=null;
+  if(debugDialog.open){debugDialog.replaceChildren();debugDialog.close();}
+  if(modelDialog.open)modelDialog.close();
+ }
+ if(typeof db!=='undefined')db?.auth?.onAuthStateChange?.((event,session)=>{
+  if(event==='SIGNED_OUT'||session?.user?.id!==owner)clearDiagnostics();
+ });
+ tools.append(newBtn,historyBtn,memoryBtn,engineerBtn,researchBtn,tierBtn,debugBtn);
  styles.textContent+='#nxResearchAiDialog pre{max-width:100%;white-space:pre;overflow:auto;padding:14px;background:#101219;border-radius:8px;font:13px/1.55 monospace}#nxResearchAiDialog .nxa-tools{flex-wrap:wrap}#nxResearchAiDialog .nxa-tools button{font-size:13px;padding:9px 7px}#nxResearchAiDialog .nxa-card{flex-shrink:0}#nxResearchAiDialog .nxa-bottom button{max-width:100%;white-space:normal;overflow-wrap:anywhere}';
  const panel=make('section',undefined,'nxa-thread');panel.hidden=true;panel.setAttribute('aria-label','Memory and chats');view.insertBefore(panel,bottom);
  function panelOpen(){panel.replaceChildren();thread.hidden=true;panel.hidden=false;bottom.hidden=true;}
@@ -534,7 +670,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const timeout=setTimeout(()=>controller.abort(),50000);
   let data;
   try{
-   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,keepAlive:currentMode==='chat',projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
+   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,tier,examples,keepAlive:currentMode==='chat',projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
    if(res.ok)data=await res.json();
   }catch(e){
    if(controller.signal.aborted||e?.name==='TimeoutError'||e?.name==='AbortError')throw Error('No complete reply arrived in 50 seconds. Your question is saved. Retry when ready.');
@@ -737,8 +873,10 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    if(token!==seq||!allowed())return;
    const context=memory.conversationContext(sameScope(),memoryEnabled,changed).slice(-8);
    const prior=context.map(m=>({role:m.role,content:m.role==='assistant'&&m.partial?m.content.slice(-1500):m.content.slice(0,1500)}));
+   lastDebug=null;
    const data=localOverview||await callAI(question,prior,memories,currentMode,attachedFile,conflict);
    if(token!==seq||!allowed())return;
+   lastDebug=captureDebug(data);
    const answers=Array.isArray(data?.answers)?data.answers:[];
    const answer=answers.find(a=>typeof a.answer==='string'&&a.answer.trim());
    if(answer){
@@ -759,6 +897,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
     if(data.adviserCount)item.append(make('small',Number(data.checkedSuggestions||0)+' adviser passage suggestions passed evidence checks.'));
     if(data.cachedEvidence)item.append(make('small','Saved references reused; these are not a fresh online lookup.'));
     if(data.citationWarnings)item.append(make('small','Some numbered references could not be matched to retrieved sources.'));
+    if(data.debug?.exampleStatus==='unavailable')item.append(make('small','Public examples are temporarily unavailable.'));
     if(data.cacheUnavailable)item.append(make('small','The knowledge database was temporarily unavailable.'));
     if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+(data.memoryCount===1?' memory':' memories')+(meaning?' · includes a match by meaning':'')));
     if(data.usage){const count=Number(data.usage.attempts||0);(pageDetails||item).append(make('small',count+(count===1?' AI reservation':' AI reservations')+(Number.isFinite(data.usage.today)?' · '+data.usage.today+' / 45 today':'')+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
@@ -797,7 +936,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  form.addEventListener('submit',e=>{e.preventDefault();run();});
  q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run();}});
  trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();panelClose();scroll();initialLoad();}});
- function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok&&(view.open||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();selectProject('');setAttachment(null);panel.replaceChildren();panelClose();transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';sizeComposer();status.textContent='';setBusy(false);setMode('chat');}}
+ function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok)clearDiagnostics();if(!ok&&(view.open||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();selectProject('');setAttachment(null);panel.replaceChildren();panelClose();transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';sizeComposer();status.textContent='';setBusy(false);setMode('chat');}}
  new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});setInterval(sync,1000);
  welcome();setMode('chat');sync();
 })();
