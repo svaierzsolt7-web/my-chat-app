@@ -112,7 +112,11 @@ async function check(browser, width, height){
     const frame=page.frameLocator('#nxAiDebug iframe');
     await frame.getByText('fixture/research:free',{exact:true}).waitFor();
     assert.equal(await frame.locator('#tag').textContent(),'balanced');
-    assert.equal(await frame.locator('body').evaluate(el=>el.scrollWidth<=innerWidth+1 && el.scrollHeight<=innerHeight+1),true);
+    const bounds=await frame.locator('body').evaluate(el=>({
+      width:el.scrollWidth,height:el.scrollHeight,viewportWidth:innerWidth,viewportHeight:innerHeight,
+    }));
+    assert.ok(bounds.width<=bounds.viewportWidth+1 && bounds.height<=bounds.viewportHeight+1,
+      'Debug must fit '+JSON.stringify(bounds));
     assert.doesNotMatch(await frame.locator('body').innerText(),/NEVER_FORWARD|SECRET_FIXTURE|solar eclipse/);
     assert.doesNotMatch(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage])),/fixture\/research|SECRET_FIXTURE/);
     await save(page,width+'-diagnostics');
