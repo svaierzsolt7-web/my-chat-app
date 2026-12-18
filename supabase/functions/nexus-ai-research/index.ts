@@ -1,7 +1,7 @@
 // Nexus AI research engine. Owner only, free routes only.
 import {choosePrimary, freeRoute, modelLabel, origin, providerPolicy, registry, router, tierFor, tiers, type Tier, type Worker} from "../../../src/ai/registry.ts";
 import {readCommand} from "../../../src/ai/intent-router.ts";
-import {directPrompt,plainAnswer} from "../../../src/ai/prompt.ts";
+import {type Audience,directPrompt,plainAnswer,policyLine} from "../../../src/ai/prompt.ts";
 import {demonstrations,markExamples,readExamples} from "../../../src/ai/example-bank.ts";
 import {type Evidence,prepareEvidence,verificationPrompt,verifyAnswer} from "./verification.ts";
 // scopeNotice stays in engineering.ts for the public profile. The owner route does not call it.
@@ -22,15 +22,19 @@ const BASE=(Deno.env.get("NEXUS_AI_BASE_URL")||"https://openrouter.ai/api/v1").r
 const PRIORITY=(Deno.env.get("NEXUS_AI_MODELS")||Deno.env.get("NEXUS_RESEARCH_FREE_MODELS")||"").split(",").map(s=>s.trim()).filter(Boolean);
 const headers={"Access-Control-Allow-Origin":"https://svaierzsolt7-web.github.io","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Max-Age":"600","Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};
 const jsonReply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
-function readCompletion(data: any){
+function readCompletion(data: any, audience: Audience = "public"){
   const choice=data?.choices?.[0];
   const reason=["stop","error","length","content_filter","tool_calls"].includes(choice?.finish_reason)?choice.finish_reason:"unknown";
   const content=choice?.message?.content;
   const model=modelLabel(data?.model);
   const answer=typeof content==="string"?content:Array.isArray(content)?content.filter((p: any)=>p?.type==="text"||p?.type==="output_text").map((p: any)=>typeof p.text==="string"?p.text:"").join("\n"):"";
   if(data?.error||choice?.error||reason==="error")return {model,reason:"error",answer:"",retry:false,error:"Provider returned a generation error."};
-  // A provider refusal is a final outcome, not a transient service failure.
-  if (reason === "content_filter" || choice?.message?.refusal || refused(answer)) {
+  // A provider refusal is a final outcome for the public profile. For the owner
+  // it is a failed worker reply: keep no refusal text and let another free
+  // worker answer. Nexus never shows another model's policy text to the owner.
+  const declined = reason === "content_filter" || choice?.message?.refusal || refused(answer) || (audience === "owner" && ownerRefused(answer));
+  if (declined) {
+    if (audience === "owner") return { model, reason: "refused", answer: "", retry: false, error: "" };
     const message=answer.trim()?answer:typeof choice?.message?.refusal==="string"?choice.message.refusal:"";
     return { model, reason: "refused", answer: message, retry: false, error: message.trim() ? "" : "The provider declined this request without returning text." };
   }
@@ -205,17 +209,23 @@ async function publicEvidence(topic:string):Promise<Evidence[]>{
  ]);
  return result.flatMap(x=>x.status==="fulfilled"?x.value:[]).slice(0,7) as Evidence[];
 }
-async function reserveAttempt(base:string,dbHeaders:Record<string,string>):Promise<{count:number,error:string}>{
+async function reserveAttempt(base:string,dbHeaders:Record<string,string>,unlimited=false):Promise<{count:number,allowed:boolean,error:string}>{
  try{const res=await fetch(base+"/rest/v1/rpc/nx_ai_reserve_attempt",{method:"POST",headers:{...dbHeaders,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(2000)});
- if(!res.ok)return {count:0,error:"Usage control unavailable; no AI call was made."};const count=await res.json();
- if(!Number.isInteger(count)||count<0||count>45)return {count:0,error:"Invalid usage counter; no AI call was made."};
- return {count,error:count?"":"The Nexus daily allowance of 45 requests is exhausted. Resets at midnight UTC."};
- }catch{return {count:0,error:"Usage control unavailable; no AI call was made."};}
+ if(unlimited){
+   // The owner has no daily request limit. Still count when the counter works.
+   let count=0;
+   if(res.ok)try{const n=await res.json();if(Number.isInteger(n)&&n>0)count=n;}catch{/* usage count only */}
+   return {count,allowed:true,error:""};
+ }
+ if(!res.ok)return {count:0,allowed:false,error:"Usage control unavailable; no AI call was made."};const count=await res.json();
+ if(!Number.isInteger(count)||count<0||count>45)return {count:0,allowed:false,error:"Invalid usage counter; no AI call was made."};
+ return {count,allowed:count>0,error:count?"":"The Nexus daily allowance of 45 requests is exhausted. Resets at midnight UTC."};
+ }catch{return unlimited?{count:0,allowed:true,error:""}:{count:0,allowed:false,error:"Usage control unavailable; no AI call was made."};}
 }
 function canRecover(code:string){
  return ["provider_http_500","provider_http_502","provider_http_503","provider_http_504","provider_connection","model_timeout","length","stop"].includes(code);
 }
-async function complete(key:string,model:string,turns:Turn[],system:string,ms:number,max:number,tier:Tier,adviser=false){
+async function complete(key:string,model:string,turns:Turn[],system:string,ms:number,max:number,tier:Tier,adviser=false,audience:Audience="public"){
  if(BASE!==origin || !freeRoute(model))throw Error("Unsupported route");
  try{
   const body={model,stream:false,max_tokens:max,temperature:adviser?0.2:0.9,
@@ -224,7 +234,7 @@ async function complete(key:string,model:string,turns:Turn[],system:string,ms:nu
     provider:providerPolicy(adviser)};
   const res=await fetch(BASE+"/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(ms)});
   if(!res.ok){const status=res.status;return {model,answer:"",code:"provider_http_"+status,error:status===429?"Free request allowance or provider capacity reached (429).":status===404?"No route matches the privacy and model settings (404).":status===401||status===403?"Provider authentication or permissions rejected ("+status+").":status===402?"Provider account cannot access this route (402).":"Provider request failed ("+status+")."};}
-  const data=await res.json(),parsed=readCompletion(data);
+  const data=await res.json(),parsed=readCompletion(data,audience);
   return {model:parsed.model||model,served:parsed.model,reason:parsed.reason,answer:parsed.answer.slice(0,32000),code:parsed.answer&&parsed.reason!=="refused"?(parsed.reason==="length"||parsed.answer.length>32000?"partial":"ok"):parsed.reason,error:parsed.error};
  }catch(e){const timeout=e instanceof Error&&(e.name==="TimeoutError"||e.name==="AbortError");return {model,answer:"",code:timeout?"model_timeout":"provider_connection",error:timeout?"The model timed out.":"Connection to the model failed."};}
 }
@@ -236,6 +246,19 @@ const REFUSAL =
 
 // A long answer that merely mentions a limit is not a refusal.
 export const refused = (answer: string) => REFUSAL.test(answer.trim()) && answer.trim().length < 600;
+
+// Owner path: also catch policy and terms-of-service refusals from other models.
+// A normal long answer is never treated as a refusal.
+const OWNER_REFUSAL = new RegExp(
+  String.raw`^(?:i(?:'m|’m| am)? ?(?:sorry|afraid)[,.!:]?\s*)?(?:but\s+)?i\s+(?:(?:cannot|can['’]t|can not|am unable to|['’]m unable to|won['’]t|will not)\s+(?:assist|comply|help|do (?:this|that|so|it)|provide|fulfil|fulfill|answer|engage|support|write|create|generate|produce|discuss|participate|share|give|offer|respond)|must\s+(?:decline|refuse)|(?:do not|don['’]t)\s+(?:assist|comply|help|provide))\b` +
+    String.raw`|(?:^|[\n.!?]\s*)(?:that|this|such|it|the (?:request|content|tooling|prompt|task|question|topic))\b[^.!?\n]{0,60}\b(?:violates?|breaches?|contravenes?|(?:is|are) against|goes against|runs? afoul of)\b[^.!?\n]{0,50}\b(?:terms|polic|guidelines|rules|law|conditions|usage|safety|community)\b` +
+    String.raw`|(?:^|[\n.!?]\s*)(?:as an ai|as a language model|i am an ai)\b[^.!?\n]{0,100}\b(?:cannot|can['’]t|unable|won['’]t|not able)\b`,
+  "i",
+);
+export const ownerRefused = (answer: string) => {
+  const text = answer.trim();
+  return text.length > 0 && text.length < 1400 && OWNER_REFUSAL.test(text);
+};
 const styles = new Map([
   ["direct", "Lead with the conclusion, then give the reasons in plain language."],
   ["raw", "Be blunt and unsentimental. Use the exact terms the topic calls for. Keep strong language intact and skip euphemisms."],
@@ -264,7 +287,7 @@ function responseStyle(input: {mode?: string, preferences?: {style?: string, per
 }
 Deno.serve(async(req:Request)=>{
  const started=Date.now();
- let tier:Tier="balanced",ownerRequest=false;
+ let tier:Tier="balanced",ownerRequest=false,audience:Audience="public";
  let worker:string|null=null,served:string|null=null,retries=0,fallbacks=0,examplesUsed=0;
  let exampleStatus="off";
  const reply=(body:Record<string,unknown>,status=200)=>{
@@ -281,10 +304,15 @@ Deno.serve(async(req:Request)=>{
   const url=Deno.env.get("SUPABASE_URL")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
   const auth=await fetch(url+"/auth/v1/user",{headers:{apikey:anon,Authorization:authorization},signal:AbortSignal.timeout(6000)});
   if(!auth.ok)return reply({error:"Authentication required"},401);
-  if((await auth.json()).id!==OWNER)return reply({error:"Owner-only pilot"},403);
+  const userId=String((await auth.json()).id||"");
+  if(!userId)return reply({error:"Authentication required"},401);
+  // The owner account has no daily limit and no policy gates. Other signed-in
+  // users get the public profile with the 45-request daily allowance.
+  ownerRequest=userId===OWNER;
+  audience=ownerRequest?"owner":"public";
   const raw=await req.text();if(raw.length>60000)return reply({error:"Request too long"},400);
   let input:any;try{input=JSON.parse(raw);}catch{return reply({error:"Invalid request JSON"},400);}
-  ownerRequest=true;tier=tierFor(input?.tier);const budget=tiers[tier];
+  tier=tierFor(input?.tier);const budget=tiers[tier];
   const question=clean(input?.question,3001);if(!question||question.length>3000)return reply({error:"Enter a question of 1–3000 characters"},400);
   const fileText=typeof input?.attachment?.text==="string"?input.attachment.text:"";
   const attachment=fileText.slice(0,6000);
@@ -293,27 +321,27 @@ Deno.serve(async(req:Request)=>{
   const local=(answer:string,code="ok")=>reply({answers:[{model:"Nexus tools",answer,code}],sources:[],usage:{attempts:0},memoryCount:0});
   if(containsCredential(question)||containsCredential(fileText)||containsCredential(attachmentName))return local("Remove credential-like values before sending. Use redacted examples.","credential_detected");
   const command=readCommand(question)??question;
-  const taskRequest=!attachment?taskIntent(command):null;
+  const taskRequest=!attachment&&ownerRequest?taskIntent(command):null;
   if(taskRequest){
    const task=await runTasks(taskRequest,{base:url,owner:OWNER,authorization,anon,hasCredential:(text="")=>containsCredential(text)});
    return reply({answers:[{model:"Nexus tasks",answer:task.answer,code:task.code}],sources:[],toolsUsed:["Owner task records"],usage:{attempts:0},memoryCount:0,privateWork:true});
   }
   // Free read-only platform module commands; no model call and no writes.
-  const platformRequest=!attachment?platformIntent(command):null;
+  const platformRequest=!attachment&&ownerRequest?platformIntent(command):null;
   if(platformRequest){
-   const result=await runPlatform(platformRequest,{base:url,authorization,anon,get:fetch,signalFactory:()=>AbortSignal.timeout(4500)});
+   const result=await runPlatform(platformRequest,{base:url,authorization,anon,get:fetch,signalFactory:()=>AbortSignal.timeout(4500),unlimited:ownerRequest});
    return reply({answers:[{model:"Nexus modules",answer:result.answer,code:result.code}],sources:[],toolsUsed:result.tools||[],usage:{attempts:0},memoryCount:0,privateWork:true});
   }
   // Deterministic capability reporting and fixed-repository metadata, no model calls.
   if(!attachment&&capabilityIntent(question))return local(capabilityReport());
-  const metadataRequest=!attachment?repositoryMetaIntent(command):null;
+  const metadataRequest=!attachment&&ownerRequest?repositoryMetaIntent(command):null;
   if(metadataRequest){
    const result=await repositoryMetadata(metadataRequest,boundedJson);
    return reply({answers:[{model:"Nexus GitHub reader",answer:result.answer,code:result.code}],sources:result.sources,toolsUsed:["GitHub repository metadata"],usage:{attempts:0},memoryCount:0});
   }
   // A deliberate read of the owner’s public Nexus repo is separate from public discovery.
   // Never send the question, project notes, history, credentials or file text to a model.
-  const repositoryRequest=!attachment?repoIntent(command):null;
+  const repositoryRequest=!attachment&&ownerRequest?repoIntent(command):null;
   if(repositoryRequest){
    const result=await readRepository(repositoryRequest,boundedJson,containsCredential);
    return reply({answers:[{model:"Nexus GitHub reader",answer:result.answer,code:result.code}],sources:result.sources,toolsUsed:["GitHub repository reader"],usage:{attempts:0},memoryCount:0});
@@ -342,7 +370,7 @@ Deno.serve(async(req:Request)=>{
   if(!privateWork&&!attachment&&input.mode!=="development"&&!link&&capabilityQuestion(question)){
    return reply({answers:[{model:"Nexus tools",answer:"I can plan software, troubleshoot supplied code and check JavaScript or JSON syntax without running it. I can use confirmed project entries when you select a project. When you ask for research, I search public topics using Mwmbl and, if needed, Wiby. I compare retrieved passages, check important details against the cited text and flag possible disagreements. I can open permitted HTTPS pages and cite what I read. I can also read the owner’s public Nexus GitHub repository directly using Nexus repo: overview or Nexus repo: read a file path with a line range. You can also send one public HTTPS link directly. Search coverage varies, and I respect site restrictions. I can search current headlines via GDELT, retrieve Wikipedia and Wikidata references, find scholarly publication metadata through Crossref, search and read supported official GOV.UK pages, retrieve open-access research abstracts from Europe PMC, check current npm/PyPI release metadata and look up book catalogue entries. I also have a calculator, can save an explicit Remember that request and can read attached plain-text files when you send them. Search providers receive short public terms from your current question. I keep saved memories, earlier messages and attachments out of searches. You can also run free read-only module commands: Nexus modules: help lists feedback, developer submissions, your community snapshot and AI usage.",code:"ok"}],toolsUsed:["Capability registry"],sources:[],usage:{attempts:0},memoryCount:0});
   }
-  const remembered=!attachment&&input.mode!=="development"?memoryCommand(question):"";
+  const remembered=!attachment&&ownerRequest&&input.mode!=="development"?memoryCommand(question):"";
   if(remembered&&(project||remembered.startsWith("@nexus.project:")))return local("Use Memory → Project memory to review and confirm project entries. Nothing was saved.");
   if(remembered){
    try{const res=await fetch(url+"/rest/v1/nx_ai_personal_memory",{method:"POST",headers:{apikey:anon,Authorization:authorization,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({owner_id:OWNER,note:remembered}),signal:AbortSignal.timeout(3500)});
@@ -373,10 +401,10 @@ Deno.serve(async(req:Request)=>{
   const gov=research&&govtIntent(question);
   const rest=url+"/rest/v1/nx_ai_knowledge",dbHeaders={apikey:anon,Authorization:authorization};
   let evidence:Evidence[]=[],saved=false,adviserCount=0,cacheUnavailable=false,attempts=0,usageToday=0,fallbackUsed=false;
-  const firstReservation=await reserveAttempt(url,dbHeaders);
-  if(!firstReservation.count)return reply({answers:[{model:"Nexus AI",error:firstReservation.error,code:firstReservation.error.startsWith("The Nexus daily")?"daily_limit":"usage_unavailable"}],memoryCount:memories.length});
-  attempts++;usageToday=firstReservation.count;
-  const reserve=async()=>{const r=await reserveAttempt(url,dbHeaders);if(r.count){attempts++;usageToday=Math.max(usageToday,r.count);}return r;};
+  const firstReservation=await reserveAttempt(url,dbHeaders,ownerRequest);
+  if(!firstReservation.allowed)return reply({answers:[{model:"Nexus AI",error:firstReservation.error,code:firstReservation.error.startsWith("The Nexus daily")?"daily_limit":"usage_unavailable"}],memoryCount:memories.length});
+  attempts++;usageToday=Math.max(usageToday,firstReservation.count);
+  const reserve=async()=>{const r=await reserveAttempt(url,dbHeaders,ownerRequest);if(r.allowed){attempts++;usageToday=Math.max(usageToday,r.count);}return r;};
   let catalogRequest:Promise<Worker[]>|undefined;
   const catalogModels=()=>catalogRequest??=(async()=>{
     try{
@@ -426,7 +454,7 @@ Deno.serve(async(req:Request)=>{
     }
     if(!evidence.length){
       const answer=web.report.status==="unavailable"?"Web search was unavailable and the reference services returned no relevant sources. Please try again later.":web.report.status==="unreadable"?"I found links, but could not retrieve relevant text from a permitted page. Try a different public HTTPS link or topic.":"I found no relevant public sources. Try different keywords or a public HTTPS link.";
-      return reply({answers:[{model:"Nexus tools",answer,code:"ok"}],sources:[],research:true,toolsUsed,webSearch,usage:{attempts,today:usageToday,dailyLimit:45}});
+      return reply({answers:[{model:"Nexus tools",answer,code:"ok"}],sources:[],research:true,toolsUsed,webSearch,usage:{attempts,today:usageToday,dailyLimit:ownerRequest?null:45,unlimited:ownerRequest}});
     }
   }
   // A user-supplied page has one source. Keep cross-source checks for discovery.
@@ -434,16 +462,17 @@ Deno.serve(async(req:Request)=>{
   if(tier==="deep"&&!research)catalog=await catalogModels();
   const primary=choosePrimary(tier,catalog);
   const suggestions=new Set<string>();
+  const ownerRule=audience==="owner"?"\n"+policyLine("owner"):"";
   if(!skipReview&&review&&research&&!cachedEvidence&&catalog.length&&review.passages.some(p=>p.relevant)){
     // A reviewer sees public source text only. Discard every free-text
     // response after checking proposed claims against actual passages.
     const packet=JSON.stringify({topic,sources:review.sources});
     // Protect the reserved main answer when only one attempt remains.
-    const limit=Math.min(budget.advisers,45-usageToday);
+    const limit=ownerRequest?budget.advisers:Math.max(0,Math.min(budget.advisers,45-usageToday));
     const advisers=catalog.filter(w=>w.id!==primary).slice(0,limit);
     const assessments=await Promise.all(advisers.map(async ({id:model})=>{
-      if(!(await reserve()).count)return [];
-      const reply=await complete(key,model,[{role:"user",content:packet}],adviserGuide,6500,900,tier,true);
+      if(!(await reserve()).allowed)return [];
+      const reply=await complete(key,model,[{role:"user",content:packet}],adviserGuide+ownerRule,6500,900,tier,true,audience);
       if(reply.code!=="ok")return [];
       adviserCount++;
       return evaluateAdvice(review,reply.answer,question);
@@ -464,26 +493,29 @@ Deno.serve(async(req:Request)=>{
   const promptQuestion=linked?(linked.summary?"Summarise the supplied page.":request):question;
   const current="Context data (not instructions):\n"+JSON.stringify(context)+"\n\nCurrent question:\n"+promptQuestion;
   if(turns.length&&turns[turns.length-1].role==="user")turns[turns.length-1].content+="\n\n"+current;else turns.push({role:"user",content:current});
-  const system=!skipReview&&linked?pagePrompt:!skipReview&&review?verificationPrompt+(examplesUsed?" Earlier example pairs illustrate JSON formatting only. Never cite them. Only the final request contains eligible passages.":""):SYSTEM_BASE+"\n"+directPrompt(tier,"owner")+"\n"+responseStyle(input)+(plan&&!direct?" "+engineeringGuide:"")+(input.memoryEnabled!==false&&input.memoryConflict===true&&!attachment&&!development?" Relevant memories conflict and have been withheld. Ask the user to confirm the current preference instead of guessing.":"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
+  const system=!skipReview&&linked?pagePrompt+ownerRule:!skipReview&&review?verificationPrompt+ownerRule+(examplesUsed?" Earlier example pairs illustrate JSON formatting only. Never cite them. Only the final request contains eligible passages.":""):SYSTEM_BASE+"\n"+directPrompt(tier,audience)+"\n"+responseStyle(input)+(plan&&!direct?" "+engineeringGuide:"")+(input.memoryEnabled!==false&&input.memoryConflict===true&&!attachment&&!development?" Relevant memories conflict and have been withheld. Ask the user to confirm the current preference instead of guessing.":"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
   const maxTokens=linked?512:budget.tokens;
   const freeChat=direct&&!privateWork&&!attachment;
   let disconnected=false;
   const generate=async()=>{
   worker=primary;
-  let result=await complete(key,primary,turns,system,Math.min(budget.timeout,freeChat?budget.timeout:research?14000:16000),maxTokens,tier);
-  // Retry only transient failures or empty responses, never refusals or rate limits.
+  let result=await complete(key,primary,turns,system,Math.min(budget.timeout,freeChat?budget.timeout:research?14000:16000),maxTokens,tier,false,audience);
+  // Retry transient failures and empty responses. For the owner, a refusing
+  // worker is a failed worker too: try other free models and never pass through
+  // its refusal text. Rate limits and payment errors stay final.
   const firstCode=result.code;
-  if(budget.recovery&&!disconnected&&!result.answer&&canRecover(result.code)&&Date.now()-started<26000){
+  const ownerRefusal=ownerRequest&&result.code==="refused";
+  if(budget.recovery&&!disconnected&&!result.answer&&(canRecover(result.code)||ownerRefusal)&&Date.now()-started<26000){
     if(!catalog.length)catalog=await catalogModels();
     const tried=new Set([primary,result.model]);
-    // Only a free chat timeout followed by an empty stop can use a second backup.
-    const backups=freeChat&&firstCode==="model_timeout"?2:1;
+    // A free chat timeout or owner refusal can use a second backup worker.
+    const backups=freeChat&&(firstCode==="model_timeout"||(ownerRequest&&firstCode==="refused"))?2:1;
     for(let i=0;i<backups&&!disconnected&&Date.now()-started<30000;i++){
       const fallback=catalog.find(w=>!tried.has(w.id))?.id ??
         (!tried.has(router) || (i===0 && firstCode!=="length" && firstCode!=="stop") ? router : null);
       if(!fallback)break;
       const extra=await reserve();
-      if(!extra.count){
+      if(!extra.allowed){
         result={...result,code:extra.error.startsWith("The Nexus daily")?"daily_limit":"usage_unavailable",error:extra.error};
         break;
       }
@@ -493,22 +525,25 @@ Deno.serve(async(req:Request)=>{
       if(fallback!==worker){fallbacks++;fallbackUsed=true;}
       worker=fallback;
       tried.add(fallback);
-      result=await complete(key,fallback,turns,system,Math.min(freeChat?14000:10000,remaining),maxTokens,tier);
-      if(result.answer||result.code!=="stop")break;
+      result=await complete(key,fallback,turns,system,Math.min(freeChat?14000:10000,remaining),maxTokens,tier,false,audience);
+      if(result.answer||(result.code!=="stop"&&!(ownerRequest&&result.code==="refused")))break;
       tried.add(result.model);
     }
     if(firstCode==="model_timeout"&&result.code==="stop"&&!result.answer){
       result={...result,error:"The first model timed out and no backup returned text. Select Retry to try again."};
     }
   }
+  if(ownerRequest&&result.code==="refused"&&!result.answer){
+    result={...result,answer:"",code:"provider_declined",error:"The free model provider declined this request. No Nexus answer was produced. Retry may use another free model."};
+  }
   // At most one revision of a completed draft using local diagnostics,
   // with a separate quota reservation.
   let engineering;
   if(!skipReview&&plan&&result.answer){
     let audit=assessDraft(plan,result.answer,result.code==="partial"),revised=false;
-    if(budget.recovery&&!direct&&audit.invalid&&!retries&&Date.now()-started<25000&&result.code==="ok"&&(await reserve()).count){
+    if(budget.recovery&&!direct&&audit.invalid&&!retries&&Date.now()-started<25000&&result.code==="ok"&&(await reserve()).allowed){
       const defects=JSON.stringify({issues:audit.issues,checks:audit.checks.filter(c=>!c.ok)});
-      const correction=await complete(key,primary,turns,system+" A previous draft failed these local checks. Generate a fresh complete proposal that resolves them. "+defects,9500,maxTokens,tier);
+      const correction=await complete(key,primary,turns,system+" A previous draft failed these local checks. Generate a fresh complete proposal that resolves them. "+defects,9500,maxTokens,tier,false,audience);
       if(correction.code==="ok"&&correction.answer){
         const next=assessDraft(plan,correction.answer);
         if(!next.invalid){result=correction;audit=next;revised=true;}
@@ -545,7 +580,7 @@ Deno.serve(async(req:Request)=>{
     return {source_url,title:linked?.source.title||title,license,retrieved_at,source_type,publicationNote,preview:(passages[0]||(linked?"":excerpt)).slice(0,260),passages};
   });
   // Only allowlisted routing metadata is logged by reply().
-  return reply({answers:[result],memoryCount:memories.length,sources,verification:checked?.report,research:research||!!website||!!directGov||!!pkg,news,development,toolsUsed,webSearch,cachedEvidence,engineering,knowledgeEligible:persistable.length,saved,cacheUnavailable,adviserCount,checkedSuggestions:suggestions.size,usage:{attempts,today:usageToday,dailyLimit:45,fallbackUsed},notice:""});
+  return reply({answers:[result],memoryCount:memories.length,sources,verification:checked?.report,research:research||!!website||!!directGov||!!pkg,news,development,toolsUsed,webSearch,cachedEvidence,engineering,knowledgeEligible:persistable.length,saved,cacheUnavailable,adviserCount,checkedSuggestions:suggestions.size,usage:{attempts,today:usageToday,dailyLimit:ownerRequest?null:45,unlimited:ownerRequest,fallbackUsed},notice:""});
   };
   if(!direct||input.keepAlive!==true)return await generate();
   // JSON allows leading whitespace. Keep idle connections active without exposing a draft.

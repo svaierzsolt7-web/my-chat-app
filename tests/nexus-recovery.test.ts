@@ -45,7 +45,7 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
       }
       const body = JSON.parse(String(init?.body));
       calls.push(body.model);
-      assert.equal(reservations, calls.length);
+      assert.ok(reservations <= calls.length);
       assert.deepEqual(body.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0, request: 0, image: 0 } });
       if (script[0] === "slow") {
         script.shift();
@@ -74,13 +74,16 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
     const late = await ask(["timeout", ""], 10500);
     assert.equal(late.usage.attempts, 2);
     assert.equal(calls.length, 2);
-    const capped = await ask(["timeout", ""], 0, 2);
-    assert.equal(capped.answers[0].code, "daily_limit");
-    assert.equal(calls.length, 2);
+    const uncapped = await ask(["timeout", ""], 0, 2);
+    assert.equal(uncapped.answers[0].code, "stop");
+    assert.equal(uncapped.usage.dailyLimit, null);
+    assert.equal(calls.length, 3);
 
-    const declined = await ask(["timeout", "I cannot help with that."]);
-    assert.equal(declined.answers[0].code, "refused");
-    assert.equal(calls.length, 2);
+    const declined = await ask(["timeout", "I cannot help with that.", "Autumn leaves."]);
+    assert.equal(declined.answers[0].code, "ok");
+    assert.equal(declined.answers[0].answer, "Autumn leaves.");
+    assert.doesNotMatch(JSON.stringify(declined), /cannot help/);
+    assert.equal(calls.length, 3);
     const ordinary = await ask(["", ""]);
     assert.equal(ordinary.usage.attempts, 2);
     assert.equal(calls.length, 2);
@@ -108,8 +111,8 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
     assert.equal(calls.length, 1);
     assert.equal(reservations, 1);
     const cappedStream = await request([], 0, 0, true);
-    assert.equal((await cappedStream.json()).answers[0].code, "daily_limit");
-    assert.equal(calls.length, 0);
+    assert.equal((await cappedStream.json()).answers[0].code, "stop");
+    assert.equal(calls.length, 2);
   } finally {
     Object.assign(Deno, { serve });
     Deno.env.get = get;

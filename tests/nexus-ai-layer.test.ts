@@ -87,13 +87,14 @@ Deno.test("owner gateway controls and quota", async (t) => {
       return Response.json([]);
     };
     await import("../supabase/functions/nexus-ai-research/index.ts");
-    await t.step("owner gate precedes tools and diagnostics", async () => {
+    await t.step("auth gate, public profile and owner controls", async () => {
       assert.equal((await send({}, false)).status, 401);
       active = "other";
-      const denied = await send({ question: "show my AI usage" });
-      assert.equal(denied.status, 403);
-      assert.equal(denied.body.debug, undefined);
-      assert.equal(paths.length, 1);
+      const guest = await send({ question: "show my AI usage" });
+      assert.equal(guest.status, 200);
+      assert.equal(guest.body.debug, undefined);
+      assert.equal(guest.body.answers[0].code, "ok");
+      assert.ok(requests.length >= 1);
       active = owner;
     });
     await t.step(
@@ -176,14 +177,22 @@ Deno.test("owner gateway controls and quota", async (t) => {
       },
     );
     await t.step(
-      "provider refusal, rate limit and payment errors are final",
+      "owner refusals go to other free workers and never pass through",
       async () => {
+        answer = "That kind of tooling violates Terms of Service.";
+        finish = "stop";
+        const refusedText = await send({ tier: "deep" });
+        assert.equal(refusedText.body.answers[0].code, "provider_declined");
+        assert.equal(refusedText.body.answers[0].answer, "");
+        assert.doesNotMatch(JSON.stringify(refusedText.body), /Terms of Service/);
+        assert.equal(reserves, 3);
+        assert.equal(requests.length, 3);
         answer = "I cannot help with that.";
         finish = "content_filter";
-        const denied = await send({ tier: "deep" });
-        assert.equal(denied.body.answers[0].code, "refused");
-        assert.equal(denied.body.answers[0].answer, answer);
-        assert.equal(reserves, 1);
+        const filtered = await send({ tier: "deep" });
+        assert.equal(filtered.body.answers[0].code, "provider_declined");
+        assert.equal(filtered.body.answers[0].answer, "");
+        assert.equal(reserves, 3);
         finish = "stop";
         answer = "Done.";
         for (const status of [401, 402, 403, 429]) {
@@ -215,12 +224,26 @@ Deno.test("owner gateway controls and quota", async (t) => {
       },
     );
     await t.step(
-      "the 45th attempt cannot spill into another call",
+      "owner has no daily limit; other users keep the 45-request cap",
       async () => {
+        used = 45;
+        counterDown = true;
+        statuses = [];
+        answer = "Done.";
+        const unlimited = await send({ tier: "fast" });
+        assert.equal(unlimited.body.answers[0].code, "ok");
+        assert.equal(unlimited.body.answers[0].answer, "Done.");
+        assert.equal(unlimited.body.usage.dailyLimit, null);
+        assert.deepEqual(events, ["reserve", "complete"]);
+        assert.match(requests[0].messages[0].content, /owner has full authority/);
+        counterDown = false;
+        active = "other";
         used = 44;
         statuses = [503, 200];
         const limited = await send({ tier: "balanced" });
         assert.equal(limited.body.answers[0].code, "daily_limit");
+        assert.match(requests[0].messages[0].content, /Follow applicable laws/);
+        assert.doesNotMatch(requests[0].messages[0].content, /owner has full authority/);
         assert.deepEqual(events, ["reserve", "complete", "reserve"]);
         assert.equal(used, 45);
         await send({ tier: "deep" });
@@ -229,6 +252,8 @@ Deno.test("owner gateway controls and quota", async (t) => {
         const failure = await send({});
         assert.equal(failure.body.answers[0].code, "usage_unavailable");
         assert.deepEqual(events, ["reserve"]);
+        counterDown = false;
+        active = owner;
       },
     );
   } finally {

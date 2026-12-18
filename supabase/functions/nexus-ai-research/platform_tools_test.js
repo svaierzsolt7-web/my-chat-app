@@ -36,6 +36,8 @@ Deno.test("platform module commands: intent parsing and read-only routing",async
  const today=new Date().toISOString().slice(0,10);
  const usage=await runPlatform(platformIntent("Nexus ai: usage"),ctx(async()=>Response.json([{usage_day:today,attempts:7},{usage_day:"2026-12-14",attempts:26},{usage_day:"bad",attempts:3}])));
  if(usage.code!=="ok"||!usage.answer.includes("7 / 45")||!usage.answer.includes("38 left")||usage.answer.includes("bad"))throw Error("usage output");
+ const unlimited=await runPlatform(platformIntent("Nexus ai: usage"),{...ctx(async()=>Response.json([{usage_day:today,attempts:60}])),unlimited:true});
+ if(unlimited.code!=="ok"||!unlimited.answer.includes("60 requests today")||!unlimited.answer.includes("No daily limit")||unlimited.answer.includes("/ 45"))throw Error("unlimited usage output");
 
  // Service failure is reported without detail or success claims.
  const broken=await runPlatform(list,ctx(async()=>new Response("nope",{status:500})));

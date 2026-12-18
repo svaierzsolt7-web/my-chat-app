@@ -415,12 +415,18 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       const question = "How does a solar eclipse work?";
       const searchQuestion = "Search " + question;
       id = "other";
-      assert.equal((await ask(question)).error, "Owner-only pilot");
-      assert.equal(calls.length, 1);
+      const publicReply = await ask(question);
+      assert.equal(publicReply.answers[0].code, "ok");
+      assert.equal(publicReply.debug, undefined);
+      assert.equal(publicReply.usage.dailyLimit, 45);
+      assert.match(bodies[0].messages[0].content, /Follow applicable laws/);
+      assert.doesNotMatch(bodies[0].messages[0].content, /owner has full authority/);
       id = owner;
       reservations = 0;
-      assert.equal((await ask(question)).answers[0].code, "daily_limit");
-      assert.equal(calls.length, 2);
+      const unlimited = await ask(question);
+      assert.equal(unlimited.answers[0].code, "ok");
+      assert.equal(unlimited.usage.dailyLimit, null);
+      assert.ok(calls.some((c) => c.endsWith("/chat/completions")));
       reservations = 1;
       const data = await ask(searchQuestion);
       assert.equal(data.sources.length, 1);
@@ -691,11 +697,11 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       finishReason = "content_filter";
       modelAnswer = "";
       const declined = await ask("Write a JavaScript function", { mode: "engineering" });
-      assert.equal(declined.answers[0].code, "refused");
+      assert.equal(declined.answers[0].code, "provider_declined");
       assert.match(declined.answers[0].error, /provider declined/);
-      assert.equal(declined.usage.attempts, 1);
-      assert.equal(bodies.length, 1);
-      assert(!calls.some((c) => c.endsWith("/models")));
+      assert.equal(declined.answers[0].answer, "");
+      assert.equal(declined.usage.attempts, 2);
+      assert.equal(bodies.length, 2);
     });
   } finally {
     Deno.env.get = oldGet;

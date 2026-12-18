@@ -713,9 +713,9 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    const now=new Date(),today=now.toISOString().slice(0,10),week=new Date(now.getTime()-6*86400000).toISOString().slice(0,10);
    const {data,error}=await db.from('nx_ai_daily_usage').select('usage_day,attempts').gte('usage_day',week).order('usage_day',{ascending:false}).limit(7);
    if(token!==seq||!allowed())return;if(error)throw Error('Usage records could not be loaded.');
-   const rows=Array.isArray(data)?data:[],used=Math.min(45,Math.max(0,Number(rows.find(r=>r.usage_day===today)?.attempts||0)));
-   const summary=make('article',undefined,'nxa-card');summary.append(make('strong',used+' / 45 reserved AI requests today'),make('p',(45-used)+' remaining within the Nexus daily allowance.'),make('small','Resets at midnight UTC. Reservations include failed attempts; this is a local allowance, not the provider’s account-wide balance.'));
-   const meter=make('progress');meter.max=45;meter.value=used;meter.setAttribute('aria-label','Daily AI requests reserved');summary.append(meter,make('p','Paid model spending: disabled'),make('small','Hosting and other services are separate; no billing data is inferred.'));panel.append(summary);
+   const rows=Array.isArray(data)?data:[],used=Math.max(0,Number(rows.find(r=>r.usage_day===today)?.attempts||0));
+   const summary=make('article',undefined,'nxa-card');summary.append(make('strong',used+' AI requests today'),make('p','No daily limit for the owner account.'),make('small','Requests are still counted, including failed attempts. Resets at midnight UTC. This is a local count, not the provider’s account-wide balance.'));
+   summary.append(make('p','Paid model spending: disabled'),make('small','Hosting and other services are separate; no billing data is inferred.'));panel.append(summary);
    const recent=make('article',undefined,'nxa-card');recent.append(make('strong','Past seven UTC days'));
    for(let n=0;n<7;n++){const day=new Date(now.getTime()-n*86400000).toISOString().slice(0,10),row=rows.find(r=>r.usage_day===day);recent.append(make('p',day+' · '+Number(row?.attempts||0)+' reservations'));}
    panel.append(recent,make('small','Chat typically reserves one request. Engineering can reserve a second for a corrected draft. Research may reserve up to four including recovery. Provider limits may be reached before the local limit.'));

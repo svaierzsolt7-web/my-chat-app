@@ -88,12 +88,13 @@ function communityAnswer(data){
  return {answer:parts.join("\n")+"\n\nFree read-only command. No message was sent and nothing was changed.",code:"ok",tools:["Nexus community snapshot"]};
 }
 
-function usageAnswer(rows){
+function usageAnswer(rows,unlimited=false){
  if(!Array.isArray(rows))return null;
- const today=new Date().toISOString().slice(0,10),clean=rows.filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.usage_day||"")).map(r=>({day:r.usage_day,attempts:count(r.attempts,45)})).sort((a,b)=>b.day<a.day?-1:1).slice(0,7);
+ const today=new Date().toISOString().slice(0,10),clean=rows.filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.usage_day||"")).map(r=>({day:r.usage_day,attempts:count(r.attempts,unlimited?1000000:45)})).sort((a,b)=>b.day<a.day?-1:1).slice(0,7);
  const used=clean.find(r=>r.day===today)?.attempts||0;
  const lines=clean.map(r=>"• "+r.day+" · "+r.attempts+" reservation"+(r.attempts===1?"":"s"));
- return {answer:"Nexus AI usage\n"+used+" / 45 requests reserved today (UTC). "+(45-used)+" left in the local daily allowance.\n\nThe allowance counts attempted requests, including failed ones. Paid model spending is disabled; only free routes are used. Provider limits may apply first."+(lines.length?"\n\nRecent days:\n"+lines.join("\n"):""),code:"ok",tools:["Nexus AI usage"]};
+ const summary=unlimited?"Nexus AI usage\n"+used+" requests today (UTC). No daily limit for the owner account.":"Nexus AI usage\n"+used+" / 45 requests reserved today (UTC). "+(45-used)+" left in the local daily allowance.";
+ return {answer:summary+"\n\n"+(unlimited?"Requests are still counted.":"The allowance counts attempted requests, including failed ones.")+" Paid model spending is disabled; only free routes are used. Provider limits may apply first."+(lines.length?"\n\nRecent days:\n"+lines.join("\n"):""),code:"ok",tools:["Nexus AI usage"]};
 }
 
 export async function runPlatform(intent,ctx){
@@ -121,7 +122,7 @@ export async function runPlatform(intent,ctx){
   try{
    const r=await ctx.get(ctx.base+"/rest/v1/nx_ai_daily_usage?select=usage_day,attempts&order=usage_day.desc&limit=7",{headers:{apikey:ctx.anon,Authorization:ctx.authorization},redirect:"error",signal:ctx.signalFactory()});
    if(!r.ok)return failed("AI usage",r.status);
-   const out=usageAnswer(await r.json());
+   const out=usageAnswer(await r.json(),ctx.unlimited===true);
    return out||failed("AI usage",0);
   }catch{return failed("AI usage",0);}
  }
