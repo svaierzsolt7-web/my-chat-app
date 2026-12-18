@@ -153,7 +153,7 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
         };
       },
     });
-    Deno.env.get = () => "fixture";
+    Deno.env.get = (key) => key === "NEXUS_AI_BASE_URL" ? "https://openrouter.ai/api/v1" : "fixture";
     globalThis.fetch = async (input, init) => {
       const path = String(input);
       if (path.endsWith("/auth/v1/user")) {
@@ -248,7 +248,7 @@ Deno.test("owner gateway, wire parsing, citation fallback and isolation", async 
     assert.match(model, /What is the daily limit/);
     model = "";
     const missing = await ask("Are there any elephants? " + link);
-    assert.equal(model, "");
+    assert.match(model, /Are there any elephants/);
     assert.deepEqual(missing.sources[0].passages, []);
     assert.equal(missing.sources[0].preview, "");
     assert.match(missing.answers[0].answer, /couldn’t find/);

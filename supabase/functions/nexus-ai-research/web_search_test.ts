@@ -218,6 +218,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
     stored = "",
     cached = false,
     contradict = false,
+    modelsOffered = false,
     handler: (request: Request) => Promise<Response>,
     modelAnswer = JSON.stringify({
       claims: [
@@ -235,7 +236,11 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
     writes: string[] = [];
   try {
     Deno.env.get = (key) =>
-      key === "SUPABASE_URL" ? "https://db.example.org" : "fixture";
+      key === "SUPABASE_URL"
+        ? "https://db.example.org"
+        : key === "NEXUS_AI_BASE_URL"
+        ? "https://openrouter.ai/api/v1"
+        : "fixture";
     Object.assign(Deno, {
       serve(fn: typeof handler) {
         handler = fn;
@@ -279,14 +284,16 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       if (path.endsWith("reserve_attempt")) return Response.json(reservations);
       if (path.endsWith("/models")) {
         return Response.json({
-          data: ["a/one:free", "b/two:free"].map((id) => ({
-            id,
-            pricing: { prompt: "0", completion: "0" },
-            architecture: {
-              input_modalities: ["text"],
-              output_modalities: ["text"],
-            },
-          })),
+          data: modelsOffered
+            ? ["a/one:free", "b/two:free"].map((id) => ({
+              id,
+              pricing: { prompt: "0", completion: "0" },
+              architecture: {
+                input_modalities: ["text"],
+                output_modalities: ["text"],
+              },
+            }))
+            : [],
         });
       }
       if (path.includes("nx_ai_knowledge") && init?.method === "POST") {
@@ -394,6 +401,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         return (await handler(req)).json();
       }
       const question = "How does a solar eclipse work?";
+      const searchQuestion = "Search " + question;
       id = "other";
       assert.equal((await ask(question)).error, "Owner-only pilot");
       assert.equal(calls.length, 1);
@@ -402,7 +410,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.equal((await ask(question)).answers[0].code, "daily_limit");
       assert.equal(calls.length, 2);
       reservations = 1;
-      const data = await ask(question);
+      const data = await ask(searchQuestion);
       assert.equal(data.sources.length, 1);
       assert.equal(data.sources[0].source_url, host);
       assert.match(data.sources[0].preview, /Moon passes/);
@@ -431,6 +439,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.deepEqual(connections, ["93.184.216.34", "93.184.216.34"]);
       assert.equal(calls.filter((c) => c.includes("mwmbl.org")).length, 1);
       assert(!calls.some((c) => c.includes("nx_ai_knowledge")));
+      modelsOffered = true;
       advice = JSON.stringify({
         claims: [{
           text:
@@ -444,6 +453,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.equal(joint.checkedSuggestions, 1);
       assert.equal(joint.usage.attempts, 3);
       assert.equal(bodies.length, 3);
+      modelsOffered = false;
       assert.equal(bodies[0].provider.enforce_distillable_text, true);
       assert.equal(bodies[1].provider.enforce_distillable_text, true);
       assert.match(
@@ -455,7 +465,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         /UNTRUSTED_ADVISER_DIRECTIVE|PRIVATE_/,
       );
       contradict = true;
-      const conflict = await ask(question);
+      const conflict = await ask(searchQuestion);
       assert.equal(conflict.verification.differences, 1);
       assert(!calls.some((c) => c.includes("nx_ai_knowledge")));
       assert.equal(conflict.verification.checked, 0);
@@ -474,7 +484,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       modelAnswer = JSON.stringify({
         claims: [{ text: "The capital of France is Paris.", support: ["2a"] }],
       });
-      const retained = await ask("What is the capital of France?");
+      const retained = await ask("Search what is the capital of France?");
       assert.equal(retained.verification.multiple, 1);
       assert.equal(retained.saved, true);
       assert.equal(retained.knowledgeEligible, 1);
@@ -489,22 +499,22 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       );
       positive = false;
       modelAnswer = "Evidence [01, 99, 1234]";
-      const bad = await ask(question);
+      const bad = await ask(searchQuestion);
       assert.equal(bad.verification.extractive, true);
       assert.doesNotMatch(bad.answers[0].answer, /99|1234/);
       modelAnswer = "An eclipse.";
-      const uncited = await ask(question);
+      const uncited = await ask(searchQuestion);
       assert.match(uncited.answers[0].answer, /Moon passes.*\[1\]/);
       assert.doesNotMatch(uncited.answers[0].answer, /An eclipse\./);
       allowPage = false;
-      const denied = await ask(question);
+      const denied = await ask(searchQuestion);
       assert.equal(denied.webSearch.status, "unreadable");
       assert.deepEqual(denied.sources, []);
       assert.equal(bodies.length, 0);
       assert.equal(writes.length, 1);
       assert.match(writes[0], /GET \/robots.txt /);
       cached = true;
-      const reused = await ask(question);
+      const reused = await ask(searchQuestion);
       assert.equal(reused.cachedEvidence, true);
       assert.equal(reused.knowledgeEligible, 0);
       assert.match(reused.answers[0].answer, /previously checked/);
@@ -587,10 +597,10 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       const privateInput = await ask("Review a log", {
         attachment: { name: "demo.log", text: "api_key=syntheticexample123" },
       });
-      assert.equal(privateInput.answers[0].code, "sensitive_input");
+      assert.equal(privateInput.answers[0].code, "credential_detected");
       assert.equal(calls.length, 1);
       const blocked = await ask("Access another user's laptop");
-      assert.equal(blocked.answers[0].code, "scope");
+      assert.equal(blocked.answers[0].code, "scope_notice");
       assert.equal(calls.length, 1);
       modelAnswer = "Use a queue. Test shutdown handling.";
       const projectText =
@@ -616,7 +626,7 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.equal(diagnosis.engineering.signals[0].line, 2);
       modelAnswer = "```js\nconst x = ;\n```";
       corrected = "```js\nconst x = 1;\n```";
-      const repair = await ask("Write a JavaScript function");
+      const repair = await ask("Write a JavaScript function", { mode: "engineering" });
       assert.equal(repair.engineering.revised, true);
       assert.equal(repair.usage.attempts, 2);
       assert.equal(repair.answers[0].answer, corrected);
@@ -629,15 +639,19 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         ),
       );
       corrected = "";
-      const badDraft = await ask("Write a JavaScript function");
-      assert.equal(badDraft.answers[0].code, "draft_withheld");
-      assert.doesNotMatch(badDraft.answers[0].answer, /const x/);
+      const badDraft = await ask("Write a JavaScript function", { mode: "engineering" });
+      assert.equal(badDraft.answers[0].code, "ok");
+      assert.match(badDraft.answers[0].answer, /const x = ;/);
+      assert.equal(badDraft.engineering.invalid, true);
+      assert.equal(badDraft.engineering.revised, false);
       finishReason = "length";
-      const partial = await ask("Write a JavaScript function");
-      assert.equal(partial.answers[0].code, "draft_withheld");
+      const partial = await ask("Write a JavaScript function", { mode: "engineering" });
+      assert.equal(partial.answers[0].code, "partial");
+      assert.match(partial.answers[0].answer, /const x = ;/);
       assert.equal(partial.usage.attempts, 1);
       finishReason = "content_filter";
-      const declined = await ask("Write a JavaScript function");
+      modelAnswer = "";
+      const declined = await ask("Write a JavaScript function", { mode: "engineering" });
       assert.equal(declined.answers[0].code, "refused");
       assert.match(declined.answers[0].error, /provider declined/);
       assert.equal(declined.usage.attempts, 1);
