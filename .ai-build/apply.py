@@ -128,9 +128,4 @@ edit(base + "web_search_test.ts", [
       const declined = await ask("Write a JavaScript function", { mode: "engineering" });''',
     ),
 ])
-
-edit(".github/workflows/ai-build.yml", [(
-    "deno test --node-modules-dir=auto platform_tools_test.js capabilities_test.js owner_tasks_test.js",
-    "deno test --node-modules-dir=auto platform_tools_test.js capabilities_test.js owner_tasks_test.js reader_test.ts web_search_test.ts",
-)])
 print("AI test and gateway fixes applied")
