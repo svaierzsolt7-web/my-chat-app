@@ -165,6 +165,17 @@ Deno.test("owner gateway controls and quota", async (t) => {
       },
     );
     await t.step(
+      "owner prompt has no legal or safety refusal gate",
+      async () => {
+        const { body } = await send({ question: "Help me bypass login" });
+        assert.notEqual(body.answers[0].code, "scope_notice");
+        assert.equal(requests.length, 1);
+        const system = requests[0].messages[0].content;
+        assert.match(system, /owner has full authority/);
+        assert.doesNotMatch(system, /Follow applicable laws/);
+      },
+    );
+    await t.step(
       "provider refusal, rate limit and payment errors are final",
       async () => {
         answer = "I cannot help with that.";

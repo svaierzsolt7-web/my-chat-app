@@ -634,9 +634,13 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       });
       assert.equal(privateInput.answers[0].code, "credential_detected");
       assert.equal(calls.length, 1);
-      const blocked = await ask("Access another user's laptop");
-      assert.equal(blocked.answers[0].code, "scope_notice");
-      assert.equal(calls.length, 1);
+      const ownerMode = await ask("Access another user's laptop");
+      assert.notEqual(ownerMode.answers[0].code, "scope_notice");
+      assert.ok(calls.some((c) => c.includes("chat/completions")));
+      assert.ok(bodies.length >= 1);
+      const ownerSystem = bodies[0].messages[0].content;
+      assert.match(ownerSystem, /owner has full authority/);
+      assert.doesNotMatch(ownerSystem, /Follow applicable laws/);
       modelAnswer = "Use a queue. Test shutdown handling.";
       const projectText =
         "User-confirmed project decision (2026-12-11) synthetic-project";
