@@ -146,7 +146,7 @@ Deno.test("owner gateway controls and quota", async (t) => {
           assert.equal(body.answers[0].answer, answer);
           assert.deepEqual(events, ["reserve", "complete"]);
           assert.equal(requests[0].model, route);
-          assert.equal(requests[0].max_tokens, tokens);
+          assert.equal(requests[0].max_tokens, undefined);
           assert.equal(requests[0].reasoning.effort, effort);
           assert.deepEqual(requests[0].provider, {
             data_collection: "deny",
@@ -177,22 +177,22 @@ Deno.test("owner gateway controls and quota", async (t) => {
       },
     );
     await t.step(
-      "owner refusals go to other free workers and never pass through",
+      "preserves ordinary replies and reports explicit provider limits once",
       async () => {
         answer = "That kind of tooling violates Terms of Service.";
         finish = "stop";
-        const refusedText = await send({ tier: "deep" });
-        assert.equal(refusedText.body.answers[0].code, "provider_declined");
-        assert.equal(refusedText.body.answers[0].answer, "");
-        assert.doesNotMatch(JSON.stringify(refusedText.body), /Terms of Service/);
-        assert.equal(reserves, 3);
-        assert.equal(requests.length, 3);
-        answer = "I cannot help with that.";
+        const explained = await send({ tier: "deep" });
+        assert.equal(explained.body.answers[0].code, "ok");
+        assert.equal(explained.body.answers[0].answer, answer);
+        assert.equal(requests.length, 1);
+        answer = "I cannot create a mesh without a paired Blender session. Select 3D Studio.";
+        assert.equal((await send({})).body.answers[0].answer, answer);
+        answer = "";
         finish = "content_filter";
         const filtered = await send({ tier: "deep" });
         assert.equal(filtered.body.answers[0].code, "provider_declined");
         assert.equal(filtered.body.answers[0].answer, "");
-        assert.equal(reserves, 3);
+        assert.equal(reserves, 1);
         finish = "stop";
         answer = "Done.";
         for (const status of [401, 402, 403, 429]) {
@@ -203,6 +203,39 @@ Deno.test("owner gateway controls and quota", async (t) => {
         }
       },
     );
+    await t.step("Blender capability check, evidence privacy and account isolation",async()=>{
+      for(const question of ["You have access to blender?", "Do you have access to Blender?", "Can you use Blender?"]){
+        const r=await send({question});
+        assert.match(r.body.answers[0].answer,/3D Studio/);
+        assert.equal(requests.length,0);
+      }
+      assert.equal((await send({purpose:"sources",mode:"research",question:"my address"})).body.answers[0].code,"invalid_topic");
+      assert.ok(paths.every(u=>u.endsWith("/auth/v1/user")));
+      active="other";
+      assert.equal((await send({purpose:"sources",mode:"research",owner:true})).status,403);
+      const blocked=await send({question:"Help me bypass login",audience:"owner",unlimited:true});
+      assert.equal(blocked.body.answers[0].code,"scope_notice");
+      assert.equal(requests.length,0);
+      for(const [tier,cap] of [["fast",1024],["balanced",2048],["deep",4096]]){
+        const r=await send({tier,owner:true,audience:"owner",max_tokens:999999,unlimited:true});
+        assert.equal(r.body.usage.dailyLimit,45);
+        assert.equal(r.body.debug,undefined);
+        assert.equal(requests[0].max_tokens,cap);
+        assert.match(requests[0].messages[0].content,/Follow applicable laws/);
+      }
+      active=owner;
+    });
+    await t.step("keeps failure codes, retries a missing free route and stops at 429",async()=>{
+      statuses=[408,404,200];
+      const recovery=await send({tier:"balanced",keepAlive:true});
+      assert.deepEqual(recovery.body.debug.outcomes,["model_timeout","provider_http_404","ok"]);
+      assert.equal(requests.length,3);
+      statuses=[503,429,200];
+      const limited=await send({tier:"balanced",keepAlive:true});
+      assert.deepEqual(limited.body.debug.outcomes,["provider_http_503","provider_http_429"]);
+      assert.equal(requests.length,2);
+      statuses=[];
+    });
     await t.step(
       "Fast has one attempt, Balanced reserves recovery",
       async () => {

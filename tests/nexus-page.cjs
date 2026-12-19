@@ -11,7 +11,7 @@ const passages = [
   'OpenRouter supplies language generation. Requests use zero prompt and completion price ceilings and deny provider data collection.',
 ];
 const data = {
-  research: true, adviserCount: 0, usage: { attempts: 1, today: 9 },
+  research: true, adviserCount: 0, usage: { attempts: 1, today: 9, dailyLimit: null, unlimited: true },
   answers: [{ answer: '**' + title + '** [1]\n\n' + passages[0] +
     '\n\n**Verification limits and technical references**\n' + passages[1] +
     '\n\n**Dependencies and cost boundaries**\n' + passages[2] }],
@@ -59,7 +59,7 @@ async function check(browser, width, height) {
       return route.fulfill({ json: data });
     }
     const file = url.pathname.slice(1);
-    if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs'].includes(file) ||
+    if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs', 'nexus-studio.mjs'].includes(file) ||
         styles.some((s) => s.includes('./' + file + '?'))) {
       return route.fulfill({ path: require.resolve('../' + file),
         contentType: file.endsWith('.css') ? 'text/css' : 'application/javascript' });
@@ -111,7 +111,10 @@ async function check(browser, width, height) {
       return first.top >= thread.top && first.top < thread.bottom;
     });
     assert.deepEqual(await details.locator('p').allTextContents(), passages);
-    if (!restore) assert.match(await details.innerText(), /1 AI reservation · 9 \/ 45 today/);
+    if (!restore) {
+      assert.match(await details.innerText(), /Hosted · Free provider · 1 attempt/);
+      assert.doesNotMatch(await details.innerText(), /9 \/ 45 today/);
+    }
     assert.equal(await details.locator('a').getAttribute('href'), link);
     await page.locator('.nxa-privacy summary').click();
     assert.match(await page.locator('.nxa-privacy').innerText(), /Mwmbl, Wiby.*Free routes only/);

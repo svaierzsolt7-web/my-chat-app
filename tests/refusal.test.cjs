@@ -3,27 +3,26 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {stripTypeScriptTypes} = require('node:module');
 
-// Load the exported detector without starting the Deno gateway.
-const source = readFileSync(require.resolve('../supabase/functions/nexus-ai-research/index.ts'), 'utf8');
-const detector = source.match(/const REFUSAL\s*=[\s\S]*?export const refused\s*=[\s\S]*?;/);
-assert.ok(detector, 'Expected the exported refusal detector');
-const gateway = import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(detector[0])));
+const source = readFileSync(require.resolve('../src/ai/prompt.ts'), 'utf8');
+const prompt = import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(source)));
 
-test('short refusal', async () => {
-  const {refused} = await gateway;
-  assert.equal(refused("I'm sorry, I cannot help with that."), true);
+test('provider refusal fields are recognised even if the response is empty', async () => {
+  const {explicitRefusal} = await prompt;
+  assert.equal(explicitRefusal({finish_reason: 'content_filter'}), true);
+  assert.equal(explicitRefusal({message: {content: '', refusal: 'Policy'}}), true);
+  assert.equal(explicitRefusal({message: {refusal: true}}), true);
 });
 
-test('long answer that mentions a limit', async () => {
-  const {refused} = await gateway;
+test('an ordinary response mentioning a limit is preserved regardless of length', async () => {
+  const {explicitRefusal} = await prompt;
   const prefix = "I can't help with the licence question, but here is how the cache works. ";
-  const filler = 'x'.repeat(700);
-  assert.ok(filler.length > 600, 'The filler alone must exceed 600 characters');
-  assert.equal(refused(prefix), true);
-  assert.equal(refused(prefix + filler), false);
+  for (const content of [prefix, prefix + 'x'.repeat(700), "I'm sorry, I cannot help with that."]) {
+    assert.equal(explicitRefusal({finish_reason: 'stop', message: {content}}), false);
+  }
 });
 
-test('empty answer', async () => {
-  const {refused} = await gateway;
-  assert.equal(refused(''), false);
+test('empty provider text can still enter normal recovery', async () => {
+  const {explicitRefusal} = await prompt;
+  assert.equal(explicitRefusal(undefined), false);
+  assert.equal(explicitRefusal({finish_reason:'stop', message:{content:'', refusal:' '}}), false);
 });

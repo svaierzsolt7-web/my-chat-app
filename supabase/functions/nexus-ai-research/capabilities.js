@@ -67,9 +67,14 @@ const CAPABILITIES=[
     "No background agent or automatic task execution from chat."
   ],
   [
+    "Blender 3D Studio",
+    "Requires local pairing",
+    "Pair on this computer to preview new meshes or edit selected objects. Approval in Blender is required. No arbitrary Python execution."
+  ],
+  [
     "Model and learning",
     "Available, limited",
-    "External free model routes and permitted retrieval/memory; no independent model training."
+    "Hosted chat uses free external models. Local mode runs an installed model on your PC with optional public evidence and owner examples. Examples guide responses without changing weights."
   ],
   [
     "Modes",
@@ -82,7 +87,8 @@ export function capabilityIntent(q){
  return /^(?:nexus\s+(?:capabilities|permissions|tools)(?:\s+status)?|(?:please\s+)?(?:what\s+(?:are\s+your\s+(?:capabilities|permissions)|can\s+you\s+(?:actually\s+)?do|tools\s+(?:do\s+you\s+have|can\s+you\s+use))|(?:show|list|explain)\s+(?:me\s+)?(?:all\s+)?(?:your\s+)?(?:current\s+|actual\s+|available\s+)?(?:capabilities|permissions|tools)))[?!. ]*$/i.test(q.trim());
 }
 
-export function capabilityReport(){
+export function capabilityReport(owner=true){
+ if(!owner)return "Public profile. Usage limits and public content rules apply. Owner tools and Blender pairing are unavailable.";
  return "Nexus AI — configured capabilities\n\n"+CAPABILITIES.map(([name,status,note])=>name+" — "+status+"\n"+note).join("\n\n")+"\n\nThis report describes configured functionality, not a live health check of every service. Provider availability and limits still apply. Nothing was executed or changed.";
 }
 

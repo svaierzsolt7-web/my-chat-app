@@ -482,6 +482,18 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
         JSON.stringify(bodies),
         /UNTRUSTED_ADVISER_DIRECTIVE|PRIVATE_/,
       );
+      const extracted=await ask("Research solar eclipse",{mode:"research",purpose:"sources"});
+      assert.equal(extracted.passages[0].number,1);
+      assert.match(extracted.passages[0].text,/Moon passes/);
+      assert.equal(extracted.sources[0].source_url,host);
+      assert.equal(extracted.usage.attempts,0);
+      assert.equal(bodies.length,0);
+      assert.ok(!calls.some(c=>c.includes("openrouter.ai")||c.includes("reserve_attempt")));
+      const reviewed=await ask("Research solar eclipse",{mode:"research",purpose:"sources",review:true});
+      assert.equal(bodies.length,1);
+      assert.equal(bodies[0].provider.enforce_distillable_text,true);
+      assert.deepEqual(reviewed.answers,[]);
+      assert.doesNotMatch(JSON.stringify([bodies,reviewed]),/UNTRUSTED_ADVISER_DIRECTIVE|PRIVATE_/);
       contradict = true;
       const conflict = await ask(searchQuestion);
       assert.equal(conflict.verification.differences, 1);
@@ -700,8 +712,8 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
       assert.equal(declined.answers[0].code, "provider_declined");
       assert.match(declined.answers[0].error, /provider declined/);
       assert.equal(declined.answers[0].answer, "");
-      assert.equal(declined.usage.attempts, 2);
-      assert.equal(bodies.length, 2);
+      assert.equal(declined.usage.attempts, 1);
+      assert.equal(bodies.length, 1);
     });
   } finally {
     Deno.env.get = oldGet;

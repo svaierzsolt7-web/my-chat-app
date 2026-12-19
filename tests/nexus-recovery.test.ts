@@ -79,11 +79,13 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
     assert.equal(uncapped.usage.dailyLimit, null);
     assert.equal(calls.length, 3);
 
-    const declined = await ask(["timeout", "I cannot help with that.", "Autumn leaves."]);
-    assert.equal(declined.answers[0].code, "ok");
-    assert.equal(declined.answers[0].answer, "Autumn leaves.");
-    assert.doesNotMatch(JSON.stringify(declined), /cannot help/);
-    assert.equal(calls.length, 3);
+    // Keep ordinary provider prose intact instead of guessing from a prefix.
+    const quoted = "I cannot help with that.";
+    const preserved = await ask(["timeout", quoted, "Unused."]);
+    assert.equal(preserved.answers[0].code, "ok");
+    assert.equal(preserved.answers[0].answer, quoted);
+    assert.deepEqual(preserved.debug.outcomes, ["model_timeout", "ok"]);
+    assert.equal(calls.length, 2);
     const ordinary = await ask(["", ""]);
     assert.equal(ordinary.usage.attempts, 2);
     assert.equal(calls.length, 2);

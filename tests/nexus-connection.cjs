@@ -14,7 +14,7 @@ const script=fs.readFileSync(require.resolve('../nexus-ai-research.js'),'utf8');
   await page.route('**/*',route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/')return route.fulfill({contentType:'text/html',body:'<div id="app"><button id="nxResearchAiBtn">Open Nexus</button></div>'});
-   if(['/nexus-memory.mjs','/nexus-projects.mjs'].includes(path))return route.fulfill({contentType:'application/javascript',path:require.resolve('..'+path)});
+   if(['/nexus-memory.mjs','/nexus-projects.mjs','/nexus-studio.mjs'].includes(path))return route.fulfill({contentType:'application/javascript',path:require.resolve('..'+path)});
    return route.abort();
   });
   await page.addInitScript(()=>{

@@ -1,5 +1,15 @@
 # Nexus AI architecture and verification
 
+19 December 2026 · Interface v5.0
+
+## Local and hosted answers
+
+Use [3D Studio](integrations/blender/README.md) to pair this PC. Local mode sends ordinary questions to an installed Ollama model, keeps examples in tab memory and does not fail over to hosted inference. Public evidence lookup is separate. The optional reviewer can nominate passages but its free text is discarded. Neither examples nor feedback automatically change model weights.
+
+Hosted mode uses OpenRouter for final generation. Authenticated owner answers have no Nexus daily gate or explicit output-token setting. The legacy usage table can count only the first 45 attempts. A public caller never inherits owner permissions, even when it asks for them. Existing pilot database access stays owner-only. If a public account becomes eligible, its 45-attempt allowance and tier budgets still apply. Provider quotas and physical context windows remain finite. Debug lists per-attempt outcome codes without the prompt or reply.
+
+## Historical review
+
 13 December 2026 · Interface v4.0 · Supabase gateway v22 · [Implementation fafab78](https://github.com/svaierzsolt7-web/my-chat-app/commit/fafab78)
 
 ## What the owner can do
