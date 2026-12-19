@@ -23,6 +23,72 @@ def post(path, key, data, status=200, origin=studio.ORIGIN):
 def close(v,t):
     assert all(abs(a-b)<0.00001 for a,b in zip(v,t)), (tuple(v),t)
 
+def test_review_changes(ctx, key, obj):
+    """The same rules must hold when queued, drawn in the sidebar, and applied."""
+    original = ctx.window.scene
+    before = len(bpy.data.objects)
+    initial = post("/status", key, {})["scene"]["revision"]
+    add = {"shape":"cube", "name":"Oak worktop", "location":[0,0,0.765], "dimensions":[1.8,0.8,0.07]}
+    create = {"revision":initial, "plan":[add]}
+    mixed = {"revision":initial, "plan":[add, {"target":1,"location":[8,0,0]}]}
+    for invalid in (None, "", 10, initial.split(".")[0], initial+"0"):
+        post("/stage", key, dict(create, revision=invalid), 400)
+    # Move the selected cube after preview. No stale edits, even in mixed jobs.
+    obj.location.x = 4
+    studio.tick()
+    post("/stage", key, mixed, 400)
+    post("/stage", key, create)
+    obj.select_set(False)
+    studio.tick()
+    assert studio.pending == create and len(bpy.data.objects) == before
+    # A different scene is never a safe destination, even with no edits.
+    other = bpy.data.scenes.new("Other test scene")
+    try:
+        ctx.window.scene = other
+        assert studio.review_issue(studio.snapshot(ctx)[0], initial, create["plan"])
+        try:
+            studio.apply_plan(ctx, create)
+            raise AssertionError("cross-scene creation permitted")
+        except ValueError:
+            pass
+        assert not other.objects and len(bpy.data.objects) == before
+    finally:
+        ctx.window.scene = original
+        bpy.data.scenes.remove(other)
+    obj.select_set(True)
+    obj.location.x = 7
+    ctx.view_layer.update()
+    assert not studio.review_issue(studio.snapshot(ctx)[0], initial, create["plan"])
+    assert studio.review_issue(studio.snapshot(ctx)[0], initial, mixed["plan"])
+    assert studio.review_issue(None, initial, create["plan"])
+    assert bpy.ops.nexus.build_scene() == {"FINISHED"}
+    studio.tick()
+    assert len(bpy.data.objects) == before + 1 and not studio.pending
+    close(obj.location, [7,0,0])
+    close(bpy.data.objects["Oak worktop"].dimensions, add["dimensions"])
+    obj.location.x = 0
+    ctx.view_layer.update()
+    studio.tick()
+    # A different selected object with the same target number must never inherit an edit.
+    post("/stage",key,mixed)
+    studio.tick()
+    assert studio.pending == mixed
+    replacement = bpy.data.objects["Oak worktop"]
+    obj.select_set(False)
+    replacement.select_set(True)
+    try:
+        studio.apply_plan(ctx, studio.pending)
+        raise AssertionError("stale edit of replacement permitted")
+    except ValueError:
+        pass
+    close(replacement.location, add["location"])
+    assert len(bpy.data.objects) == before + 1
+    assert bpy.ops.nexus.reject() == {"FINISHED"}
+    replacement.select_set(False)
+    obj.select_set(True)
+    studio.tick()
+    print("PASS • selection changes before and after staging, scene changes, mixed edits, replacement mesh")
+
 def test():
     ctx = bpy.context
     obj = ctx.active_object
@@ -40,6 +106,9 @@ def test():
     studio.tick()
     status = post("/status", key, {})
     assert status["scene"]["selected"][0]["name"] == obj.name
+    test_review_changes(ctx, key, obj)
+    before = len(bpy.data.objects)
+    status = post("/status", key, {})
     rev = status["scene"]["revision"]
     for invalid in ([], [{"shape":"cube","script":"pass"}], [{"shape":"sphere","dimensions":[True,2,1]}],
                     [{"shape":"cube","location":[1,2,float("inf")]}], [{"target":32,"color":[1,0,0,1]}],
