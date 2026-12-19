@@ -34,9 +34,15 @@
 #nexusStudio canvas{width:100%;background:radial-gradient(ellipse at top,#363c59,#131725);border-radius:9px}
 #nexusStudio .ns-preview:not(:empty){display:grid;gap:10px}
 #nexusStudio[aria-busy=true]{cursor:progress}
-#nxResearchAiDialog .nxa-tools .ns-launch{background:#423565;color:#ece6ff}
-#nxResearchAiDialog .nxa-tools .ns-paired{background:#204641;color:#a8f3db}
-#nxResearchAiDialog .ns-route{font-size:12px;color:#c6baff}
+#nxResearchAiDialog .nxa-tools>button:first-child{background:#51438a;color:#fff}
+#nxResearchAiDialog .nxa-tools .ns-paired::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#83dbc2;vertical-align:middle}
+#nxResearchAiDialog .nxa-tools .ns-switch{border:1px solid #665b89;background:#2e2b42;color:#ded7ff}
+#nxResearchAiDialog .ns-route{display:block;font-size:12px;color:#c6baff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nxResearchAiDialog .nxa-tools .ns-switch:hover{background:#474063}
+@media(max-width:540px){
+ #nxResearchAiDialog .nxa-tools[data-local="true"]>button{flex:1 0 27%}
+ #nxResearchAiDialog .nxa-tools[data-local="true"]>button:nth-child(-n+2){flex-basis:42%}
+}
 @media(max-width:440px){
  #nexusStudio header{padding:16px}
  #nexusStudio section{padding:10px}

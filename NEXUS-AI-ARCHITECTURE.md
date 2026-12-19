@@ -1,10 +1,10 @@
 # Nexus AI architecture and verification
 
-19 December 2026 · Interface v5.0
+19 December 2026 · Interface v5.1
 
 ## Local and hosted answers
 
-Use [3D Studio](integrations/blender/README.md) to pair this PC. Local mode sends ordinary questions to an installed Ollama model, keeps examples in tab memory and does not fail over to hosted inference. Public evidence lookup is separate. The optional reviewer can nominate passages but its free text is discarded. Neither examples nor feedback automatically change model weights.
+Use [3D Studio](integrations/blender/README.md) to pair this PC. Pairing preserves the conversation, draft and answer source. Only the Studio button and explicit `Blender:` or `/blender` commands open the scene builder. General chat has no scene instructions. Explicitly switching answer source starts a separate conversation. Previously saved hosted chats remain in Chats. Local mode sends ordinary questions to an installed Ollama model, keeps examples in tab memory and does not fail over to hosted inference. Public evidence lookup is separate. The optional reviewer can nominate passages but its free text is discarded. Neither examples nor feedback automatically change model weights.
 
 Hosted mode uses OpenRouter for final generation. Authenticated owner answers have no Nexus daily gate or explicit output-token setting. The legacy usage table can count only the first 45 attempts. A public caller never inherits owner permissions, even when it asks for them. Existing pilot database access stays owner-only. If a public account becomes eligible, its 45-attempt allowance and tier budgets still apply. Provider quotas and physical context windows remain finite. Debug lists per-attempt outcome codes without the prompt or reply.
 

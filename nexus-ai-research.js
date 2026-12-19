@@ -1,5 +1,5 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
-import {setupStudio} from './nexus-studio.mjs?v=1.0.0';
+import {setupStudio} from './nexus-studio.mjs?v=1.1.0';
 import * as projects from './nexus-projects.mjs?v=4.0.0';
 import * as memory from './nexus-memory.mjs?v=4.4.0';
 (function(){
@@ -222,7 +222,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
  }
- function setBusy(on){busy=on;q.readOnly=on;studioBtn.disabled=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [styleBtn,memoryBtn,newBtn,historyBtn,engineerBtn,researchBtn,projectTag,tierBtn,debugBtn])btn.disabled=on; }
+ function setBusy(on){busy=on;q.readOnly=on;studioBtn.disabled=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [sourceBtn,styleBtn,memoryBtn,newBtn,historyBtn,engineerBtn,researchBtn,projectTag,tierBtn,debugBtn])btn.disabled=on; }
  function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));researchBtn.setAttribute('aria-pressed',String(mode==='research'));q.placeholder=mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
  function setAttachment(value){
   ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
@@ -261,7 +261,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  }
  function resetChat(){selectProject('');setAttachment(null);transcript=[];chatId=null;chatTitle='';saveProblem=false;welcome();status.textContent='';setMode('chat');q.value='';sizeComposer();}
  function canDiscardDraft(){return (!q.value.trim()&&!attachment)||window.confirm('Discard the unsent draft and attachment?');}
- const newBtn=button('New chat',()=>{if(busy||!allowed())return;if(studio.local){if(canDiscardDraft()){localHistory=[];resetChat();localWelcome();}return;}if(saveProblem){status.textContent='This conversation has unsaved messages. Retry saving before starting a new chat.';return;}if(!canDiscardDraft())return;resetChat();panelClose();q.focus();});
+ const newBtn=button('New chat',()=>{if(busy||!allowed())return;if(saveProblem){status.textContent='This conversation has unsaved messages. Retry saving before starting a new chat.';return;}if(!canDiscardDraft())return;localHistory=[];resetChat();if(studio.local)localWelcome();panelClose();q.focus();});
  const historyBtn=button('Chats',()=>showHistory());
  async function persist(){
   if(!allowed()||!chatId||!transcript.length)return true;
@@ -533,15 +533,17 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  let localHistory=[];
  const hostedPrivacy=privacy.lastChild.textContent;
  const studioBtn=button('3D Studio',()=>{if(!busy&&allowed())studio.open();},'ns-launch');
+ const sourceBtn=button('',()=>{if(!busy&&allowed())studio.toggleChat();},'ns-switch');
  const routeNote=make('small','','ns-route');titleBox.append(routeNote);
  const studio=setupStudio({
   owner,allowed,redact:credentialLike,
   verify:async()=>{try{const s=await db.auth.getUser();return !s.error&&s.data?.user?.id===owner;}catch{return false;}},
   onMode(next){
    if(!allowed()||busy||saveProblem){status.textContent='Save this conversation before switching.';return false;}
-   if((q.value.trim()||attachment||localHistory.length)&&!window.confirm('Switch answer source? This clears the unsent draft and any temporary local conversation.'))return false;
-   ++seq;localHistory=[];lastDebug=null;resetChat();loaded=false;panelClose();
-   queueMicrotask(()=>{if(!allowed())return;routeUI();if(next)localWelcome();else initialLoad();});
+   if((q.value.trim()||attachment||localHistory.length)&&!window.confirm((next?'Switch to local chat?':'Switch to hosted chat on OpenRouter?')+' This clears the draft and temporary local chat. Nothing transfers to the new chat.'))return false;
+   // Start fresh on an explicit switch. Saved hosted conversations remain in Chats.
+   ++seq;localHistory=[];lastDebug=null;resetChat();loaded=!next;panelClose();
+   queueMicrotask(()=>{if(!allowed())return;routeUI();if(next)localWelcome();if(view.open)q.focus();});
    return true;
   },
   research:async(question,review)=>{
@@ -556,14 +558,22 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  });
  function routeUI(){
   for(const b of [historyBtn,memoryBtn,tierBtn,debugBtn])b.hidden=studio.local;
+  tools.dataset.local=String(studio.local);
   studioBtn.classList.toggle('ns-paired',studio.connected);
-  routeNote.textContent=studio.local?'Local · '+(studio.model||'Pair your PC'):'Hosted · OpenRouter';
+  studioBtn.title=studio.connected?'3D Studio is paired':'Open 3D Studio';
+  sourceBtn.hidden=!studio.local&&!(studio.connected&&studio.model);
+  sourceBtn.textContent=studio.local?'Use hosted chat':'Use local chat';
+  sourceBtn.title=studio.local?'Start a new chat using OpenRouter':'Start a new chat on this PC';
+  routeNote.textContent=studio.local?'Local · '+(studio.model||'Offline'):'Hosted · OpenRouter';
+  if(studio.local&&thread.querySelector('.nxa-welcome'))localWelcome();
   q.maxLength=studio.local?24000:3000;
   privacy.lastChild.textContent=studio.local?'Local chat stays in this tab and on your paired PC. Research sends the current public query for lookup. 3D Studio controls the optional reviewer. Sign-in still uses Nexus.':hostedPrivacy;
  }
  function localWelcome(){
   thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');
-  w.append(make('h3','Local chat'),make('p','This conversation stays in this tab. Use 3D Studio to pair your PC or add examples. Type “Blender: build a desk” to preview a scene.'));
+  w.append(make('h3','What can I help you with?'),make('p',studio.connected&&studio.model
+   ?'Chat about anything. Your local conversation stays in this tab.'
+   :'Local chat is offline. Reconnect your PC in 3D Studio, or choose Use hosted chat to start a new conversation with OpenRouter.'));
   thread.append(w);
  }
  async function localReply(question){
@@ -586,12 +596,12 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   }catch(e){if(token===seq&&allowed()){if(!q.value)q.value=question;sizeComposer();status.textContent=e.message;}}
   finally{if(token===seq){setBusy(false);routeUI();scroll();}}
  }
- document.getElementById('nexusStudio').addEventListener('close',routeUI);
+ document.getElementById('nexusStudio').addEventListener('close',()=>{routeUI();if(allowed()&&view.open&&!bottom.hidden&&!busy)q.focus();});
  function clearStudio(){studio.clear();localHistory=[];routeUI();}
  if(typeof db!=='undefined')db?.auth?.onAuthStateChange?.((event,session)=>{
   if(event==='SIGNED_OUT'||session?.user?.id!==owner){clearDiagnostics();clearStudio();if(studio.local){++seq;setBusy(false);resetChat();localWelcome();}}
  });
- tools.append(newBtn,studioBtn,historyBtn,memoryBtn,engineerBtn,researchBtn,tierBtn,debugBtn);
+ tools.append(newBtn,sourceBtn,historyBtn,memoryBtn,engineerBtn,researchBtn,studioBtn,tierBtn,debugBtn);
  styles.textContent+='#nxResearchAiDialog pre{max-width:100%;white-space:pre;overflow:auto;padding:14px;background:#101219;border-radius:8px;font:13px/1.55 monospace}#nxResearchAiDialog .nxa-tools{flex-wrap:wrap}#nxResearchAiDialog .nxa-tools button{font-size:13px;padding:9px 7px}#nxResearchAiDialog .nxa-card{flex-shrink:0}#nxResearchAiDialog .nxa-bottom button{max-width:100%;white-space:normal;overflow-wrap:anywhere}';
  const panel=make('section',undefined,'nxa-thread');panel.hidden=true;panel.setAttribute('aria-label','Memory and chats');view.insertBefore(panel,bottom);
  function panelOpen(){panel.replaceChildren();thread.hidden=true;panel.hidden=false;bottom.hidden=true;}
@@ -892,10 +902,17 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  async function run(retry=false){
   if(!allowed()||busy)return;
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
-  const sceneTask=/^(?:\/blender\s+|blender\s*:\s*)(.*)$/is.exec(question);
   if(!retry&&!attachment&&mode==='chat'){
-   if(sceneTask||/^(?:do you |can you |are you |you )?(?:have (?:access to |a connection to )?|access |connected to |use |edit (?:in )?)b[e]?lender(?: access)?[?!. ]*$/i.test(question)){
-    q.value='';sizeComposer();await studio.open(sceneTask?.[1]);return;
+   // Only an explicit command opens the scene builder. Questions stay in chat.
+   const sceneTask=/^(?:\/blender(?:\s+|$)|blender\s*:\s*)(.*)$/is.exec(question);
+   if(sceneTask){
+    if(sceneTask[1].length>3000){status.textContent='Scene requests support 3,000 characters.';return;}
+    q.value='';sizeComposer();await studio.open(sceneTask[1]);return;
+   }
+   if(studio.local&&/^(?:do you |can you |are you |you )?(?:have (?:access to |a connection to )?|access |connected to |use |edit (?:in )?)b[e]?lender(?: access)?[?!. ]*$/i.test(question)){
+    q.value='';sizeComposer();status.textContent='';message('user',question);
+    message('assistant',studio.connected?'This tab is paired. Open 3D Studio to check the connection and preview changes.':'Open 3D Studio to pair Blender with this tab. You can keep chatting without opening a scene.','Nexus tools');
+    return;
    }
   }
   if(studio.local){await localReply(question);return;}
@@ -1010,8 +1027,8 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  }
  form.addEventListener('submit',e=>{e.preventDefault();run();});
  q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run();}});
- trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();panelClose();routeUI();if(studio.local&&!localHistory.length)localWelcome();scroll();initialLoad();}});
+ trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();panelClose();routeUI();scroll();initialLoad();}});
  function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok){clearDiagnostics();if(studio.connected||localHistory.length||document.getElementById('nexusStudio').open)clearStudio();}if(!ok&&(view.open||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();selectProject('');setAttachment(null);panel.replaceChildren();panelClose();transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';sizeComposer();status.textContent='';setBusy(false);setMode('chat');}}
  new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});setInterval(sync,1000);
- welcome();setMode('chat');routeUI();if(studio.local)localWelcome();sync();
+ welcome();setMode('chat');routeUI();sync();
 })();
