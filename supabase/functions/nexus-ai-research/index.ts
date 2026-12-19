@@ -538,7 +538,7 @@ Deno.serve(async(req:Request)=>{
   if(budget.recovery&&!disconnected&&!result.answer&&canRecover(firstCode)&&Date.now()-started<30000){
     if(!catalog.length)catalog=await catalogModels();
     const tried=new Set([primary,result.model]);
-    const backups=freeChat?2:1;
+    const backups=freeChat&&firstCode==="model_timeout"?2:1;
     for(let i=0;i<backups&&!disconnected&&Date.now()-started<30000;i++){
       const fallback=catalog.find(w=>!tried.has(w.id))?.id ??
         (!tried.has(router) || (i===0 && firstCode!=="length" && firstCode!=="stop") ? router : null);

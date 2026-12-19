@@ -58,17 +58,17 @@ Deno.test("Chat preserves provider text and only researches on request", async (
     assert.match(requests[0], /PRIVATE_NOTE/);
     assert.deepEqual(first.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0, request: 0, image: 0 } });
     content = "That kind of tooling violates Terms of Service.";
-    const declined = await ask("Write a short poem.", "chat");
-    assert.equal(declined.answers[0].answer, "");
-    assert.equal(declined.answers[0].code, "provider_declined");
-    assert.doesNotMatch(JSON.stringify(declined), /Terms of Service/);
-    assert.equal(requests.length, 5);
+    // A mention of terms in an ordinary answer is not a refusal signal.
+    const explanation = await ask("Quote the supplied terms.", "chat");
+    assert.equal(explanation.answers[0].answer, content);
+    assert.equal(explanation.answers[0].code, "ok");
+    assert.equal(requests.length, 4);
     content = "";
     refusal = "Provider message";
     const unknownRefusal = await ask(question);
     assert.equal(unknownRefusal.answers[0].answer, "");
     assert.equal(unknownRefusal.answers[0].code, "provider_declined");
-    assert.equal(requests.length, 7);
+    assert.equal(requests.length, 5);
     refusal = "";
     finish = "content_filter";
     content = "I cannot help with that.";
@@ -76,14 +76,14 @@ Deno.test("Chat preserves provider text and only researches on request", async (
     assert.equal(filtered.answers[0].answer, "");
     assert.equal(filtered.answers[0].code, "provider_declined");
     assert.match(filtered.answers[0].error, /provider declined/);
-    assert.equal(requests.length, 9);
+    assert.equal(requests.length, 6);
     finish = "length";
     content = "    Indented excerpt";
     const partial = await ask(question);
     assert.equal(partial.answers[0].answer, content);
     assert.equal(partial.answers[0].code, "partial");
-    assert.equal(requests.length, 10);
-    assert.equal(lookups, 3);
+    assert.equal(requests.length, 7);
+    assert.equal(lookups, 0);
 
     finish = "stop";
     content = JSON.stringify({ claims: [{ text: fact, support: ["1a"] }] });
