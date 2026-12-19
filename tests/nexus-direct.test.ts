@@ -53,6 +53,8 @@ Deno.test("Chat preserves provider text and only researches on request", async (
     }
     const first = JSON.parse(requests[0]);
     assert.match(first.messages[0].content, /Answer directly and candidly/);
+    assert.match(first.messages[0].content, /general-purpose conversational assistant/);
+    assert.doesNotMatch(first.messages[0].content, /Blender|3D Studio|paired local session/i);
     assert.match(first.messages[0].content, /Give a thorough answer/);
     assert.match(JSON.parse(requests[2]).messages[0].content, /Be blunt/);
     assert.match(requests[0], /PRIVATE_NOTE/);
@@ -111,6 +113,14 @@ Deno.test("Chat preserves provider text and only researches on request", async (
     assert.match(lastSystem(), /Be precise and methodical/);
     assert.match(lastSystem(), /Match the depth/);
     await ask(question, "chat", { style: "untrusted text", personality: "__proto__", length: ["brief"] });
+    assert.equal(lastSystem(), first.messages[0].content);
+    const access = await ask("Do you have access to Blender?", "chat");
+    assert.equal(access.privateWork, true);
+    assert.match(access.answers[0].answer, /3D Studio/);
+    assert.equal((await ask("Nexus capabilities", "chat")).privateWork, true);
+    await ask("What is a material in Blender?", "chat");
+    assert.match(lastSystem(), /For Blender questions/);
+    await ask("Write a short poem about a spring morning.", "chat");
     assert.equal(lastSystem(), first.messages[0].content);
   } finally {
     Deno.serve = serve;

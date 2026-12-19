@@ -79,7 +79,9 @@ function preview(plan,scene){
  return canvas;
 }
 function pickExamples(rows,question){
- const tokens=t=>new Set(t.toLowerCase().match(/[\p{L}\p{N}_]{3,}/gu)||[]);
+ // Generic phrasing like "can you make" isn't evidence of a shared topic.
+ const filler=new Set('the and that this for from with about you your can could would should how why when where what who please help tell make write give create build explain show are does have need want'.split(' '));
+ const tokens=t=>new Set((t.toLowerCase().match(/[\p{L}\p{N}_]{3,}/gu)||[]).filter(s=>!filler.has(s)));
  const query=tokens(question);
  return rows.map(r=>({r,score:[...tokens(r.question)].filter(t=>query.has(t)).length}))
   .filter(s=>s.score).sort((a,b)=>b.score-a.score).slice(0,3).map(e=>e.r);
@@ -93,7 +95,7 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
  const subtitle=el('small','NEXUS  /  OWNER WORKSPACE','ns-eyebrow');
  const state=el('p','','ns-status');state.setAttribute('role','status');
  const nav=el('div',undefined,'ns-row'),main=el('section');
- const header=el('header');header.append(subtitle,row(title,btn('Close',()=>dialog.close())),nav,state);
+ const header=el('header');header.append(subtitle,row(title,btn('Back to chat',()=>dialog.close())),nav,state);
  dialog.append(header,main);document.body.append(dialog);
  let busy=false;
  const updateStatus=(s,bad=false)=>{state.textContent=s;state.classList.toggle('ns-error',bad);};
@@ -116,6 +118,7 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   return data;
  }
  function switchMode(value){
+  if(!allowed()||value&&(!session||!model))return false;
   if(local===value)return true;
   if(!onMode(value))return false;
   local=value;
@@ -165,11 +168,12 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
     if(data.version!==1||!/^[-\w]{43}$/.test(data.key))throw Error('Update the Nexus add-on and try again.');
     session=data.key;
     await scan();
-    switchMode(true);
+    // A connection grants access to scene tools. Only a chat control
+    // can change the answer source, reset a thread or change the preference.
     draw(scene?'scene':'connect');
    }),true);
    code.addEventListener('keydown',e=>{if(e.key==='Enter')pair.click();});
-   card.append(row(code,pair),small('Pairing shares selected mesh transforms with this tab. Codes expire in 10 minutes. Pairing selects Local chat. A local model is needed for free-form answers.'));
+   card.append(row(code,pair),small('Pairing shares selected mesh transforms with this tab. Codes expire in 10 minutes. Your chat stays on its current model.'));
   }else{
    card.append(el('h3',scene?'Blender is paired':'PC is paired'),el('p','This connection lasts up to two hours. Stop it from Blender at any time.'),
     row(btn('Refresh connection',secure(async()=>{await scan();draw('connect');})),
@@ -189,9 +193,9 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
    choose.onchange=()=>{model=choose.value;};panel.append(choose);
   }
   const toggle=btn(local?'Use hosted chat':'Use local chat',secure(async()=>{
-   
    if(switchMode(!local))dialog.close();
   }),true);
+  toggle.disabled=!local&&(!session||!model);
   panel.append(row(toggle));
   const option=el('label'),check=el('input');check.type='checkbox';check.checked=review;
   check.onchange=()=>{review=check.checked;};
@@ -206,7 +210,7 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   task.rows=3;task.maxLength=3000;task.value=seed;
   const output=el('div',undefined,'ns-preview');
   const refresh=btn('Refresh selection',secure(async()=>{await sync();draw('scene',task.value);}));
-  card.append(row(el('h3','Scene builder'),refresh));
+  card.append(row(el('h3','Scene builder'),refresh),small('Back to chat returns to your conversation. You can leave Blender connected.'));
   if(!session){
    card.append(el('p','Try a preview now. Pair Blender to send the result.'),btn('Pair Blender',()=>draw('connect')));
   }else if(!scene){
@@ -303,7 +307,7 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
  }
  async function reply(question,history,mode,attachment,style){
   await valid();
-  if(!session||!model)throw Error('Local chat is selected. Pair a running model in 3D Studio. Nothing was sent to a hosted AI.');
+  if(!session||!model)throw Error('Local chat is offline. Reconnect your PC or choose Use hosted chat. Nothing was sent.');
   const searching=mode==='research';
   let sources=[],passages=[],webSearch;
   if(searching){
@@ -317,5 +321,6 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   if(!data.answer)throw Error('No complete answer from the local model.');
   return {...data,sources,webSearch,model,examples:examples.length};
  }
- return {open,reply,clear:clean,get local(){return local;},get connected(){return !!session;},get model(){return model;}};
+ return {open,reply,clear:clean,toggleChat:()=>!busy&&!dialog.open&&switchMode(!local),
+  get local(){return local;},get connected(){return !!session;},get model(){return model;}};
 }

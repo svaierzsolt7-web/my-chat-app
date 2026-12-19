@@ -119,7 +119,7 @@ async function check(browser, width, height){
     await within(studio);
     assert.equal(await studio.locator('canvas').count(),1);
     assert.equal(await button('Send to Blender for approval').count(),0);
-    await studio.getByRole('button',{name:'Close',exact:true}).click();
+    await studio.getByRole('button',{name:'Back to chat',exact:true}).click();
     await within(page.locator('.nxa-tools'));
     await button('Debug').click();
     const frame=page.frameLocator('#nxAiDebug iframe');
@@ -146,6 +146,84 @@ async function check(browser, width, height){
     await page.goto(new URL('debug/',base).href);
     assert.equal(await page.locator('#facts').innerText(),'');
     assert.equal(requests.length,3);
+    // No real loopback service, credentials, models or scene data.
+    await open(owner);
+    await page.evaluate(()=>{
+      const original=window.fetch;
+      window.bridgeCalls=[];
+      window.fetch=async(input,init)=>{
+        if(!String(input).startsWith('http://127.0.0.1:38473/'))return original(input,init);
+        const path=new URL(input).pathname;
+        window.bridgeCalls.push({path,data:JSON.parse(init.body)});
+        const body={
+          '/pair':{key:'k'.repeat(43),version:1},
+          '/status':{status:'Ready',scene:{revision:'demo',selected:[{name:'PrivateMesh',location:[0,0,1],target:1}]}},
+          '/models':{models:['sample-coder:7b']},'/chat':{answer:'Local reply'},'/disconnect':{}
+        }[path];
+        if(!body)throw Error('Unexpected local request');
+        return Response.json(body);
+      };
+    });
+    await page.evaluate(()=>document.getElementById('nxResearchAiBtn').click());
+    const q=page.getByLabel('Message Nexus AI');
+    const ask=async text=>{
+      await q.fill(text);await q.press('Enter');
+      await page.waitForFunction(()=>!document.querySelector('.nxa-primary').disabled);
+    };
+    await ask('Hello, how are you?');
+    await q.fill('Write me a poem about the sea');
+    await button('3D Studio').click();
+    await page.getByLabel('One-time pairing code').fill('NX1-'+'a'.repeat(32));
+    await button('Pair').click();
+    await button('Build a desk').waitFor();
+    await button('Back to chat').click();
+    await button('Use local chat').waitFor();
+    assert.equal(await q.inputValue(),'Write me a poem about the sea');
+    assert.equal(await page.locator('.ns-route').textContent(),'Hosted · OpenRouter');
+    assert.equal(await page.locator('.nxa-assistant').count(),1);
+    await within(page.locator('.nxa-tools'));
+    await ask(await q.inputValue());
+    assert.equal(requests.at(-1).mode,'chat');
+    assert.ok(requests.at(-1).history.some(m=>m.content==='Hello, how are you?'));
+    assert.doesNotMatch(JSON.stringify(requests.at(-1)),/PrivateMesh|NX1-/);
+    await ask('Can you use Blender?');
+    assert.ok(!await studio.isVisible());
+    assert.equal(requests.at(-1).question,'Can you use Blender?');
+    const hostedCount=requests.length;
+    await button('Use local chat').click();
+    await button('Use hosted chat').waitFor();
+    assert.doesNotMatch(await page.locator('.nxa-welcome').innerText(),/Blender|desk|scene/i);
+    await ask('Do you have access to Blender?');
+    assert.ok(!await studio.isVisible());
+    await ask('Blender: build a desk');
+    await button('Preview plan').click();
+    await studio.getByText('Review 8 operations').waitFor();
+    await button('Back to chat').click();
+    await ask('Write a song about a sunset');
+    await page.getByText('Local reply',{exact:true}).waitFor();
+    const traffic=await page.evaluate(()=>window.bridgeCalls.filter(v=>v.path==='/chat'));
+    assert.equal(traffic.length,1);
+    assert.equal(traffic[0].data.question,'Write a song about a sunset');
+    assert.deepEqual(traffic[0].data.history,[]);
+    assert.doesNotMatch(JSON.stringify(traffic),/Blender|desk|PrivateMesh|NX1-|poem/i);
+    assert.equal(requests.length,hostedCount);
+    await save(page,width+'-paired-chat');
+    // A stored local preference survives refresh. A pairing key never does.
+    await open(owner);
+    await page.evaluate(()=>document.getElementById('nxResearchAiBtn').click());
+    await ask('Private unsent question');
+    assert.equal(await q.inputValue(),'Private unsent question');
+    assert.equal(requests.length,hostedCount);
+    page.once('dialog',d=>d.dismiss());
+    await button('Use hosted chat').click();
+    assert.equal(await q.inputValue(),'Private unsent question');
+    page.once('dialog',d=>d.accept());
+    await button('Use hosted chat').click();
+    assert.equal(await q.inputValue(),'');
+    await ask('Recommend a film');
+    assert.equal(requests.length,hostedCount+1);
+    assert.deepEqual(requests.at(-1).history,[]);
+    assert.doesNotMatch(JSON.stringify(requests),/Private unsent|sunset|PrivateMesh/);
     assert.deepEqual(errors,[]);
     console.log(width+' × '+height+' settings, reload, all tiers, opt-in, diagnostics and sign-out passed.');
   }catch(e){
