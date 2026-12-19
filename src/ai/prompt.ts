@@ -36,3 +36,13 @@ export function plainAnswer(text: string, question: string) {
   ) return text;
   return text.replace(/^(?:Sure!|Certainly!|Of course!)\s*\n(?=[A-Za-z])/i, "");
 }
+
+// Natural-language classification could silently drop an ordinary sentence.
+export function explicitRefusal(choice: {
+  finish_reason?: unknown;
+  message?: { refusal?: unknown };
+} | undefined) {
+  const refusal = choice?.message?.refusal;
+  return choice?.finish_reason === "content_filter" || refusal === true ||
+    (typeof refusal === "string" && !!refusal.trim());
+}

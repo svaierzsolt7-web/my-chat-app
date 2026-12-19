@@ -110,7 +110,7 @@ const fs = require('node:fs');
         });
       }
       const path = url.pathname.slice(base.length);
-      if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs'].includes(path)) {
+      if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs', 'nexus-studio.mjs'].includes(path)) {
         return route.fulfill({
           path: require.resolve('../' + path),
           contentType: 'application/javascript',

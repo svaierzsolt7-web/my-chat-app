@@ -1,7 +1,7 @@
 // Nexus AI gateway. Identity comes from Auth, never the request body.
 import {choosePrimary, freeRoute, modelLabel, origin, providerPolicy, registry, router, tierFor, tiers, type Tier, type Worker} from "../../../src/ai/registry.ts";
 import {readCommand} from "../../../src/ai/intent-router.ts";
-import {type Audience,directPrompt,plainAnswer,policyLine} from "../../../src/ai/prompt.ts";
+import {type Audience,directPrompt,plainAnswer,policyLine,explicitRefusal} from "../../../src/ai/prompt.ts";
 import {demonstrations,markExamples,readExamples} from "../../../src/ai/example-bank.ts";
 import {type Evidence,prepareEvidence,verificationPrompt,verifyAnswer} from "./verification.ts";
 import {scopeNotice, adviserGuide, assessDraft, containsCredential, engineeringGuide, evaluateAdvice, observations, planWork, technicalNotes} from "./engineering.ts";
@@ -29,7 +29,7 @@ function readCompletion(data: any, audience: Audience = "public"){
   const answer=typeof content==="string"?content:Array.isArray(content)?content.filter((p: any)=>p?.type==="text"||p?.type==="output_text").map((p: any)=>typeof p.text==="string"?p.text:"").join("\n"):"";
   if(data?.error||choice?.error||reason==="error")return {model,reason:"error",answer:"",retry:false,error:"Provider returned a generation error."};
   // Do not mistake ordinary explanations of limitations or quoted text for failures.
-  const declined = reason === "content_filter" || !!choice?.message?.refusal;
+  const declined = explicitRefusal(choice);
   if (declined) {
     if (audience === "owner") return { model, reason: "provider_declined", answer: "", retry: false, error: "The provider declined this request. No answer was generated." };
     const message=answer.trim()?answer:typeof choice?.message?.refusal==="string"?choice.message.refusal:"";
