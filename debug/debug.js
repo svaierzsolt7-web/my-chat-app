@@ -30,6 +30,7 @@ if (window.parent !== window) {
     row('Serving model', stats.model || (stats.worker ? 'Provider did not report a model' : 'No AI model called'));
     row('Requested route', stats.worker || 'Nexus tools');
     row('Reserved attempts', stats.attempts);
+    if(stats.outcomes?.length)row('Attempt results', stats.outcomes.join(' → '));
     row('Retries', stats.retries);
     row('Route changes', stats.fallbacks);
     row('Examples used', stats.examplesUsed);

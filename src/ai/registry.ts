@@ -13,14 +13,14 @@ export const tiers = {
     tokens: 2048,
     effort: "medium",
     advisers: 1,
-    timeout: 20000,
+    timeout: 25000,
     recovery: true,
   },
   deep: {
     tokens: 4096,
     effort: "high",
     advisers: 2,
-    timeout: 24000,
+    timeout: 28000,
     recovery: true,
   },
 } as const;

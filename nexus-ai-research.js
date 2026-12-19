@@ -1,4 +1,5 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
+import {setupStudio} from './nexus-studio.mjs?v=1.0.0';
 import * as projects from './nexus-projects.mjs?v=4.0.0';
 import * as memory from './nexus-memory.mjs?v=4.4.0';
 (function(){
@@ -89,7 +90,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  const bottom=make('footer',undefined,'nxa-bottom'),status=make('p','','nxa-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Ask or paste a link…';q.setAttribute('aria-label','Message Nexus AI');
  const send=make('button','Send','nxa-primary');send.type='submit';form.append(q,send);
- const fileInput=make('input');fileInput.type='file';fileInput.accept='.txt,.md,.csv,.json,.log,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.rs,.go,.java,.c,.cpp,.sql,.yaml,.yml,text/plain,text/markdown,text/csv,application/json';fileInput.hidden=true;
+ const fileInput=make('input');fileInput.type='file';fileInput.accept='.lua,.luau,.txt,.md,.csv,.json,.log,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.rs,.go,.java,.c,.cpp,.sql,.yaml,.yml,text/plain,text/markdown,text/csv,application/json';fileInput.hidden=true;
  const attachBtn=button('+',()=>{if(allowed()&&!busy)fileInput.click();});attachBtn.setAttribute('aria-label','Attach plain text file');form.insertBefore(attachBtn,q);
  const attached=make('div',undefined,'nxa-status');attached.hidden=true;
  const privacy=make('details',undefined,'nxa-privacy');
@@ -221,7 +222,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
  }
- function setBusy(on){busy=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [styleBtn,memoryBtn,newBtn,historyBtn,engineerBtn,researchBtn,projectTag,tierBtn,debugBtn])btn.disabled=on; }
+ function setBusy(on){busy=on;q.readOnly=on;studioBtn.disabled=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [styleBtn,memoryBtn,newBtn,historyBtn,engineerBtn,researchBtn,projectTag,tierBtn,debugBtn])btn.disabled=on; }
  function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));researchBtn.setAttribute('aria-pressed',String(mode==='research'));q.placeholder=mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
  function setAttachment(value){
   ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
@@ -236,14 +237,14 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(name&&mode==='research')setMode('chat');
  }
  const sameScope=()=>transcript.filter(m=>(m.projectSession||'')===projectSession);
- const credentialLike=s=>/-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-|ghp_|gho_|github_pat_|xoxb-)[a-z0-9_-]{12,}|\beyJ[\w-]{10,}\.eyJ[\w-]{8,}\.[\w-]+|\bBearer\s+[\w.-]{16,}|\b(?:password|api[_ -]?key|client[_ -]?secret|access[_ -]?token)["']?\s*[:=]\s*["']?[A-Za-z0-9_+/-]{10,}/i.test(s);
+ const credentialLike=s=>/NX1-[a-zA-Z0-9_-]{32}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-|ghp_|gho_|github_pat_|xoxb-)[a-z0-9_-]{12,}|\beyJ[\w-]{10,}\.eyJ[\w-]{8,}\.[\w-]+|\bBearer\s+[\w.-]{16,}|\b(?:password|api[_ -]?key|client[_ -]?secret|access[_ -]?token)["']?\s*[:=]\s*["']?[A-Za-z0-9_+/-]{10,}/i.test(s);
  fileInput.addEventListener('change',async()=>{
   const file=fileInput.files?.[0];fileInput.value='';
   if(!file||!allowed()||busy)return;
-  if(!/\.(txt|md|csv|json|log|js|mjs|cjs|ts|tsx|jsx|py|rs|go|java|c|cpp|sql|yaml|yml)$/i.test(file.name)||file.size>100000){status.textContent='Choose a supported source, log or plain-text file under 100 KB.';return;}
-  if(!window.confirm('Attach up to 6,000 characters? Send “Check syntax” for a gateway-only check. Other questions can send this text to the AI provider. Avoid sensitive information.'))return;
+  if(!/\.(lua|luau|txt|md|csv|json|log|js|mjs|cjs|ts|tsx|jsx|py|rs|go|java|c|cpp|sql|yaml|yml)$/i.test(file.name)||file.size>100000){status.textContent='Choose a supported source, log or plain-text file under 100 KB.';return;}
+  if(!window.confirm(studio.local?'Attach this file to the local model on your PC? Only the first 24,000 characters will be included.':'Attach up to 6,000 characters? Send “Check syntax” for a gateway-only check. Other questions can send this text to the AI provider. Avoid sensitive information.'))return;
   const token=++attachmentSeq;
-  try{const full=await file.text();if(token!==attachmentSeq||!allowed()||busy)return;if(credentialLike(full)||credentialLike(file.name)){status.textContent='Remove credential-like values before attaching this file.';return;}if(full.includes('\u0000'))throw Error();setAttachment({name:file.name.slice(0,100),text:full.slice(0,6000),truncated:full.length>6000});status.textContent='Text file attached. Ask a question about it.';}
+  try{const full=await file.text();if(token!==attachmentSeq||!allowed()||busy)return;if(credentialLike(full)||credentialLike(file.name)){status.textContent='Remove credential-like values before attaching this file.';return;}if(full.includes('\u0000'))throw Error();setAttachment({name:file.name.slice(0,100),text:full.slice(0,studio.local?24000:6000),truncated:full.length>(studio.local?24000:6000)});status.textContent='Text file attached. Ask a question about it.';}
   catch{if(token===attachmentSeq&&allowed())status.textContent='Could not read the text file.';}
  });
  const conversationTable='nx_ai_conversations';
@@ -260,7 +261,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  }
  function resetChat(){selectProject('');setAttachment(null);transcript=[];chatId=null;chatTitle='';saveProblem=false;welcome();status.textContent='';setMode('chat');q.value='';sizeComposer();}
  function canDiscardDraft(){return (!q.value.trim()&&!attachment)||window.confirm('Discard the unsent draft and attachment?');}
- const newBtn=button('New chat',()=>{if(busy||!allowed())return;if(saveProblem){status.textContent='This conversation has unsaved messages. Retry saving before starting a new chat.';return;}if(!canDiscardDraft())return;resetChat();panelClose();q.focus();});
+ const newBtn=button('New chat',()=>{if(busy||!allowed())return;if(studio.local){if(canDiscardDraft()){localHistory=[];resetChat();localWelcome();}return;}if(saveProblem){status.textContent='This conversation has unsaved messages. Retry saving before starting a new chat.';return;}if(!canDiscardDraft())return;resetChat();panelClose();q.focus();});
  const historyBtn=button('Chats',()=>showHistory());
  async function persist(){
   if(!allowed()||!chatId||!transcript.length)return true;
@@ -284,7 +285,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   restore(data);loaded=true;panelClose();
  }
  async function initialLoad(){
-  if(loaded||busy||!allowed())return;const token=++seq;setBusy(true);status.textContent='Restoring conversation…';
+  if(studio.local||loaded||busy||!allowed())return;const token=++seq;setBusy(true);status.textContent='Restoring conversation…';
   try{const {data,error}=await db.from(conversationTable).select('id,title,messages,updated_at').order('updated_at',{ascending:false}).limit(1);if(token!==seq||!allowed())return;if(error)throw Error();if(data?.[0])restore(data[0]);loaded=true;status.textContent='';}
   catch{if(token===seq&&allowed())status.textContent='History could not be loaded. Open Chats to try again.';}
   finally{if(token===seq)setBusy(false);}
@@ -400,9 +401,9 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  // Only preferences persist. Reply diagnostics live in this signed-in tab.
  const modelKey='nexus-ai-budget-v1-'+owner;
  const tierOptions=[
-  ['fast','Fast','Short answers','1,024 tokens · One attempt'],
-  ['balanced','Balanced','Everyday chat','2,048 tokens · Up to one research reviewer'],
-  ['deep','Deep','Complex questions','4,096 tokens · Up to two research reviewers']
+  ['fast','Fast','Short answers','One hosted attempt'],
+  ['balanced','Balanced','Everyday chat','Up to one research reviewer'],
+  ['deep','Deep','Complex questions','Up to two research reviewers']
  ];
  const validTier=value=>tierOptions.some(([id])=>value===id);
  let tier='balanced',examples=false,lastDebug=null;
@@ -480,8 +481,8 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    modelDialog.close();
   }));
   modelDialog.replaceChildren(make('p','Nexus AI · Free only','nxt-scope'),heading,
-   make('p','Choose a tier for this browser. Available free models may change.'),list,option,
-   make('p','Reviews and retries count towards your 45 daily requests.','nxt-note'),actions);
+   make('p','For hosted replies only. Use 3D Studio to run a local model.'),list,option,
+   make('p','No daily Nexus cap for the owner. Each provider has its own context and usage limits.','nxt-note'),actions);
   modelDialog.showModal();
  }
  window.nxAiSettings=()=>allowed()?[{
@@ -497,6 +498,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   return {tier:d.tier,model:id(d.model),worker:id(d.worker),attempts:metric(data.usage?.attempts),
    retries:metric(d.retries),fallbacks:metric(d.fallbacks),examplesUsed:metric(d.examplesUsed),
    exampleStatus:['ready','saved','unavailable'].includes(d.exampleStatus)?d.exampleStatus:'off',
+   outcomes:Array.isArray(d.outcomes)?d.outcomes.filter(c=>/^(?:ok|partial|error|unknown|stop|length|tool_calls|refused|provider_declined|provider_http_[0-9]{3}|provider_json|model_timeout|provider_connection|daily_limit|usage_unavailable)$/.test(c)).slice(0,4):[],
    elapsedMs:metric(d.elapsedMs)};
  }
  async function openDebug(){
@@ -509,7 +511,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    lastDebug=null;status.textContent='Sign in as the owner to view diagnostics.';return;
   }
   const frame=make('iframe'),footer=make('footer');
-  frame.title='Last reply';frame.src='./debug/';
+  frame.title='Last reply';frame.src='./debug/?v=2';
   frame.addEventListener('load',()=>{
    if(!allowed()||!debugDialog.open||!frame.isConnected||token!==seq)return;
    // Send a projected object only to this document in our own project.
@@ -528,10 +530,68 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(debugDialog.open){debugDialog.replaceChildren();debugDialog.close();}
   if(modelDialog.open)modelDialog.close();
  }
- if(typeof db!=='undefined')db?.auth?.onAuthStateChange?.((event,session)=>{
-  if(event==='SIGNED_OUT'||session?.user?.id!==owner)clearDiagnostics();
+ let localHistory=[];
+ const hostedPrivacy=privacy.lastChild.textContent;
+ const studioBtn=button('3D Studio',()=>{if(!busy&&allowed())studio.open();},'ns-launch');
+ const routeNote=make('small','','ns-route');titleBox.append(routeNote);
+ const studio=setupStudio({
+  owner,allowed,redact:credentialLike,
+  verify:async()=>{try{const s=await db.auth.getUser();return !s.error&&s.data?.user?.id===owner;}catch{return false;}},
+  onMode(next){
+   if(!allowed()||busy||saveProblem){status.textContent='Save this conversation before switching.';return false;}
+   if((q.value.trim()||attachment||localHistory.length)&&!window.confirm('Switch answer source? This clears the unsent draft and any temporary local conversation.'))return false;
+   ++seq;localHistory=[];lastDebug=null;resetChat();loaded=false;panelClose();
+   queueMicrotask(()=>{if(!allowed())return;routeUI();if(next)localWelcome();else initialLoad();});
+   return true;
+  },
+  research:async(question,review)=>{
+   const s=await db.auth.getSession(),session=s?.data?.session;
+   if(!allowed()||session?.user?.id!==owner||!session?.access_token)throw Error('Sign in again.');
+   const response=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{
+    method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({question,mode:'research',purpose:'sources',review}),signal:AbortSignal.timeout(50000),cache:'no-store'});
+   if(!response.ok)throw Error('Public lookup failed (HTTP '+response.status+').');
+   return await response.json();
+  }
  });
- tools.append(newBtn,historyBtn,memoryBtn,engineerBtn,researchBtn,tierBtn,debugBtn);
+ function routeUI(){
+  for(const b of [historyBtn,memoryBtn,tierBtn,debugBtn])b.hidden=studio.local;
+  studioBtn.classList.toggle('ns-paired',studio.connected);
+  routeNote.textContent=studio.local?'Local · '+(studio.model||'Pair your PC'):'Hosted · OpenRouter';
+  q.maxLength=studio.local?24000:3000;
+  privacy.lastChild.textContent=studio.local?'Local chat stays in this tab and on your paired PC. Research sends the current public query for lookup. 3D Studio controls the optional reviewer. Sign-in still uses Nexus.':hostedPrivacy;
+ }
+ function localWelcome(){
+  thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');
+  w.append(make('h3','Local chat'),make('p','This conversation stays in this tab. Use 3D Studio to pair your PC or add examples. Type “Blender: build a desk” to preview a scene.'));
+  thread.append(w);
+ }
+ async function localReply(question){
+  const scope=mode,attachedFile=attachment;
+  if(scope==='research'&&!window.confirm('Search for this public topic online? Only this question goes to the research gateway. Optional review follows your 3D Studio setting.'))return;
+  const token=++seq;
+  setBusy(true);q.value='';sizeComposer();
+  status.textContent=scope==='research'?'Finding public passages for your local model…':'Working on this PC…';
+  try{
+   const result=await studio.reply(question,localHistory,scope,attachedFile,preferences);
+   if(token!==seq||!allowed())return;
+   message('user',question);
+   const refs=normaliseEvidence(result.sources);
+   const item=message('assistant',result.answer,'Nexus AI · Local',refs);
+   searchSummary(item,result.webSearch);renderEvidence(item,refs);
+   item.append(make('small',result.model+' · Local'+(result.examples?' · '+result.examples+' examples':'')+(result.partial?' · Incomplete reply':'')+(result.revised?' · Revised after a syntax check':'')));
+   for(const check of result.checks||[])item.append(make('small',check+' · code was not run'));
+   if(scope!=='research')localHistory=[...localHistory,{role:'user',content:question},{role:'assistant',content:result.answer}].slice(-8);
+   setAttachment(null);setMode('chat');status.textContent='';
+  }catch(e){if(token===seq&&allowed()){if(!q.value)q.value=question;sizeComposer();status.textContent=e.message;}}
+  finally{if(token===seq){setBusy(false);routeUI();scroll();}}
+ }
+ document.getElementById('nexusStudio').addEventListener('close',routeUI);
+ function clearStudio(){studio.clear();localHistory=[];routeUI();}
+ if(typeof db!=='undefined')db?.auth?.onAuthStateChange?.((event,session)=>{
+  if(event==='SIGNED_OUT'||session?.user?.id!==owner){clearDiagnostics();clearStudio();if(studio.local){++seq;setBusy(false);resetChat();localWelcome();}}
+ });
+ tools.append(newBtn,studioBtn,historyBtn,memoryBtn,engineerBtn,researchBtn,tierBtn,debugBtn);
  styles.textContent+='#nxResearchAiDialog pre{max-width:100%;white-space:pre;overflow:auto;padding:14px;background:#101219;border-radius:8px;font:13px/1.55 monospace}#nxResearchAiDialog .nxa-tools{flex-wrap:wrap}#nxResearchAiDialog .nxa-tools button{font-size:13px;padding:9px 7px}#nxResearchAiDialog .nxa-card{flex-shrink:0}#nxResearchAiDialog .nxa-bottom button{max-width:100%;white-space:normal;overflow-wrap:anywhere}';
  const panel=make('section',undefined,'nxa-thread');panel.hidden=true;panel.setAttribute('aria-label','Memory and chats');view.insertBefore(panel,bottom);
  function panelOpen(){panel.replaceChildren();thread.hidden=true;panel.hidden=false;bottom.hidden=true;}
@@ -670,14 +730,16 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const timeout=setTimeout(()=>controller.abort(),50000);
   let data;
   try{
-   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,tier,examples,keepAlive:currentMode==='chat',projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
+   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,tier,examples,keepAlive:true,projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
    if(res.ok)data=await res.json();
+   else if(res.status===400)try{data=await res.json();}catch{}
   }catch(e){
    if(controller.signal.aborted||e?.name==='TimeoutError'||e?.name==='AbortError')throw Error('No complete reply arrived in 50 seconds. Your question is saved. Retry when ready.');
    if(navigator.onLine===false)throw Error('Your device is offline. Reconnect and retry.');
    if(e?.name==='SyntaxError')throw Error('The AI gateway returned an incomplete or unreadable reply. Retry when ready.');
    throw Error('The connection dropped before the reply arrived. Your question is saved. Retry sends it again and may use another request.');
   }finally{clearTimeout(timeout);}
+  if(!res.ok&&res.status===400&&typeof data?.error==='string')throw Error(data.error.slice(0,160));
   if(!res.ok){throw Error(await requestError({context:{status:res.status}}));}
   if(!data||!Array.isArray(data.answers))throw Error('The AI gateway returned an unexpected response.');
   return {...data,elapsed:Date.now()-start};
@@ -714,11 +776,11 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    const {data,error}=await db.from('nx_ai_daily_usage').select('usage_day,attempts').gte('usage_day',week).order('usage_day',{ascending:false}).limit(7);
    if(token!==seq||!allowed())return;if(error)throw Error('Usage records could not be loaded.');
    const rows=Array.isArray(data)?data:[],used=Math.max(0,Number(rows.find(r=>r.usage_day===today)?.attempts||0));
-   const summary=make('article',undefined,'nxa-card');summary.append(make('strong',used+' AI requests today'),make('p','No daily limit for the owner account.'),make('small','Requests are still counted, including failed attempts. Resets at midnight UTC. This is a local count, not the provider’s account-wide balance.'));
+   const summary=make('article',undefined,'nxa-card');summary.append(make('strong',used+(used===45?'+':'')+' recorded hosted attempts today'),make('p','No daily limit for the owner account.'),make('small','The legacy counter records only the first 45 hosted attempts per UTC day. Your local replies do not use that counter.'));
    summary.append(make('p','Paid model spending: disabled'),make('small','Hosting and other services are separate; no billing data is inferred.'));panel.append(summary);
    const recent=make('article',undefined,'nxa-card');recent.append(make('strong','Past seven UTC days'));
-   for(let n=0;n<7;n++){const day=new Date(now.getTime()-n*86400000).toISOString().slice(0,10),row=rows.find(r=>r.usage_day===day);recent.append(make('p',day+' · '+Number(row?.attempts||0)+' reservations'));}
-   panel.append(recent,make('small','Chat typically reserves one request. Engineering can reserve a second for a corrected draft. Research may reserve up to four including recovery. Provider limits may be reached before the local limit.'));
+   for(let n=0;n<7;n++){const day=new Date(now.getTime()-n*86400000).toISOString().slice(0,10),row=rows.find(r=>r.usage_day===day);recent.append(make('p',day+' · '+Number(row?.attempts||0)+(row?.attempts===45?'+':'')+' recorded attempts'));}
+   panel.append(recent,make('small','Chat typically reserves one request. Engineering can reserve a second for a corrected draft. Research may reserve up to four including recovery. Provider limits still apply.'));
   }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Usage data unavailable.'));}
   finally{if(token===seq)setBusy(false);}
  }
@@ -747,7 +809,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  function renderEngineering(item,report){
   if(!report||!['implement','review','explain','design','troubleshoot'].includes(report.goal))return;
   const box=make('details',undefined,'nxa-card'),checks=Array.isArray(report.checks)?report.checks:[];
-  const state=report.invalid?'Draft withheld':report.revised?'Revised after checks':checks.length?'Static checks complete':'Proposal';
+  const state=report.invalid?'Review needed':report.revised?'Revised after checks':checks.length?'Static checks complete':'Proposal';
   box.append(make('summary','Engineering · '+report.goal+' · '+state));
   for(const [label,group] of [['Input',report.inputChecks],['Draft',checks]]){
    if(Array.isArray(group))for(const c of group.slice(0,5))box.append(make('p',label+' · '+String(c?.kind||'').slice(0,25)+' · '+String(c?.detail||'').slice(0,200)));
@@ -830,6 +892,14 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  async function run(retry=false){
   if(!allowed()||busy)return;
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
+  const sceneTask=/^(?:\/blender\s+|blender\s*:\s*)(.*)$/is.exec(question);
+  if(!retry&&!attachment&&mode==='chat'){
+   if(sceneTask||/^(?:do you |can you |are you |you )?(?:have (?:access to |a connection to )?|access |connected to |use |edit (?:in )?)b[e]?lender(?: access)?[?!. ]*$/i.test(question)){
+    q.value='';sizeComposer();await studio.open(sceneTask?.[1]);return;
+   }
+  }
+  if(studio.local){await localReply(question);return;}
+  if(question.length>3000){status.textContent='Hosted messages support 3,000 characters. Attach a text file or use Local chat.';return;}
   const currentMode=mode,attachedFile=attachment;
   if(transcript.length>=185||new TextEncoder().encode(JSON.stringify(transcript)).length>250000){status.textContent='This chat is full. Start a new chat; this one remains saved.';return;}
   const last=pendingRequest();const sameRetry=retry&&last?.content===question;
@@ -900,7 +970,12 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
     if(data.debug?.exampleStatus==='unavailable')item.append(make('small','Public examples are temporarily unavailable.'));
     if(data.cacheUnavailable)item.append(make('small','The knowledge database was temporarily unavailable.'));
     if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+(data.memoryCount===1?' memory':' memories')+(meaning?' · includes a match by meaning':'')));
-    if(data.usage){const count=Number(data.usage.attempts||0);(pageDetails||item).append(make('small',count+(count===1?' AI reservation':' AI reservations')+(Number.isFinite(data.usage.today)?' · '+data.usage.today+' / 45 today':'')+(data.usage.fallbackUsed?' · recovered using another free model':'')));}
+    if(data.usage){
+     const count=Number(data.usage.attempts||0),limit=data.usage.dailyLimit;
+     const cap=Number.isInteger(limit)&&limit>0&&Number.isFinite(data.usage.today)?' · '+data.usage.today+' / '+limit+' today':'';
+     const by=count?'Hosted · '+(lastDebug?.model||'Free provider')+' · '+count+(count===1?' attempt':' attempts'):'Nexus tools · no model request';
+     (pageDetails||item).append(make('small',by+cap+(data.usage.fallbackUsed?' · recovered with a backup':'')));
+    }
     if(conflict&&!data.research&&!data.news)item.append(make('small','Conflicting personal details were left out. Review them in Memory to confirm which is current.'));
     if(memoryWarning)item.append(make('small',memoryWarning));
     remember('assistant',answer.answer,'Nexus AI',!data.privateWork,'');if(data.privateWork)transcript[transcript.length-1].privateWork=true;
@@ -935,8 +1010,8 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  }
  form.addEventListener('submit',e=>{e.preventDefault();run();});
  q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();run();}});
- trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();panelClose();scroll();initialLoad();}});
- function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok)clearDiagnostics();if(!ok&&(view.open||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();selectProject('');setAttachment(null);panel.replaceChildren();panelClose();transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';sizeComposer();status.textContent='';setBusy(false);setMode('chat');}}
+ trigger.addEventListener('click',()=>{if(allowed()&&!view.open){view.showModal();panelClose();routeUI();if(studio.local&&!localHistory.length)localWelcome();scroll();initialLoad();}});
+ function sync(){const ok=allowed();trigger.hidden=!ok;if(!ok){clearDiagnostics();if(studio.connected||localHistory.length||document.getElementById('nexusStudio').open)clearStudio();}if(!ok&&(view.open||thread.querySelector('.nxa-msg')||busy||loaded||chatId)){++seq;if(view.open)view.close();selectProject('');setAttachment(null);panel.replaceChildren();panelClose();transcript=[];chatId=null;chatTitle='';loaded=false;saveProblem=false;welcome();q.value='';sizeComposer();status.textContent='';setBusy(false);setMode('chat');}}
  new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});setInterval(sync,1000);
- welcome();setMode('chat');sync();
+ welcome();setMode('chat');routeUI();if(studio.local)localWelcome();sync();
 })();

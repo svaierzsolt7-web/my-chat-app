@@ -1,14 +1,30 @@
-# Nexus 3D Studio (prototype)
+# Nexus 3D Studio 1.0
 
-Install nexus_studio.py using Blender 4.x Preferences > Add-ons > Install from Disk, then enable it. In the 3D viewport press N and select Nexus. Paste a JSON plan and click Build Nexus Plan.
+## Pair once per session
 
-Example:
-```json
-[{"shape":"cube","name":"Building","dimensions":[12,10,20],"location":[0,0,10],"color":[0.3,0.4,0.5,1]}]
-```
+1. Sign into [Nexus](https://svaierzsolt7-web.github.io/my-chat-app/) as the owner on the same computer as Blender. Open **Nexus AI → 3D Studio → Connection** and download the add-on.
+2. In Blender, disable the 0.1 prototype if installed. Use **Edit → Preferences → Add-ons → ▾ → Install from Disk**. Select `nexus_studio.py` and enable **Nexus 3D Studio**. Restart Blender if replacing an old copy.
+3. In a 3D Viewport, switch to **Object Mode**, press **N**, choose **Nexus**, then **Start and copy pairing code**. Paste into the pairing field in 3D Studio and click **Pair**. Allow the local connection for this site if the browser prompts. Never send the code in a message.
+4. Open **Blender → Build a desk → Preview plan → Send to Blender for approval**. Review the object list in Blender's Nexus panel and choose **Apply reviewed changes**. Use **Ctrl+Z** in Blender to undo. Check the result with **Refresh selection**. Save your project in Blender as usual.
+5. Select an unlocked mesh, then try **Make selected red** or **Move selected up 2**. These actions also work from chat with the prefix `Blender: `. Use Material Preview to see colours. Reject unwanted plans in Blender. The scale preview shows object bounds, not rendered geometry.
 
-The AI should emit a JSON array of up to 250 objects. Supported shapes: cube, sphere, cylinder, cone. Dimensions and location use Blender units; rotation uses degrees; color is RGBA in 0..1. The add-on validates the plan before building and does not execute arbitrary Python or access the network. Existing objects are not deleted.
+The add-on has no auto-update mechanism. The one-time code expires after 10 minutes. The session ends after two hours, loading another file or stopping the bridge. On reload, sign-out, an occupied port or an expired pairing, stop the connection and start it again. Close any standalone connector before using Blender. Use Blender's Stop connection before leaving a shared PC.
 
-Next: add owner-authenticated job delivery, explicit local pairing, scene inspection, rendering and export, and an owner-only Nexus UI. Never expose an arbitrary Python execution endpoint. Require local approval for destructive edits or file access. Keep the existing free model routing. Test in Blender before release.
+## Local answers and coding
 
-Status: initial source prototype only; not yet runtime-tested or connected to the live Nexus service.
+The desk and basic actions need no model. For custom plans and general chat, install [Ollama](https://ollama.com/download/windows) and download a model once, for example with `ollama pull qwen2.5-coder:7b`. Use `qwen2.5-coder:3b` on lower-memory hardware. You can select an installed local GGUF model in **Connection → Refresh connection**. Cloud entries are excluded. For additional isolation, disable Ollama cloud features in its settings or set `OLLAMA_NO_CLOUD=1` before starting Ollama. Chat without Blender is also supported by running `py nexus_studio.py` from its directory with Python 3.10+ and using the code printed in that terminal.
+
+- **Local** is selected on pairing. The mode preference survives a reload. The key, local transcript and examples do not. Sign-in and owner verification still require Nexus. The gateway never receives local chat or scene plans. Losing the connection does not redirect to a hosted model. You can explicitly switch back to **Hosted** for saved chats and hosted tools.
+- **Research** in Local mode asks before sending the current public topic for lookup. Optional free reviewers are off by default. They can suggest relevant passage IDs. Nexus discards their prose and sends the selected public passages to the PC for synthesis. Check the sources. Model judgements can be wrong.
+- **Teach** accepts question and corrected-answer pairs. Export JSONL before closing to keep them. Import a saved set and reuse up to three matching examples per local question. This is retrieval, not weight training.
+- **Engineer** accepts source text. Local replies can check fenced Python and JSON syntax and request a single revision. Hosted replies can check JavaScript and JSON. Neither path runs generated code. Context, hardware, time, file size and provider limits apply.
+
+## Limits and safety
+
+The separate Python process listens only on 127.0.0.1 port 38473. It restricts browser origins, pairs once and holds a random session key in memory. The local code grants access to the local connector. Keep it private. No Nexus access token goes to the connector. Blender sends a selection snapshot containing names and transforms, not scene files. HTTP cannot apply edits. Blender approves and runs typed operations on its main thread. No generated scripts, remote file paths, deletion, automatic saving or arbitrary command execution.
+
+Supported new meshes include cubes, spheres, cylinders, cones and tori. A plan can contain up to 64 operations. Edits use absolute location, dimensions, XYZ Euler degrees and RGBA values. Use positive sizes and colours in 0–1. Select up to 32 simple, local XYZ meshes in Object Mode. Rigged, linked, animated, parented, constrained, modified and transform-locked objects are excluded. Recolouring requires a single-user mesh with at most one material. Changed selections and transforms invalidate the preview. The manual JSON field still accepts up to 250 new objects with the original format.
+
+## Verification
+
+Run `blender -b --factory-startup --python-exit-code 3 --python integrations/blender/test_scene.py` from the repository root in a test session with the connector stopped. Run `python3 integrations/blender/test_model.py` to check the local inference adapter using fixtures. The Blender test uses disposable objects and a real loopback connection. It never contacts a live account.

@@ -42,7 +42,7 @@ async function check(browser, width, height){
       return route.fulfill({contentType:'application/javascript',body:'('+fixture.toString()+')();'});
     if(url.pathname==='/functions/v1/nexus-ai-research'){
       const body=req.postDataJSON();requests.push(body);
-      return route.fulfill({json:{answers:[{answer:'Example reply for a browser test.',code:'ok'}],usage:{attempts:1},
+      return route.fulfill({json:{answers:[{answer:'Example reply for a browser test.',code:'ok'}],usage:{attempts:1,today:6,dailyLimit:null,unlimited:true},
         debug:{tier:body.tier,worker:'openrouter/free',model:'fixture/research:free',retries:0,fallbacks:0,
           examplesUsed:0,exampleStatus:'off',elapsedMs:1320,question:'NEVER_FORWARD',other:'SECRET_FIXTURE'}}});
     }
@@ -107,6 +107,19 @@ async function check(browser, width, height){
       assert.equal(requests.at(-1)?.tier,tier.toLowerCase());
       assert.equal(requests.at(-1)?.examples,tier==='Deep');
     }
+    assert.doesNotMatch(await page.locator('.nxa-thread').first().innerText(),/6 \/ 45/);
+    await button('3D Studio').click();
+    const studio=page.locator('#nexusStudio');
+    await studio.waitFor();
+    await within(studio);
+    await studio.getByRole('button',{name:'Blender',exact:true}).click();
+    await button('Build a desk').click();
+    await button('Preview plan').click();
+    await studio.getByText('Review 8 operations').waitFor();
+    await within(studio);
+    assert.equal(await studio.locator('canvas').count(),1);
+    assert.equal(await button('Send to Blender for approval').count(),0);
+    await studio.getByRole('button',{name:'Close',exact:true}).click();
     await within(page.locator('.nxa-tools'));
     await button('Debug').click();
     const frame=page.frameLocator('#nxAiDebug iframe');

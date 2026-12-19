@@ -92,9 +92,9 @@ function usageAnswer(rows,unlimited=false){
  if(!Array.isArray(rows))return null;
  const today=new Date().toISOString().slice(0,10),clean=rows.filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.usage_day||"")).map(r=>({day:r.usage_day,attempts:count(r.attempts,unlimited?1000000:45)})).sort((a,b)=>b.day<a.day?-1:1).slice(0,7);
  const used=clean.find(r=>r.day===today)?.attempts||0;
- const lines=clean.map(r=>"• "+r.day+" · "+r.attempts+" reservation"+(r.attempts===1?"":"s"));
- const summary=unlimited?"Nexus AI usage\n"+used+" requests today (UTC). No daily limit for the owner account.":"Nexus AI usage\n"+used+" / 45 requests reserved today (UTC). "+(45-used)+" left in the local daily allowance.";
- return {answer:summary+"\n\n"+(unlimited?"Requests are still counted.":"The allowance counts attempted requests, including failed ones.")+" Paid model spending is disabled; only free routes are used. Provider limits may apply first."+(lines.length?"\n\nRecent days:\n"+lines.join("\n"):""),code:"ok",tools:["Nexus AI usage"]};
+ const lines=clean.map(r=>"• "+r.day+" · "+r.attempts+(unlimited&&r.attempts===45?"+":"")+" reservation"+(r.attempts===1?"":"s"));
+ const summary=unlimited?"Nexus AI usage\n"+used+(used===45?"+":"")+" requests today (UTC). No daily limit for the owner account.":"Nexus AI usage\n"+used+" / 45 requests reserved today (UTC). "+(45-used)+" left in the local daily allowance.";
+ return {answer:summary+"\n\n"+(unlimited?"The legacy counter records up to 45 attempts a day. Local replies are separate.":"The allowance counts attempted requests, including failed ones.")+" Paid model spending is disabled; only free routes are used. Provider limits may apply first."+(lines.length?"\n\nRecent days:\n"+lines.join("\n"):""),code:"ok",tools:["Nexus AI usage"]};
 }
 
 export async function runPlatform(intent,ctx){
