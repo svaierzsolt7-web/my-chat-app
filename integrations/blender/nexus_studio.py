@@ -1,6 +1,6 @@
 """Nexus Studio. Install in Blender or run with Python for local chat only."""
 bl_info = {
-    "name": "Nexus 3D Studio", "author": "Nexus", "version": (1, 0, 0),
+    "name": "Nexus 3D Studio", "author": "Nexus", "version": (1, 0, 1),
     "blender": (4, 0, 0), "category": "3D View", "location": "3D View > Sidebar > Nexus",
     "description": "Pair with Nexus, review scene plans locally and approve edits",
 }
@@ -26,6 +26,23 @@ MAX_SELECTED = 32
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def review_issue(scene, revision, plan):
+    """Compare a validated plan with the current scene at every review boundary."""
+    if not scene:
+        return "Switch to Object Mode."
+    current = scene["revision"]
+    if revision == current:
+        return ""
+    if (not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{24}\.[0-9a-f]{24}", revision)
+            or revision.partition(".")[0] != current.partition(".")[0]):
+        return "Scene changed. Preview again."
+    # A create-only plan has absolute coordinates and no selection references.
+    # Just one edit binds the entire batch to the original selection and poses.
+    if any("target" in item for item in plan):
+        return "Selection changed. Reject and retry."
+    return ""
 
 
 def validate(plan, targets=(), limit=MAX_PLAN):
@@ -261,10 +278,13 @@ def serve(config=None):
                         return self.respond(200, {"scene": scene, "status": state["status"],
                                                   "pending": bool(state["queued"] or state["pending"])})
                     if self.path == "/stage":
-                        require(scene and scene["revision"] == payload.get("revision"), "Selection changed. Refresh and preview again.")
+                        require(scene, "Refresh in Object Mode and preview again.")
                         require(not state["queued"] and not state["pending"], "Review the current request in Blender first")
                         plan = validate(payload.get("plan"), [r["target"] for r in scene["selected"]])
-                        state.update(queued={"revision": scene["revision"], "plan": plan}, status="Awaiting review in Blender")
+                        revision = payload.get("revision")
+                        issue = review_issue(scene, revision, plan)
+                        require(not issue, issue)
+                        state.update(queued={"revision": revision, "plan": plan}, status="Awaiting review in Blender")
                         return self.respond(200, {"queued": True})
                 if self.path == "/models":
                     return self.respond(200, {"models": local_models()})
@@ -336,8 +356,13 @@ if "bpy" in sys.modules:
                          "canColor": obj.data.users == 1 and len(obj.material_slots) <= 1})
             identities.append([obj.as_pointer(), obj.data.as_pointer(), list(obj.scale),
                                obj.active_material.as_pointer() if obj.active_material else 0])
-        content = json.dumps([ctx.scene.as_pointer(), rows, identities], allow_nan=False)
-        revision = hashlib.sha256(content.encode()).hexdigest()[:24]
+        # Keep scene identity separate from the selected objects. Never send
+        # raw Blender pointers to the browser. Loading a file also ends pairing.
+        original = ctx.scene.original
+        identity = f"{original.as_pointer()}:{getattr(original, 'session_uid', 0)}"
+        scope = hashlib.sha256(identity.encode()).hexdigest()[:24]
+        content = json.dumps([ctx.view_layer.as_pointer(), rows, identities], allow_nan=False)
+        revision = scope + "." + hashlib.sha256(content.encode()).hexdigest()[:24]
         return {"selected": rows, "revision": revision}, targets
 
     def primitive(mesh, shape):
@@ -369,8 +394,9 @@ if "bpy" in sys.modules:
 
     def apply_plan(ctx, job, manual=False):
         scene, targets = snapshot(ctx)
-        require(scene and scene["revision"] == job.get("revision"), "Selection changed. Preview again in Object Mode.")
         plan = validate(job["plan"], {} if manual else targets, 250 if manual else MAX_PLAN)
+        issue = review_issue(scene, job.get("revision"), plan)
+        require(not issue, issue)
         for item in plan:
             if "target" in item:
                 obj = targets[item["target"]]
@@ -482,8 +508,9 @@ if "bpy" in sys.modules:
                 redraw()
             if result.get("job") and paired and not pending:
                 job = result["job"]
-                require(scene and job["revision"] == scene["revision"], "Selection changed. Preview again.")
-                validate(job["plan"], targets)
+                plan = validate(job["plan"], targets)
+                issue = review_issue(scene, job["revision"], plan)
+                require(not issue, issue)
                 pending = job
                 redraw()
         except (OSError, http.client.HTTPException):
@@ -573,7 +600,7 @@ if "bpy" in sys.modules:
                 return {"CANCELLED"}
 
     class NEXUS_PT_studio(bpy.types.Panel):
-        bl_label = "Nexus 3D Studio 1.0"
+        bl_label = "Nexus 3D Studio 1.0.1"
         bl_idname = "NEXUS_PT_studio"
         bl_space_type = "VIEW_3D"
         bl_region_type = "UI"
@@ -590,27 +617,30 @@ if "bpy" in sys.modules:
             else:
                 layout.label(text="Share selected mesh transforms")
                 layout.operator("nexus.connect")
-            if context.mode != "OBJECT":
+            if not pending and context.mode != "OBJECT":
                 layout.label(text="Switch to Object Mode", icon="INFO")
             if pending:
                 scene, targets = snapshot(context)
-                valid = scene and pending["revision"] == scene["revision"]
-                if not valid:
-                    layout.label(text="Selection changed. Reject and retry.", icon="ERROR")
+                issue = review_issue(scene, pending["revision"], pending["plan"])
+                edits = sum("target" in op for op in pending["plan"])
+                layout.label(text=f"{len(pending['plan']) - edits} new objects • {edits} edits")
+                if issue:
+                    layout.label(text=issue, icon="ERROR")
+                # Keep review controls reachable on narrow or short sidebars.
+                row = layout.row()
+                row.enabled = not issue
+                row.operator("nexus.build_scene").manual = False
+                layout.operator("nexus.reject")
                 for op in pending["plan"]:
                     box = layout.box()
                     if "target" in op:
-                        obj = targets.get(op["target"]) if valid else None
+                        obj = targets.get(op["target"]) if not issue else None
                         box.label(text="Edit " + (obj.name if obj else "unavailable target"))
                     else:
                         box.label(text="Add " + op["shape"] + " " + op.get("name", ""))
                     for key in TRANSFORMS:
                         if key in op:
                             box.label(text=key.title() + " " + ", ".join(f"{n:.4g}" for n in op[key]))
-                row = layout.row()
-                row.enabled = bool(valid)
-                row.operator("nexus.build_scene")
-                layout.operator("nexus.reject")
             else:
                 box = layout.box()
                 box.label(text="Manual JSON • new objects only")

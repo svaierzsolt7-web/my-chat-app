@@ -1,9 +1,15 @@
-# Nexus 3D Studio 1.0
+# Nexus 3D Studio 1.0.1
+
+## If the desk shows “Selection changed”
+
+Version 1.0.1 lets you approve a plan that only adds objects after you change the selection in the same scene. It also puts **Apply reviewed changes** and **Reject** above the object list. Any plan with an edit still checks the selected meshes and transforms. If the selection changes for an edit, click **Reject**, select the intended meshes, then choose **Refresh selection → Preview plan → Send to Blender for approval** in Nexus.
+
+To update, save your work, click **Stop connection** in Blender, then disconnect in Nexus. In **Edit → Preferences → Add-ons**, disable and remove the previous Nexus 3D Studio add-on. Restart Blender, install the new version and pair again. Leave Ollama and its downloaded models installed.
 
 ## Pair once per session
 
 1. Sign into [Nexus](https://svaierzsolt7-web.github.io/my-chat-app/) as the owner on the same computer as Blender. Open **Nexus AI → 3D Studio → Connection** and download the add-on.
-2. In Blender, disable the 0.1 prototype if installed. Use **Edit → Preferences → Add-ons → ▾ → Install from Disk**. Select `nexus_studio.py` and enable **Nexus 3D Studio**. Restart Blender if replacing an old copy.
+2. In Blender, use **Edit → Preferences → Add-ons → ▾ → Install from Disk**. Select either the single file `nexus_studio.py` from Nexus or the packaged add-on ZIP, and enable **Nexus 3D Studio**. The panel heading should read **Nexus 3D Studio 1.0.1**.
 3. In a 3D Viewport, switch to **Object Mode**, press **N**, choose **Nexus**, then **Start and copy pairing code**. Paste into the pairing field in 3D Studio and click **Pair**. Allow the local connection for this site if the browser prompts. Never send the code in a message.
 4. Open **Blender → Build a desk → Preview plan → Send to Blender for approval**. Review the object list in Blender's Nexus panel and choose **Apply reviewed changes**. Use **Ctrl+Z** in Blender to undo. Check the result with **Refresh selection**. Save your project in Blender as usual.
 5. Select an unlocked mesh, then try **Make selected red** or **Move selected up 2**. These actions also work from chat with the prefix `Blender: `. Use Material Preview to see colours. Reject unwanted plans in Blender. The scale preview shows object bounds, not rendered geometry.
@@ -23,7 +29,7 @@ The desk and basic actions need no model. For custom plans and general chat, ins
 
 The separate Python process listens only on 127.0.0.1 port 38473. It restricts browser origins, pairs once and holds a random session key in memory. The local code grants access to the local connector. Keep it private. No Nexus access token goes to the connector. Blender sends a selection snapshot containing names and transforms, not scene files. HTTP cannot apply edits. Blender approves and runs typed operations on its main thread. No generated scripts, remote file paths, deletion, automatic saving or arbitrary command execution.
 
-Supported new meshes include cubes, spheres, cylinders, cones and tori. A plan can contain up to 64 operations. Edits use absolute location, dimensions, XYZ Euler degrees and RGBA values. Use positive sizes and colours in 0–1. Select up to 32 simple, local XYZ meshes in Object Mode. Rigged, linked, animated, parented, constrained, modified and transform-locked objects are excluded. Recolouring requires a single-user mesh with at most one material. Changed selections and transforms invalidate the preview. The manual JSON field still accepts up to 250 new objects with the original format.
+Supported new meshes include cubes, spheres, cylinders, cones and tori. A plan can contain up to 64 operations. Edits use absolute location, dimensions, XYZ Euler degrees and RGBA values. Use positive sizes and colours in 0–1. Select up to 32 simple, local XYZ meshes in Object Mode. Rigged, linked, animated, parented, constrained, modified and transform-locked objects are excluded. Recolouring requires a single-user mesh with at most one material. Every plan is restricted to the original scene and requires Object Mode for approval. The manual JSON field still accepts up to 250 new objects with the original format.
 
 ## Verification
 
