@@ -474,6 +474,17 @@ import * as memory from './nexus-memory.mjs?v=4.5.0';
   if(research?.webSearch){searchSummary(item,research.webSearch);renderEvidence(item,normaliseEvidence(research.sources));}
   if(taskCommand(question)){item.append(make('small','Check your task list before repeating a command. Its earlier result may not have been saved.'));return;}
   if(!failedTurn||failedTurn.content!==question)return;
+  if(currentMode==='chat'&&!originalAttachment&&!failedScope&&!failedTurn.privateWork){
+   item.append(button('Continue on my PC',()=>{
+    if(!allowed()||busy||failedChat!==chatId||failedScope!==projectSession||pendingRequest()!==failedTurn)return;
+    if(q.value.trim()||attachment){status.textContent='Finish or clear your current draft first.';return;}
+    if(!studio.connected||!studio.model){studio.open();status.textContent='Pair your PC and select an installed local model, then use Continue on my PC.';return;}
+    if(!window.confirm('Start a separate local conversation with this question only? Your hosted history stays saved.'))return;
+    studio.toggleChat();
+    if(!studio.local)return;
+    q.value=question;sizeComposer();run();
+   }));
+  }
   item.append(button('Retry',()=>{
    if(!allowed()||busy||failedChat!==chatId)return;
    if(failedScope!==projectSession||pendingRequest()!==failedTurn){status.textContent='This request is no longer the latest unanswered question in this scope.';return;}
