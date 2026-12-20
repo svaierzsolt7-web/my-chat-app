@@ -1554,7 +1554,7 @@ import * as memory from './nexus-memory.mjs?v=4.5.0';
  async function explore(question,{topic,save}){
   if(activeProject||attachment){status.textContent='Start a separate chat without attachments for public research.';return;}
   if(!lab.publicTopic(topic)){status.textContent='Use a short public topic without personal details, links or secrets.';return;}
-  if(studio.local&&!window.confirm('Send only “'+topic+'” for a public lookup? This local chat will not save the topic.'))return;
+  if(studio.local&&!window.confirm('Send only “'+topic+'” for a public lookup? '+(save&&memoryEnabled?'Save this public topic and reference links to your owner Learning library. No private chat history is sent.':'This lookup is temporary.')))return;
   const token=++seq,job=new AbortController();ownerJob=job;
   const current=()=>token===seq&&allowed()&&view.open&&!job.signal.aborted;
   const plan=lab.planStudy(topic);
@@ -1566,12 +1566,12 @@ import * as memory from './nexus-memory.mjs?v=4.5.0';
    ]);
    if(!current())return;
    if(web?.answers?.[0]?.code==='invalid_topic'){status.textContent='Choose a public topic without personal details.';return;}
-   const online=lab.references(web),guides=library?.guides||[],refs=[...guides,...online];
+   const online=lab.studyReferences(web,plan),guides=library?.guides||[],refs=[...guides,...online];
    const notes=[online.length?'Found '+online.length+' live public source'+(online.length===1?'':'s')+'.':
     (web?'Public search returned no matching passages.':'The public search service was unavailable.'),
     guides.length?'Read '+guides.length+' recently updated guide'+(guides.length===1?'':'s')+' from the documentation index.':''];
    if(save&&refs.length){
-    if(studio.local||!memoryEnabled)notes.push('Temporary lookup. Saving is off for this chat.');
+    if(!memoryEnabled)notes.push('Temporary lookup. Saving is off for this chat.');
     else{
      const wiki=online.find(r=>r.credit)?.name?.replaceAll(' ','_');
      const article=/^[A-Za-z0-9][A-Za-z0-9_()-]{1,100}$/.test(wiki)?wiki:plan.query==='computer programming functions'?'Computer_programming':null;

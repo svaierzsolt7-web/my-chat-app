@@ -55,7 +55,7 @@ async function check(browser, width, height){
       return route.fulfill({contentType:'application/javascript',body:'('+fixture.toString()+')();'});
     if(url.pathname==='/functions/v1/nexus-ai-research'){
       const body=req.postDataJSON();requests.push(body);
-      if(body.purpose==='sources')return route.fulfill({json:{answers:[],sources:[{number:1,title:'Programming',source_url:'https://example.org/source',preview:'Sample live source'}]}});
+      if(body.purpose==='sources')return route.fulfill({json:{answers:[],sources:[{number:1,title:'Programming',source_url:'https://docs.python.org/3/tutorial/',preview:'Sample live source'}]}});
       if(body.question==='Provider decline fixture'){
         return route.fulfill({json:{answers:[{answer:'',code:'provider_declined',error:'raw error'}],
           usage:{attempts:1,unlimited:true},debug:{tier:'balanced',outcomes:['provider_declined']}}});

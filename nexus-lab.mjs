@@ -126,6 +126,12 @@ export function references(data){
  }
  return results.slice(0,5);
 }
+export function studyReferences(data,plan){
+ const refs=references(data);
+ if(!plan.manuals.length)return refs;
+ const official=['docs.python.org','developer.mozilla.org','luau.org','create.roblox.com','docs.blender.org','docs.github.com','www.typescriptlang.org','typescriptlang.org'];
+ return refs.filter(r=>official.includes(new URL(r.url).hostname));
+}
 export function proposal(row){
  const issues={syntax:'Check syntax and indentation before returning the example.',name:'Define every identifier and check the spelling of calls.',assertion:'Recheck expected outputs against edge cases without weakening the tests.',runtime:'Trace the smallest failing input and check types before returning code.'};
  if(row.kind==='feedback')return row.note||'State assumptions and verify the answer against a second example.';
