@@ -24,7 +24,13 @@ function fixture(){
       getUser:async()=>({data:{user:window.testAccount}}),
       getSession:async()=>({data:{session:window.testAccount?{access_token:'fixture',user:window.testAccount}:null}}),
     },
-    rpc:async()=>({data:[]}), removeChannel:async()=>{},
+    rpc:async(name,input)=>{
+      if(name==='nx_ai_docs'&&input.p_project==='My Game'){
+        if(input.p_action==='link')return {data:{saved:true}};
+        return {data:[{name:'Luau',checked:'2026-12-20',passage:'Project reference check'}]};
+      }
+      return {data:[]};
+    }, removeChannel:async()=>{},
     from:()=>({
       select(){return this;},order(){return this;},limit(){return {data:[]};},upsert(){return {};},
     }),
@@ -302,6 +308,19 @@ async function check(browser, width, height){
     assert.equal(requests.at(-1).question,'Explain dependency injection in an app');
     assert.doesNotMatch(JSON.stringify(requests.at(-1).history),/Provider decline fixture|Reply source|hosted provider declined|Why was that refused|playtest kit/i);
     const hostedCount=requests.length;
+    await ask('Owner tools');
+    assert.match(await latest.innerText(),/Run Luau/);
+    await ask('Export memory');
+    await latest.getByRole('button',{name:'Nexus-memory.txt'}).waitFor();
+    await ask('Use project: My Game');
+    assert.match(await latest.innerText(),/Using project My Game/);
+    await ask('Index docs: Luau');
+    assert.match(await latest.innerText(),/Indexed Luau/);
+    await ask('Search docs: functions');
+    assert.match(await latest.innerText(),/Project reference check/);
+    await ask('Leave project');
+    assert.match(await latest.innerText(),/Project closed/);
+    assert.equal(requests.length,hostedCount);
     await button('Use local chat').click();
     await button('Use hosted chat').waitFor();
     assert.doesNotMatch(await page.locator('.nxa-welcome').innerText(),/Blender|desk|scene/i);
