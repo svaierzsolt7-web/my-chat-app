@@ -2,8 +2,7 @@
 // User-facing release history.
 const NX_CHANGELOG = [
  ["19.1.20","Reply sources and Roblox Studio playtests",[
-  "Type “Reply source” in main chat to check the last response in this session. Nexus can tell you when a hosted provider flags a refusal or a model returns an ordinary text reply.",
-  "A provider refusal now closes the request. Reopening the chat won’t prompt you to retry it. Connection failures still offer a retry.",
+  "Type “Reply source” in chat to see if a hosted provider flagged a refusal or returned text. Nexus still offers Retry for connection failures and closes requests the provider declined.",
   "Ask for a “Roblox Studio playtest kit” to download an editable project. In a Studio test, use the server view to switch the spawn highlights on and off. The project stays inactive on live servers.",
   "Search Update history by a complete version number to find its exact release day."
  ]],
