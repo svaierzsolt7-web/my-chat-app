@@ -223,6 +223,37 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(role!=='user')item.append(make('div',label||'Nexus AI','nxa-author'));
   const body=make('div',undefined,'nxa-msgbody');if(role==='user')body.textContent=String(content);else rich(body,content,refs);item.append(body);thread.append(item);scroll();return item;
  }
+ // Associate the status with the visible reply. Never guess from the model's words
+ // or attribute a previous conversation's debug information to this one.
+ const replySources=new WeakMap();
+ function sourceFor(item,description){
+  replySources.set(item,{description,projectSession});
+ }
+ function showSource(){
+  const previous=thread.querySelectorAll('.nxa-assistant');
+  const source=replySources.get(previous[previous.length-1]);
+  const description=source?.projectSession===projectSession?source.description:
+   'No source details are available for this reply. I can only check replies received in this chat session.';
+  q.value='';sizeComposer();status.textContent='';
+  const item=message('assistant',description,'Reply source · This device');
+  sourceFor(item,description);
+ }
+ function studioKit(item){
+  const card=make('section',undefined,'nxa-card');
+  const link=make('a','NexusPlaytest.rbxmx');
+  link.href='./integrations/roblox/NexusPlaytest.rbxmx';link.download='NexusPlaytest.rbxmx';
+  card.append(make('strong','Roblox Studio · Playtest kit'),link,
+   make('p','Insert the file under ServerScriptService in your own place. Start Test (F5), switch to Server and toggle NexusPlaytest → Active → Value.'),
+   make('p','Enabled spawns turn green and disabled spawns turn orange. Switch off to clear the highlights. Edit the Preview module before the next test to try your own game logic.'),
+   make('small','Studio only. This project does not inject into the Roblox client or run on published servers.'));
+  item.append(card);scroll();
+ }
+ // An optional Studio download accompanies the original answer. Never rewrite
+ // the question, replace the model's text or switch providers based on it.
+ function offerPlaytest(item,question){
+  if(/\broblox\b/i.test(question)&&/\b(?:my|our) (?:own )?(?:roblox )?(?:game|place|experience)\b/i.test(question)&&
+     /\b(?:injector|playtest|script tester)\b/i.test(question)&&/\b(?:make|create|build|write|develop|want|need)\b/i.test(question))studioKit(item);
+ }
  function setBusy(on){busy=on;q.readOnly=on;studioBtn.disabled=on;send.disabled=on;attachBtn.disabled=on;for(const btn of [sourceBtn,styleBtn,memoryBtn,newBtn,historyBtn,engineerBtn,researchBtn,projectTag,tierBtn,debugBtn])btn.disabled=on; }
  function setMode(value){mode=['research','development','engineering'].includes(value)?value:'chat';engineerBtn.setAttribute('aria-pressed',String(mode==='engineering'));researchBtn.setAttribute('aria-pressed',String(mode==='research'));q.placeholder=mode==='engineering'?'Engineering task…':mode==='research'?'Search the web…':mode==='development'?'Improve Nexus…':'Ask or paste a link…';}
  function setAttachment(value){
@@ -406,6 +437,11 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const failedChat=chatId,failedScope=projectSession,failedTurn=pendingRequest();
   thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
   const item=message('assistant',reason,'Nexus AI');item.classList.add('nxa-retry-notice');
+  const code=research?.answers?.[0]?.code;
+  sourceFor(item,code==='provider_http_429'?'The provider reported a request limit. It did not return an answer.':
+    code==='model_timeout'||code==='provider_connection'?'The model connection failed or timed out. Nexus received no reply.':
+    'Nexus did not receive a usable answer. The error above gives the available details.');
+  if(currentMode==='chat'&&!originalAttachment)offerPlaytest(item,question);
   if(research&&lastDebug?.outcomes?.length>1){
    const labels={model_timeout:'timed out',provider_http_404:'route unavailable',provider_http_400:'request rejected',provider_http_429:'request limit',provider_connection:'disconnected',stop:'empty answer'};
    item.append(make('small',lastDebug.outcomes.length+' attempts · '+lastDebug.outcomes.map(c=>labels[c]||c).join(' → ')));
@@ -625,6 +661,8 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    message('user',question);
    const refs=normaliseEvidence(result.sources);
    const item=message('assistant',result.answer,'Nexus AI · Local',refs);
+   sourceFor(item,'The model on your PC wrote that reply. Nexus cannot infer the model’s reasons from its wording.');
+   if(scope==='chat'&&!attachedFile)offerPlaytest(item,question);
    searchSummary(item,result.webSearch);renderEvidence(item,refs);
    item.append(make('small',result.model+' · Local'+(result.examples?' · '+result.examples+' examples':'')+(result.partial?' · Incomplete reply':'')+(result.revised?' · Revised after a syntax check':'')));
    for(const check of result.checks||[])item.append(make('small',check+' · code was not run'));
@@ -1085,6 +1123,15 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
   stopDictation();
   if(!attachment&&!retry&&mode==='chat'){
+   if(/^(?:(?:show |check )?(?:last )?(?:reply|response|answer) source|why did you (?:refuse|decline)(?: (?:that|it|my request))?|why was (?:that|it|my request) (?:refused|declined))[?!.]*$/i.test(question)){
+    showSource();return;
+   }
+   if(/^(?:(?:can|could) you )?(?:please )?(?:(?:make|build|create|download|give|show)(?: me)? (?:a |the )?)?roblox(?: studio)? playtest(?: kit| project)?(?: for (?:my|our) (?:game|place))?[.?!]*$/i.test(question)){
+    resetTools();q.value='';sizeComposer();status.textContent='';
+    message('user',question);
+    const item=message('assistant','Here’s an editable project for a Studio test session.','Nexus files · This device');
+    studioKit(item);sourceFor(item,'Nexus offered its built-in Studio project. No model request was sent.');return;
+   }
    if(/^(?:dictate|start dictation|dictate a message)[.!]?$/i.test(question)){dictate();return;}
    if(/^(?:nexus roadmap|(?:show )?(?:nexus )?feature status)[?!. ]*$/i.test(question)){
     q.value='';sizeComposer();status.textContent='';message('assistant',featureReport(),'Nexus features');return;
@@ -1214,6 +1261,12 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    const answer=answers.find(a=>typeof a.answer==='string'&&a.answer.trim());
    if(answer){
     const evidence=normaliseEvidence(data.sources),item=message('assistant',answer.answer,data.lesson?'Owner lesson':'Nexus AI',evidence);
+    if(data.lesson)sourceFor(item,'This was a saved owner lesson. No model request was sent.');
+    else if(data.usage?.attempts===0)sourceFor(item,'A Nexus tool answered directly. No model request was sent.');
+    else if(lastDebug?.outcomes?.at(-1)==='ok'&&lastDebug.attempts>0){
+     sourceFor(item,'The hosted model'+(lastDebug.model?' ('+lastDebug.model+')':'')+' returned text. The provider did not flag a refusal. A model can decline in its wording even when delivery succeeds.');
+    }
+    if(currentMode==='chat'&&!attachedFile&&!data.lesson)offerPlaytest(item,question);
     searchSummary(item,data.webSearch);
     const pageDetails=renderEvidence(item,evidence,data.verification);
     renderEngineering(item,data.engineering);
@@ -1252,6 +1305,19 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
     if(data.webSearch)transcript[transcript.length-1].webSearch=data.webSearch;
     addFeedback(item,chatId,transcript.length-1);setAttachment(null);
     const lastUser=transcript.findLast(m=>m.role==='user');if(lastUser){lastUser.pendingRequest=false;lastUser.context=!data.privateWork;if(data.engineering||data.privateWork)lastUser.privateWork=true;}
+   }else if(answers[0]?.code==='provider_declined'){
+    // An explicit upstream decline is a completed turn, not a broken connection.
+    // Exclude both sides from future model context and pending-request recovery.
+    const verified=!!lastDebug&&data.usage?.unlimited===true;
+    const note='The hosted provider declined this request.'+(verified?' Your owner account was verified.':'')+' Nexus stopped here without retrying the decline.';
+    const item=message('assistant',note,'Nexus AI · Provider');
+    sourceFor(item,'The provider explicitly flagged a refusal.'+(verified?' Nexus did not apply its public filter.':'')+' This chat received no further explanation.');
+    if(currentMode==='chat'&&!attachedFile)offerPlaytest(item,question);
+    const pending=pendingRequest();
+    if(pending){pending.pendingRequest=false;pending.privateWork=true;pending.context=false;}
+    remember('assistant',note,'Nexus AI · Provider',false);
+    transcript.at(-1).privateWork=true;
+    setAttachment(null);
    }else{
     const failure=answers[0];
     const reason=failure?.code==='stop'

@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.20","Reply sources and Roblox Studio playtests",[
+  "Type “Reply source” in main chat to check the last response in this session. Nexus can tell you when a hosted provider flags a refusal or a model returns an ordinary text reply.",
+  "A provider refusal now closes the request. Reopening the chat won’t prompt you to retry it. Connection failures still offer a retry.",
+  "Ask for a “Roblox Studio playtest kit” to download an editable project. In a Studio test, use the server view to switch the spawn highlights on and off. The project stays inactive on live servers."
+ ]],
  ["19.1.19","Background learning and private owner lessons",[
   "Nexus checks for updates every five minutes, even with the app closed. It refreshes software versions and Blender command names and uses recent results to rank free backups. Ask “Learning status” or “Blender operators: bevel”.",
   "The owner can teach exact replies in hosted chat with “Teach: question => answer”. Ask “Export lessons” for a private JSONL download. Use “Pause learning” and “Resume learning” to control the job. Lessons leave the underlying model weights unchanged.",
@@ -930,6 +935,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.20":"2026-12-20",
  "19.1.19":"2026-12-20",
  "19.1.18":"2026-12-20",
  "19.1.17":"2026-12-20",
