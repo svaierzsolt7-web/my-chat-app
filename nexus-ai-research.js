@@ -239,10 +239,27 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   sourceFor(item,description);
  }
  function studioKit(item){
-  const card=make('section',undefined,'nxa-card');
-  const link=make('a','NexusPlaytest.rbxmx');
-  link.href='./integrations/roblox/NexusPlaytest.rbxmx';link.download='NexusPlaytest.rbxmx';
-  card.append(make('strong','Roblox Studio · Playtest kit'),link,
+  const card=make('section',undefined,'nxa-card'),result=make('small','');
+  result.setAttribute('role','status');
+  const name='NexusPlaytest.rbxmx';
+  const download=button(name,async()=>{
+   if(!allowed()||!view.open||!item.isConnected||download.disabled)return;
+   download.disabled=true;result.textContent='Preparing file…';
+   try{
+    const response=await fetch('./integrations/roblox/NexusPlaytest.rbxmx?v=1',{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error();
+    const xml=await response.text();
+    if(!allowed()||!view.open||!item.isConnected)return;
+    const model=new DOMParser().parseFromString(xml,'application/xml');
+    if(!model.querySelector('roblox > Item[class="Script"] > Item[class="ModuleScript"]')||model.querySelector('parsererror'))throw Error();
+    const url=URL.createObjectURL(new Blob([xml],{type:'application/octet-stream'}));
+    const a=make('a',name);a.href=url;a.download=name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    result.textContent='Check your browser downloads.';
+   }catch{result.textContent='The project file was unavailable. Check your connection and try again.';}
+   finally{download.disabled=false;if(result.textContent==='Preparing file…')result.textContent='';}
+  });
+  card.append(make('strong','Roblox Studio · Playtest kit'),download,result,
    make('p','Insert the file under ServerScriptService in your own place. Start Test (F5), switch to Server and toggle NexusPlaytest → Active → Value.'),
    make('p','Enabled spawns turn green and disabled spawns turn orange. Switch off to clear the highlights. Edit the Preview module before the next test to try your own game logic.'),
    make('small','Studio only. This project does not inject into the Roblox client or run on published servers.'));

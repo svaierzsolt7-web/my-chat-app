@@ -274,9 +274,9 @@ async function check(browser, width, height){
     assert.equal(requests.length,fileCount);
     assert.equal(await page.evaluate(()=>window.bridgeCalls.some(x=>x.path==='/plan'||x.path==='/chat')),false);
     const latest=page.locator('.nxa-assistant').last();
-    const kit=latest.getByRole('link',{name:'NexusPlaytest.rbxmx'});
+    const kit=latest.getByRole('button',{name:'NexusPlaytest.rbxmx'});
     await ask('Make me a Roblox Studio playtest kit for my game');
-    assert.equal(await kit.getAttribute('download'),'NexusPlaytest.rbxmx');
+    assert.equal(await kit.count(),1);
     const [download]=await Promise.all([page.waitForEvent('download'),kit.click()]);
     assert.equal(download.suggestedFilename(),'NexusPlaytest.rbxmx');
     assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync(path.join(root,'integrations/roblox/NexusPlaytest.rbxmx')));
