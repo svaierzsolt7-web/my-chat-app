@@ -215,6 +215,14 @@ async function check(browser, width, height){
     await ask('How do I use materials in Blender?');
     assert.equal(requests.at(-1).question,'How do I use materials in Blender?');
     const fileCount=requests.length;
+    await page.evaluate(()=>{
+      window.spoken=[];
+      window.nxReadMessageAloud=text=>window.spoken.push(text);
+      window.nxStopReading=()=>window.spoken.push('stopped');
+    });
+    await ask('Read it aloud');
+    await ask('Stop reading');
+    assert.deepEqual(await page.evaluate(()=>window.spoken),['Example reply for a browser test.','stopped']);
     page.once('dialog',d=>d.accept());
     await page.locator('#nxResearchAiDialog input[type=file]').first().setInputFiles({
       name:'measurements.csv',mimeType:'text/csv',buffer:Buffer.from('item,score\nprivate,2\nsecond,4')

@@ -629,13 +629,17 @@ Deno.serve(async(req:Request)=>{
   let engineering;
   if(!skipReview&&plan&&result.answer){
     let audit=assessDraft(plan,result.answer,result.code==="partial"),revised=false;
-    if(budget.recovery&&!direct&&audit.invalid&&!retries&&Date.now()-started<25000&&result.code==="ok"&&(await reserve()).allowed){
+    const chatRepair=ownerRequest&&mode==="chat"&&plan.goal==="implement"&&
+      audit.checks.some(check=>!check.ok&&["JavaScript","JSON","package.json"].includes(check.kind));
+    if(budget.recovery&&(!direct||chatRepair)&&audit.invalid&&!retries&&!disconnected&&Date.now()-started<25000&&result.code==="ok"&&(await reserve()).allowed&&!disconnected){
       const defects=JSON.stringify({issues:audit.issues,checks:audit.checks.filter(c=>!c.ok)});
       const correction=await complete(key,primary,turns,system+" A previous draft failed these local checks. Generate a fresh complete proposal that resolves them. "+defects,9500,maxTokens,tier,false,audience,true);
       outcomes.push(outcome(correction.code));
       if(correction.code==="ok"&&correction.answer){
         const next=assessDraft(plan,correction.answer);
-        if(!next.invalid){result=correction;audit=next;revised=true;}
+        if(!next.invalid&&(!chatRepair||audit.checks.filter(c=>!c.ok).every(c=>next.checks.some(n=>n.kind===c.kind&&n.ok)))){
+          result=correction;audit=next;revised=true;
+        }
       }
     }
     engineering={...audit,notes,signals,inputChecks:inputReview?.checks||[],revised};

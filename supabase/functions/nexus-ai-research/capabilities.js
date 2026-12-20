@@ -19,7 +19,7 @@ const CAPABILITIES=[
   [
     "Attachments",
     "Available, limited",
-    "Plain-text attachments, JavaScript and JSON checks, local CSV summaries and charts, and chat or code downloads."
+    "Plain-text attachments, JavaScript and JSON checks, local CSV summaries and charts, chat or code downloads and on-device read-aloud when a local voice is available."
   ],
   [
     "Memory and projects",

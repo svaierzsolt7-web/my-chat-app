@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const {sceneRequest,simplePlan}=await import('../nexus-studio.mjs');
  const {fileReply,summariseCsv,formatJson}=await import('../nexus-file-tools.mjs');
- for(const text of ['Build me a desk on blender','Make me a desk on blender','Build me a 3D modern desk','Could you please make me a desk in Blender?','In Blender, create an oak desk']){
+ for(const text of ['Build me a desk on blender','Make me a desk on blender','Build me a 3D modern desk','Could you please make me a desk in Blender?','In Blender, create an oak desk','I need a desk in Blender','Can u build me a 3D model of a desk in Blender','Can you use Blender to build me a desk?']){
   const route=sceneRequest(text);
   assert.equal(simplePlan(route.task).length,8,text);
  }

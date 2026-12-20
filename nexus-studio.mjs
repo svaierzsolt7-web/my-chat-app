@@ -28,13 +28,16 @@ export function sceneRequest(text,previous='',followUp=false){
  if(/[\r\n]/.test(correction?previous:text)||/\b(?:list|shortcuts?|roblox|unity|unreal|maya|godot|three\.js|webgl|script|scripting|bpy|code|python|tutorial|instructions|explain|teach|how to|without|don't|do not|never|recipe|smoothie|kitchen blender|image|photo|video|prompt|guide|text|story|song|poem|logo|website|plugin|add-on|addon|error|fix|debug|write|download|install|delete|remove|run|save|export)\b|[\n`]|https?:/i.test(source))return null;
  const task=source
   .replace(/^(?:preview|show me a preview of) /i,'create ')
-  .replace(/^(?:(?:hey|hi)(?: nexus)?[, ]+)?(?:(?:can|could|would|will) you |i (?:want|need)(?: you to)? )?(?:please |pls )?/i,'')
+  .replace(/^(?:(?:hey|hi)(?: nexus)?[, ]+)?(?:(?:can|could|would|will) (?:you|u) |i (?:want|need) you to )?(?:please |pls )?/i,'')
+  .replace(/^i (?:want|need) (?:a |an )/i,'create a ')
+  .replace(/^use blender to /i,'')
   .replace(/^(?:(?:in|on|with|using) )?blender[, ]+(?:please )?/i,'')
   .replace(/(?: (?:please|pls|for me))+$/i,'')
   .replace(/ (?:in|on|with|using|for|into) blender\b/ig,'')
   .replace(/^(build|make|create|add|model|generate|design|draw|place) (?:me |us )?/i,'$1 ')
   .replace(/^(?:model|generate|design|draw|place) /i,'create ')
   .replace(/\b3[ -]?d (?:model of )?/ig,'')
+  .replace(/\b(?:a|an) (a|an) /ig,'$1 ')
   .replace(/ (?:for me|please|pls)$/i,'').trim();
  const create=/^(?:build|make|create|add) (?!it\b|the selection\b|(?:the )?selected\b).+/i.test(task);
  const edit=/^(?:paint|move|rotate|shift|scale|resize|make|turn|colou?r) (?:the )?(?:selected\b|selection\b|it\b)/i.test(task);
@@ -42,7 +45,7 @@ export function sceneRequest(text,previous='',followUp=false){
  const related=followUp&&edit&&/\b(?:selected|selection|up|down|left|right|forward|back|degrees?|red|blue|green|white|black|orange|purple|gold|pink|grey)\b/i.test(task);
  if(!(create||edit)||!(named||correction||model||related))return null;
  if(/^(?:make|build|create|add) (?:a |an |the )?blender\b/i.test(task)&&!model)return null;
- return {task,previewOnly};
+ return {task,previewOnly,correction};
 }
 
 function furniture(kind,colour){
@@ -225,7 +228,8 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
     await scan();
     // A connection grants access to scene tools. Only a chat control
     // can change the answer source, reset a thread or change the preference.
-    draw(scene?'scene':'connect');
+    if(returnAfterPair&&scene&&dialog.open)dialog.close();
+    else draw(scene?'scene':'connect');
    }),true);
    code.addEventListener('keydown',e=>{if(e.key==='Enter')pair.click();});
    card.append(row(code,pair),small('Pairing shares selected mesh transforms with this tab. Codes expire in 10 minutes. Your chat stays on its current model.'));
@@ -380,7 +384,7 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   exampleRows.forEach((r,i)=>card.append(row(el('span',r.question.slice(0,72)),btn('Remove',()=>{exampleRows.splice(i,1);draw('teach');}))));
   main.append(card);
  }
- let page='connect';
+ let page='connect',returnAfterPair=false;
  function draw(name,seed=''){
   dialog.scrollTop=0;page=name;nav.replaceChildren();main.replaceChildren();
   for(const [id,text] of [['connect','Connection'],['scene','Blender'],['teach','Teach']]){
@@ -388,8 +392,9 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   }
   if(name==='scene')scenePage(seed);else if(name==='teach')teachPage();else connectPage();
  }
- async function open(task){
+ async function open(task,fromChat=false){
   if(!allowed()||busy||dialog.open)return;
+  returnAfterPair=fromChat;
   updateStatus(session?last:'Pairing is off. No scene is shared.');
   draw(task||session&&scene?'scene':'connect',typeof task==='string'?task:'');dialog.showModal();
   if(session)await secure(async()=>{await sync();if(dialog.open&&page==='scene')draw(page,typeof task==='string'?task:'');})();

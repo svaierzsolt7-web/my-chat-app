@@ -405,6 +405,10 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const failedChat=chatId,failedScope=projectSession,failedTurn=pendingRequest();
   thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
   const item=message('assistant',reason,'Nexus AI');item.classList.add('nxa-retry-notice');
+  if(research&&lastDebug?.outcomes?.length>1){
+   const labels={model_timeout:'timed out',provider_http_404:'route unavailable',provider_http_400:'request rejected',provider_http_429:'request limit',provider_connection:'disconnected',stop:'empty answer'};
+   item.append(make('small',lastDebug.outcomes.length+' attempts · '+lastDebug.outcomes.map(c=>labels[c]||c).join(' → ')));
+  }
   if(research?.webSearch){searchSummary(item,research.webSearch);renderEvidence(item,normaliseEvidence(research.sources));}
   if(taskCommand(question)){item.append(make('small','Check your task list before repeating a command. Its earlier result may not have been saved.'));return;}
   if(!failedTurn||failedTurn.content!==question)return;
@@ -530,7 +534,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   return {tier:d.tier,model:id(d.model),worker:id(d.worker),attempts:metric(data.usage?.attempts),
    retries:metric(d.retries),fallbacks:metric(d.fallbacks),examplesUsed:metric(d.examplesUsed),
    exampleStatus:['ready','saved','unavailable'].includes(d.exampleStatus)?d.exampleStatus:'off',
-   outcomes:Array.isArray(d.outcomes)?d.outcomes.filter(c=>/^(?:ok|partial|error|unknown|stop|length|tool_calls|refused|provider_declined|provider_http_[0-9]{3}|provider_json|model_timeout|provider_connection|daily_limit|usage_unavailable)$/.test(c)).slice(0,4):[],
+   outcomes:Array.isArray(d.outcomes)?d.outcomes.filter(c=>/^(?:ok|partial|error|unknown|stop|length|tool_calls|refused|provider_declined|context_limit|provider_http_[0-9]{3}|provider_json|model_timeout|provider_connection|daily_limit|usage_unavailable)$/.test(c)).slice(0,4):[],
    elapsedMs:metric(d.elapsedMs)};
  }
  async function openDebug(){
@@ -933,8 +937,27 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  }
  // Scene requests and previews are temporary in both chat modes. They never
  // enter the saved transcript, personalised recall or hosted model history.
- let lastPrompt='',sceneFollowUp=false,watchReview=0;
- function resetTools(){lastPrompt='';sceneFollowUp=false;watchReview++;}
+ let lastPrompt='',sceneFollowUp=false,watchReview=0,reading=false;
+ function stopSpeech(){
+  if(reading&&typeof nxStopReading==='function')nxStopReading();
+  reading=false;
+ }
+ view.addEventListener('close',stopSpeech);
+ function speechRequest(question){
+  const stop=/^stop (?:reading|speaking|reading aloud)[.!]?$/i.test(question);
+  if(!stop&&!/^(?:(?:can|could) you )?(?:please )?read (?:it|that|this|(?:your |the )?(?:last )?(?:answer|reply|response)) (?:out loud|aloud|to me)[?.!]*$/i.test(question))return false;
+  q.value='';sizeComposer();stopSpeech();
+  if(stop){status.textContent='Reading stopped.';return true;}
+  const reply=(studio.local?localHistory:sameScope()).findLast(m=>m.role==='assistant');
+  if(!reply){status.textContent='There is no reply in this chat to read yet.';return true;}
+  try{
+   if(typeof nxReadMessageAloud!=='function')throw Error('On-device speech is unavailable.');
+   nxReadMessageAloud(reply.content);reading=true;
+   status.textContent='Using an on-device voice. Type “Stop reading” to stop.';
+  }catch(err){status.textContent=err.message;}
+  return true;
+ }
+ function resetTools(){stopSpeech();lastPrompt='';sceneFollowUp=false;watchReview++;}
  function trackReview(note){
   const watch=++watchReview;
   note.textContent='Waiting for approval. In Blender, press N → Nexus → Apply reviewed changes or Reject.';
@@ -952,12 +975,12 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   }
   setTimeout(check,1500);
  }
- async function sceneReply(question,route,existing){
+ async function sceneReply(question,route,existing,reuse=false){
   if(busy||!allowed()||!view.open)return;
   const token=++seq;
   const current=()=>token===seq&&allowed()&&view.open&&item.isConnected;
   if(!existing){
-   q.value='';sizeComposer();message('user',question);
+   q.value='';sizeComposer();if(!reuse)message('user',question);
   }
   const item=existing||message('assistant','','Blender · Local');
   item.classList.add('nxa-scene');
@@ -971,7 +994,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
     dialog.addEventListener('close',()=>{
      if(current()&&studio.connected)sceneReply(question,route,item);
     },{once:true});
-    await studio.open();
+    await studio.open(undefined,true);
    });
    item.append(connect);
   }
@@ -1009,6 +1032,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  async function run(retry=false){
   if(!allowed()||busy)return;
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
+  if(!attachment&&!retry&&mode==='chat'&&speechRequest(question))return;
   thread.querySelectorAll('.nxa-scene button').forEach(b=>b.remove());
   if(!retry&&mode==='chat'&&
     (attachment&&/\.(?:json|csv)$/i.test(attachment.name)&&/\b(?:chart|plot|graph|analyse|analyze|summari[sz]e|visuali[sz]e|format|pretty[ -]?print|indent)\b/i.test(question)||!attachment&&/^(?:(?:can|could) you )?(?:please )?(?:save|export|download) /i.test(question))){
@@ -1025,7 +1049,19 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    const route=sceneRequest(question,lastPrompt,sceneFollowUp);
    if(route){
     if(question.length>3000){status.textContent='Scene requests support 3,000 characters.';return;}
-    await sceneReply(question,route);return;
+    const previous=pendingRequest();
+    if(previous&&!studio.local&&!previous.attachmentName&&previous.requestMode==='chat'&&
+      (previous.projectSession||'')===projectSession&&((route.correction&&previous.content===lastPrompt)||previous.content===question)){
+      previous.pendingRequest=false;
+      thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
+      // Only reconcile the already-saved turn. Never persist the scene task.
+      const token=++seq;setBusy(true);
+      const saved=await persist();
+      if(token!==seq||!allowed())return;
+      setBusy(false);
+      if(!saved){previous.pendingRequest=true;status.textContent='The previous message could not be updated. Your Blender request can still be previewed.';}
+    }
+    await sceneReply(question,route,null,previous?.content===question);return;
    }
    if(studio.local&&/^(?:do you |can you |are you |you )?(?:have (?:access to |a connection to )?|access |connected to |use |edit (?:in )?)b[e]?lender(?: access)?[?!. ]*$/i.test(question)){
     resetTools();q.value='';sizeComposer();status.textContent='';message('user',question);

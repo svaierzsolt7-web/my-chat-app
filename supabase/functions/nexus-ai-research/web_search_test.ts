@@ -695,6 +695,14 @@ Deno.test("gateway respects auth, quotas, memory, specialist routes, reader rest
           body.provider.data_collection === "deny"
         ),
       );
+      const fromChat=await ask("Write a JavaScript function");
+      assert.equal(fromChat.engineering.revised,true);
+      assert.equal(fromChat.usage.attempts,2);
+      assert.equal(fromChat.answers[0].answer,corrected);
+      corrected="All fixed.";
+      const missingCode=await ask("Write a JavaScript function");
+      assert.equal(missingCode.engineering.revised,false);
+      assert.equal(missingCode.engineering.invalid,true);
       corrected = "";
       const badDraft = await ask("Write a JavaScript function", { mode: "engineering" });
       assert.equal(badDraft.answers[0].code, "ok");
