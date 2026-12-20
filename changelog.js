@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.23","Nexus chat and desktop AI are separate",[
+  "The AI button has been removed from the Nexus sidebar.",
+  "The website no longer loads the assistant or its background research tools.",
+  "Existing chats and saved lessons are preserved."
+ ]],
  ["19.1.22","A new workspace for Nexus AI",[
   "Open recent chats from the sidebar. Use + to review text from a picture, camera or screen snapshot. Dictate a draft on supported devices. Raw images stay on your device.",
   "Nexus runs standalone Python, JavaScript and Luau replies in isolation. It retries supported fixes and reports the outcome. Type “Auto tests off” to switch to manual checks.",
@@ -945,6 +950,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.23":"2026-12-20",
  "19.1.22":"2026-12-20",
  "19.1.21":"2026-12-20",
  "19.1.20":"2026-12-20",
