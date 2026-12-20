@@ -1,6 +1,10 @@
 // Public, immutable runtime bytes only. No user input goes in these URLs.
 // Runno WASI + CPython/QuickJS, Luau Web (Asyncify) and fzstd.
 export const assets={
+ // OCRAD.js by Kevin Kwok, based on GNU Ocrad. Loaded only for image input.
+ // Source and licence https://github.com/antimatter15/ocrad.js
+ "ocr":["https://cdn.jsdelivr.net/npm/ocrad.js@0.0.1/ocrad.js",1154934,
+  "3ec7e65b6e11f68e1e68ee6eac4d7292441e6fcb1e802b928f5824e504d867fd"],
  "zstd": [
   "https://cdn.jsdelivr.net/npm/fzstd@0.1.1/esm/index.mjs",
   24407,
@@ -188,9 +192,30 @@ async function isolated(lang,code,signal,model){
  if(model){parts.model=model;parts.zstd=await asset('zstd',stop);}
  const trusted=bootstrap(parts);
  stop.throwIfAborted();
+ return launch(trusted,parts,code,lang,stop);
+}
+// No image bytes enter a script or URL. Only the pinned legacy OCR library
+// needs generated functions. Keep that permission out of the code runtimes.
+export async function inspectImage(image,signal){
+ const stop=AbortSignal.any([signal,AbortSignal.timeout(25000)]);
+ const {width,height,data}=image;
+ if(!(data instanceof Uint8ClampedArray)||data.byteLength!==width*height*4||width*height>2400000)throw Error('Image too large.');
+ const lib=new TextDecoder().decode(await asset('ocr',stop));
+ stop.throwIfAborted();
+ const trusted=lib+'\nself.onmessage = '+function({data:{parts,code}}){
+  try{
+   postMessage({ready:true});
+   const output=OCRAD({width:code.width,height:code.height,data:new Uint8ClampedArray(parts.pixels)});
+   postMessage({exit:0,output:String(output||'').slice(0,5000)});
+  }catch{postMessage({error:'Could not read the text.'});}
+ }.toString();
+ return launch(trusted,{pixels:data.slice().buffer},{width,height},'ocr',stop,true);
+}
+function launch(trusted,parts,code,lang,stop,ocr=false){
  const frame=document.createElement('iframe'),{port1,port2}=new MessageChannel();
  frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
  frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; worker-src blob:; script-src \'unsafe-inline\' \'wasm-unsafe-eval\' blob:; base-uri \'none\'; form-action \'none\'"><script>('+isolatedFrame.toString()+')()<\/script>';
+ if(ocr)frame.srcdoc=frame.srcdoc.replace(" 'wasm-unsafe-eval' "," 'unsafe-eval' ");
  return new Promise((resolve,reject)=>{
   const end=data=>{
    stop.removeEventListener('abort',abort);port1.close();port2.close();frame.remove();

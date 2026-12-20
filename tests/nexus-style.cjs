@@ -41,7 +41,7 @@ async function check(browser, width, height) {
       return route.fulfill({ json: { answers: [answer] } });
     }
     const file = url.pathname.slice(1);
-    if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs', 'nexus-studio.mjs', 'nexus-learning.mjs'].includes(file) ||
+    if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs', 'nexus-studio.mjs', 'nexus-learning.mjs','nexus-lab.mjs'].includes(file) ||
         styles.some((s) => s.includes('./' + file + '?'))) {
       return route.fulfill({ path: require.resolve('../' + file),
         contentType: file.endsWith('.css') ? 'text/css' : 'application/javascript' });

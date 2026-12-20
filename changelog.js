@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.22","A new workspace for Nexus AI",[
+  "Open recent chats from the sidebar. Use + to review text from a picture, camera or screen snapshot. Dictate a draft on supported devices. Raw images stay on your device.",
+  "Nexus runs standalone Python, JavaScript and Luau replies in isolation. It retries supported fixes and reports the outcome. Type “Auto tests off” to switch to manual checks.",
+  "Try “Go learn coding from online” for sources and an example, or “Search all chats: inventory” for earlier messages. Open Learning to see saved topics, review repeated errors and approve or revoke corrections."
+ ]],
  ["19.1.21","Owner tools and project learning",[
   "Ask “Who is your owner?” or “Can you learn?” for verified answers. Inspect and export saved memory. Select a project to index text and search six reference guides that refresh in the background.",
   "Run Python, JavaScript or Luau snippets in an isolated browser workspace. Attach a binary Roblox place or model to inspect its contents on this device. The first run downloads a runtime.",
@@ -940,6 +945,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.22":"2026-12-20",
  "19.1.21":"2026-12-20",
  "19.1.20":"2026-12-20",
  "19.1.19":"2026-12-20",
