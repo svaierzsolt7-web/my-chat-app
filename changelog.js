@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.19","Background learning and private owner lessons",[
+  "Nexus checks for updates every five minutes, even with the app closed. It refreshes software versions and Blender command names and uses recent results to rank free backups. Ask “Learning status” or “Blender operators: bevel”.",
+  "The owner can teach exact replies in hosted chat with “Teach: question => answer”. Ask “Export lessons” for a private JSONL download. Use “Pause learning” and “Resume learning” to control the job. Lessons leave the underlying model weights unchanged.",
+  "Ask “Owner access status” to check the account rules or “Feature status” to see all 25 areas. Type “Dictate” to prepare a draft in browsers with on-device speech recognition. Public rules and provider limits still apply to their respective services."
+ ]],
  ["19.1.18","More time for replies and combined Blender requests",[
   "Balanced chat can switch free models sooner when one stays silent. A reply that has started can keep going. If a backup times out, Nexus temporarily prioritises another available option.",
   "Ask “Build me a desk with two chairs in Blender” to preview the set in one go. You can also ask “Is Blender connected?” in chat to check the connection on this PC.",
@@ -925,6 +930,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.19":"2026-12-20",
  "19.1.18":"2026-12-20",
  "19.1.17":"2026-12-20",
  "19.1.16":"2026-12-20",

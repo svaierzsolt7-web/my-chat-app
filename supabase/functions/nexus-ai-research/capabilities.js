@@ -63,8 +63,8 @@ const CAPABILITIES=[
   ],
   [
     "Scheduled jobs",
-    "Not connected",
-    "No background agent or automatic task execution from chat."
+    "Available, limited",
+    "A five-minute background job checks for due software and Blender updates and ranks free backup models. Ask Learning status, What have you learned?, Pause learning or Resume learning. General scheduled actions are unavailable."
   ],
   [
     "Blender 3D Studio",
@@ -74,7 +74,7 @@ const CAPABILITIES=[
   [
     "Model and learning",
     "Available, limited",
-    "Hosted chat uses free external models. Local mode runs an installed model on your PC with optional public evidence and owner examples. Examples guide responses without changing weights."
+    "Hosted chat uses free external models. Local mode runs an installed model on your PC with optional public evidence and owner examples. Use Teach: question => answer to save an exact private reply in hosted chat. Ask Blender operators: bevel to search official command names. Examples guide responses without changing weights."
   ],
   [
     "Modes",

@@ -1,4 +1,5 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
+import {trainingRequest,exportLessons,featureReport} from './nexus-learning.mjs?v=1.0.0';
 import {setupStudio,sceneRequest} from './nexus-studio.mjs?v=1.3.0';
 import * as projects from './nexus-projects.mjs?v=4.0.0';
 import * as memory from './nexus-memory.mjs?v=4.4.0';
@@ -767,7 +768,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   catch{if(token===seq&&allowed())panel.append(make('p','Feedback unavailable.'));}
   finally{if(token===seq)setBusy(false);}
  }
- async function callAI(question,prior,memories,currentMode,attachedFile,conflict){
+ async function callAI(question,prior,memories,currentMode,attachedFile,conflict,trainingCommand=false){
   const session=await db.auth.getSession();const jwt=session.data?.session?.access_token;
   if(session.error||!jwt)throw Error('Authentication failed: sign in again.');
   const start=Date.now();
@@ -776,7 +777,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const timeout=setTimeout(()=>controller.abort(),50000);
   let data;
   try{
-   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,tier,examples,keepAlive:true,projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
+   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,tier,examples,learning:true,trainingCommand,keepAlive:true,projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
    if(res.ok)data=await res.json();
    else if(res.status===400)try{data=await res.json();}catch{}
   }catch(e){
@@ -957,7 +958,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   }catch(err){status.textContent=err.message;}
   return true;
  }
- function resetTools(){stopSpeech();lastPrompt='';sceneFollowUp=false;watchReview++;}
+ function resetTools(){stopDictation();stopSpeech();lastPrompt='';sceneFollowUp=false;watchReview++;}
  function trackReview(note){
   const watch=++watchReview;
   note.textContent='Waiting for approval. In Blender, press N → Nexus → Apply reviewed changes or Reject.';
@@ -1029,9 +1030,86 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   }catch(e){if(current())failed(e);}
   finally{if(token===seq){setBusy(false);routeUI();scroll();q.focus();}}
  }
+ let dictation=null;
+ function stopDictation(){
+  const current=dictation;dictation=null;
+  if(current)try{current.abort();}catch{}
+ }
+ view.addEventListener('close',stopDictation);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopDictation();});
+ function dictate(){
+  const C=typeof nxDictationConstructor==='function'?nxDictationConstructor():
+   [window.SpeechRecognition,window.webkitSpeechRecognition].find(c=>c?.prototype&&'processLocally' in c.prototype);
+  if(!C){status.textContent='On-device dictation is unavailable in this browser.';return;}
+  if((typeof voice!=='undefined'&&voice)||(typeof voiceStarting!=='undefined'&&voiceStarting)){status.textContent='Finish the active call before dictating.';return;}
+  const epoch=seq;
+  try{
+   const rec=new C();
+   if(!('processLocally' in rec))throw Error();
+   rec.processLocally=true;
+   if(rec.processLocally!==true)throw Error();
+   rec.lang=navigator.language||'en-GB';rec.continuous=false;rec.interimResults=false;
+   dictation=rec;
+   const active=()=>dictation===rec&&allowed()&&view.open&&epoch===seq&&!document.hidden;
+   rec.onresult=e=>{
+    if(!active()||busy||q.value)return;
+    const text=e.results?.[0]?.[0]?.transcript?.trim();
+    if(!text||text.length>q.maxLength){status.textContent='No usable transcript. Try a shorter message.';return;}
+    q.value=text;sizeComposer();q.focus();status.textContent='Check your draft before sending.';
+   };
+   rec.onerror=()=>{if(active())status.textContent='Check microphone permission and your on-device language pack.';};
+   rec.onend=()=>{if(active()&&status.textContent==='Listening on this device…')status.textContent='Dictation finished.';if(dictation===rec)dictation=null;};
+   q.value='';sizeComposer();status.textContent='Listening on this device…';rec.start();
+  }catch{stopDictation();status.textContent='Local dictation could not start.';}
+ }
+ async function downloadTraining(){
+  const token=++seq;setBusy(true);
+  try{
+   const {data,error}=await db.rpc('nx_ai_export_lessons');
+   if(!allowed()||token!==seq||!view.open)return;
+   if(error)throw Error();
+   const files=exportLessons(data);
+   q.value='';sizeComposer();status.textContent='';
+   const item=message('assistant',files.length?'Download your private examples. You can import one file at a time under 3D Studio → Teach.':'No saved lessons yet. Ask “Learning help”.','Nexus learning');
+   for(const [name,text] of files)item.append(button(name,()=>{
+    if(!allowed()||!view.open||!item.isConnected)return;
+    const link=make('a',name);link.href=URL.createObjectURL(new Blob([text],{type:'application/x-ndjson'}));link.download=name;link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+   }));
+   scroll();
+  }catch{if(token===seq&&allowed())status.textContent='Cannot export lessons. Check your owner session.';}
+  finally{if(token===seq){setBusy(false);q.focus();}}
+ }
  async function run(retry=false){
   if(!allowed()||busy)return;
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
+  stopDictation();
+  if(!attachment&&!retry&&mode==='chat'){
+   if(/^(?:dictate|start dictation|dictate a message)[.!]?$/i.test(question)){dictate();return;}
+   if(/^(?:nexus roadmap|(?:show )?(?:nexus )?feature status)[?!. ]*$/i.test(question)){
+    q.value='';sizeComposer();status.textContent='';message('assistant',featureReport(),'Nexus features');return;
+   }
+   if(/^(?:export|download) (?:my )?(?:lessons|training examples)[.!]?$/i.test(question)){
+    if(studio.local){status.textContent='Local examples are in 3D Studio → Teach → Export JSONL.';return;}
+    await downloadTraining();return;
+   }
+  }
+  if(!attachment&&!retry&&mode==='chat'&&trainingRequest(question)){
+   if(studio.local){status.textContent='Hosted training stays separate from this local chat. Use Teach in 3D Studio for local examples.';return;}
+   const token=++seq;
+   setBusy(true);status.textContent='Checking owner workspace…';
+   try{
+    const response=await callAI(question,[],[],'chat',null,false,true);
+    if(token!==seq||!allowed()||!view.open)return;
+    const answer=response.answers?.[0];
+    if(!answer?.answer||answer.code!=='ok'){status.textContent=answer?.answer||'Learning request unconfirmed. Check Learning status.';return;}
+    resetTools();q.value='';sizeComposer();status.textContent='';
+    message('user',trainingRequest(question).action==='teach'?'Teach a private answer':question);
+    message('assistant',answer.answer,'Nexus learning · Private');
+   }catch(e){if(token===seq&&allowed())status.textContent='Learning request unconfirmed. Check Learning status.';}
+   finally{if(token===seq){setBusy(false);scroll();q.focus();}}
+   return;
+  }
   if(!attachment&&!retry&&mode==='chat'&&speechRequest(question))return;
   if(!attachment&&!retry&&mode==='chat'&&/^(?:is (?:my )?blender (?:connected|paired|ready|running)|(?:check |show )?(?:my )?blender (?:connection|status)|are (?:you|we) (?:connected|paired) (?:to|with) blender)[?!. ]*$/i.test(question)){
    const token=++seq;
@@ -1135,7 +1213,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    const answers=Array.isArray(data?.answers)?data.answers:[];
    const answer=answers.find(a=>typeof a.answer==='string'&&a.answer.trim());
    if(answer){
-    const evidence=normaliseEvidence(data.sources),item=message('assistant',answer.answer,'Nexus AI',evidence);
+    const evidence=normaliseEvidence(data.sources),item=message('assistant',answer.answer,data.lesson?'Owner lesson':'Nexus AI',evidence);
     searchSummary(item,data.webSearch);
     const pageDetails=renderEvidence(item,evidence,data.verification);
     renderEngineering(item,data.engineering);
