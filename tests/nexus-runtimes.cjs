@@ -23,6 +23,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require(
    const u=route.request().url();
    if(u===root)return route.fulfill({contentType:'text/html',body:'<!doctype html><body>test</body>'});
    if(u===root+'nexus-sandbox.mjs')return route.fulfill({path:require.resolve('../nexus-sandbox.mjs'),contentType:'text/javascript'});
+   if(u===root+'integrations/roblox/inspect_model.py?v=1')return route.fulfill({path:require.resolve('../integrations/roblox/inspect_model.py'),contentType:'text/plain'});
    if(dist.has(u))return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},body:dist.get(u)});
    unexpected.push(u);return route.abort();
   });
@@ -46,6 +47,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require(
     console.log('GUEST',lang,JSON.stringify(r).slice(0,330));
     if(expected==='error'?r.exit!==1:expected.includes('stopped')?!r.error?.includes(expected):
        expected.startsWith('ValueError')?r.exit!==1||!r.output?.includes(expected):r.exit!==0||r.output?.trim()!==expected)bad.push([lang,expected]);
+  }
+  for(const sample of ["PHJvYmxveCGJ/w0KGgoAAAEAAAABAAAAAAAAAAAAAABJTlNUAAAAABcAAAAAAAAAAAAAAAYAAABGb2xkZXIAAQAAAAAAAABQUk9QAAAAABgAAAAAAAAAAAAAAAQAAABOYW1lAQcAAABNeUxvYmJ5UFJOVAAAAAANAAAAAAAAAAABAAAAAAAAAAAAAAFFTkQAAAAAAAkAAAAAAAAAPC9yb2Jsb3g+","PHJvYmxveCGJ/w0KGgoAAAEAAAABAAAAAAAAAAAAAABJTlNUGQAAABcAAAAAAAAA8AgAAAAABgAAAEZvbGRlcgABAAAAAAAAAFBST1AaAAAAGAAAAAAAAADwCQAAAAAEAAAATmFtZQEHAAAATXlMb2JieVBSTlQOAAAADQAAAAAAAADQAAEAAAAAAAAAAAAAAUVORAAAAAAACQAAAAAAAAA8L3JvYmxveD4=","PHJvYmxveCGJ/w0KGgoAAAEAAAABAAAAAAAAAAAAAABJTlNUIAAAABcAAAAAAAAAKLUv/SAXuQAAAAAAAAYAAABGb2xkZXIAAQAAAAAAAABQUk9QIQAAABgAAAAAAAAAKLUv/SAYwQAAAAAAAAQAAABOYW1lAQcAAABNeUxvYmJ5UFJOVBMAAAANAAAAAAAAACi1L/0gDVUAACAAAQABAQAFGAJFTkQAAAAAAAkAAAAAAAAAPC9yb2Jsb3g+"]){
+   const r=await page.evaluate(async bytes=>{
+    const {inspectRoblox}=await import('/nexus-sandbox.mjs');
+    const file=new File([Uint8Array.from(atob(bytes),s=>s.charCodeAt(0))],'map.rbxl');
+    return inspectRoblox(file).catch(e=>({error:e.message}));
+   },sample);
+   console.log('MODEL',JSON.stringify(r).slice(0,260));
+   if(r.exit!==0||!r.output.includes('/MyLobby'))bad.push(['parser','MyLobby']);
   }
   assert.deepEqual(unexpected,[]);
   assert.equal(await page.locator('iframe').count(),0);

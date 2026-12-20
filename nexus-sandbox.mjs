@@ -48,11 +48,27 @@ export async function asset(name,signal){
  return bytes;
 }
 
-// This entire function runs in a disposable worker. Only trusted interpreter
-// code becomes JavaScript modules. Snippets are strings sent to the guest VM.
+// Opaque origins cannot reliably import ES modules. Adapt only the exact
+// distributions verified by asset() to a self-contained classic worker.
+function bootstrap(parts){
+ const take=k=>{const s=new TextDecoder().decode(parts[k]);delete parts[k];return s.replaceAll('import.meta.url','self.location.href');};
+ let libs;
+ if(parts.luau){
+  const vm=take('vm').replace('export default Module;','');
+  const entry=take('luau');
+  libs='const LuauState=(()=>{'+vm+'\nconst InternalLuauWasmModule=Module;\n'+entry.slice(entry.indexOf('var Luau ='),entry.lastIndexOf('export {'))+'\nreturn LuauState;})();';
+ }else{
+  const wasi=take('wasi'),name=wasi.match(/\b(\w+) as WASI\b/)?.[1];
+  if(!name)throw Error('WASI runtime not recognised.');
+  libs='const WASI=(()=>{'+wasi.slice(0,wasi.lastIndexOf('export {'))+'\nreturn '+name+';})();';
+  if(parts.zstd)libs+='\nconst decodeZstd=(()=>{'+take('zstd').replace(/^export /gm,'')+'\nreturn decompress;})();';
+ }
+ return libs+'\n('+sandboxWorker.toString()+')()';
+}
+// This entire function runs in a disposable worker. Snippets are messages,
+// never concatenated into the worker source.
 function sandboxWorker(){
  const text=new TextDecoder();
- const moduleURL=source=>URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
  async function virtualFiles(bytes){
   const data=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const files=Object.create(null),now=new Date();
@@ -70,6 +86,28 @@ function sandboxWorker(){
   }
   return files;
  }
+ // Convert only Zstandard chunks for the Python reader. Keep the original
+ // header and LZ4 blocks. The input and output stay inside this worker.
+ async function modelBytes(parts){
+  const data=new DataView(parts.model),limit=24*1024*1024;
+  const out=new Uint8Array(limit);let pos=32,at=32,count=0,total=0;
+  out.set(new Uint8Array(parts.model,0,32));
+  while(pos<data.byteLength){
+   const packed=data.getUint32(pos+4,true),size=data.getUint32(pos+8,true);
+   const bytes=packed||size;
+   total+=size;
+   if(total>limit||++count>15000||pos+16+bytes>data.byteLength)throw Error('Invalid or oversized Roblox model.');
+   out.set(new Uint8Array(parts.model,pos,16),at);
+   const body=new Uint8Array(parts.model,pos+16,bytes);
+   if(packed>=4&&data.getUint32(pos+16,true)===0xfd2fb528){
+    const raw=decodeZstd(body,new Uint8Array(size));
+    if(raw.byteLength!==size)throw Error('Could not decode Roblox data.');
+    out.fill(0,at+4,at+8);out.set(raw,at+16);at+=16+size;
+   }else{out.set(body,at+16);at+=16+bytes;}
+   pos+=16+bytes;
+  }
+  return out.subarray(0,at);
+ }
  self.onmessage=async({data:{lang,code,parts}})=>{
   let output='',cut=false;
   const emit=value=>{
@@ -80,22 +118,17 @@ function sandboxWorker(){
   let exit=0;
   try{
    if(lang==='luau'){
-    // Always use the pinned Asyncify distribution, including on JSPI engines.
-    const loader='const InternalLuauWasmModule = (await import('+JSON.stringify(moduleURL(parts.vm))+')).default;\n';
-    const entry=text.decode(parts.luau);
-    if(!entry.includes('var Luau ='))throw Error('Invalid Luau distribution.');
-    const {LuauState}=await import(moduleURL(loader+entry.slice(entry.indexOf('var Luau ='))));
     const log=(...values)=>emit(values.map(String).join('\t')+'\n');
     const vm=await LuauState.createAsync({print:log,warn:log});
     postMessage({ready:true});
     try{const values=await vm.loadstring(code,'Nexus',true)();if(values?.length)log(...values);}
     finally{vm.destroy();}
    }else{
-    const {WASI}=await import(moduleURL(parts.wasi));
     const py=lang==='python',file=py?'/main.py':'/main.js';
     const fs=py?await virtualFiles(parts.fs):Object.create(null);
     const now=new Date();
     fs[file]={path:file,mode:'string',content:code,timestamps:{access:now,modification:now,change:now}};
+    if(parts.model)fs['/input.rbxm']={path:'/input.rbxm',mode:'binary',content:await modelBytes(parts),timestamps:fs[file].timestamps};
     const runtime=new WASI({fs,args:[py?'python':'quickjs',file],env:{},stdin:()=>null,stdout:emit,stderr:emit});
     const module=await WebAssembly.instantiate(py?parts.py:parts.js,runtime.getImportObject());
     postMessage({ready:true});
@@ -118,26 +151,38 @@ function isolatedFrame(){
    done=true;clearTimeout(timer);worker?.terminate();URL.revokeObjectURL(url);port.postMessage(data);
   }
   try{
-   worker=new Worker(url,{type:'module'});
+   worker=new Worker(url);
    timer=setTimeout(()=>finish({error:'Interpreter startup timed out.'}),18000);
    worker.onmessage=({data})=>{
     if(data.ready){
      clearTimeout(timer);timer=setTimeout(()=>finish({error:'Execution stopped after 3 seconds.'}),3000);
     }else finish(data);
    };
-   worker.onerror=()=>finish({error:'The browser could not start the isolated runtime.'});
+   worker.onerror=e=>finish({error:'The browser could not start the isolated runtime. '+String(e.message||'').slice(0,120)});
    const {parts,code,lang}=event.data;
    worker.postMessage({parts,code,lang},Object.values(parts));
   }catch{finish({error:'This browser cannot start a sandbox.'});}
  },{once:true});
 }
-export async function execute(lang,code,signal){
+export async function inspectRoblox(file,signal){
+ if(!file||file.size<32||file.size>8*1024*1024)throw Error('Choose a binary Roblox model or place up to 8 MB.');
+ const data=await file.arrayBuffer();
+ const magic=[60,114,111,98,108,111,120,33,137,255,13,10,26,10,0,0];
+ if(!magic.every((v,i)=>new Uint8Array(data)[i]===v))throw Error('Expected a Roblox binary file, version 0.');
+ const parser=await fetch(new URL('integrations/roblox/inspect_model.py?v=1',import.meta.url),{signal,credentials:'omit',redirect:'error'});
+ if(!parser.ok)throw Error('The model inspector is unavailable.');
+ return isolated('python',await parser.text(),signal,data);
+}
+export function execute(lang,code,signal){return isolated(lang,code,signal);}
+async function isolated(lang,code,signal,model){
  if(!['python','javascript','luau'].includes(lang)||typeof code!=='string'||!code.trim()||code.length>24000)
   throw Error('Supply a Python, JavaScript or Luau snippet up to 24,000 characters.');
  const names=lang==='luau'?['luau','vm']:lang==='python'?['wasi','py','fs']:['wasi','js'];
  const deadline=AbortSignal.timeout(50000);
  const stop=signal?AbortSignal.any([signal,deadline]):deadline;
  const parts=Object.fromEntries(await Promise.all(names.map(async name=>[name,await asset(name,stop)])));
+ if(model){parts.model=model;parts.zstd=await asset('zstd',stop);}
+ const trusted=bootstrap(parts);
  stop.throwIfAborted();
  const frame=document.createElement('iframe'),{port1,port2}=new MessageChannel();
  frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
@@ -153,7 +198,7 @@ export async function execute(lang,code,signal){
   stop.addEventListener('abort',abort,{once:true});
   port1.onmessage=event=>end(event.data);
   frame.onload=()=>{
-   try{frame.contentWindow.postMessage({bootstrap:'('+sandboxWorker.toString()+')()',parts,code,lang},'*',[port2,...Object.values(parts)]);}
+   try{frame.contentWindow.postMessage({bootstrap:trusted,parts,code,lang},'*',[port2,...Object.values(parts)]);}
    catch{end({error:'Unable to initialise isolated worker.'});}
   };
   document.body.append(frame);
