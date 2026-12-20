@@ -1,5 +1,5 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
-import {setupStudio,sceneRequest} from './nexus-studio.mjs?v=1.2.0';
+import {setupStudio,sceneRequest} from './nexus-studio.mjs?v=1.3.0';
 import * as projects from './nexus-projects.mjs?v=4.0.0';
 import * as memory from './nexus-memory.mjs?v=4.4.0';
 (function(){
@@ -1033,6 +1033,17 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(!allowed()||busy)return;
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
   if(!attachment&&!retry&&mode==='chat'&&speechRequest(question))return;
+  if(!attachment&&!retry&&mode==='chat'&&/^(?:is (?:my )?blender (?:connected|paired|ready|running)|(?:check |show )?(?:my )?blender (?:connection|status)|are (?:you|we) (?:connected|paired) (?:to|with) blender)[?!. ]*$/i.test(question)){
+   const token=++seq;
+   q.value='';sizeComposer();message('user',question);setBusy(true);status.textContent='Checking Blender…';
+   let report;
+   try{report=await studio.connectionReport();}
+   catch(e){report=e.message||'Could not check Blender. Try pairing again.';}
+   if(token===seq&&allowed()){
+    message('assistant',report,'Blender · Local');status.textContent='';setBusy(false);scroll();q.focus();
+   }
+   return;
+  }
   thread.querySelectorAll('.nxa-scene button').forEach(b=>b.remove());
   if(!retry&&mode==='chat'&&
     (attachment&&/\.(?:json|csv)$/i.test(attachment.name)&&/\b(?:chart|plot|graph|analyse|analyze|summari[sz]e|visuali[sz]e|format|pretty[ -]?print|indent)\b/i.test(question)||!attachment&&/^(?:(?:can|could) you )?(?:please )?(?:save|export|download) /i.test(question))){

@@ -16,6 +16,13 @@ To update, save your work, click **Stop connection** in Blender, then disconnect
 
 The add-on has no auto-update mechanism. The one-time code expires after 10 minutes. The session ends after two hours, loading another file or stopping the bridge. On reload, sign-out, an occupied port or an expired pairing, stop the connection and start it again. Close any standalone connector before using Blender. Use Blender's Stop connection before leaving a shared PC.
 
+## More requests in main chat
+
+- **Is Blender connected?** checks the pairing on this PC and reports how many objects are editable. This check stays out of both chat models.
+- **Build me a gaming desk with a chair in Blender** includes a monitor, keyboard and mouse. **Preview a desk with two blue chairs in Blender** shows the layout before sending.
+- **Move selected up 2 and paint it blue in Blender** combines both changes into one approval. You can chain up to four supported selection edits with “and” or “then”.
+- **Resize selected to 2 x 3 x 1 in Blender** sets XYZ dimensions. **Scale selected by 150% in Blender** scales each editable mesh around its own origin.
+
 ## Local answers and coding
 
 The desk, chair, workstation, basic shapes and common selection edits need no model. Custom plans use your installed local model and wait for you to review the preview before sending. Chat can recognise a correction such as **No, on Blender** immediately after **Build me a desk**. Local scene requests and previews are temporary and are excluded from saved chat history. For custom plans and general chat, install [Ollama](https://ollama.com/download/windows) and download a model once, for example with `ollama pull qwen2.5-coder:7b`. Use `qwen2.5-coder:3b` on lower-memory hardware. You can select an installed local GGUF model in **Connection → Refresh connection**. Cloud entries are excluded. For additional isolation, disable Ollama cloud features in its settings or set `OLLAMA_NO_CLOUD=1` before starting Ollama. Chat without Blender is also supported by running `py nexus_studio.py` from its directory with Python 3.10+ and using the code printed in that terminal.

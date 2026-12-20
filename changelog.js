@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.18","More time for replies and combined Blender requests",[
+  "Balanced chat can switch free models sooner when one stays silent. A reply that has started can keep going. If a backup times out, Nexus temporarily prioritises another available option.",
+  "Ask “Build me a desk with two chairs in Blender” to preview the set in one go. You can also ask “Is Blender connected?” in chat to check the connection on this PC.",
+  "Select a mesh and ask “Move selected up 2 and paint it blue in Blender”. You can combine up to four supported edits and approve them together in Blender."
+ ]],
  ["19.1.17","Blender in chat, file tools and AI recovery",[
   "Ask “Build me a desk in Blender” in main chat. See the preview here and approve changes in Blender. Desks, chairs, workstations and simple shapes work without a model.",
   "Ask “Analyse this CSV” for a local chart, “Format this JSON” for a download or “Export this chat” for Markdown. Say “Read it aloud” for an on-device voice.",
@@ -920,6 +925,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.18":"2026-12-20",
  "19.1.17":"2026-12-20",
  "19.1.16":"2026-12-20",
  "19.1.15":"2026-12-18",

@@ -48,6 +48,17 @@ export function sceneRequest(text,previous='',followUp=false){
  return {task,previewOnly,correction};
 }
 
+// Place chair backs away from the desk. Two chairs sit side by side
+// with clearance from each other and the two side rails.
+function withChairs(parts,count,colour){
+ for(const centre of count===2?[-.39,.39]:[0]){
+  for(const seat of furniture('chair',colour)){
+   const [x,y,z]=seat.location;
+   parts.push({...seat,location:[centre-x,-.70-y,z]});
+  }
+ }
+ return parts;
+}
 function furniture(kind,colour){
  const wood=colour||[.52,.26,.11,1],metal=[.055,.07,.1,1];
  if(kind==='chair'){
@@ -69,25 +80,60 @@ function furniture(kind,colour){
 }
 export function simplePlan(task,selected=[]){
  const clean=task.toLowerCase().trim().replace(/[.!]$/,'').replace(/^please /,'').replace(/\s+/g,' ');
+ const set=/^(?:build|make|create|add) (?:a |an )?(?:simple |modern |wooden |oak )*(?:([a-z]+) )??(desk setup|gaming desk|desk|table|workstation) (?:and|with|\+|&) (?:(a|one|two|1|2) )?(?:(matching|[a-z]+) )?(chair|chairs)$/.exec(clean);
+ if(set){
+  const [,tone,kind,quantity,seat,unit]=set;
+  const count=quantity==='2'||quantity==='two'?2:1;
+  if((count===1)!==(unit==='chair')||tone&&!Object.hasOwn(colours,tone)||seat&&seat!=='matching'&&!Object.hasOwn(colours,seat))return null;
+  return withChairs(furniture(kind,colours[tone]),count,seat&&seat!=='matching'?colours[seat]:colours[tone]);
+ }
  const piece=/^(?:build|make|create|add) (?:a |an )?(?:simple |modern |wooden |oak )*(?:([a-z]+) )?(desk setup|gaming desk|desk|chair|table|workstation)$/.exec(clean);
  if(piece&&(!piece[1]||Object.hasOwn(colours,piece[1])||piece[1]==='gaming'&&piece[2]==='desk')){
   return furniture(piece[1]==='gaming'?'gaming desk':piece[2],colours[piece[1]]);
  }
  const add=/^(?:build|make|create|add) (?:a |an )?(?:(\w+) )?(cube|sphere|ball|cylinder|cone|torus|ring)$/.exec(clean);
  if(add&&(!add[1]||Object.hasOwn(colours,add[1])))return [{shape:({ball:'sphere',ring:'torus'})[add[2]]||add[2],location:[0,0,.5],dimensions:[1,1,1],color:colours[add[1]]||colours.purple}];
- const selection='(?:the )?(?:selected(?: objects?| meshes| mesh| cube)?|selection|it)';
- const paint=new RegExp('^(?:make|paint|colour|color|turn) '+selection+' (?:to )?([a-z]+)$').exec(clean);
- const move=new RegExp('^(?:move|shift) '+selection+' (up|down|left|right|forward|back) (?:by )?([0-9]+(?:\\.[0-9]+)?)(?: units?|m)?$').exec(clean);
- const rotate=new RegExp('^rotate '+selection+' (?:by )?(-?[0-9]+(?:\\.[0-9]+)?)(?: degrees?|°)? (?:on |around )?([xyz])$').exec(clean);
- if((!paint||!Object.hasOwn(colours,paint[1]))&&!move&&!rotate)return null;
+ // Merge successive edits by target. No part of an unrecognised command
+ // is staged as a separate change.
+ const clauses=clean.split(/(?:,? (?:and then|and|then) |, )/);
+ if(clauses.length>4)return null;
+ const steps=clauses.map(editStep);
+ if(steps.some(step=>!step))return null;
  if(!selected.length)throw Error('Select a simple mesh in Blender in Object Mode, then refresh.');
  return selected.map(o=>{
-  const target=o.target;
-  if(paint)return {target,color:colours[paint[1]]};
-  if(rotate){const rotation=o.rotation.slice();rotation['xyz'.indexOf(rotate[2])]+=Number(rotate[1]);return {target,rotation};}
-  const [axis,direction]={up:[2,1],down:[2,-1],right:[0,1],left:[0,-1],forward:[1,1],back:[1,-1]}[move[1]];
-  const location=o.location.slice();location[axis]+=direction*Number(move[2]);return {target,location};
+  const result={target:o.target};
+  for(const step of steps)Object.assign(result,step({...o,...result}));
+  return result;
  });
+}
+
+function editStep(text){
+ const selection=/^(make|paint|colour|color|turn|move|shift|rotate|scale|resize) (?:the )?(?:selected(?: objects?| meshes| mesh| cube)?|selection|it|them) (.+)$/.exec(text);
+ if(!selection)return null;
+ const [,verb,value]=selection;
+ if(['make','paint','colour','color','turn'].includes(verb)){
+  const colour=value.replace(/^to /,'');
+  return Object.hasOwn(colours,colour)?()=>({color:colours[colour]}):null;
+ }
+ if(verb==='scale'||verb==='resize'){
+  const dims=/^(?:to )?(\d+(?:\.\d+)?)\s*(?:x|×|by)\s*(\d+(?:\.\d+)?)\s*(?:x|×|by)\s*(\d+(?:\.\d+)?)(?: units?|m)?$/.exec(value);
+  const scale=/^(?:by )?(\d+(?:\.\d+)?)(x|%| times)?$/.exec(value);
+  if(!dims&&!scale)return null;
+  return o=>{
+   const dimensions=dims?dims.slice(1).map(Number):o.dimensions.map(d=>d*Number(scale[1])/(scale[2]==='%'?100:1));
+   if(dimensions.some(n=>!Number.isFinite(n)||n<.0001||n>10000))throw Error('Use positive dimensions between 0.0001 and 10,000 Blender units.');
+   return {dimensions};
+  };
+ }
+ if(verb==='rotate'){
+  const match=/^(?:by )?(-?\d+(?:\.\d+)?)(?: degrees?|°)? (?:on |around )?([xyz])(?: axis)?$/.exec(value);
+  if(!match)return null;
+  return o=>{const rotation=o.rotation.slice();rotation['xyz'.indexOf(match[2])]+=Number(match[1]);return {rotation};};
+ }
+ const move=/^(up|down|left|right|forward|back) (?:by )?(\d+(?:\.\d+)?)(?: units?|m)?$/.exec(value);
+ if(!move)return null;
+ const [axis,direction]={up:[2,1],down:[2,-1],right:[0,1],left:[0,-1],forward:[1,1],back:[1,-1]}[move[1]];
+ return o=>{const location=o.location.slice();location[axis]+=direction*Number(move[2]);return {location};};
 }
 
 function el(type,text,cls){
@@ -199,6 +245,15 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   const data=await request('status');
   scene=data.scene;pending=data.pending;last=data.status;
   updateStatus((scene?'Blender connected · '+scene.selected.length+' editable · ':'PC connected · No active Blender scene · ')+last);
+ }
+ async function connectionReport(){
+  if(!session)return 'Blender is not paired with this tab. In Blender press N → Nexus → Start and copy pairing code. Use 3D Studio → Connection to pair.';
+  await valid();
+  await sync();
+  if(!scene)return 'Your PC is paired, but the Blender scene is unavailable. Start the add-on inside Blender in Object Mode.';
+  const count=scene.selected.length;
+  return 'Blender is connected. '+count+' editable '+(count===1?'object is':'objects are')+' selected.'+
+   (pending?' A change is waiting for review in Blender.':' No changes are waiting for review.');
  }
  async function scan(){
   await sync();
@@ -415,6 +470,6 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   if(!data.answer)throw Error('No complete answer from the local model.');
   return {...data,sources,webSearch,model,examples:examples.length};
  }
- return {open,reply,mainScene,reviewStatus,clear:clean,toggleChat:()=>!busy&&!dialog.open&&switchMode(!local),
+ return {open,reply,mainScene,reviewStatus,connectionReport,clear:clean,toggleChat:()=>!busy&&!dialog.open&&switchMode(!local),
   get local(){return local;},get connected(){return !!session;},get model(){return model;}};
 }
