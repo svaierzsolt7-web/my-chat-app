@@ -1,5 +1,5 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
-import * as lab from './nexus-lab.mjs?v=1';
+import * as lab from './nexus-lab.mjs?v=2';
 import {trainingRequest,describeTraining,exportLessons,featureReport,workspaceIntent} from './nexus-learning.mjs?v=1.2.0';
 import {setupStudio,sceneRequest} from './nexus-studio.mjs?v=1.3.0';
 import * as projects from './nexus-projects.mjs?v=4.0.0';
@@ -1554,7 +1554,7 @@ import * as memory from './nexus-memory.mjs?v=4.5.0';
  async function explore(question,{topic,save}){
   if(activeProject||attachment){status.textContent='Start a separate chat without attachments for public research.';return;}
   if(!lab.publicTopic(topic)){status.textContent='Use a short public topic without personal details, links or secrets.';return;}
-  if(studio.local&&!window.confirm('Send only “'+topic+'” for a public lookup? '+(save&&memoryEnabled?'Save this public topic and reference links to your owner Learning library. No private chat history is sent.':'This lookup is temporary.')))return;
+  if(studio.local&&!window.confirm('Send only “'+topic+'” for a public lookup? '+(save?'Save this public topic and reference links to your owner Learning library. No private chat history is sent.':'This lookup is temporary.')))return;
   const token=++seq,job=new AbortController();ownerJob=job;
   const current=()=>token===seq&&allowed()&&view.open&&!job.signal.aborted;
   const plan=lab.planStudy(topic);
@@ -1571,8 +1571,7 @@ import * as memory from './nexus-memory.mjs?v=4.5.0';
     (web?'Public search returned no matching passages.':'The public search service was unavailable.'),
     guides.length?'Read '+guides.length+' recently updated guide'+(guides.length===1?'':'s')+' from the documentation index.':''];
    if(save&&refs.length){
-    if(!memoryEnabled)notes.push('Temporary lookup. Saving is off for this chat.');
-    else{
+    {
      const wiki=online.find(r=>r.credit)?.name?.replaceAll(' ','_');
      const article=/^[A-Za-z0-9][A-Za-z0-9_()-]{1,100}$/.test(wiki)?wiki:plan.query==='computer programming functions'?'Computer_programming':null;
      const r=await labRpc('save',topic,{manuals:guides.map(r=>r.name),links:online.map(({name,url})=>({name,url})),article}).catch(()=>null);
