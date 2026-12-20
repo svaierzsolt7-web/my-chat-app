@@ -4,12 +4,12 @@ const NX_CHANGELOG = [
  ["19.1.17","Blender in chat, file tools and AI recovery",[
   "Ask “Build me a desk in Blender” in main chat. See the preview here and approve changes in Blender. Desks, chairs, workstations and simple shapes work without a model.",
   "Ask “Analyse this CSV” for a local chart, “Format this JSON” for a download or “Export this chat” for Markdown. Say “Read it aloud” for an on-device voice.",
-  "Chat can recheck a faulty JavaScript or JSON draft and check up to three public Nexus files together. Free model retries handle more errors and keep repeated questions together."
+  "The hosted AI update is live. Nexus can retry a failed reply with another free model without duplicating your question. It can also recheck a JavaScript or JSON draft and review up to three public Nexus files together."
  ]],
  ["19.1.16","Nexus AI development update",[
-  "General conversation instructions and model error recovery have been improved in the AI source code; live gateway deployment is not yet verified.",
-  "New development foundations cover multi-step agents, automatic tool decisions, project file operations, task history and progress tracking.",
-  "A capability catalogue prepares Nexus for research, memory, documents, voice, images and external integrations. These foundations are not yet operational through main chat."
+  "Version 19.1.16 prepared changes to general chat and error recovery. The hosted service was verified in 19.1.17.",
+  "Early development work covered multi-step tasks, tool selection, project files, task history and progress tracking.",
+  "The roadmap listed plans for research, memory, documents, voice, images and integrations."
  ]],
  ["19.1.15","Join by server ID and safer messages",[
   "Join a public server by its server ID from the normal Join button, or keep using an invite link or code. Clear messages now tell you when nothing matches.",
