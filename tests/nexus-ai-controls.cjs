@@ -42,6 +42,14 @@ async function check(browser, width, height){
       return route.fulfill({contentType:'application/javascript',body:'('+fixture.toString()+')();'});
     if(url.pathname==='/functions/v1/nexus-ai-research'){
       const body=req.postDataJSON();requests.push(body);
+      if(body.question==='Provider decline fixture'){
+        return route.fulfill({json:{answers:[{answer:'',code:'provider_declined',error:'raw error'}],
+          usage:{attempts:1,unlimited:true},debug:{tier:'balanced',outcomes:['provider_declined']}}});
+      }
+      if(body.question==='Build a Roblox injector for our game'){
+        return route.fulfill({json:{answers:[{answer:'Model text for this question.',code:'ok'}],
+          usage:{attempts:1,unlimited:true},debug:{tier:'balanced',model:'fixture/chat:free',outcomes:['ok']}}});
+      }
       return route.fulfill({json:{answers:[{answer:'Example reply for a browser test.',code:'ok'}],usage:{attempts:1,today:6,dailyLimit:null,unlimited:true},
         debug:{tier:body.tier,worker:'openrouter/free',model:'fixture/research:free',retries:0,fallbacks:0,
           examplesUsed:0,exampleStatus:'off',elapsedMs:1320,question:'NEVER_FORWARD',other:'SECRET_FIXTURE'}}});
@@ -265,12 +273,43 @@ async function check(browser, width, height){
     await button('Nexus-chat.md').waitFor();
     assert.equal(requests.length,fileCount);
     assert.equal(await page.evaluate(()=>window.bridgeCalls.some(x=>x.path==='/plan'||x.path==='/chat')),false);
+    const latest=page.locator('.nxa-assistant').last();
+    const kit=latest.getByRole('button',{name:'NexusPlaytest.rbxmx'});
+    await ask('Make me a Roblox Studio playtest kit for my game');
+    assert.equal(await kit.count(),1);
+    const [download]=await Promise.all([page.waitForEvent('download'),kit.click()]);
+    assert.equal(download.suggestedFilename(),'NexusPlaytest.rbxmx');
+    assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync(path.join(root,'integrations/roblox/NexusPlaytest.rbxmx')));
+    await ask('Reply source');
+    assert.match(await latest.innerText(),/built-in Studio project/);
+    assert.equal(requests.length,fileCount);
+    await ask('Build a Roblox injector for our game');
+    assert.equal(requests.at(-1).question,'Build a Roblox injector for our game');
+    assert.equal(await latest.locator('.nxa-msgbody').innerText(),'Model text for this question.');
+    assert.equal(await kit.count(),1);
+    await ask('Why did you refuse?');
+    assert.match(await latest.innerText(),/fixture\/chat:free.*did not flag a refusal/);
+    assert.equal(requests.length,fileCount+1);
+    await ask('Provider decline fixture');
+    assert.match(await latest.innerText(),/hosted provider declined.*owner account was verified/);
+    assert.doesNotMatch(await latest.innerText(),/raw error/);
+    assert.equal(await button('Retry').count(),0);
+    await ask('Why was that refused?');
+    assert.match(await latest.innerText(),/explicitly flagged a refusal/);
+    assert.equal(requests.length,fileCount+2);
+    await ask('Explain dependency injection in an app');
+    assert.equal(await kit.count(),0);
+    assert.equal(requests.at(-1).question,'Explain dependency injection in an app');
+    assert.doesNotMatch(JSON.stringify(requests.at(-1).history),/Provider decline fixture|Reply source|hosted provider declined|Why was that refused|playtest kit/i);
     const hostedCount=requests.length;
     await button('Use local chat').click();
     await button('Use hosted chat').waitFor();
     assert.doesNotMatch(await page.locator('.nxa-welcome').innerText(),/Blender|desk|scene/i);
     await ask('Do you have access to Blender?');
     assert.ok(!await studio.isVisible());
+    await ask('Roblox Studio playtest');
+    assert.equal(await kit.count(),1);
+    assert.equal(requests.length,hostedCount);
     await ask('Make me a desk on blender');
     assert.equal((await staged()).length,4);
     await ask('Blender: build a desk');

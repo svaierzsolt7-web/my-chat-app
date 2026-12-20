@@ -1,0 +1,93 @@
+<roblox version="4">
+  <External>null</External>
+  <External>nil</External>
+  <Item class="Script" referent="RBX0">
+    <Properties>
+      <string name="Name">NexusPlaytest</string>
+      <bool name="Disabled">false</bool>
+      <ProtectedString name="Source"><![CDATA[-- Put NexusPlaytest under ServerScriptService in your own place.
+-- Edit Preview before Play. During Test, switch to Server and toggle Active.Value.
+local run = game:GetService("RunService")
+if not run:IsStudio() or not run:IsServer() then return end
+if not script:IsDescendantOf(game:GetService("ServerScriptService")) then
+    warn("Place NexusPlaytest in ServerScriptService before starting a test.")
+    return
+end
+
+local active = script:FindFirstChild("Active")
+local preview = script:FindFirstChild("Preview")
+if not active or not active:IsA("BoolValue") or not preview or not preview:IsA("ModuleScript") then
+    warn("NexusPlaytest needs its Active and Preview children.")
+    return
+end
+
+local session
+local function clear()
+    if session then
+        session:Destroy()
+        session = nil
+    end
+end
+local function refresh()
+    clear()
+    if not active.Value then return end
+    local folder = Instance.new("Folder")
+    folder.Name = "NexusStudioPreview"
+    folder.Parent = workspace
+    session = folder
+    local ok, reason = pcall(function()
+        local draw = require(preview)
+        assert(type(draw) == "function", "Preview must return a function")
+        draw(folder)
+    end)
+    if not ok and session == folder then
+        clear()
+        warn("NexusPlaytest preview failed. " .. tostring(reason))
+    end
+end
+script.Destroying:Connect(clear)
+active.Changed:Connect(refresh)
+print("NexusPlaytest ready. Toggle Active.Value in the Server view.")
+refresh()
+]]></ProtectedString>
+    </Properties>
+    <Item class="BoolValue" referent="RBX1">
+      <Properties>
+        <string name="Name">Active</string>
+        <bool name="Value">false</bool>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX2">
+      <Properties>
+        <string name="Name">Preview</string>
+        <ProtectedString name="Source"><![CDATA[-- Edit this function in Studio before Play. Put temporary objects in folder.
+-- Turning Active off removes that folder. The example leaves game objects alone.
+return function(folder)
+    local enabled, disabled = 0, 0
+    for _, part in ipairs(workspace:GetDescendants()) do
+        if part:IsA("SpawnLocation") then
+            local marker = Instance.new("Highlight")
+            marker.Name = "SpawnPreview"
+            marker.Adornee = part
+            if part.Enabled then
+                enabled = enabled + 1
+                marker.FillColor = Color3.fromRGB(44, 213, 151)
+            else
+                disabled = disabled + 1
+                marker.FillColor = Color3.fromRGB(252, 129, 66)
+            end
+            marker.OutlineColor = marker.FillColor
+            marker.FillTransparency = 0.45
+            marker.Parent = folder
+        end
+    end
+    print(string.format("NexusPlaytest found %d enabled and %d disabled spawns.", enabled, disabled))
+    if enabled + disabled == 0 then
+        print("No SpawnLocation objects found. Custom spawn systems may use other objects.")
+    end
+end
+]]></ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

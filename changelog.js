@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.20","Reply sources and Roblox Studio playtests",[
+  "Type “Reply source” in chat to see if a hosted provider flagged a refusal or returned text. Nexus still offers Retry for connection failures and closes requests the provider declined.",
+  "Ask for a “Roblox Studio playtest kit” to download an editable project. In a Studio test, use the server view to switch the spawn highlights on and off. The project stays inactive on live servers.",
+  "Search Update history by a complete version number to find its exact release day."
+ ]],
  ["19.1.19","Background learning and private owner lessons",[
   "Nexus checks for updates every five minutes, even with the app closed. It refreshes software versions and Blender command names and uses recent results to rank free backups. Ask “Learning status” or “Blender operators: bevel”.",
   "The owner can teach exact replies in hosted chat with “Teach: question => answer”. Ask “Export lessons” for a private JSONL download. Use “Pause learning” and “Resume learning” to control the job. Lessons leave the underlying model weights unchanged.",
@@ -930,6 +935,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.20":"2026-12-20",
  "19.1.19":"2026-12-20",
  "19.1.18":"2026-12-20",
  "19.1.17":"2026-12-20",
@@ -988,11 +994,15 @@ function nxReleaseDayGroups(rows){
  }
  return groups;
 }
+function nxReleaseWordMatches(word,rows,hay){
+ const version=word.match(/^v?(\d+\.\d+\.\d+)$/);
+ return version?rows.some(row=>row[0]===version[1]):hay.includes(word);
+}
 function nxReleaseGroupMatches(group,query){
  const words=String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
  const daily=NX_DAILY_HIGHLIGHTS[group.day];
  const hay=[group.day,...(daily?[daily.title,...daily.notes]:[]),...group.rows.flatMap(([v,t,n])=>['v'+v,t,...n])].join(' ').toLowerCase();
- return words.every(word=>hay.includes(word));
+ return words.every(word=>nxReleaseWordMatches(word,group.rows,hay));
 }
 function nxReleaseGroupMedia(group){
  const counts=new Map();
@@ -1007,7 +1017,7 @@ function nxReleaseGroupMedia(group){
  }
  return out;
 }
-function nxReleaseMatches(row,query){const [version,title,notes]=row;const art=NX_RELEASE_ART[version]||[];const hay=['v'+version,title,...notes,...art.flatMap(x=>x.slice(1))].join(' ').toLowerCase();return String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean).every(word=>hay.includes(word));}
+function nxReleaseMatches(row,query){const [version,title,notes]=row;const art=NX_RELEASE_ART[version]||[];const hay=['v'+version,title,...notes,...art.flatMap(x=>x.slice(1))].join(' ').toLowerCase();return String(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean).every(word=>nxReleaseWordMatches(word,[row],hay));}
 const NX_RELEASE_SEEN_KEY='nx-release-notes-seen-v1';
 let nxReleaseNotesReady=false, nxReleaseSeenInMemory='';
 function nxCompareReleaseVersions(a,b){

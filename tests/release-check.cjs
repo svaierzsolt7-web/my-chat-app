@@ -36,6 +36,12 @@ console.log('PASS: linked script parsing, release metadata, message grouping and
 
 const media=read('release-media.js');
 const rows=new Function(take(changelog,'const NX_CHANGELOG = [','const NX_RELEASE_ART =')+';return NX_CHANGELOG;')();
+const matchDay=new Function('const NX_DAILY_HIGHLIGHTS={};'+take(changelog,'function nxReleaseWordMatches(','function nxReleaseGroupMedia(')+';return nxReleaseGroupMatches;')();
+const currentDay={day:'2026-12-20',rows:rows.filter(r=>r[0]==='19.1.20')};
+assert.equal(matchDay(currentDay,'V19.1.2'),false);
+assert.equal(matchDay(currentDay,'19.1.20 Roblox'),true);
+assert.equal(matchDay(currentDay,'v19.1'),true);
+assert.equal(matchDay(currentDay,'2026-12-20'),true);
 const generate=new Function(media+';return {spec:nxReleaseMediaSpec,poster:nxReleasePoster,webm:nxReleaseWebm};')();
 const unique=new Set();for(const row of rows){const spec=generate.spec(row),poster=generate.poster(spec);assert.ok(poster.startsWith('data:image/svg+xml;charset=utf-8,'));assert.ok(decodeURIComponent(poster).includes('V'+row[0]+'</text>'));assert.ok(!unique.has(poster));unique.add(poster);assert.ok(spec.notes.length);}
 assert.ok(unique.size>=127);assert.equal(rows.length,unique.size);
