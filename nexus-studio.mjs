@@ -466,9 +466,20 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
    ({sources,passages,webSearch}=evidence);
   }
   const examples=searching?[]:pickExamples(exampleRows,question);
-  const data=await request('chat',{question,model,history:searching?[]:history,passages,examples,attachment,style,coding:mode==='engineering'||!!attachment});
-  if(!data.answer)throw Error('No complete answer from the local model.');
-  return {...data,sources,webSearch,model,examples:examples.length};
+  const coding=mode==='engineering'||!!attachment||/\b(?:code|coding|programming|debug|script|python|javascript|typescript|luau|roblox|function|compile)\b/i.test(question);
+  const candidates=[...new Set([...(coding?models.filter(n=>/coder|code/i.test(n)):[]),model,...models])].filter(Boolean);
+  let failure;
+  for(const selected of candidates.slice(0,3)){
+   try{
+    const data=await request('chat',{question,model:selected,history:searching?[]:history,passages,examples,attachment,style,coding});
+    if(!data.answer)throw Error('No complete answer from the local model.');
+    return {...data,sources,webSearch,model:selected,examples:examples.length};
+   }catch(e){
+    failure=e;
+    if(!allowed()||!session||!/No complete answer|model unavailable|model not found/i.test(e.message))throw e;
+   }
+  }
+  throw failure||Error('No installed local model is available.');
  }
  return {open,reply,mainScene,reviewStatus,connectionReport,clear:clean,toggleChat:()=>!busy&&!dialog.open&&switchMode(!local),
   get local(){return local;},get connected(){return !!session;},get model(){return model;}};
