@@ -646,7 +646,7 @@ Deno.serve(async(req:Request)=>{
   }else if(!direct&&!skipReview&&result.code==="partial"&&!review&&!linked){
     result.answer="The provider stopped early. This answer is incomplete.\n\n"+result.answer;
   }
-  served=result.served??null;
+  served="served" in result ? result.served??null : null;
   if(direct&&!plan&&!attachment&&result.code==="ok")result.answer=plainAnswer(result.answer,question);
   // Never render a model-generated link or an ungrounded research draft.
   const researchCheck=!skipReview&&review&&result.code==="ok"?verifyAnswer(review,result.answer,question):null;
