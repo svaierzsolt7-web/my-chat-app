@@ -56,6 +56,7 @@ const fs = require('node:fs');
       return {};
     });
     await page.exposeFunction('rpcFixture', (name, args) => {
+      if(name==='nx_ai_lab')return {data:{enabled:true,hits:[],rules:[],guides:[],topics:[]}};
       assert.equal(name, 'nx_ai_revise_memory');
       revisions.push(args);
       const index = notes.findIndex((n) => n.id === args.note_id), note = notes[index];
@@ -110,7 +111,7 @@ const fs = require('node:fs');
         });
       }
       const path = url.pathname.slice(base.length);
-      if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs', 'nexus-studio.mjs', 'nexus-learning.mjs'].includes(path)) {
+      if (['nexus-ai-research.js', 'nexus-memory.mjs', 'nexus-projects.mjs', 'nexus-studio.mjs', 'nexus-learning.mjs','nexus-lab.mjs'].includes(path)) {
         return route.fulfill({
           path: require.resolve('../' + path),
           contentType: 'application/javascript',

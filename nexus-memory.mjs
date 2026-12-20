@@ -444,19 +444,19 @@ export function historyOverview(notes,rows,cutoffs,exclude,now=Date.now()){
 // Explicit local topical conversation recall.
 export function historyTopic(question){
  const q=String(question||'').trim().replace(/[?!.]+$/,'').trim();
- const m=/^(?:please\s+)?(?:what (?:did|have) we (?:talk(?:ed)?|discuss(?:ed)?|chat(?:ted)?|speak|spoken) about|what do you (?:remember|recall) (?:from|about) our (?:past|previous|earlier|recent) (?:chats?|conversations?) (?:about|on)|(?:find|search|recall|review) (?:our |my )?(?:past|previous|earlier|recent) (?:chats?|conversations?|discussions?) (?:about|on|for))\s+(.{2,160})$/i.exec(q);
+ const m=/^(?:please\s+)?(?:search all chats:|what (?:did|have) we (?:talk(?:ed)?|discuss(?:ed)?|chat(?:ted)?|speak|spoken) about|what do you (?:remember|recall) (?:from|about) our (?:past|previous|earlier|recent) (?:chats?|conversations?) (?:about|on)|(?:find|search|recall|review) (?:our |my )?(?:past|previous|earlier|recent) (?:chats?|conversations?|discussions?) (?:about|on|for))\s+(.{2,160})$/i.exec(q);
  if(!m)return null;
  const topic=m[1].replace(/\s+/g,' ').trim();
  return terms(topic).size?topic:null;
 }
 
-export function historyTopicRecall(rows,topic,exclude,encoder=null){
+export function historyTopicRecall(rows,topic,exclude,encoder=null,older){
  const query=[...terms(topic)];
  if(!query.length||secret.test(topic)||instruction.test(topic))return {matches:[],answer:'Use a specific, non-sensitive discussion topic. No matching excerpts were displayed.'};
  const matches=[],seen=new Set();
  const queryVector=encoder?encoder(query.join(' ')):null;
  let semanticChecked=0;
- for(const row of rows.slice(0,40)){
+ for(const row of [...rows.slice(0,40),...(Array.isArray(older)?older.slice(0,60):[])]){
   if(row.id===exclude||!Array.isArray(row.messages))continue;
   for(const m of row.messages.slice(-200).reverse()){
    if(m?.role!=='user'||m.context===false||m.privateWork||m.projectSession||m.attachmentName||typeof m.content!=='string')continue;
@@ -480,5 +480,5 @@ export function historyTopicRecall(rows,topic,exclude,encoder=null){
  }
  matches.sort((a,b)=>Number(b.exact)-Number(a.exact)||Number(b.lexical)-Number(a.lexical)||b.similarity-a.similarity||b.at-a.at);
  const selected=matches.slice(0,5);
- return {matches:selected,answer:selected.length?'I found these earlier messages matching “'+topic+'”:\n\n'+selected.map(m=>'- '+m.date+': '+m.text+(m.lexical?'':' (related meaning)')).join('\n')+'\n\nThese are your earlier messages, not a verified summary of completed work. I searched up to 40 recent saved chats by matching words'+(encoder?' and compared up to 1,000 eligible messages by meaning':' (local meaning model unavailable)')+'. Private project turns and excluded memories are omitted. Open Chats for the original conversation.':'No eligible earlier messages matched “'+topic+'” in the 40 most recent saved chats. This does not mean we never discussed it. Try a shorter topic or open Chats to review your history.'+(!encoder?' The local meaning model was unavailable; only words were matched.':'')+''};
+ return {matches:selected,answer:selected.length?'I found these earlier messages matching “'+topic+'”:\n\n'+selected.map(m=>'- '+m.date+': '+m.text+(m.lexical?'':' (related meaning)')).join('\n')+'\n\nThese are your earlier messages, not a verified summary of completed work. I searched '+(Array.isArray(older)?'saved chat history for matching words (up to 60 ranked hits)':'up to 40 recent saved chats by matching words')+(encoder?' and compared up to 1,000 eligible messages by meaning':' (local meaning model unavailable)')+'. Private project turns and excluded memories are omitted. Open Chats for the original conversation.':'No eligible earlier messages matched “'+topic+'” in '+(Array.isArray(older)?'the recent chats and ranked history matches':'the 40 most recent saved chats')+'. This does not mean we never discussed it. Try a shorter topic or open Chats to review your history.'+(!encoder?' The local meaning model was unavailable; only words were matched.':'')+''};
 }

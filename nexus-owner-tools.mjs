@@ -2,6 +2,7 @@
 // text as commands. Render output as plain text, even when it contains markup.
 const guide=[
  'Your Nexus owner tools',
+ 'Try “Go learn coding from online”, “Explore computer graphics”, “Search online for Mars”, “Search all chats: inventory”, “Review improvements” or “Auto tests off”. The + menu reads text from a screenshot, camera or screen snapshot on this device.',
  'Run Python: print(6 * 7)   ·   Run JS: console.log(42)   ·   Run Luau: print(42)',
  'Ask “Run it” after a single tagged code block or attach a small .py, .js or .luau file. Code stays on this device. First runs download a verified interpreter. No packages, internet or Roblox engine.',
  'Use “Remember that …” for personal notes. “Show memory” and “Export memory” read saved notes. “Learning status” checks the background job.',
@@ -39,7 +40,7 @@ export async function runOwnerTask(task,{file,turns,project,local,signal,confirm
  const {kind}=task;
  if(kind==='help')return {answer:guide};
  if(kind==='run'||kind==='binary'){
-  const {execute,inspectRoblox}=await import('./nexus-sandbox.mjs?v=1');
+  const {execute,inspectRoblox}=await import('./nexus-sandbox.mjs?v=2');
   if(kind==='binary'){
    const r=await inspectRoblox(file,signal);
    return {answer:(r.exit?'Inspection failed':'Roblox binary · read only')+'\n'+r.output,filename:r.exit?null:'Nexus-model.txt',content:r.output};

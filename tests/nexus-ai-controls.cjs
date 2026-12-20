@@ -25,6 +25,13 @@ function fixture(){
       getSession:async()=>({data:{session:window.testAccount?{access_token:'fixture',user:window.testAccount}:null}}),
     },
     rpc:async(name,input)=>{
+      if(name==='nx_ai_lab'){
+        if(input.p_action==='study')return {data:{guides:[{name:'Python',passage:'Sample documentation',url:'https://example.org/guide'}]}};
+        if(input.p_action==='save'){window.studied=input.p_key;return {data:{saved:true}};}
+        if(input.p_action==='review')return {data:{stats:[],topics:[],issues:[{lang:'python',kind:'name',n:2,issue:'python:name'}]}};
+        if(input.p_action==='decision'){window.decision=input.p_data;return {data:{saved:true}};}
+        return {data:{enabled:true,hits:[],topics:[],guides:[],rules:[]}};
+      }
       if(name==='nx_ai_docs'&&input.p_project==='My Game'){
         if(input.p_action==='link')return {data:{saved:true}};
         return {data:[{name:'Luau',checked:'2026-12-20',passage:'Project reference check'}]};
@@ -48,6 +55,7 @@ async function check(browser, width, height){
       return route.fulfill({contentType:'application/javascript',body:'('+fixture.toString()+')();'});
     if(url.pathname==='/functions/v1/nexus-ai-research'){
       const body=req.postDataJSON();requests.push(body);
+      if(body.purpose==='sources')return route.fulfill({json:{answers:[],sources:[{number:1,title:'Programming',source_url:'https://example.org/source',preview:'Sample live source'}]}});
       if(body.question==='Provider decline fixture'){
         return route.fulfill({json:{answers:[{answer:'',code:'provider_declined',error:'raw error'}],
           usage:{attempts:1,unlimited:true},debug:{tier:'balanced',outcomes:['provider_declined']}}});
@@ -100,6 +108,12 @@ async function check(browser, width, height){
     await open(owner);
     await page.waitForFunction(()=>!document.getElementById('nxResearchAiBtn').hidden);
     await page.evaluate(()=>$('nxResearchAiBtn').click());
+    await within(page.locator('.nxa-form'));
+    await page.getByText('Where should we begin?',{exact:true}).waitFor();
+    if(width>820)assert.ok(await page.locator('.nxa-tools').evaluate(el=>el.offsetWidth>200&&el.offsetWidth<360));
+    await button('Toggle sidebar').click();
+    assert.ok(!await page.locator('.nxa-tools').isVisible());
+    await button('Toggle sidebar').click();
     await button('Deep').click();
     assert.ok(await modal.getByLabel('Deep').isChecked());
     assert.ok(await modal.getByLabel('Reuse public examples').isChecked());
@@ -321,6 +335,19 @@ async function check(browser, width, height){
     await ask('Leave project');
     assert.match(await latest.innerText(),/Project closed/);
     assert.equal(requests.length,hostedCount);
+    await ask('Auto tests off');
+    await ask('Go learn coding from online');
+    assert.equal(requests.length,hostedCount+1);
+    assert.deepEqual(requests.at(-1),{purpose:'sources',mode:'research',question:'computer programming functions',review:false});
+    assert.match(await latest.innerText(),/Sample documentation/);
+    assert.match(await latest.innerText(),/Sample live source/);
+    assert.equal(await page.evaluate(()=>window.studied),'coding');
+    await ask('Review improvements');
+    assert.equal(await page.evaluate(()=>window.decision),undefined);
+    await button('Approve correction').click();
+    await page.waitForFunction(()=>window.decision?.choice==='approve');
+    await button('Back to chat').click();
+    const afterLookup=requests.length;
     await button('Use local chat').click();
     await button('Use hosted chat').waitFor();
     assert.doesNotMatch(await page.locator('.nxa-welcome').innerText(),/Blender|desk|scene/i);
@@ -328,7 +355,7 @@ async function check(browser, width, height){
     assert.ok(!await studio.isVisible());
     await ask('Roblox Studio playtest');
     assert.equal(await kit.count(),1);
-    assert.equal(requests.length,hostedCount);
+    assert.equal(requests.length,afterLookup);
     await ask('Make me a desk on blender');
     assert.equal((await staged()).length,4);
     await ask('Blender: build a desk');
@@ -342,14 +369,14 @@ async function check(browser, width, height){
     assert.equal(traffic[0].data.question,'Write a song about a sunset');
     assert.deepEqual(traffic[0].data.history,[]);
     assert.doesNotMatch(JSON.stringify(traffic),/Blender|desk|PrivateMesh|NX1-|poem/i);
-    assert.equal(requests.length,hostedCount);
+    assert.equal(requests.length,afterLookup);
     await save(page,width+'-paired-chat');
     // A stored local preference survives refresh. A pairing key never does.
     await open(owner);
     await page.evaluate(()=>document.getElementById('nxResearchAiBtn').click());
     await ask('Private unsent question');
     assert.equal(await q.inputValue(),'Private unsent question');
-    assert.equal(requests.length,hostedCount);
+    assert.equal(requests.length,afterLookup);
     page.once('dialog',d=>d.dismiss());
     await button('Use hosted chat').click();
     assert.equal(await q.inputValue(),'Private unsent question');
@@ -357,7 +384,7 @@ async function check(browser, width, height){
     await button('Use hosted chat').click();
     assert.equal(await q.inputValue(),'');
     await ask('Recommend a film');
-    assert.equal(requests.length,hostedCount+1);
+    assert.equal(requests.length,afterLookup+1);
     assert.deepEqual(requests.at(-1).history,[]);
     assert.doesNotMatch(JSON.stringify(requests),/Private unsent|sunset|PrivateMesh/);
     assert.deepEqual(errors,[]);

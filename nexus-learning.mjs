@@ -42,7 +42,7 @@ export function describeTraining(action,result,now=Date.now()){
   result.facts.length+' of '+result.feeds+' fresh sources · '+result.failures+' failed checks · '+result.lessons+' owner lessons',
   'Free routes tracked in the last day: '+result.routes.length+'.'];
  if(action==='updates')for(const f of result.facts)summary.push(f.label+' — '+f.version+(f.previous?' (previously '+f.previous+')':'')+' · '+f.url);
- summary.push('Nexus keeps an index of software versions, Blender commands and selected documentation across sessions. It ranks free models by recent results and can recall private lessons. You can add project documents and teach answers. It does not retrain model weights or publish its own code. Use “What have you learned?” or “Learning help”.');
+ summary.push('Nexus keeps an index of software versions, Blender commands and selected documentation across sessions. It ranks free models by recent results and can recall private lessons. You can add project documents and teach answers. It does not retrain model weights or publish its own code. Try “Go learn coding from online” to study references or “Review improvements” for runs, topics and corrections. Use “What have you learned?” or “Learning help”.');
  return summary.join('\n');
 }
 
@@ -66,15 +66,15 @@ export const features=[
  ['Model routing','Available','Free models, recovery and recent results'],
  ['Agent engine','Limited','Bounded checks of the public Nexus repository'],
  ['Tool selection','Limited','Known commands and detected topics'],
- ['Memory','Available','Saved notes and private lessons with recall controls'],
+ ['Memory','Available','Saved notes, search across eligible chat history, topic guides and reviewed corrections'],
  ['Chat history','Available','Reopen, search and recall conversations'],
  ['Internet search','Limited','Public searches and permitted HTTPS pages'],
  ['Deep research','Limited','Compare evidence, surface conflicts and cite sources'],
- ['Code execution','Limited','Run Python, JavaScript or Luau snippets in the browser. No packages or Roblox engine'],
+ ['Code execution','Limited','Auto-check standalone Python, JavaScript or Luau, retry supported fixes and report results. No external packages or Roblox engine'],
  ['Software engineering','Limited','Repository inspection, issues and reviewed one-file draft pull requests on Nexus with separate GitHub authorisation'],
  ['Computer control','Limited','Paired Blender and local models only'],
  ['Browser automation','Pending','Page reading only'],
- ['Image understanding','Pending','No image input to the chat model'],
+ ['Image understanding','Limited','Local text recognition and dimensions from screenshots, camera or screen snapshots'],
  ['Image creation and editing','Pending','No image model connected'],
  ['Voice','Limited','Dictate a draft or read a reply with supported local voices'],
  ['Documents','Limited','Text, project doc search, memory export and local Roblox binary inspection'],
