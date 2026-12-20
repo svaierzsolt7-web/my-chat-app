@@ -1,5 +1,5 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
-import {setupStudio} from './nexus-studio.mjs?v=1.1.0';
+import {setupStudio,sceneRequest} from './nexus-studio.mjs?v=1.2.0';
 import * as projects from './nexus-projects.mjs?v=4.0.0';
 import * as memory from './nexus-memory.mjs?v=4.4.0';
 (function(){
@@ -215,7 +215,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const result=report.status==='read'?(report.read===2?'2 relevant pages read':'1 relevant page read'):report.status==='unreadable'?'No relevant page text could be retrieved':report.status==='no_matches'?'No relevant public links returned':'Search unavailable';
   summary.append(' · '+result);item.append(summary);
  }
- function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Choose Style for Raw replies, personality and length. Use Research for checked sources or paste a public HTTPS link. Choose Engineer for a software proposal.'));thread.append(w);}
+ function welcome(){thread.replaceChildren();const w=make('div',undefined,'nxa-welcome');w.append(make('h3','What can I help you with?'),make('p','Ask a question, request a web search or attach a file. Try “Analyse this CSV”, “Check syntax” or “Export this chat”.'));thread.append(w);}
  function message(role,content,label,refs=[]){
   thread.querySelector('.nxa-welcome')?.remove();
   const item=make('article',undefined,'nxa-msg '+(role==='user'?'nxa-user':'nxa-assistant'));
@@ -228,10 +228,42 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   ++attachmentSeq;attachment=value;attached.replaceChildren();attached.hidden=!value;
   if(value)attached.append(make('span',value.name+' · '+value.text.length+' characters'+(value.truncated?' (truncated)':'')+' · sent with next message '),button('Remove',()=>{if(!busy)setAttachment(null);}));
  }
+ // Hold the original text apart from the size-limited model attachment.
+ const browserFiles=new WeakMap();
+ async function localFileTool(question){
+  const token=++seq;
+  setBusy(true);
+  try{
+   const {fileReply}=await import('./nexus-file-tools.mjs?v=1.0.0');
+   if(token!==seq||!allowed()||!view.open)return true;
+   const source=attachment&&browserFiles.get(attachment);
+   if(attachment&&!source&&attachment.truncated)throw Error('Attach the full file again to use a local tool.');
+   const result=fileReply(question,source||attachment,studio.local?localHistory:sameScope());
+   if(!result)return false;
+   resetTools();q.value='';sizeComposer();setAttachment(null);status.textContent='';
+   message('user',question);
+   const item=message('assistant','','Nexus files · This device');
+   item.querySelector('.nxa-msgbody').textContent=result.answer;
+   if(result.chart)item.append(result.chart);
+   for(const [name,content] of result.downloads){
+    item.append(button(name,()=>{
+     if(!allowed()||!item.isConnected)return;
+     const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
+     const a=make('a',name);a.href=url;a.download=name;a.click();
+     setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }));
+   }
+   scroll();return true;
+  }catch(e){
+   if(token===seq&&allowed())status.textContent=(e.message||'File tool unavailable.')+' Nothing was sent.';
+   return true;
+  }finally{if(token===seq){setBusy(false);q.focus();}}
+ }
  const projectTag=button('',()=>showMemory());
  projectTag.hidden=true;bottom.insertBefore(projectTag,status);
  let activeProject='',projectSession='';
  function selectProject(name){
+  resetTools();
   activeProject=name;projectSession=name?crypto.randomUUID():'';
   projectTag.hidden=!name;projectTag.textContent=name?'Project · '+name+' · Public search off':'';
   if(name&&mode==='research')setMode('chat');
@@ -244,7 +276,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   if(!/\.(lua|luau|txt|md|csv|json|log|js|mjs|cjs|ts|tsx|jsx|py|rs|go|java|c|cpp|sql|yaml|yml)$/i.test(file.name)||file.size>100000){status.textContent='Choose a supported source, log or plain-text file under 100 KB.';return;}
   if(!window.confirm(studio.local?'Attach this file to the local model on your PC? Only the first 24,000 characters will be included.':'Attach up to 6,000 characters? Send “Check syntax” for a gateway-only check. Other questions can send this text to the AI provider. Avoid sensitive information.'))return;
   const token=++attachmentSeq;
-  try{const full=await file.text();if(token!==attachmentSeq||!allowed()||busy)return;if(credentialLike(full)||credentialLike(file.name)){status.textContent='Remove credential-like values before attaching this file.';return;}if(full.includes('\u0000'))throw Error();setAttachment({name:file.name.slice(0,100),text:full.slice(0,studio.local?24000:6000),truncated:full.length>(studio.local?24000:6000)});status.textContent='Text file attached. Ask a question about it.';}
+  try{const full=await file.text();if(token!==attachmentSeq||!allowed()||busy)return;if(credentialLike(full)||credentialLike(file.name)){status.textContent='Remove credential-like values before attaching this file.';return;}if(full.includes('\u0000'))throw Error();setAttachment({name:file.name.slice(0,100),text:full.slice(0,studio.local?24000:6000),truncated:full.length>(studio.local?24000:6000)});browserFiles.set(attachment,{name:file.name,text:full});status.textContent=/\.csv$/i.test(file.name)?'Ask “Analyse this CSV” to chart the full file on this device.':/\.json$/i.test(file.name)?'Ask “Format this JSON” to format the full file on this device.':'Text file attached. Ask a question about it.';}
   catch{if(token===attachmentSeq&&allowed())status.textContent='Could not read the text file.';}
  });
  const conversationTable='nx_ai_conversations';
@@ -373,6 +405,10 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const failedChat=chatId,failedScope=projectSession,failedTurn=pendingRequest();
   thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
   const item=message('assistant',reason,'Nexus AI');item.classList.add('nxa-retry-notice');
+  if(research&&lastDebug?.outcomes?.length>1){
+   const labels={model_timeout:'timed out',provider_http_404:'route unavailable',provider_http_400:'request rejected',provider_http_429:'request limit',provider_connection:'disconnected',stop:'empty answer'};
+   item.append(make('small',lastDebug.outcomes.length+' attempts · '+lastDebug.outcomes.map(c=>labels[c]||c).join(' → ')));
+  }
   if(research?.webSearch){searchSummary(item,research.webSearch);renderEvidence(item,normaliseEvidence(research.sources));}
   if(taskCommand(question)){item.append(make('small','Check your task list before repeating a command. Its earlier result may not have been saved.'));return;}
   if(!failedTurn||failedTurn.content!==question)return;
@@ -498,7 +534,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   return {tier:d.tier,model:id(d.model),worker:id(d.worker),attempts:metric(data.usage?.attempts),
    retries:metric(d.retries),fallbacks:metric(d.fallbacks),examplesUsed:metric(d.examplesUsed),
    exampleStatus:['ready','saved','unavailable'].includes(d.exampleStatus)?d.exampleStatus:'off',
-   outcomes:Array.isArray(d.outcomes)?d.outcomes.filter(c=>/^(?:ok|partial|error|unknown|stop|length|tool_calls|refused|provider_declined|provider_http_[0-9]{3}|provider_json|model_timeout|provider_connection|daily_limit|usage_unavailable)$/.test(c)).slice(0,4):[],
+   outcomes:Array.isArray(d.outcomes)?d.outcomes.filter(c=>/^(?:ok|partial|error|unknown|stop|length|tool_calls|refused|provider_declined|context_limit|provider_http_[0-9]{3}|provider_json|model_timeout|provider_connection|daily_limit|usage_unavailable)$/.test(c)).slice(0,4):[],
    elapsedMs:metric(d.elapsedMs)};
  }
  async function openDebug(){
@@ -597,7 +633,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   finally{if(token===seq){setBusy(false);routeUI();scroll();}}
  }
  document.getElementById('nexusStudio').addEventListener('close',()=>{routeUI();if(allowed()&&view.open&&!bottom.hidden&&!busy)q.focus();});
- function clearStudio(){studio.clear();localHistory=[];routeUI();}
+ function clearStudio(){resetTools();studio.clear();localHistory=[];routeUI();}
  if(typeof db!=='undefined')db?.auth?.onAuthStateChange?.((event,session)=>{
   if(event==='SIGNED_OUT'||session?.user?.id!==owner){clearDiagnostics();clearStudio();if(studio.local){++seq;setBusy(false);resetChat();localWelcome();}}
  });
@@ -899,27 +935,148 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   }catch(e){if(token===seq&&allowed())panel.append(make('p',e.message||'Knowledge unavailable.'));}
   finally{if(token===seq)setBusy(false);}
  }
+ // Scene requests and previews are temporary in both chat modes. They never
+ // enter the saved transcript, personalised recall or hosted model history.
+ let lastPrompt='',sceneFollowUp=false,watchReview=0,reading=false;
+ function stopSpeech(){
+  if(reading&&typeof nxStopReading==='function')nxStopReading();
+  reading=false;
+ }
+ view.addEventListener('close',stopSpeech);
+ function speechRequest(question){
+  const stop=/^stop (?:reading|speaking|reading aloud)[.!]?$/i.test(question);
+  if(!stop&&!/^(?:(?:can|could) you )?(?:please )?read (?:it|that|this|(?:your |the )?(?:last )?(?:answer|reply|response)) (?:out loud|aloud|to me)[?.!]*$/i.test(question))return false;
+  q.value='';sizeComposer();stopSpeech();
+  if(stop){status.textContent='Reading stopped.';return true;}
+  const reply=(studio.local?localHistory:sameScope()).findLast(m=>m.role==='assistant');
+  if(!reply){status.textContent='There is no reply in this chat to read yet.';return true;}
+  try{
+   if(typeof nxReadMessageAloud!=='function')throw Error('On-device speech is unavailable.');
+   nxReadMessageAloud(reply.content);reading=true;
+   status.textContent='Using an on-device voice. Type “Stop reading” to stop.';
+  }catch(err){status.textContent=err.message;}
+  return true;
+ }
+ function resetTools(){stopSpeech();lastPrompt='';sceneFollowUp=false;watchReview++;}
+ function trackReview(note){
+  const watch=++watchReview;
+  note.textContent='Waiting for approval. In Blender, press N → Nexus → Apply reviewed changes or Reject.';
+  const current=()=>watch===watchReview&&allowed()&&view.open&&note.isConnected&&studio.connected;
+  let remaining=40;
+  async function check(){
+   if(!current())return;
+   try{
+    const result=await studio.reviewStatus();
+    if(!current())return;
+    if(result){note.textContent='Blender reported “'+result+'”';return;}
+    if(--remaining>0){setTimeout(check,2500);return;}
+   }catch{routeUI();}
+   if(note.isConnected)note.textContent='Check the Nexus panel in Blender for the latest review status.';
+  }
+  setTimeout(check,1500);
+ }
+ async function sceneReply(question,route,existing,reuse=false){
+  if(busy||!allowed()||!view.open)return;
+  const token=++seq;
+  const current=()=>token===seq&&allowed()&&view.open&&item.isConnected;
+  if(!existing){
+   q.value='';sizeComposer();if(!reuse)message('user',question);
+  }
+  const item=existing||message('assistant','','Blender · Local');
+  item.classList.add('nxa-scene');
+  const note=make('p','Preparing a local preview…');note.setAttribute('role','status');
+  item.replaceChildren(make('div','Blender · Local','nxa-author'),note);
+  setBusy(true);status.textContent='';lastDebug=null;lastPrompt='';sceneFollowUp=true;
+  function pair(){
+   const connect=button('Pair Blender',async()=>{
+    if(busy||!current()||studio.connected)return;
+    const dialog=document.getElementById('nexusStudio');
+    dialog.addEventListener('close',()=>{
+     if(current()&&studio.connected)sceneReply(question,route,item);
+    },{once:true});
+    await studio.open(undefined,true);
+   });
+   item.append(connect);
+  }
+  function failed(err){
+   note.textContent=err.message||'Check the connection and scene in Blender.';
+   if(!studio.connected)pair();
+   else item.append(button('Refresh preview',()=>{if(current())sceneReply(question,{...route,previewOnly:true},item);}));
+  }
+  try{
+   const result=await studio.mainScene(route.task,text=>{if(current())note.textContent=text;},current,route.previewOnly);
+   if(!current()||!result)return;
+   const {plan,canvas}=result;
+   const details=make('details');
+   details.append(make('summary','Review '+plan.length+(plan.length===1?' operation':' operations')),make('pre',JSON.stringify(plan,null,2)));
+   canvas.style.cssText='width:100%;max-width:520px;height:auto;background:#151720;border-radius:12px';
+   item.append(canvas,details);
+   if(result.queued)trackReview(note);
+   else if(!result.paired){note.textContent='Preview ready. Pair Blender to continue on this PC.';pair();}
+   else if(!result.active||result.pending){
+    failed(Error(result.pending?'Finish the pending review in Blender first.':'Open Blender in Object Mode and refresh the preview.'));
+   }else{
+    note.textContent='Preview only. Review the plan before sending it to Blender.';
+    const submit=button('Send to Blender for approval',async()=>{
+     if(busy||!current())return;
+     setBusy(true);submit.remove();
+     try{await result.submit();if(current())trackReview(note);}
+     catch(e){if(current())failed(e);}
+     finally{if(token===seq){setBusy(false);routeUI();}}
+    });
+    item.append(submit);
+   }
+  }catch(e){if(current())failed(e);}
+  finally{if(token===seq){setBusy(false);routeUI();scroll();q.focus();}}
+ }
  async function run(retry=false){
   if(!allowed()||busy)return;
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
-  if(!retry&&!attachment&&mode==='chat'){
-   // Only an explicit command opens the scene builder. Questions stay in chat.
+  if(!attachment&&!retry&&mode==='chat'&&speechRequest(question))return;
+  thread.querySelectorAll('.nxa-scene button').forEach(b=>b.remove());
+  if(!retry&&mode==='chat'&&
+    (attachment&&/\.(?:json|csv)$/i.test(attachment.name)&&/\b(?:chart|plot|graph|analyse|analyze|summari[sz]e|visuali[sz]e|format|pretty[ -]?print|indent)\b/i.test(question)||!attachment&&/^(?:(?:can|could) you )?(?:please )?(?:save|export|download) /i.test(question))){
+   if(await localFileTool(question))return;
+  }
+  if(!attachment&&mode==='chat'){
+   // Keep the explicit command as a manual Studio shortcut.
    const sceneTask=/^(?:\/blender(?:\s+|$)|blender\s*:\s*)(.*)$/is.exec(question);
-   if(sceneTask){
+   if(sceneTask&&!retry){
+    resetTools();
     if(sceneTask[1].length>3000){status.textContent='Scene requests support 3,000 characters.';return;}
     q.value='';sizeComposer();await studio.open(sceneTask[1]);return;
    }
+   const route=sceneRequest(question,lastPrompt,sceneFollowUp);
+   if(route){
+    if(question.length>3000){status.textContent='Scene requests support 3,000 characters.';return;}
+    const previous=pendingRequest();
+    if(previous&&!studio.local&&!previous.attachmentName&&previous.requestMode==='chat'&&
+      (previous.projectSession||'')===projectSession&&((route.correction&&previous.content===lastPrompt)||previous.content===question)){
+      previous.pendingRequest=false;
+      thread.querySelectorAll('.nxa-retry-notice').forEach(n=>n.remove());
+      // Only reconcile the already-saved turn. Never persist the scene task.
+      const token=++seq;setBusy(true);
+      const saved=await persist();
+      if(token!==seq||!allowed())return;
+      setBusy(false);
+      if(!saved){previous.pendingRequest=true;status.textContent='The previous message could not be updated. Your Blender request can still be previewed.';}
+    }
+    await sceneReply(question,route,null,previous?.content===question);return;
+   }
    if(studio.local&&/^(?:do you |can you |are you |you )?(?:have (?:access to |a connection to )?|access |connected to |use |edit (?:in )?)b[e]?lender(?: access)?[?!. ]*$/i.test(question)){
-    q.value='';sizeComposer();status.textContent='';message('user',question);
+    resetTools();q.value='';sizeComposer();status.textContent='';message('user',question);
     message('assistant',studio.connected?'This tab is paired. Open 3D Studio to check the connection and preview changes.':'Open 3D Studio to pair Blender with this tab. You can keep chatting without opening a scene.','Nexus tools');
     return;
    }
   }
+  sceneFollowUp=false;
+  lastPrompt=mode==='chat'&&!attachment&&question.length<=3000?question:'';
   if(studio.local){await localReply(question);return;}
   if(question.length>3000){status.textContent='Hosted messages support 3,000 characters. Attach a text file or use Local chat.';return;}
   const currentMode=mode,attachedFile=attachment;
   if(transcript.length>=185||new TextEncoder().encode(JSON.stringify(transcript)).length>250000){status.textContent='This chat is full. Start a new chat; this one remains saved.';return;}
-  const last=pendingRequest();const sameRetry=retry&&last?.content===question;
+  const last=pendingRequest();const sameRetry=last?.content===question&&
+    (retry||(!attachedFile&&!last.attachmentName&&!taskCommand(question)&&last.requestMode===mode&&(last.projectSession||'')===projectSession));
   if(retry&&!sameRetry){status.textContent='This request can no longer be retried. Send a new question.';return;}
   const token=++seq;
   q.value='';sizeComposer();thread.querySelectorAll('.nxa-retry-notice,.nxa-continue').forEach(n=>n.remove());

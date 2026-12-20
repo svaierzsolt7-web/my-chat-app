@@ -83,11 +83,13 @@ export function registry(
         : 0,
     });
   }
+  // Tool-call specialists are a last resort for text-only completions.
+  const specialist = (id: string) => Number(/(?:^|[\/_.-])tool[-_]?call(?:ing)?[.\-_:]/i.test(id));
   const rank = (id: string) =>
     priority.includes(id) ? priority.indexOf(id) : priority.length;
   return [...pool.values()].sort((a, b) =>
     (tier === "deep" ? Number(b.reasoning) - Number(a.reasoning) : 0) ||
-    rank(a.id) - rank(b.id) || (tier === "deep" ? b.context - a.context : 0)
+    rank(a.id) - rank(b.id) || specialist(a.id) - specialist(b.id) || (tier === "deep" ? b.context - a.context : 0)
   );
 }
 

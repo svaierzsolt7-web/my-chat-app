@@ -158,7 +158,7 @@ async function check(browser, width, height){
         const body={
           '/pair':{key:'k'.repeat(43),version:1},
           '/status':{status:'Ready',scene:{revision:'demo',selected:[{name:'PrivateMesh',location:[0,0,1],target:1}]}},
-          '/models':{models:['sample-coder:7b']},'/chat':{answer:'Local reply'},'/disconnect':{}
+          '/stage':{queued:true},'/models':{models:['sample-coder:7b']},'/chat':{answer:'Local reply'},'/disconnect':{}
         }[path];
         if(!body)throw Error('Unexpected local request');
         return Response.json(body);
@@ -189,12 +189,60 @@ async function check(browser, width, height){
     await ask('Can you use Blender?');
     assert.ok(!await studio.isVisible());
     assert.equal(requests.at(-1).question,'Can you use Blender?');
+    // Direct scene actions must bypass both hosted and local chat models.
+    const before=requests.length;
+    const staged=()=>page.evaluate(()=>window.bridgeCalls.filter(v=>v.path==='/stage'));
+    await ask('Build me a desk on blender');
+    await page.locator('.nxa-scene').getByText('Review 8 operations').waitFor();
+    assert.equal((await staged()).length,1);
+    assert.equal((await staged())[0].data.plan.length,8);
+    assert.equal((await staged())[0].data.revision,'demo');
+    assert.equal(requests.length,before);
+    assert.equal(await studio.isVisible(),false);
+    await ask('Tell me a joke');
+    assert.equal(requests.at(-1).question,'Tell me a joke');
+    assert.doesNotMatch(JSON.stringify(requests.at(-1).history),/desk on blender|PrivateMesh|Oak worktop/i);
+    await ask('Build me a desk');
+    const generalCount=requests.length;
+    await ask('No on blender');
+    assert.equal(requests.length,generalCount);
+    assert.equal((await staged()).length,2);
+    await ask('Preview a blue cube in Blender');
+    assert.equal((await staged()).length,2);
+    await button('Send to Blender for approval').click();
+    await page.waitForFunction(()=>window.bridgeCalls.filter(x=>x.path==='/stage').length===3);
+    await page.waitForFunction(()=>!document.querySelector('.nxa-form button[type=submit]').disabled);
+    await ask('How do I use materials in Blender?');
+    assert.equal(requests.at(-1).question,'How do I use materials in Blender?');
+    const fileCount=requests.length;
+    await page.evaluate(()=>{
+      window.spoken=[];
+      window.nxReadMessageAloud=text=>window.spoken.push(text);
+      window.nxStopReading=()=>window.spoken.push('stopped');
+    });
+    await ask('Read it aloud');
+    await ask('Stop reading');
+    assert.deepEqual(await page.evaluate(()=>window.spoken),['Example reply for a browser test.','stopped']);
+    page.once('dialog',d=>d.accept());
+    await page.locator('#nxResearchAiDialog input[type=file]').first().setInputFiles({
+      name:'measurements.csv',mimeType:'text/csv',buffer:Buffer.from('item,score\nprivate,2\nsecond,4')
+    });
+    await page.getByText(/measurements.csv ·/).waitFor();
+    await ask('Analyse this CSV');
+    await page.getByLabel('Chart column').waitFor();
+    assert.match(await page.locator('.nxa-assistant').last().innerText(),/average 3/);
+    await ask('Export this chat');
+    await button('Nexus-chat.md').waitFor();
+    assert.equal(requests.length,fileCount);
+    assert.equal(await page.evaluate(()=>window.bridgeCalls.some(x=>x.path==='/plan'||x.path==='/chat')),false);
     const hostedCount=requests.length;
     await button('Use local chat').click();
     await button('Use hosted chat').waitFor();
     assert.doesNotMatch(await page.locator('.nxa-welcome').innerText(),/Blender|desk|scene/i);
     await ask('Do you have access to Blender?');
     assert.ok(!await studio.isVisible());
+    await ask('Make me a desk on blender');
+    assert.equal((await staged()).length,4);
     await ask('Blender: build a desk');
     await button('Preview plan').click();
     await studio.getByText('Review 8 operations').waitFor();

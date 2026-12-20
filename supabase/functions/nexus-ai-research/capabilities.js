@@ -19,7 +19,7 @@ const CAPABILITIES=[
   [
     "Attachments",
     "Available, limited",
-    "Plain-text attachments; static JavaScript/JSON checks, no execution."
+    "Plain-text attachments, JavaScript and JSON checks, local CSV summaries and charts, chat or code downloads and on-device read-aloud when a local voice is available."
   ],
   [
     "Memory and projects",
@@ -49,7 +49,7 @@ const CAPABILITIES=[
   [
     "Software engineering",
     "Proposal only",
-    "Code proposals and static checks; does not run programs, builds, installs or arbitrary scripts."
+    "Code proposals and static checks. Ask “Check version.json and nexus-studio.mjs in the Nexus repo” to inspect up to three public files at one commit. No programs run."
   ],
   [
     "GitHub writes and deployment",
@@ -69,7 +69,7 @@ const CAPABILITIES=[
   [
     "Blender 3D Studio",
     "Requires local pairing",
-    "Pair on this computer to preview new meshes or edit selected objects. Approval in Blender is required. No arbitrary Python execution."
+    "Ask in main chat to build a desk, chair or workstation in Blender. Pair this PC to send previews and edit selected objects. Approval in Blender is required. No arbitrary Python execution."
   ],
   [
     "Model and learning",

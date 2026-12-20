@@ -12,15 +12,73 @@ export function desk(){
  objects.push(block('Back brace',[0,.3,.645],[1.50,.04,.07],steel));
  return objects;
 }
+// Only a direct request from the composer can route a scene action. Never inspect
+// assistant messages, saved memories, attachments or remote content for commands.
+export function sceneRequest(text,previous='',followUp=false){
+ const clean=s=>s.trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ')
+  .replace(/\b(?:belender|blendar|blener|blender 3d)\b/gi,'Blender');
+ let source=clean(text);
+ const correction=/^(?:(?:no|nope|actually|i meant|i mean)[, ]+)?(?:(?:in|on|using|with|for) )?blender(?: instead)?(?: please)?$/i.test(source);
+ if(correction){
+  if(!previous)return null;
+  source=clean(previous);
+ }
+ const named=/\bblender\b/i.test(source);
+ const previewOnly=/^(?:preview|show me a preview of) /i.test(source);
+ if(/[\r\n]/.test(correction?previous:text)||/\b(?:list|shortcuts?|roblox|unity|unreal|maya|godot|three\.js|webgl|script|scripting|bpy|code|python|tutorial|instructions|explain|teach|how to|without|don't|do not|never|recipe|smoothie|kitchen blender|image|photo|video|prompt|guide|text|story|song|poem|logo|website|plugin|add-on|addon|error|fix|debug|write|download|install|delete|remove|run|save|export)\b|[\n`]|https?:/i.test(source))return null;
+ const task=source
+  .replace(/^(?:preview|show me a preview of) /i,'create ')
+  .replace(/^(?:(?:hey|hi)(?: nexus)?[, ]+)?(?:(?:can|could|would|will) (?:you|u) |i (?:want|need) you to )?(?:please |pls )?/i,'')
+  .replace(/^i (?:want|need) (?:a |an )/i,'create a ')
+  .replace(/^use blender to /i,'')
+  .replace(/^(?:(?:in|on|with|using) )?blender[, ]+(?:please )?/i,'')
+  .replace(/(?: (?:please|pls|for me))+$/i,'')
+  .replace(/ (?:in|on|with|using|for|into) blender\b/ig,'')
+  .replace(/^(build|make|create|add|model|generate|design|draw|place) (?:me |us )?/i,'$1 ')
+  .replace(/^(?:model|generate|design|draw|place) /i,'create ')
+  .replace(/\b3[ -]?d (?:model of )?/ig,'')
+  .replace(/\b(?:a|an) (a|an) /ig,'$1 ')
+  .replace(/ (?:for me|please|pls)$/i,'').trim();
+ const create=/^(?:build|make|create|add) (?!it\b|the selection\b|(?:the )?selected\b).+/i.test(task);
+ const edit=/^(?:paint|move|rotate|shift|scale|resize|make|turn|colou?r) (?:the )?(?:selected\b|selection\b|it\b)/i.test(task);
+ const model=/\b3[ -]?d\b/i.test(source)&&/\b(?:model|desk|chair|table|cube|ball|sphere|torus|cylinder|cone|workstation|scene)\b/i.test(source);
+ const related=followUp&&edit&&/\b(?:selected|selection|up|down|left|right|forward|back|degrees?|red|blue|green|white|black|orange|purple|gold|pink|grey)\b/i.test(task);
+ if(!(create||edit)||!(named||correction||model||related))return null;
+ if(/^(?:make|build|create|add) (?:a |an |the )?blender\b/i.test(task)&&!model)return null;
+ return {task,previewOnly,correction};
+}
+
+function furniture(kind,colour){
+ const wood=colour||[.52,.26,.11,1],metal=[.055,.07,.1,1];
+ if(kind==='chair'){
+  const parts=[block('Seat',[0,0,.46],[.48,.48,.06],wood),block('Backrest',[0,.21,.74],[.48,.05,.50],wood)];
+  for(const x of [-.2,.2])for(const y of [-.2,.2])parts.push(block('Chair leg',[x,y,.215],[.045,.045,.43],metal));
+  return parts;
+ }
+ const parts=desk();
+ parts[0].color=wood;
+ if(kind==='workstation'||kind==='desk setup'||kind==='gaming desk'){
+  parts.push(block('Monitor stand',[0,.2,.815],[.35,.18,.03],metal),
+   block('Upright',[0,.23,.975],[.045,.04,.29],metal),
+   block('Display frame',[0,.2,1.16],[.72,.055,.42],metal),
+   block('Screen',[0,.17,1.16],[.69,.006,.39],[.04,.23,.48,1]),
+   block('Keyboard',[0,-.15,.815],[.46,.16,.03],metal),
+   {shape:'sphere',name:'Mouse',location:[.36,-.15,.82],dimensions:[.08,.12,.04],color:metal});
+ }
+ return parts;
+}
 export function simplePlan(task,selected=[]){
  const clean=task.toLowerCase().trim().replace(/[.!]$/,'').replace(/^please /,'').replace(/\s+/g,' ');
- if(/^(?:build|make|create|add) (?:a |an )?(?:wooden |modern |oak )?(?:desk|table)$/.test(clean))return desk();
+ const piece=/^(?:build|make|create|add) (?:a |an )?(?:simple |modern |wooden |oak )*(?:([a-z]+) )?(desk setup|gaming desk|desk|chair|table|workstation)$/.exec(clean);
+ if(piece&&(!piece[1]||Object.hasOwn(colours,piece[1])||piece[1]==='gaming'&&piece[2]==='desk')){
+  return furniture(piece[1]==='gaming'?'gaming desk':piece[2],colours[piece[1]]);
+ }
  const add=/^(?:build|make|create|add) (?:a |an )?(?:(\w+) )?(cube|sphere|ball|cylinder|cone|torus|ring)$/.exec(clean);
  if(add&&(!add[1]||Object.hasOwn(colours,add[1])))return [{shape:({ball:'sphere',ring:'torus'})[add[2]]||add[2],location:[0,0,.5],dimensions:[1,1,1],color:colours[add[1]]||colours.purple}];
  const selection='(?:the )?(?:selected(?: objects?| meshes| mesh| cube)?|selection|it)';
  const paint=new RegExp('^(?:make|paint|colour|color|turn) '+selection+' (?:to )?([a-z]+)$').exec(clean);
- const move=new RegExp('^(?:move|shift) '+selection+' (up|down|left|right|forward|back) (?:by )?([0-9.]+)(?: units?|m)?$').exec(clean);
- const rotate=new RegExp('^rotate '+selection+' (?:by )?(-?[0-9.]+)(?: degrees?|°)? (?:on |around )?([xyz])$').exec(clean);
+ const move=new RegExp('^(?:move|shift) '+selection+' (up|down|left|right|forward|back) (?:by )?([0-9]+(?:\\.[0-9]+)?)(?: units?|m)?$').exec(clean);
+ const rotate=new RegExp('^rotate '+selection+' (?:by )?(-?[0-9]+(?:\\.[0-9]+)?)(?: degrees?|°)? (?:on |around )?([xyz])$').exec(clean);
  if((!paint||!Object.hasOwn(colours,paint[1]))&&!move&&!rotate)return null;
  if(!selected.length)throw Error('Select a simple mesh in Blender in Object Mode, then refresh.');
  return selected.map(o=>{
@@ -170,7 +228,8 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
     await scan();
     // A connection grants access to scene tools. Only a chat control
     // can change the answer source, reset a thread or change the preference.
-    draw(scene?'scene':'connect');
+    if(returnAfterPair&&scene&&dialog.open)dialog.close();
+    else draw(scene?'scene':'connect');
    }),true);
    code.addEventListener('keydown',e=>{if(e.key==='Enter')pair.click();});
    card.append(row(code,pair),small('Pairing shares selected mesh transforms with this tab. Codes expire in 10 minutes. Your chat stays on its current model.'));
@@ -205,6 +264,52 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   guide.append(el('summary','Set up a local coding model'),install,el('p','In PowerShell, download a model once, then refresh this connection.'),el('code','ollama pull qwen2.5-coder:7b'),small('If your PC has limited memory, try qwen2.5-coder:3b. For chat without Blender, run the downloaded add-on with Python 3.10 or newer.'));
   guide.open=!model;panel.append(guide);main.append(panel);
  }
+ // Shared plan and review path for Studio and main chat. The browser cannot
+ // apply a plan. The existing add-on checks the revision again at approval.
+ async function prepare(question,progress=updateStatus){
+   if(!question||question.length>3000||redact(question))throw Error('Use up to 3,000 characters without passwords or access keys.');
+   if(session)await sync();
+   const snapshot=scene;
+   const builtIn=simplePlan(question,snapshot?.selected);
+   let result={plan:builtIn,revision:snapshot?.revision};
+   if(!builtIn){
+    if(!model||!snapshot)throw Error('Pair with Blender and a local model for custom requests. Try a quick action above.');
+    progress('Planning on your PC with '+model+'…');
+    result=await request('plan',{question,model});
+    if(result.revision!==snapshot.revision)throw Error('Selection changed. Refresh before previewing again.');
+   }
+   const {plan,revision}=result;
+   if(!Array.isArray(plan)||!plan.length||plan.some(op=>Object.values(op).some(v=>Array.isArray(v)&&!v.every(Number.isFinite))))throw Error('Invalid plan. Try a simpler request.');
+   if(plan.some(op=>op.target&&op.color&&!snapshot.selected.find(o=>o.target===op.target)?.canColor))throw Error('Select a single-user mesh with at most one material to change colour.');
+   return {plan,revision,snapshot,builtIn:!!builtIn,epoch:generation};
+ }
+ async function stage(prepared){
+  if(prepared.epoch!==generation||!session||!prepared.snapshot)throw Error('Pair again and request a fresh preview.');
+  if(pending)throw Error('Review the pending request in Blender before sending another.');
+  const result=await request('stage',{plan:prepared.plan,revision:prepared.revision});
+  if(!result?.queued)throw Error('No confirmation from Blender. Check the Nexus panel before retrying.');
+  pending=true;
+ }
+ async function mainScene(task,progress,current,previewOnly){
+  await valid();
+  if(!current())return;
+  const prepared=await prepare(task,progress);
+  if(!current())return;
+  const {plan,snapshot,builtIn}=prepared;
+  const canvas=preview(plan,snapshot);
+  let queued=false;
+  if(snapshot&&!pending&&!previewOnly&&builtIn){
+   await stage(prepared);
+   queued=true;
+  }
+  return {canvas,plan,queued,pending,paired:!!session,active:!!snapshot,
+   submit:async()=>{await valid();if(!current())throw Error('Request a fresh preview.');await stage(prepared);}};
+ }
+ async function reviewStatus(){
+  const data=await request('status');
+  pending=!!data.pending;
+  return pending?'':String(data.status||'').slice(0,160);
+ }
  function scenePage(seed=''){
   const card=el('article'),task=field('textarea','Describe a scene or edit…');
   task.rows=3;task.maxLength=3000;task.value=seed;
@@ -227,31 +332,19 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   const build=btn('Preview plan',secure(async()=>{
    output.replaceChildren();
    const question=task.value.trim();
-   if(!question||redact(question))throw Error('Describe your scene without passwords or access keys.');
-   if(session)await sync();
-   const snapshot=scene;
-   const builtIn=simplePlan(question,snapshot?.selected);
-   let result={plan:builtIn,revision:snapshot?.revision};
-   if(!builtIn){
-    if(!model||!snapshot)throw Error('Pair with Blender and a local model for custom requests. Try a quick action above.');
-    updateStatus('Planning on your PC with '+model+'…');
-    result=await request('plan',{question,model});
-    if(result.revision!==snapshot.revision)throw Error('Selection changed. Refresh before previewing again.');
-   }
-   const {plan,revision}=result;
-   if(!Array.isArray(plan)||!plan.length||plan.some(op=>Object.values(op).some(v=>Array.isArray(v)&&!v.every(Number.isFinite))))throw Error('Invalid plan. Try a simpler request.');
-   if(plan.some(op=>op.target&&op.color&&!snapshot.selected.find(o=>o.target===op.target)?.canColor))throw Error('Select a single-user mesh with at most one material to change colour.');
+   const prepared=await prepare(question);
+   const {plan,snapshot,builtIn}=prepared;
    updateStatus('Preview ready. No changes applied.');
    const details=el('details');details.append(el('summary','Review '+plan.length+(plan.length===1?' operation':' operations')),el('pre',JSON.stringify(plan,null,2)));
    output.append(preview(plan,snapshot),small('Object bounds · '+(builtIn?'Built-in action':model)+' · Z up'),details);
    if(!session||!snapshot)return;
-   const stage=btn('Send to Blender for approval',secure(async()=>{
-    await request('stage',{plan,revision});
-    stage.disabled=true;
+   const sendPlan=btn('Send to Blender for approval',secure(async()=>{
+    await stage(prepared);
+    sendPlan.disabled=true;
     updateStatus('Sent. In Blender, press N → Nexus → Apply reviewed changes. Refresh to see the result.');
    }),true);
-   stage.disabled=pending;
-   output.append(stage);requestAnimationFrame(()=>stage.scrollIntoView({block:'nearest'}));
+   sendPlan.disabled=pending;
+   output.append(sendPlan);requestAnimationFrame(()=>sendPlan.scrollIntoView({block:'nearest'}));
    if(pending)output.append(small('Review the pending request in Blender, then refresh.'));
   }),true);
   card.append(row(build,small(model?'Local · '+model:'Built-in actions · no AI needed')),output);
@@ -291,7 +384,7 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   exampleRows.forEach((r,i)=>card.append(row(el('span',r.question.slice(0,72)),btn('Remove',()=>{exampleRows.splice(i,1);draw('teach');}))));
   main.append(card);
  }
- let page='connect';
+ let page='connect',returnAfterPair=false;
  function draw(name,seed=''){
   dialog.scrollTop=0;page=name;nav.replaceChildren();main.replaceChildren();
   for(const [id,text] of [['connect','Connection'],['scene','Blender'],['teach','Teach']]){
@@ -299,8 +392,9 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   }
   if(name==='scene')scenePage(seed);else if(name==='teach')teachPage();else connectPage();
  }
- async function open(task){
+ async function open(task,fromChat=false){
   if(!allowed()||busy||dialog.open)return;
+  returnAfterPair=fromChat;
   updateStatus(session?last:'Pairing is off. No scene is shared.');
   draw(task||session&&scene?'scene':'connect',typeof task==='string'?task:'');dialog.showModal();
   if(session)await secure(async()=>{await sync();if(dialog.open&&page==='scene')draw(page,typeof task==='string'?task:'');})();
@@ -321,6 +415,6 @@ export function setupStudio({owner,allowed,verify,onMode,research,redact}){
   if(!data.answer)throw Error('No complete answer from the local model.');
   return {...data,sources,webSearch,model,examples:examples.length};
  }
- return {open,reply,clear:clean,toggleChat:()=>!busy&&!dialog.open&&switchMode(!local),
+ return {open,reply,mainScene,reviewStatus,clear:clean,toggleChat:()=>!busy&&!dialog.open&&switchMode(!local),
   get local(){return local;},get connected(){return !!session;},get model(){return model;}};
 }
