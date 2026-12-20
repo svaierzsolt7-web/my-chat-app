@@ -31,3 +31,16 @@ export function relevantFacts(text:string,rows:Fact[]=[]){
   /^[0-9][A-Za-z0-9.-]{1,53}$/.test(row.version)&&typeof row.url==="string"&&
   /^https:\/\/(?:pypi\.org|registry\.npmjs\.org|svaierzsolt7-web\.github\.io)\//.test(row.url)).slice(0,4);
 }
+export async function relevantProjectDocs(base:string,auth:Record<string,string>,project:string,question:string,secret:(v:string)=>boolean){
+ const res=await fetch(base+"/rest/v1/rpc/nx_ai_docs",{method:'POST',headers:{...auth,'Content-Type':'application/json'},
+   body:JSON.stringify({p_action:'recall',p_project:project,p_key:question.slice(0,450)}),signal:AbortSignal.timeout(1200),redirect:'error'});
+ if(!res.ok){await res.body?.cancel().catch(()=>{});return [];}
+ const rows:unknown=await readBoundedJson(res,24000);
+ const docs:{name:string;passage:string;checked:string}[]=[];
+ if(Array.isArray(rows))for(const row of rows.slice(0,3)){
+   if(typeof row?.name!=='string'||typeof row.passage!=='string'||!row.passage.trim()||
+     secret(row.name)||secret(row.passage)||!Number.isFinite(Date.parse(row.checked)))continue;
+   docs.push({name:row.name.slice(0,96),passage:row.passage.slice(0,620),checked:new Date(row.checked).toISOString()});
+ }
+ return docs;
+}

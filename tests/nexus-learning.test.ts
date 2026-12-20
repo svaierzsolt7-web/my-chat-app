@@ -8,6 +8,9 @@ Deno.test('Training actions require direct requests and have bounded exports',()
   assert.equal(trainingRequest('Teach: a => '+ 'b'.repeat(2001))?.action,'help');
   assert.equal(trainingRequest('Blender operators: bevel')?.key,'bevel');
   assert.equal(trainingRequest('What have you learned?')?.action,'updates');
+ for(const q of ['Am I your owner?', "Do you know I'm your owner?",'Who owns Nexus?', 'Can I give you new tools?'])assert.equal(trainingRequest(q)?.action,'access');
+ for(const q of ['Learn and update yourself','Can you learn or update yourself?', 'Do you learn from the internet?'])assert.equal(trainingRequest(q)?.action,'status');
+ assert.equal(trainingRequest('Can you learn about Python with me?'),null);
   const files=exportLessons(Array.from({length:101},()=>({question:"Question",answer:'line one\n"line two"'})));
   assert.equal(files.length,2);
   assert.equal(files[0][1].trim().split('\n').length,100);
@@ -36,6 +39,10 @@ Deno.test('Live gateway handler isolates training, recalls exact lessons, respec
    const path=new URL(String(url)).pathname;
    if(path.endsWith('/user'))return Response.json({id:active});
    if(path.endsWith('reserve_attempt'))return Response.json(1);
+   if(path.endsWith('/nx_ai_docs')){
+    assert.equal(JSON.parse(String(opt?.body)).p_project,'test project');
+    return Response.json([{name:'Notes',passage:'Unique project marker',checked:'2026-12-20T00:00:00Z'}]);
+   }
    if(path.endsWith('nx_ai_learning')){
     const body=JSON.parse(String(opt?.body));
     actions.push(body.p_action);
@@ -44,6 +51,9 @@ Deno.test('Live gateway handler isolates training, recalls exact lessons, respec
    }
    if(path.endsWith('/chat/completions')){
     models++;
+    const messages=JSON.parse(String(opt?.body)).messages;
+    if(active===owner)assert.match(messages[0].content,/verified by the Nexus backend/);
+    else assert.doesNotMatch(messages[0].content,/verified by the Nexus backend/);
     assert.doesNotMatch(String(opt?.body),/Taught text/);
     return Response.json({model:'text/chat:free',choices:[{message:{content:'Generated reply'},finish_reason:'stop'}]});
    }
@@ -64,7 +74,13 @@ Deno.test('Live gateway handler isolates training, recalls exact lessons, respec
   fail=true;
   assert.equal((await send('Teach: Q => example')).answers[0].code,'learning_unavailable');
   assert.equal(models,1);
+  const reply=await send('Summarise the checkpoint rule',{projectActive:true,docsProject:'test project',memoryEnabled:true});
+  assert.deepEqual(reply.documentMatches,['Notes']);
+  const off=await send('Summarise the checkpoint rule',{projectActive:true,docsProject:'test project',memoryEnabled:false});
+  assert.equal(off.documentMatches,undefined);
   active='another-account';
+  assert.equal((await send('Am I your owner?',{owner:true})).error,'Owner access required');
+  assert.equal((await send('Read a file',{purpose:'owner-repository',proposal:{action:'issues'}})).error,'Owner access required');
   const previous=actions.length;
   assert.equal((await send('List lessons',{owner:true})).error,'Owner access required');
   assert.equal((await send('Q',{owner:true})).answers[0].answer,'Generated reply');

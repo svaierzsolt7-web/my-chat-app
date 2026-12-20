@@ -2,6 +2,19 @@ const assert=require('node:assert/strict');
 (async()=>{
  const {sceneRequest,simplePlan}=await import('../nexus-studio.mjs');
  const {fileReply,summariseCsv,formatJson}=await import('../nexus-file-tools.mjs');
+ const {workspaceIntent}=await import('../nexus-learning.mjs');
+ const {sourceCode,runOwnerTask}=await import('../nexus-owner-tools.mjs');
+ for(const s of ['Run faster','Test a game in Luau','Never run JS: demo()','What is GitHub PR: example?', 'Explain how to run Python: print(42)'])assert.equal(workspaceIntent(s),null,s);
+ assert.deepEqual(workspaceIntent('Run JS: console.log(6*7)'),{kind:'run',lang:'javascript',code:'console.log(6*7)'});
+ assert.equal(workspaceIntent('Run Python:\nprint(42)').lang,'python');
+ const code=sourceCode(workspaceIntent('Run it'),null,[{role:'assistant',content:'~~~luau\nprint(42)\n~~~'}]);
+ assert.equal(code.lang,'luau');
+ assert.throws(()=>sourceCode({kind:'run'},null,[]),/one code block/);
+ await assert.rejects(runOwnerTask(workspaceIntent('GitHub issues'),{local:true}),/local chat/);
+ const proposal=await runOwnerTask(workspaceIntent('GitHub PR: docs/game.md'),{credential:()=>false,file:{name:'game.md',text:'Sample'},
+  repository:async p=>({connected:false,base:'a'.repeat(40),path:p.path})});
+ assert.equal(proposal.draft,null);
+ assert.equal(proposal.content,'Sample');
  for(const text of ['Build me a desk on blender','Make me a desk on blender','Build me a 3D modern desk','Could you please make me a desk in Blender?','In Blender, create an oak desk','I need a desk in Blender','Can u build me a 3D model of a desk in Blender','Can you use Blender to build me a desk?']){
   const route=sceneRequest(text);
   assert.equal(simplePlan(route.task).length,8,text);

@@ -1,5 +1,5 @@
 /* Nexus AI: isolated owner-only conversation workspace. No ordinary DM data is accessed. */
-import {trainingRequest,exportLessons,featureReport} from './nexus-learning.mjs?v=1.0.0';
+import {trainingRequest,describeTraining,exportLessons,featureReport,workspaceIntent} from './nexus-learning.mjs?v=1.1.0';
 import {setupStudio,sceneRequest} from './nexus-studio.mjs?v=1.3.0';
 import * as projects from './nexus-projects.mjs?v=4.0.0';
 import * as memory from './nexus-memory.mjs?v=4.4.0';
@@ -91,13 +91,13 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  const bottom=make('footer',undefined,'nxa-bottom'),status=make('p','','nxa-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const form=make('form',undefined,'nxa-form'),q=make('textarea');q.rows=1;q.maxLength=3000;q.placeholder='Ask or paste a link…';q.setAttribute('aria-label','Message Nexus AI');
  const send=make('button','Send','nxa-primary');send.type='submit';form.append(q,send);
- const fileInput=make('input');fileInput.type='file';fileInput.accept='.lua,.luau,.txt,.md,.csv,.json,.log,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.rs,.go,.java,.c,.cpp,.sql,.yaml,.yml,text/plain,text/markdown,text/csv,application/json';fileInput.hidden=true;
+ const fileInput=make('input');fileInput.type='file';fileInput.accept='.rbxm,.rbxl,.lua,.luau,.txt,.md,.csv,.json,.log,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.rs,.go,.java,.c,.cpp,.sql,.yaml,.yml,text/plain,text/markdown,text/csv,application/json';fileInput.hidden=true;
  const attachBtn=button('+',()=>{if(allowed()&&!busy)fileInput.click();});attachBtn.setAttribute('aria-label','Attach plain text file');form.insertBefore(attachBtn,q);
  const attached=make('div',undefined,'nxa-status');attached.hidden=true;
  const privacy=make('details',undefined,'nxa-privacy');
  privacy.append(make('summary','Avoid sensitive details · Privacy and AI use'),make('small','Chats are saved privately. Relevant context goes to the AI provider. Public questions may send keywords to Mwmbl, Wiby and reference services. Search excludes chat history and memories. Attached text can go to the AI provider. Project mode keeps web search off. Avoid sensitive details. Free routes only.'));
  bottom.append(status,attached,fileInput,form,privacy);view.append(head,tools,thread,bottom);document.body.append(view);
- let seq=0,busy=false,mode='chat',transcript=[],chatId=null,chatTitle='',loaded=false,saveProblem=false;
+ let ownerJob,seq=0,busy=false,mode='chat',transcript=[],chatId=null,chatTitle='',loaded=false,saveProblem=false;
  let memoryEnabled=true,attachment=null,attachmentSeq=0;
  try{memoryEnabled=localStorage.getItem('nexus-ai-recall-'+owner)!=='off';}catch{}
  const styleKey='nexus-ai-style-'+owner;
@@ -322,6 +322,11 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  fileInput.addEventListener('change',async()=>{
   const file=fileInput.files?.[0];fileInput.value='';
   if(!file||!allowed()||busy)return;
+  if(/\.rbx[ml]$/i.test(file.name)){
+   if(file.size>8*1024*1024){status.textContent='Roblox binary inspection supports files up to 8 MB.';return;}
+   if(window.confirm('Inspect this binary on this device? Nexus downloads a verified Python runtime. The file stays local and its scripts do not run.'))await workspaceTool({kind:'binary'},'',file);
+   return;
+  }
   if(!/\.(lua|luau|txt|md|csv|json|log|js|mjs|cjs|ts|tsx|jsx|py|rs|go|java|c|cpp|sql|yaml|yml)$/i.test(file.name)||file.size>100000){status.textContent='Choose a supported source, log or plain-text file under 100 KB.';return;}
   if(!window.confirm(studio.local?'Attach this file to the local model on your PC? Only the first 24,000 characters will be included.':'Attach up to 6,000 characters? Send “Check syntax” for a gateway-only check. Other questions can send this text to the AI provider. Avoid sensitive information.'))return;
   const token=++attachmentSeq;
@@ -616,6 +621,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
  }
  debugDialog.addEventListener('close',()=>{if(!debugDialog.open)debugDialog.replaceChildren();});
  function clearDiagnostics(){
+  stopOwnerJob();
   lastDebug=null;
   if(debugDialog.open){debugDialog.replaceChildren();debugDialog.close();}
   if(modelDialog.open)modelDialog.close();
@@ -832,7 +838,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   const timeout=setTimeout(()=>controller.abort(),50000);
   let data;
   try{
-   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,tier,examples,learning:true,trainingCommand,keepAlive:true,projectActive:!!activeProject,history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
+   res=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({question,mode:currentMode,preferences,tier,examples,learning:true,trainingCommand,keepAlive:true,projectActive:!!activeProject,...(activeProject&&memoryEnabled&&!trainingCommand&&!attachedFile&&currentMode==="chat"?{docsProject:activeProject}:{}),history:prior,memoryEnabled,memoryConflict:memoryEnabled&&conflict,memories:memoryEnabled?memories:[],attachment:attachedFile?{name:attachedFile.name+(attachedFile.truncated?' (first 6000 characters)':''),text:attachedFile.text,truncated:!!attachedFile.truncated}:null}),signal:controller.signal,cache:'no-store'});
    if(res.ok)data=await res.json();
    else if(res.status===400)try{data=await res.json();}catch{}
   }catch(e){
@@ -1135,10 +1141,95 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
   }catch{if(token===seq&&allowed())status.textContent='Cannot export lessons. Check your owner session.';}
   finally{if(token===seq){setBusy(false);q.focus();}}
  }
+  // Only a direct owner action can start a run or authorise a draft. Inputs,
+ // file data and previews are never inserted into the model transcript.
+ function stopOwnerJob(){ownerJob?.abort();}
+ view.addEventListener('close',stopOwnerJob);
+ async function ownerRepository(proposal){
+  const session=await db.auth.getSession(),jwt=session.data?.session?.access_token;
+  if(session.error||!jwt||!allowed())throw Error('Sign in as the owner.');
+  const r=await fetch(SUPABASE_URL+'/functions/v1/nexus-ai-research',{method:'POST',cache:'no-store',redirect:'error',
+   headers:{Authorization:'Bearer '+jwt,apikey:KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({purpose:'owner-repository',proposal}),signal:AbortSignal.timeout(40000)});
+  if(!r.ok)throw Error('GitHub request unconfirmed. Check access and the repository before retrying.');
+  const result=(await r.json()).repository;
+  if(!result||result.error)throw Error((result?.error||'GitHub response unavailable.')+(result?.pending?' '+result.pending:''));
+  return result;
+ }
+ function publishControl(item,proposal,scope){
+  const note=make('small','');
+  const publish=button('Create public draft PR',async()=>{
+   const current=()=>allowed()&&view.open&&item.isConnected&&scope===projectSession&&!studio.local;
+   if(!current()||busy||publish.disabled)return;
+   if(!window.confirm('Publish the reviewed file '+proposal.path+' on a new public Nexus branch and open a draft pull request?'))return;
+   publish.disabled=true;note.textContent='Publishing the reviewed change…';
+   try{
+    const auth=await db.auth.getUser();
+    if(!current()||auth.error||auth.data?.user?.id!==owner)throw Error('Owner verification failed.');
+    const result=await ownerRepository(proposal);
+    if(!current())return;
+    if(!Number.isSafeInteger(result.number)||!result.commit)throw Error('Check GitHub before retrying. The draft could not be verified.');
+    note.replaceChildren(externalLink('Draft #'+result.number+' · '+result.commit.slice(0,8),'https://github.com/svaierzsolt7-web/my-chat-app/pull/'+result.number));
+   }catch(e){if(current())note.textContent=(e.message||'Draft unconfirmed.')+' Check GitHub before starting another review.';}
+  },'nxa-primary');
+  item.append(publish,note);
+ }
+ async function workspaceTool(task,question,binary=null){
+  const token=++seq,scope=projectSession,job=new AbortController();
+  ownerJob=job;
+  const current=()=>token===seq&&allowed()&&view.open&&!job.signal.aborted;
+  const localOnly=['run','binary','help'].includes(task.kind);
+  setBusy(true);status.textContent=localOnly?'Preparing local tool…':'Checking owner workspace…';
+  try{
+   const {runOwnerTask}=await import('./nexus-owner-tools.mjs?v=1');
+   if(!current())return;
+   const file=binary||(attachment&&(browserFiles.get(attachment)||attachment));
+   if(!binary&&file?.truncated)throw Error('Reattach the full file first.');
+   if(!localOnly&&!studio.local){
+    const auth=await db.auth.getUser();
+    if(!current())return;
+    if(auth.error||auth.data?.user?.id!==owner)throw Error('Sign in as the owner again.');
+   }
+   if(task.kind==='binary'||task.kind==='run')status.textContent='Loading a verified runtime. First use can take a moment…';
+   const result=await runOwnerTask(task,{file,turns:studio.local?localHistory:sameScope(),project:activeProject,local:studio.local,
+    signal:job.signal,credential:credentialLike,confirm:text=>current()&&window.confirm(text),savedState,repository:ownerRepository,
+    docs:async args=>{
+     const {data,error}=await db.rpc('nx_ai_docs',args);
+     if(error)throw Error(error.code==='23505'?'That document title already exists. Choose a different title.':'Document request unconfirmed. Check “List docs” or “Docs catalog”.');
+     return data;
+    }});
+   if(!current())return;
+   status.textContent='';
+   if(!result)return;
+   if(result.project!==undefined)selectProject(result.project);
+   else resetTools();
+   if(!binary){q.value='';sizeComposer();}
+   if(attachment&&!binary&&['run','docs','github'].includes(task.kind))setAttachment(null);
+   message('user',binary?'Inspect Roblox binary':question);
+   const item=message('assistant','',localOnly?'Nexus tools · This device':'Nexus tools · Owner workspace');
+   item.querySelector('.nxa-msgbody').textContent=result.answer;
+   sourceFor(item,localOnly?'This tool ran on this device. No code or file was sent to a model.':'The verified owner workspace returned this result. No model request was made.');
+   if(result.filename)item.append(button(result.filename,()=>{
+    if(!allowed()||!item.isConnected)return;
+    const url=URL.createObjectURL(new Blob([result.content],{type:'application/octet-stream'}));
+    const a=make('a',result.filename);a.href=url;a.download=result.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   }));
+   if(result.draft)publishControl(item,result.draft,scope);
+   scroll();
+  }catch(e){if(current())status.textContent=e.message||'Tool unavailable. No chat request was sent.';}
+  finally{if(ownerJob===job)ownerJob=null;if(token===seq){setBusy(false);if(view.open)q.focus();else status.textContent='';}}
+ }
  async function run(retry=false){
   if(!allowed()||busy)return;
   const question=q.value.trim();if(!question)return;if(credentialLike(question)){status.textContent='Remove credential-like values before sending.';return;}
   stopDictation();
+  if(!retry&&mode==='chat'){
+   const task=workspaceIntent(question);
+   if(task){
+    if(attachment&&!(task.kind==='run'||task.action==='index'||task.action==='review')){status.textContent='Remove the attachment before this command.';return;}
+    await workspaceTool(task,question);return;
+   }
+  }
   if(!attachment&&!retry&&mode==='chat'){
    if(/^(?:(?:show |check )?(?:last )?(?:reply|response|answer) source|why did you (?:refuse|decline)(?: (?:that|it|my request))?|why was (?:that|it|my request) (?:refused|declined))[?!.]*$/i.test(question)){
     showSource();return;
@@ -1159,6 +1250,18 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
    }
   }
   if(!attachment&&!retry&&mode==='chat'&&trainingRequest(question)){
+   if(studio.local&&trainingRequest(question).action==='access'){
+    const token=++seq;setBusy(true);
+    try{
+     const auth=await db.auth.getUser();
+     if(token!==seq||!allowed()||!view.open)return;
+     if(auth.error||auth.data?.user?.id!==owner)throw Error();
+     q.value='';sizeComposer();status.textContent='';message('user',question);
+     message('assistant',describeTraining('access',{}),'Nexus account');
+    }catch{if(token===seq)status.textContent='Cannot confirm the owner session.';}
+    finally{if(token===seq)setBusy(false);}
+    return;
+   }
    if(studio.local){status.textContent='Hosted training stays separate from this local chat. Use Teach in 3D Studio for local examples.';return;}
    const token=++seq;
    setBusy(true);status.textContent='Checking owner workspace…';
@@ -1302,6 +1405,7 @@ import * as memory from './nexus-memory.mjs?v=4.4.0';
     if(data.citationWarnings)item.append(make('small','Some numbered references could not be matched to retrieved sources.'));
     if(data.debug?.exampleStatus==='unavailable')item.append(make('small','Public examples are temporarily unavailable.'));
     if(data.cacheUnavailable)item.append(make('small','The knowledge database was temporarily unavailable.'));
+    if(Array.isArray(data.documentMatches)&&data.documentMatches.length)item.append(make('small','Project documents · '+data.documentMatches.join(', ')));
     if(data.memoryCount)item.append(make('small','Recalled '+data.memoryCount+(data.memoryCount===1?' memory':' memories')+(meaning?' · includes a match by meaning':'')));
     if(data.usage){
      const count=Number(data.usage.attempts||0),limit=data.usage.dailyLimit;

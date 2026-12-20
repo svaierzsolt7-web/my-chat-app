@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.21","Owner tools and project learning",[
+  "Ask “Who is your owner?” or “Can you learn?” for verified answers. Inspect and export saved memory. Select a project to index text and search six reference guides that refresh in the background.",
+  "Run Python, JavaScript or Luau snippets in an isolated browser workspace. Attach a binary Roblox place or model to inspect its contents on this device. The first run downloads a runtime.",
+  "Type “Owner tools” for examples. Look up GitHub issues and review a single file before proposing a public draft pull request. Publishing a draft requires a separate repository token and your confirmation."
+ ]],
  ["19.1.20","Reply sources and Roblox Studio playtests",[
   "Type “Reply source” in chat to see if a hosted provider flagged a refusal or returned text. Nexus still offers Retry for connection failures and closes requests the provider declined.",
   "Ask for a “Roblox Studio playtest kit” to download an editable project. In a Studio test, use the server view to switch the spawn highlights on and off. The project stays inactive on live servers.",
@@ -935,6 +940,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.21":"2026-12-20",
  "19.1.20":"2026-12-20",
  "19.1.19":"2026-12-20",
  "19.1.18":"2026-12-20",

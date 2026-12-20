@@ -54,7 +54,11 @@ function bootstrap(parts){
  const take=k=>{const s=new TextDecoder().decode(parts[k]);delete parts[k];return s.replaceAll('import.meta.url','self.location.href');};
  let libs;
  if(parts.luau){
-  const vm=take('vm').replace('export default Module;','');
+  // The pinned single-file distribution targets the Web build. Use its
+  // browser loader in this dedicated worker. It needs no DOM or external file.
+  const vm=take('vm').replace('export default Module;','')
+   .replace('ENVIRONMENT_IS_WEB=!!globalThis.window','ENVIRONMENT_IS_WEB=true')
+   .replace('ENVIRONMENT_IS_WORKER=!!globalThis.WorkerGlobalScope','ENVIRONMENT_IS_WORKER=false');
   const entry=take('luau');
   libs='const LuauState=(()=>{'+vm+'\nconst InternalLuauWasmModule=Module;\n'+entry.slice(entry.indexOf('var Luau ='),entry.lastIndexOf('export {'))+'\nreturn LuauState;})();';
  }else{

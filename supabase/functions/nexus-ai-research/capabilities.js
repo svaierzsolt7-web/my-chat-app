@@ -9,7 +9,7 @@ const CAPABILITIES=[
   [
     "Own public GitHub repository",
     "Available",
-    "Current main tree, selected text file lines, filename lookup and recent commit identifiers; no repository writes."
+    "Current main tree, selected text file lines, filename lookup and recent commit identifiers and public issue lookup. Writes require separate authorisation."
   ],
   [
     "Private GitHub repositories",
@@ -19,12 +19,12 @@ const CAPABILITIES=[
   [
     "Attachments",
     "Available, limited",
-    "Plain-text attachments, JavaScript and JSON checks, local CSV summaries and charts, chat or code downloads and on-device read-aloud when a local voice is available."
+    "Local .rbxm/.rbxl inspection, plain-text attachments, JavaScript and JSON checks, local CSV summaries and charts, chat or code downloads and on-device read-aloud when a local voice is available."
   ],
   [
     "Memory and projects",
     "Available, limited",
-    "Relevant selected memory and confirmed project entries; recall can be turned off. Not unrestricted access to all records."
+    "Use “Show memory” and “Export memory” for saved notes. Use “Use project: game”, “Index docs: Luau” or “Search docs: functions”. Recall can be turned off. Not unrestricted access to all records."
   ],
   [
     "Database",
@@ -48,13 +48,13 @@ const CAPABILITIES=[
   ],
   [
     "Software engineering",
-    "Proposal only",
-    "Code proposals and static checks. Ask “Check version.json and nexus-studio.mjs in the Nexus repo” to inspect up to three public files at one commit. No programs run."
+    "Available, limited",
+    "Code proposals and static checks. Ask “Check version.json and nexus-studio.mjs in the Nexus repo” to inspect up to three public files at one commit. In chat, type Run Python: print(6*7), Run JS: console.log(6*7) or Run Luau: print(6*7) for a local sandbox with a time limit. No Roblox client, packages or network access."
   ],
   [
     "GitHub writes and deployment",
-    "Not connected",
-    "Cannot commit, push, merge, publish or deploy from chat."
+    "Requires separate authorisation",
+    "GitHub issues lists open issues. GitHub PR: path prepares a branch, one file and a draft pull request in Nexus from an attachment or generated code. Review and authorise before writing. No direct main writes, merges or deployment."
   ],
   [
     "External APIs and accounts",
