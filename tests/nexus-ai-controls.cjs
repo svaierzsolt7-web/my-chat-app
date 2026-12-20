@@ -192,6 +192,13 @@ async function check(browser, width, height){
     // Direct scene actions must bypass both hosted and local chat models.
     const before=requests.length;
     const staged=()=>page.evaluate(()=>window.bridgeCalls.filter(v=>v.path==='/stage'));
+    await ask('Is Blender connected?');
+    assert.match(await page.locator('.nxa-assistant').last().innerText(),/Blender is connected. 1 editable object is selected/);
+    assert.equal(requests.length,before);
+    await ask('Preview a desk with two chairs in Blender');
+    await page.locator('.nxa-scene').getByText('Review 20 operations').waitFor();
+    assert.equal((await staged()).length,0);
+    assert.equal(requests.length,before);
     await ask('Build me a desk on blender');
     await page.locator('.nxa-scene').getByText('Review 8 operations').waitFor();
     assert.equal((await staged()).length,1);

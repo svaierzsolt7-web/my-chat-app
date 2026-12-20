@@ -5,12 +5,13 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
   let handler: (request: Request) => Promise<Response>;
   let time = 0, reservations = 0, allowance = 3, elapsed = 0;
   const calls: string[] = [];
+  const streaming: boolean[] = [];
   const models = ["first/chat:free", "second/chat:free", "third/chat:free"];
   let script: string[] = [];
   let slow = Promise.withResolvers<void>();
   const request = async (responses: string[], delay = 0, limit = 3, keepAlive = false) => {
     reservations = 0;
-    calls.length = 0;
+    calls.length = streaming.length = 0;
     allowance = limit;
     elapsed = delay;
     script = responses;
@@ -45,6 +46,7 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
       }
       const body = JSON.parse(String(init?.body));
       calls.push(body.model);
+      streaming.push(body.stream);
       assert.ok(reservations <= calls.length);
       assert.deepEqual(body.provider, { data_collection: "deny", max_price: { prompt: 0, completion: 0, request: 0, image: 0 } });
       if (script[0] === "slow") {
@@ -52,6 +54,18 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
         await slow.promise;
       }
       const content = script.shift();
+      if (content === "silent") {
+        time += calls.length === 1 ? 16000 : 10000;
+        throw new DOMException("Timed out", "TimeoutError");
+      }
+      if (content === "streamed" || content === "declined" || content === "quota") {
+        const data = (v: unknown) => 'data: ' + JSON.stringify(v) + '\n\n';
+        const text = {choices:[{delta:{content:"Streamed answer."}}]};
+        const finish = content === "quota" ? {error:{code:429,message:"PRIVATE"}} :
+          {choices:[{delta:{},finish_reason:content === "declined"?"content_filter":"stop"}]};
+        return new Response(': ping\n\n'+data(text)+data(finish)+'data: [DONE]\n\n',
+          {headers:{"Content-Type":"text/event-stream"}});
+      }
       if (content === "timeout") {
         time += 20000;
         throw new DOMException("Timed out", "TimeoutError");
@@ -115,6 +129,22 @@ Deno.test("Free chat recovers from a timeout and an empty stop within the remain
     const cappedStream = await request([], 0, 0, true);
     assert.equal((await cappedStream.json()).answers[0].code, "stop");
     assert.equal(calls.length, 2);
+    const blocked = await ask(["declined"]);
+    assert.equal(blocked.answers[0].code, "provider_declined");
+    assert.equal(blocked.answers[0].answer, "");
+    assert.equal(calls.length, 1);
+    const quota = await ask(["quota"]);
+    assert.equal(quota.answers[0].code,"provider_http_429");
+    assert.doesNotMatch(JSON.stringify(quota), /PRIVATE|Streamed answer/);
+    assert.equal(calls.length, 1);
+    const twice = await ask(["silent", "silent", "streamed"]);
+    assert.deepEqual(streaming, [true,true,true]);
+    assert.deepEqual(calls, ["openrouter/free", models[0], models[1]]);
+    assert.equal(twice.answers[0].answer, "Streamed answer.");
+    assert.deepEqual(twice.debug.outcomes, ["model_timeout","model_timeout","ok"]);
+    assert.equal(twice.usage.attempts,3);
+    await ask(["silent","streamed"]);
+    assert.deepEqual(calls, ["openrouter/free", models[1]]);
   } finally {
     Object.assign(Deno, { serve });
     Deno.env.get = get;

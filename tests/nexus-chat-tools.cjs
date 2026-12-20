@@ -14,6 +14,24 @@ const assert=require('node:assert/strict');
  for(const q of ['No on blender','Build me a desk','What can you improve?','Is Blender connected?','Can you use Blender?','How do I make a desk in Blender?','Make a Blender script for a desk','Write a poem about Blender','Make a list of Blender shortcuts','Never build a desk in Blender','Build a kitchen blender','Make it shorter','Explain 3D models','Make me a smoothie in my blender','Create a 3D desk in Roblox Studio']){
   assert.equal(sceneRequest(q,'',true),null,q);
  }
+ const set=s=>simplePlan(sceneRequest(s).task);
+ const duo=set('Build me a desk and chair in Blender');
+ assert.equal(duo.length,14);
+ assert.ok(duo[9].location[1]<duo[8].location[1]);
+ assert.equal(set('Create a gaming desk with a chair in Blender').length,20);
+ const room=set('Build me a red desk with two blue chairs on Blender');
+ assert.equal(room.length,20);
+ assert.ok(room[8].location[0]<0&&room[14].location[0]>0);
+ assert.notDeepEqual(room[0].color,room[8].color);
+ assert.equal(set('Make a desk and three chairs in Blender'),null);
+ const sample={target:4,location:[1,2,3],dimensions:[1,2,3],rotation:[0,0,0]};
+ const combined=simplePlan(sceneRequest('Move selected up 2 and rotate it 45 degrees around Z then scale it by 150% and paint it red in Blender').task,[sample]);
+ assert.deepEqual(combined,[{target:4,location:[1,2,5],rotation:[0,0,45],dimensions:[1.5,3,4.5],color:[.8,.04,.05,1]}]);
+ assert.deepEqual(simplePlan('resize selected to 2 x 4 x 3',[sample]),[{target:4,dimensions:[2,4,3]}]);
+ assert.deepEqual(simplePlan('move selected up 1 then move it left 2',[sample]),[{target:4,location:[-1,2,4]}]);
+ assert.deepEqual(sample.location,[1,2,3]);
+ assert.equal(simplePlan('move selected up 2 and write a poem',[sample]),null);
+ assert.throws(()=>simplePlan('scale selected by 0',[sample]),/positive/);
  const report=summariseCsv('name,count,revenue\r\n"Doe, Jo",1,1.25\r\n"Lee\n""S""",,-3.5\r\nLee,3,0');
  assert.equal(report.stats[0].mean,2);
  assert.equal(report.stats[0].missing,1);
