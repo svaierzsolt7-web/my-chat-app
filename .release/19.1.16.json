@@ -1,0 +1,11 @@
+{
+  "version": "19.1.16",
+  "build": 190116,
+  "date": "2026-12-20",
+  "title": "Nexus AI development update",
+  "notes": [
+    "General conversation instructions and model error recovery have been improved in the AI source code; live gateway deployment is not yet verified.",
+    "New development foundations cover multi-step agents, automatic tool decisions, project file operations, task history and progress tracking.",
+    "A capability catalogue prepares Nexus for research, memory, documents, voice, images and external integrations. These foundations are not yet operational through main chat."
+  ]
+}
