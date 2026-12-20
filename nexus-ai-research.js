@@ -1566,7 +1566,7 @@ import * as memory from './nexus-memory.mjs?v=4.5.0';
    ]);
    if(!current())return;
    if(web?.answers?.[0]?.code==='invalid_topic'){status.textContent='Choose a public topic without personal details.';return;}
-   const online=lab.references(web),guides=library?.guides||[],refs=[...guides,...online];
+   const online=lab.studyReferences(web,plan),guides=library?.guides||[],refs=[...guides,...online];
    const notes=[online.length?'Found '+online.length+' live public source'+(online.length===1?'':'s')+'.':
     (web?'Public search returned no matching passages.':'The public search service was unavailable.'),
     guides.length?'Read '+guides.length+' recently updated guide'+(guides.length===1?'':'s')+' from the documentation index.':''];
