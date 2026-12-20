@@ -223,14 +223,14 @@ async function reserveAttempt(base:string,dbHeaders:Record<string,string>,unlimi
 function canRecover(code:string){
  return ["provider_http_408","provider_http_404","provider_http_500","error","provider_json","unknown","provider_http_502","provider_http_503","provider_http_504","provider_connection","model_timeout","length","stop"].includes(code);
 }
-async function complete(key:string,model:string,turns:Turn[],system:string,ms:number,max:number,tier:Tier,adviser=false,audience:Audience="public",coding=false){
+async function complete(key:string,model:string,turns:Turn[],system:string,ms:number,max:number,tier:Tier,adviser=false,audience:Audience="public",coding=false,compatibility=false){
  if(BASE!==origin || !freeRoute(model))throw Error("Unsupported route");
  try{
   // Owner answers use the model's native output window. Public calls and
   // auxiliary passage selectors retain their existing budgets.
-  const body={model,stream:false,...(audience==="owner"&&!adviser?{}:{max_tokens:max}),temperature:adviser||coding?0.2:0.7,
+  const body={model,stream:false,...(audience==="owner"&&!adviser&&!compatibility?{}:{max_tokens:max}),temperature:adviser||coding?0.2:0.7,
     messages:[{role:"system",content:system},...turns],
-    reasoning:{effort:adviser?"low":tiers[tier].effort,exclude:true},
+    ...(compatibility?{}:{reasoning:{effort:adviser?"low":tiers[tier].effort,exclude:true}}),
     provider:providerPolicy(adviser)};
   const res=await fetch(BASE+"/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(ms)});
   if(!res.ok){const status=res.status;await res.body?.cancel().catch(()=>{});return {model,answer:"",code:"provider_http_"+status,error:status===429?"Free request allowance or provider capacity reached (429).":status===404?"No route matches the privacy and model settings (404).":status===401||status===403?"Provider authentication or permissions rejected ("+status+").":status===402?"Provider account cannot access this route (402).":"Provider request failed ("+status+")."};}
@@ -536,13 +536,21 @@ Deno.serve(async(req:Request)=>{
   worker=primary;
   const firstMs=Math.max(1000,Math.min(budget.timeout,36000-(Date.now()-started)));
   let result=await complete(key,primary,turns,system,firstMs,maxTokens,tier,false,audience,!!plan);
+  outcomes.push(outcome(result.code));
+  if(result.code==="provider_http_400"&&!disconnected&&Date.now()-started<25000){
+    const extra=await reserve();
+    if(extra.allowed&&!disconnected){
+      retries++;
+      result=await complete(key,primary,turns,system,Math.min(10000,39000-(Date.now()-started)),maxTokens,tier,false,audience,!!plan,true);
+      outcomes.push(outcome(result.code));
+    }
+  }
   const firstCode=result.code;
-  outcomes.push(outcome(firstCode));
   // Retry only transient failures. Never resubmit refusals, quota or auth failures.
-  if(budget.recovery&&!disconnected&&!result.answer&&canRecover(firstCode)&&Date.now()-started<30000){
+  if((budget.recovery||firstCode==="provider_http_404")&&!disconnected&&!result.answer&&canRecover(firstCode)&&Date.now()-started<30000){
     if(!catalog.length)catalog=await catalogModels();
     const tried=new Set([primary,result.model]);
-    const backups=freeChat&&firstCode==="model_timeout"?2:1;
+    const backups=firstCode==="provider_http_404"?3:freeChat&&firstCode==="model_timeout"?2:1;
     for(let i=0;i<backups&&!disconnected&&Date.now()-started<30000;i++){
       const fallback=catalog.find(w=>!tried.has(w.id))?.id ??
         (!tried.has(router) || (i===0 && firstCode!=="length" && firstCode!=="stop") ? router : null);
