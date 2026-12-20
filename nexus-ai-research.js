@@ -1495,7 +1495,7 @@ import * as memory from './nexus-memory.mjs?v=4.5.0';
  
  // No answer writer is involved in explicit study or search requests.
  async function labRpc(action,key='',data={}){
-  if(studio.local||!allowed()||!db.rpc)throw Error('Owner storage unavailable.');
+  if(!allowed()||!db.rpc||(studio.local&&!['study','save'].includes(action)))throw Error('Owner storage unavailable.');
   const {data:result,error}=await db.rpc('nx_ai_lab',{p_action:action,p_key:key,p_data:data});
   if(error||!result)throw Error('Could not confirm owner storage. Try again.');
   return result;
