@@ -4,7 +4,9 @@ const NX_CHANGELOG = [
  ["19.1.15","Join by server ID and safer messages",[
   "Join a public server by its server ID from the normal Join button, or keep using an invite link or code. Clear messages now tell you when nothing matches.",
   "Security update: channel messages can only be edited by their author, and sensitive owner actions ask for your second step when you have one set up.",
-  "The Join dialog and the updated app files load fresh on your next visit. No reinstall is needed."
+  "The Join dialog and the updated app files load fresh on your next visit. No reinstall is needed.",
+  "AI development update (20 December): general conversation instructions and model error recovery have been updated in the source repository; live AI deployment is not yet verified.",
+  "In development: multi-step agent execution, automatic tool decisions, project file tools, task history and progress tracking, and capability availability checks. These foundations are merged, but are not yet connected to live chat or verified as working features."
  ]],
  ["19.1.14","Find and organise saved AI chats",[
   "Search saved conversation titles and sort your loaded chats by date or name.",
