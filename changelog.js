@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.16","Nexus AI development update",[
+  "General conversation instructions and model error recovery have been improved in the AI source code; live gateway deployment is not yet verified.",
+  "New development foundations cover multi-step agents, automatic tool decisions, project file operations, task history and progress tracking.",
+  "A capability catalogue prepares Nexus for research, memory, documents, voice, images and external integrations. These foundations are not yet operational through main chat."
+ ]],
  ["19.1.15","Join by server ID and safer messages",[
   "Join a public server by its server ID from the normal Join button, or keep using an invite link or code. Clear messages now tell you when nothing matches.",
   "Security update: channel messages can only be edited by their author, and sensitive owner actions ask for your second step when you have one set up.",
@@ -912,6 +917,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.16":"2026-12-20",
  "19.1.15":"2026-12-18",
  "19.1.14":"2026-12-13",
  "19.1.13":"2026-12-13",
