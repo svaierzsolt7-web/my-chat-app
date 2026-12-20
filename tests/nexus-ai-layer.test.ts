@@ -8,6 +8,7 @@ Deno.test("owner gateway controls and quota", async (t) => {
   const owner = "37181b5b-9893-4fa1-b358-781e10359bda";
   let handler: (req: Request) => Promise<Response>;
   let active = owner, used = 0, reserves = 0, counterDown = false;
+  let embedded: {code:number;message:string}|null=null,badRequestDetail="";
   let statuses: number[] = [],
     answer = "I’m uncertain about that.",
     finish = "stop",
@@ -60,7 +61,7 @@ Deno.test("owner gateway controls and quota", async (t) => {
       }
       if (url.endsWith("/models")) {
         return Response.json({
-          data: ["vendor/paid", "one/general:free", "two/deep:free"].map(
+          data: ["vendor/paid", "vendor/toolcall-fast:free", "one/general:free", "two/deep:free", "third/chat:free"].map(
             (id) => ({
               id,
               pricing: { prompt: "0", completion: "0" },
@@ -78,6 +79,8 @@ Deno.test("owner gateway controls and quota", async (t) => {
         requests.push(JSON.parse(String(init?.body)));
         const status = statuses.shift() || 200;
         if (status === 408) throw new DOMException("fixture", "TimeoutError");
+        if(embedded)return Response.json({error:embedded});
+        if(status===400&&badRequestDetail)return Response.json({error:{message:badRequestDetail}},{status});
         if (status !== 200) return new Response(null, { status });
         return Response.json({
           model: reported,
@@ -235,6 +238,47 @@ Deno.test("owner gateway controls and quota", async (t) => {
       assert.deepEqual(limited.body.debug.outcomes,["provider_http_503","provider_http_429"]);
       assert.equal(requests.length,2);
       statuses=[];
+    });
+    await t.step("handles the timeout, 404 and 400 chain on different free workers",async()=>{
+      statuses=[408,404,400,200];
+      const {body}=await send({question:"What would you improve about you?",tier:"balanced",keepAlive:true});
+      assert.deepEqual(body.debug.outcomes,["model_timeout","provider_http_404","provider_http_400","ok"]);
+      assert.deepEqual(requests.map(r=>r.model),["openrouter/free","one/general:free","two/deep:free","third/chat:free"]);
+      assert.equal(body.usage.attempts,4);
+      assert.equal(reserves,4);
+      for(const attempt of requests.slice(1)){
+        assert.equal(attempt.reasoning,undefined);
+        assert.equal(attempt.temperature,undefined);
+        assert.deepEqual(attempt.messages,requests[0].messages);
+        assert.deepEqual(attempt.provider,requests[0].provider);
+      }
+      for(const chain of [[400,400,200],[404,400,200],[404,404,404,404,200]]){
+        statuses=chain.slice();
+        const r=await send({tier:"fast"});
+        assert.equal(requests.length,Math.min(4,chain.length));
+        assert.equal(r.body.answers[0].code,chain.length>4?"provider_http_404":"ok");
+      }
+      statuses=[];
+    });
+    await t.step("never retries embedded quota, context or refusal errors or echoes upstream content",async()=>{
+      for(const [status,reason,expected] of [
+        [429,"rate limit","provider_http_429"],[401,"auth","provider_http_401"],
+        [400,"context_length_exceeded","context_limit"],[400,"content_filter","provider_declined"],
+      ] as const){
+        embedded={code:status,message:reason+" PRIVATE_PROVIDER_DETAIL"};
+        const {body}=await send({});
+        assert.equal(requests.length,1);
+        assert.equal(body.answers[0].code,expected);
+        assert.doesNotMatch(JSON.stringify([log,body]),/PRIVATE_PROVIDER_DETAIL/);
+      }
+      embedded=null;
+      statuses=[400,200];
+      badRequestDetail="context length exceeded PRIVATE_PROVIDER_DETAIL";
+      const r=await send({});
+      assert.equal(requests.length,1);
+      assert.equal(r.body.answers[0].code,"context_limit");
+      assert.doesNotMatch(JSON.stringify([r.body,log]),/PRIVATE_PROVIDER_DETAIL/);
+      statuses=[];badRequestDetail="";
     });
     await t.step(
       "Fast has one attempt, Balanced reserves recovery",

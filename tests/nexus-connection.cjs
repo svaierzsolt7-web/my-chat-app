@@ -61,7 +61,10 @@ const script=fs.readFileSync(require.resolve('../nexus-ai-research.js'),'utf8');
    assert.equal(messages.length,1);
    assert.equal(messages[0].pendingRequest,true);
    assert.equal(messages[0].content,question);
-   await retry.click();
+   if(count===1){
+    await page.getByLabel('Message Nexus AI').fill(question);
+    await page.locator('button[type=submit]').click();
+   }else await retry.click();
   }
   await page.getByText('Fixture reply.',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.bodyRead),true);

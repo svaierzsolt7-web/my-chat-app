@@ -9,11 +9,12 @@ import {inspectArtifacts} from "./artifacts.ts";
 import {verifiedKnowledge,reusableKnowledge} from "./knowledge.ts";
 import {answerPage,pagePrompt,preparePage} from "./page-answer.ts";
 import {browse} from "./reader.ts";
+import {checkIntent,checkRepository} from "./repo-check.ts";
 import {repoIntent,readRepository} from "./github-repository.js";
 import {taskIntent,taskPrivate,runTasks} from "./owner-tasks.js";
 import {platformIntent,runPlatform} from "./platform-tools.js";
 import {capabilityIntent,capabilityReport,repositoryMetaIntent,repositoryMetadata} from "./capabilities.js";
-import {AGENT,boundedJson} from "./public-json.ts";
+import {AGENT,boundedJson,readBoundedJson} from "./public-json.ts";
 import {privateSearch,requestedSearch,searchQuery,searchWeb,related,type SearchReport} from "./web-search.ts";
 const OWNER="37181b5b-9893-4fa1-b358-781e10359bda";
 const BASE=(Deno.env.get("NEXUS_AI_BASE_URL")||"https://openrouter.ai/api/v1").replace(/\/+$/,"");
@@ -223,21 +224,57 @@ async function reserveAttempt(base:string,dbHeaders:Record<string,string>,unlimi
 function canRecover(code:string){
  return ["provider_http_408","provider_http_404","provider_http_500","error","provider_json","unknown","provider_http_502","provider_http_503","provider_http_504","provider_connection","model_timeout","length","stop"].includes(code);
 }
+// Only return fixed messages. Upstream error text can include prompts,
+// provider metadata or secrets. A 2xx response can also contain an error.
+function providerFailure(model:string,status:number,detail:unknown){
+ const code="provider_http_"+status;
+ if(status===400){
+  const reason=typeof detail==="string"?detail.slice(0,1500):"";
+  if(/content[_ -]?filter|moderation|policy violation|safety filter/i.test(reason)){
+   return {model,answer:"",code:"provider_declined",error:"The provider declined this request."};
+  }
+  if(/context[_ -]?(?:length|window|limit)|too many (?:input )?tokens|prompt is too long/i.test(reason)){
+   return {model,answer:"",code:"context_limit",error:"This conversation exceeds the model’s context. Start a new chat or shorten the attachment."};
+  }
+ }
+ const errors:Record<number,string>={
+  400:"The free model could not accept this request. Try a shorter message or a new chat.",
+  401:"The hosted provider rejected the gateway credentials.",
+  402:"The provider account cannot access this route. No paid fallback was used.",
+  403:"The hosted provider denied this request.",
+  404:"No compatible free model was available with your privacy settings. Please retry later.",
+  429:"The free provider is at its request limit. Please wait before retrying.",
+ };
+ return {model,answer:"",code,error:errors[status]||"The hosted provider returned HTTP "+status+". Please retry later."};
+}
 async function complete(key:string,model:string,turns:Turn[],system:string,ms:number,max:number,tier:Tier,adviser=false,audience:Audience="public",coding=false,compatibility=false){
  if(BASE!==origin || !freeRoute(model))throw Error("Unsupported route");
  try{
   // Owner answers use the model's native output window. Public calls and
   // auxiliary passage selectors retain their existing budgets.
-  const body={model,stream:false,...(audience==="owner"&&!adviser&&!compatibility?{}:{max_tokens:max}),temperature:adviser||coding?0.2:0.7,
+  const body={model,stream:false,...(audience==="owner"&&!adviser&&!compatibility?{}:{max_tokens:max}),...(compatibility?{}:{temperature:adviser||coding?0.2:0.7}),
     messages:[{role:"system",content:system},...turns],
     ...(compatibility?{}:{reasoning:{effort:adviser?"low":tiers[tier].effort,exclude:true}}),
     provider:providerPolicy(adviser)};
   const res=await fetch(BASE+"/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(ms)});
-  if(!res.ok){const status=res.status;await res.body?.cancel().catch(()=>{});return {model,answer:"",code:"provider_http_"+status,error:status===429?"Free request allowance or provider capacity reached (429).":status===404?"No route matches the privacy and model settings (404).":status===401||status===403?"Provider authentication or permissions rejected ("+status+").":status===402?"Provider account cannot access this route (402).":"Provider request failed ("+status+")."};}
+  if(!res.ok){
+    let detail:unknown;
+    if(res.status===400){
+      const data=await readBoundedJson(res,16384).catch(()=>null);
+      detail=data?.error?.message;
+    }else await res.body?.cancel().catch(()=>{});
+    return providerFailure(model,res.status,detail);
+  }
   let data;
   try{data=await res.json();}catch(e){
     if(e instanceof SyntaxError)return {model,answer:"",code:"provider_json",error:"The provider returned an unreadable reply."};
     throw e;
+  }
+  const error=data?.error||data?.choices?.[0]?.error;
+  if(error){
+    const status=Number(error.code);
+    if(Number.isInteger(status)&&status>=400&&status<600)return providerFailure(model,status,error.message);
+    if(/^(?:content_filter|moderation|safety)$/i.test(String(error.code)))return providerFailure(model,400,"content_filter");
   }
   const parsed=readCompletion(data,audience);
   return {model:parsed.model||model,served:parsed.model,reason:parsed.reason,answer:parsed.answer.slice(0,32000),code:parsed.answer&&parsed.reason!=="refused"?(parsed.reason==="length"||parsed.answer.length>32000?"partial":"ok"):parsed.reason,error:parsed.error};
@@ -302,7 +339,7 @@ Deno.serve(async(req:Request)=>{
  let worker:string|null=null,served:string|null=null,retries=0,fallbacks=0,examplesUsed=0;
  let exampleStatus="off";
  const outcomes:string[]=[];
- const outcome=(v:string)=>/^(?:ok|partial|error|unknown|stop|length|tool_calls|refused|provider_declined|provider_http_[0-9]{3}|provider_json|model_timeout|provider_connection|daily_limit|usage_unavailable)$/.test(v)?v:"other";
+ const outcome=(v:string)=>/^(?:ok|partial|error|unknown|stop|length|tool_calls|refused|provider_declined|context_limit|provider_http_[0-9]{3}|provider_json|model_timeout|provider_connection|daily_limit|usage_unavailable)$/.test(v)?v:"other";
  const reply=(body:Record<string,unknown>,status=200)=>{
    if(!ownerRequest||status!==200)return jsonReply(body,status);
    const debug={tier,worker,model:served,retries,fallbacks,examplesUsed,exampleStatus,elapsedMs:Date.now()-started,outcomes};
@@ -349,7 +386,7 @@ Deno.serve(async(req:Request)=>{
     return await evidenceOnly(question,input.review===true);
   }
   if(ownerRequest&&!attachment&&/^(?:do you |can you |are you |you )?(?:have (?:access to |a connection to )?|access |connected to |use |edit (?:in )?)b[e]?lender(?: access)?[?!. ]*$/i.test(question)){
-    return local("Open 3D Studio in the Nexus AI toolbar to check this computer, pair Blender or send edits. Only the paired app can see a selection. Blender asks you to approve each change.","ok",true);
+    return local("Ask here to build a desk in Blender. Pair this computer once in 3D Studio. The paired app can read the selection and you approve changes inside Blender.","ok",true);
   }
   const command=readCommand(question)??question;
   const taskRequest=!attachment&&ownerRequest?taskIntent(command):null;
@@ -365,6 +402,11 @@ Deno.serve(async(req:Request)=>{
   }
   // Deterministic capability reporting and fixed-repository metadata, no model calls.
   if(!attachment&&capabilityIntent(question))return local(capabilityReport(ownerRequest),"ok",true);
+  const filesToCheck=ownerRequest&&!attachment&&!input.projectActive?checkIntent(question):null;
+  if(filesToCheck){
+   const checked=await checkRepository(filesToCheck);
+   return reply({answers:[{model:"Nexus code checks",answer:checked.answer,code:"ok"}],sources:checked.sources,toolsUsed:checked.toolsUsed,usage:{attempts:0},memoryCount:0,privateWork:true});
+  }
   const metadataRequest=!attachment&&ownerRequest?repositoryMetaIntent(command):null;
   if(metadataRequest){
    const result=await repositoryMetadata(metadataRequest,boundedJson);
@@ -411,7 +453,7 @@ Deno.serve(async(req:Request)=>{
   if(!key)return reply({answers:[],notice:"AI consultation is not configured."});
   if(BASE!==origin)return local("The configured AI route cannot enforce the free-only price ceiling. No model request was sent.","price_control_unavailable");
   const memories:string[]=(!plan||project)&&input.memoryEnabled!==false&&!attachment&&input.mode!=='development'&&Array.isArray(input.memories)?input.memories.filter((m:any)=>typeof m==="string"&&!containsCredential(m)&&!taskPrivate(m)&&!m.includes("@nexus.project:")&&(project===m.startsWith("User-confirmed project "))).slice(0,project?3:5).map((m:string)=>m.slice(0,500)):[];
-  const history:Turn[]=Array.isArray(input.history)?input.history.slice(-8).filter((m:any)=>m&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string"&&!containsCredential(m.content)&&!taskPrivate(m.content)&&!m.content.includes("@nexus.project:")).map((m:any)=>({role:m.role,content:m.content.slice(0,1500)})):[];
+  const history:Turn[]=Array.isArray(input.history)?input.history.slice(-8).filter((m:any)=>m&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string"&&m.content.slice(0,1500).trim()&&!containsCredential(m.content)&&!taskPrivate(m.content)&&!m.content.includes("@nexus.project:")).map((m:any)=>({role:m.role,content:m.content.slice(0,1500)})):[];
   const development=input.mode==="development";
   const directGov=!privateWork&&!attachment&&!development?governmentPath(question.match(/https:\/\/www\.gov\.uk\/[a-z0-9/_-]+(?=\s|$|[?.#,])/i)?.[0]||""):"";
   const website=link&&!directGov?link:"";
@@ -442,7 +484,9 @@ Deno.serve(async(req:Request)=>{
       const res=await fetch(BASE+"/models",{redirect:"error",signal:AbortSignal.timeout(2500)});
       if(!res.ok)return [];
       const d=await res.json();
-      return registry(Array.isArray(d.data)?d.data:[],PRIORITY,tier);
+      // Prefer a chat route seen answering this deployment. It must still
+      // appear in the current zero-price catalogue and pass provider policy.
+      return registry(Array.isArray(d.data)?d.data:[],[...PRIORITY,"recursive/flint-v1.1:free"],tier);
     }catch{return [];}
   })();
   let catalog:Worker[]=[];
@@ -526,7 +570,7 @@ Deno.serve(async(req:Request)=>{
   if(turns.length&&turns[turns.length-1].role==="user")turns[turns.length-1].content+="\n\n"+current;else turns.push({role:"user",content:current});
   // Scene access is an optional tool, never the assistant's default role.
   const sceneHelp=ownerRequest&&/\b(?:blender|belender|bpy|3d studio)\b/i.test(question)
-    ?"\nFor Blender questions, answer the question in chat. Only if the user wants to perform a scene action, explain that 3D Studio requires a paired local session, preview and approval in Blender. The hosted chat cannot see the selection or apply a change."
+    ?"\nFor Blender questions, answer the question in chat. For a scene action, explain that a direct request in main chat can prepare a local preview. 3D Studio handles pairing and Blender asks for approval. The hosted chat cannot see the selection or apply a change."
     :"";
   const system=!skipReview&&linked?pagePrompt+ownerRule:!skipReview&&review?verificationPrompt+ownerRule+(examplesUsed?" Earlier example pairs illustrate JSON formatting only. Never cite them. Only the final request contains eligible passages.":""):SYSTEM_BASE+sceneHelp+"\n"+directPrompt(tier,audience)+"\n"+responseStyle(input)+(plan?" "+engineeringGuide:"")+(input.memoryEnabled!==false&&input.memoryConflict===true&&!attachment&&!development?" Relevant memories conflict and have been withheld. Ask the user to confirm the current preference instead of guessing.":"")+(attachment?" Analyse only the supplied attachment for file-specific claims. State when it is incomplete or truncated; do not claim other files were read.":"")+(development?" Draft a bounded software improvement proposal for Nexus AI: goal, assumptions, code or pseudocode, tests, rollback and limitations. Do not claim source access unless code was supplied. Do not claim execution or deployment. Preserve authentication, privacy and cost controls.":"");
   const maxTokens=linked?512:budget.tokens;
@@ -537,43 +581,48 @@ Deno.serve(async(req:Request)=>{
   const firstMs=Math.max(1000,Math.min(budget.timeout,36000-(Date.now()-started)));
   let result=await complete(key,primary,turns,system,firstMs,maxTokens,tier,false,audience,!!plan);
   outcomes.push(outcome(result.code));
-  if(result.code==="provider_http_400"&&!disconnected&&Date.now()-started<25000){
+  const startedWith=result.code;
+  // Budget the entire chain. A timeout can be followed by a missing route
+  // and then a parameter rejection on a completely different worker.
+  const tried=new Set([primary,result.model]);
+  let simplified=false;
+  const ordinaryRetries=budget.recovery?(freeChat&&startedWith==="model_timeout"?2:1):0;
+  while(!result.answer&&!disconnected&&retries<3&&Date.now()-started<30000){
+    const badRequest=result.code==="provider_http_400";
+    const missing=result.code==="provider_http_404";
+    if(!badRequest&&!missing&&(!canRecover(result.code)||retries>=ordinaryRetries))break;
+    // One lean attempt for a rejected primary. Change workers for failed
+    // backups instead of re-sending incompatible fields to the same model.
+    let next:string=worker;
+    if(badRequest&&!simplified&&retries===0){
+      simplified=true;
+    }else{
+      if(!catalog.length)catalog=await catalogModels();
+      const candidate=catalog.find(w=>!tried.has(w.id))?.id;
+      const canReuseRouter=!tried.has(router)||(!retries&&!missing&&!badRequest&&
+        result.code!=="length"&&result.code!=="stop");
+      if(!candidate&&!canReuseRouter)break;
+      next=candidate??router;
+      if(missing||badRequest||!catalog.find(w=>w.id===next)?.reasoning)simplified=true;
+    }
+    if(disconnected||Date.now()-started>=30000)break;
     const extra=await reserve();
-    if(extra.allowed&&!disconnected){
-      retries++;
-      result=await complete(key,primary,turns,system,Math.min(10000,39000-(Date.now()-started)),maxTokens,tier,false,audience,!!plan,true);
-      outcomes.push(outcome(result.code));
+    if(!extra.allowed){
+      result={...result,code:extra.error.startsWith("The Nexus daily")?"daily_limit":"usage_unavailable",error:extra.error};
+      break;
     }
+    const remaining=39000-(Date.now()-started);
+    if(disconnected||remaining<=0)break;
+    retries++;
+    if(next!==worker){fallbacks++;fallbackUsed=true;}
+    worker=next;
+    tried.add(next);
+    result=await complete(key,next,turns,system,Math.min(freeChat?14000:10000,remaining),maxTokens,tier,false,audience,!!plan,simplified);
+    outcomes.push(outcome(result.code));
+    tried.add(result.model);
   }
-  const firstCode=result.code;
-  // Retry only transient failures. Never resubmit refusals, quota or auth failures.
-  if((budget.recovery||firstCode==="provider_http_404")&&!disconnected&&!result.answer&&canRecover(firstCode)&&Date.now()-started<30000){
-    if(!catalog.length)catalog=await catalogModels();
-    const tried=new Set([primary,result.model]);
-    const backups=firstCode==="provider_http_404"?3:freeChat&&firstCode==="model_timeout"?2:1;
-    for(let i=0;i<backups&&!disconnected&&Date.now()-started<30000;i++){
-      const fallback=catalog.find(w=>!tried.has(w.id))?.id ??
-        (!tried.has(router) || (i===0 && firstCode!=="length" && firstCode!=="stop") ? router : null);
-      if(!fallback||tried.has(fallback)&&firstCode==="provider_http_404")break;
-      const extra=await reserve();
-      if(!extra.allowed){
-        result={...result,code:extra.error.startsWith("The Nexus daily")?"daily_limit":"usage_unavailable",error:extra.error};
-        break;
-      }
-      const remaining=39000-(Date.now()-started);
-      if(disconnected||remaining<=0)break;
-      retries++;
-      if(fallback!==worker){fallbacks++;fallbackUsed=true;}
-      worker=fallback;
-      tried.add(fallback);
-      result=await complete(key,fallback,turns,system,Math.min(freeChat?14000:10000,remaining),maxTokens,tier,false,audience,!!plan);
-      outcomes.push(outcome(result.code));
-      if(result.answer||!canRecover(result.code))break;
-      tried.add(result.model);
-    }
-    if(firstCode==="model_timeout"&&result.code==="stop"&&!result.answer){
-      result={...result,error:"The first model timed out and no backup returned text. Select Retry to try again."};
-    }
+  if(startedWith==="model_timeout"&&result.code==="stop"&&!result.answer){
+    result={...result,error:"The first model timed out and no backup returned text. Select Retry to try again."};
   }
   // At most one revision of a completed draft using local diagnostics,
   // with a separate quota reservation.

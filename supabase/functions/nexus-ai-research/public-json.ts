@@ -12,6 +12,11 @@ export async function boundedJson(url: string, ms = 4500, limit = 1500000) {
     await r.body?.cancel();
     return null;
   }
+  return await readBoundedJson(r, limit);
+}
+
+export async function readBoundedJson(r: Response, limit: number) {
+  if (!r.body) return null;
   const reader = r.body.getReader();
   let size = 0;
   const chunks: Uint8Array[] = [];

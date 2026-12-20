@@ -2,7 +2,7 @@
 
 const ROOT="https://github.com/svaierzsolt7-web/my-chat-app", API="https://api.github.com/repos/svaierzsolt7-web/my-chat-app";
 
-function safePath(path){
+export function safePath(path){
  return typeof path==="string"&&path.length<=220&&/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(path)&&path.split("/").every(s=>s&&s!=="."&&s!==".."&&!s.startsWith("."))&&!/(?:^|[/_.-])(?:secret|secrets|credentials?|passwords?|private[_-]?key|tokens?)(?:[/_.-]|$)/i.test(path)&&/\.(?:md|txt|js|mjs|cjs|ts|json|html|css|py|sql|yml|yaml)$/i.test(path);
 }
 
@@ -27,7 +27,8 @@ function decodeBlob(b){
 
 function repoName(){return "svaierzsolt7-web/my-chat-app";}
 
-export async function readRepository(intent,get,hasCredential){
+/** @param {((body:string)=>void)} [onFile] */
+export async function readRepository(intent,get,hasCredential,onFile=undefined){
  const source=(url,title,excerpt)=>({source_url:url,source_type:"website",title,excerpt,license:"Owner's public repository; no training or licence assertion",retrieved_at:new Date().toISOString()});
  const fail=message=>({answer:message,sources:[],code:"repository_unavailable"});
  try{
@@ -44,6 +45,11 @@ export async function readRepository(intent,get,hasCredential){
   const blob=await get(API+"/git/blobs/"+file.sha,5000,850000);
   if(blob?.sha!==file.sha)return fail("GitHub did not return the requested file blob. No file contents were verified.");
   const body=decodeBlob(blob);
+  if(onFile&&intent.kind==="file"){
+   if(hasCredential(body))return fail("File withheld.");
+   onFile(body);
+   return {answer:"",sources:[source(ROOT+"/blob/"+sha+"/"+path,path,"")],code:"ok"};
+  }
   const lines=body.split(/\r?\n/);
   const start=intent.kind==="file"?intent.start:1;
   const end=Math.min(lines.length,intent.kind==="file"?intent.end:28);

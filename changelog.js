@@ -1,6 +1,11 @@
 'use strict';
 // User-facing release history.
 const NX_CHANGELOG = [
+ ["19.1.17","Blender in chat, file tools and AI recovery",[
+  "Ask “Build me a desk in Blender” in main chat. See the preview here and approve changes in Blender. Desks, chairs, workstations and simple shapes work without a model.",
+  "Ask “Analyse this CSV” for a local chart, “Format this JSON” for a download or “Export this chat” for Markdown. Check up to three public Nexus JavaScript or JSON files together.",
+  "Hosted chat can recover when a timeout leads to another unavailable model. Retyping the same unanswered message reuses it. Free-only pricing and privacy settings stay on."
+ ]],
  ["19.1.16","Nexus AI development update",[
   "General conversation instructions and model error recovery have been improved in the AI source code; live gateway deployment is not yet verified.",
   "New development foundations cover multi-step agents, automatic tool decisions, project file operations, task history and progress tracking.",
@@ -915,6 +920,7 @@ const NX_RELEASE_ART = {
 // Dates are recorded repository release/merge dates, not inferred deployment times.
 // Unknown historical dates remain separate until verified.
 const NX_RELEASE_DAYS = {
+ "19.1.17":"2026-12-20",
  "19.1.16":"2026-12-20",
  "19.1.15":"2026-12-18",
  "19.1.14":"2026-12-13",

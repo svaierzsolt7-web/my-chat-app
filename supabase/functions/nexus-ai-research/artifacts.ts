@@ -185,3 +185,11 @@ export function inspectArtifacts(text: string, filename = "") {
   const checks = scan(text, filename);
   return { checks, invalid: checks.some((c) => !c.ok) };
 }
+
+// This larger bound is only for a verified public repository blob.
+export function inspectRepositoryFile(text:string,path:string):Check {
+  if(text.length>120000)return fail("Input","File exceeds the 120,000 character static check limit.");
+  const kind=/(?:^|\/)package\.json$/i.test(path)?"package.json":/\.(js|mjs|cjs|json)$/i.exec(path)?.[1].toLowerCase();
+  if(!kind)return fail("Input","Unsupported source type.");
+  return inspect(text,kind,0);
+}
