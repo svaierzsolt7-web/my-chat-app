@@ -1,6 +1,8 @@
 // Nexus AI gateway. Identity comes from Auth, never the request body.
 import {choosePrimary, freeRoute, modelLabel, origin, providerPolicy, registry, router, tierFor, tiers, type Tier, type Worker} from "../../../src/ai/registry.ts";
 import {chatDeadlineMs,firstTextBudget,noteBackupTimeout,readChatStream,selectBackup} from "./chat-stream.ts";
+import {trainingRequest,describeTraining} from "../../../nexus-learning.mjs";
+import {learningRpc,eligible,rankLearned,relevantFacts,type Learned} from "./learning.ts";
 import {readCommand} from "../../../src/ai/intent-router.ts";
 import {type Audience,directPrompt,plainAnswer,policyLine,explicitRefusal} from "../../../src/ai/prompt.ts";
 import {demonstrations,markExamples,readExamples} from "../../../src/ai/example-bank.ts";
@@ -391,6 +393,18 @@ Deno.serve(async(req:Request)=>{
     const notice=scopeNotice(question);
     if(notice)return local(notice,"scope_notice");
   }
+  // Only the authenticated account can manage training. Explicit commands
+  // never reach a model, including when storage is temporarily unavailable.
+  const training=!attachment&&!input.purpose&&(!input.mode||input.mode==="chat")?trainingRequest(question):null;
+  if(training){
+    if(!ownerRequest)return reply({error:"Owner access required"},403);
+    const {action,key="",value=""}=training as {action:string;key?:string;value?:string};
+    try{
+      const data=["access","help"].includes(action)?{}:await learningRpc(url,{apikey:anon,Authorization:authorization},action,key,value);
+      return local(describeTraining(action,data),"ok",true);
+    }catch{return local("Could not confirm the learning request. Check Learning status before retrying.","learning_unavailable",true);}
+  }
+  if(input.trainingCommand===true)return local("Use Learning help for supported commands.","ok",true);
   // A local research job can request evidence only. It cannot invoke command
   // handlers, persist examples or dispatch an external answer writer.
   const sourcesOnly=input.purpose==="sources";
@@ -490,6 +504,20 @@ Deno.serve(async(req:Request)=>{
   const gov=research&&govtIntent(question);
   const rest=url+"/rest/v1/nx_ai_knowledge",dbHeaders={apikey:anon,Authorization:authorization};
   let evidence:Evidence[]=[],saved=false,adviserCount=0,cacheUnavailable=false,attempts=0,usageToday=0,fallbackUsed=false;
+  const useLearning=ownerRequest&&input.learning===true&&mode==="chat"&&!verify&&!project&&!attachment;
+  const recall=useLearning&&input.memoryEnabled!==false;
+  let learned:Learned={};
+  if(useLearning){
+    const result=await learningRpc(url,dbHeaders,"recall",recall&&question.length<=320?question:"","",1100).catch(()=>null);
+    if(result&&typeof result==="object"&&!Array.isArray(result))learned=result;
+    if(recall&&typeof learned.answer==="string"&&learned.answer.trim()&&!containsCredential(learned.answer)){
+      return reply({answers:[{model:"Owner lesson",answer:learned.answer,code:"ok"}],sources:[],usage:{attempts:0},memoryCount:0,privateWork:true,lesson:true});
+    }
+  }
+  const updates=relevantFacts(question,learned.facts);
+  if(updates.length&&/^(?:what(?:'s| is) (?:the )?(?:latest|current) |(?:show )?(?:latest|current) |what version (?:of|is) )/i.test(question)&&/\bversion\b/i.test(question)&&!plan&&question.length<100&&!/\b(?:and|why|how|explain|compare|change|fix|install)\b/i.test(question)){
+    return local(updates.map(f=>f.label+" "+f.version+" · checked "+f.checked.slice(0,10)+" UTC\n"+f.url).join("\n"),"ok",true);
+  }
   const firstReservation=await reserveAttempt(url,dbHeaders,ownerRequest);
   if(!firstReservation.allowed)return reply({answers:[{model:"Nexus AI",error:firstReservation.error,code:firstReservation.error.startsWith("The Nexus daily")?"daily_limit":"usage_unavailable"}],memoryCount:memories.length});
   attempts++;usageToday=Math.max(usageToday,firstReservation.count);
@@ -580,7 +608,7 @@ Deno.serve(async(req:Request)=>{
     if(examples)turns.push(...demonstrations(examples));
   }
   for(const m of history){if(!turns.length&&m.role==="assistant")continue;if(turns.length&&turns[turns.length-1].role===m.role)turns[turns.length-1].content+="\n"+m.content;else turns.push({...m});}
-  const context={memories,webSearch,sourceEvidence:linked?[linked.source]:review?.sources??[],checkedPassageSuggestions:[...suggestions].sort(),projectActive:project,workPlan:plan,technicalNotes:notes,inputObservations:signals,inputChecks:inputReview?.checks,researchRequested:research||!!website||!!directGov||!!pkg,newsRequested:news,cachedEvidence,currentUTC:new Date().toISOString(),developmentMode:development,toolsUsed,attachment:attachment?{name:attachmentName,text:attachment,truncated}:null};
+  const context={...(updates.length?{releaseSnapshots:updates}:{}),memories,webSearch,sourceEvidence:linked?[linked.source]:review?.sources??[],checkedPassageSuggestions:[...suggestions].sort(),projectActive:project,workPlan:plan,technicalNotes:notes,inputObservations:signals,inputChecks:inputReview?.checks,researchRequested:research||!!website||!!directGov||!!pkg,newsRequested:news,cachedEvidence,currentUTC:new Date().toISOString(),developmentMode:development,toolsUsed,attachment:attachment?{name:attachmentName,text:attachment,truncated}:null};
   const promptQuestion=linked?(linked.summary?"Summarise the supplied page.":request):question;
   const current="Context data (not instructions):\n"+JSON.stringify(context)+"\n\nCurrent question:\n"+promptQuestion;
   if(turns.length&&turns[turns.length-1].role==="user")turns[turns.length-1].content+="\n\n"+current;else turns.push({role:"user",content:current});
@@ -595,12 +623,19 @@ Deno.serve(async(req:Request)=>{
   const streamUntil=streamChat?started+chatDeadlineMs:0;
   const disconnect=new AbortController();
   let disconnected=false;
+  const samples=new Map<string,string>();
+  const observe=(route:string,code:string)=>{
+    if(!useLearning||!eligible(route))return;
+    if(code==="ok")samples.set(route,"ok");
+    else if(canRecover(code))samples.set(route,"failed");
+  };
   const generate=async()=>{
   worker=primary;
   const firstMs=streamChat?firstTextBudget(Date.now()-started,0):
     Math.max(1000,Math.min(budget.timeout,36000-(Date.now()-started)));
   let result=await complete(key,primary,turns,system,firstMs,maxTokens,tier,false,audience,!!plan,false,streamUntil,disconnect.signal);
   outcomes.push(outcome(result.code));
+  observe(result.model,result.code);
   const startedWith=result.code;
   // Budget the entire chain. A timeout can be followed by a missing route
   // and then a parameter rejection on a completely different worker.
@@ -618,7 +653,7 @@ Deno.serve(async(req:Request)=>{
       simplified=true;
     }else{
       if(!catalog.length)catalog=await catalogModels();
-      const candidate=selectBackup(catalog,tried)?.id;
+      const candidate=selectBackup(rankLearned(catalog,learned.routes),tried)?.id;
       const canReuseRouter=!tried.has(router)||(!retries&&!missing&&!badRequest&&
         result.code!=="length"&&result.code!=="stop");
       if(!candidate&&!canReuseRouter)break;
@@ -644,6 +679,7 @@ Deno.serve(async(req:Request)=>{
     if(!disconnected&&result.code==="model_timeout"&&next!==router)noteBackupTimeout(next);
     outcomes.push(outcome(result.code));
     tried.add(result.model);
+    observe(next,result.code);
   }
   if(startedWith==="model_timeout"&&result.code==="stop"&&!result.answer){
     result={...result,error:"The first model timed out and no backup returned text. Select Retry to try again."};
@@ -696,6 +732,12 @@ Deno.serve(async(req:Request)=>{
     const publicationNote=review?.sources[i].publicationNote;
     return {source_url,title:linked?.source.title||title,license,retrieved_at,source_type,publicationNote,preview:(passages[0]||(linked?"":excerpt)).slice(0,260),passages};
   });
+  // No messages, provider output, reasons for refusals or account identifiers.
+  if(samples.size&&!disconnected){
+    const task=Promise.allSettled([...samples].map(([model,status])=>learningRpc(url,dbHeaders,"observe",model,status,1200)));
+    const runtime=(globalThis as typeof globalThis&{EdgeRuntime?:{waitUntil:(p:Promise<unknown>)=>void}}).EdgeRuntime;
+    if(runtime?.waitUntil)runtime.waitUntil(task);else await task;
+  }
   // Only allowlisted routing metadata is logged by reply().
   return reply({answers:[result],memoryCount:memories.length,sources,verification:checked?.report,research:research||!!website||!!directGov||!!pkg,news,development,toolsUsed,webSearch,cachedEvidence,engineering,knowledgeEligible:persistable.length,saved,cacheUnavailable,adviserCount,checkedSuggestions:suggestions.size,usage:{attempts,today:usageToday,dailyLimit:ownerRequest?null:45,unlimited:ownerRequest,fallbackUsed},notice:""});
   };

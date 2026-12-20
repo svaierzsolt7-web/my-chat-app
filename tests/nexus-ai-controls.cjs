@@ -221,7 +221,30 @@ async function check(browser, width, height){
     await page.waitForFunction(()=>!document.querySelector('.nxa-form button[type=submit]').disabled);
     await ask('How do I use materials in Blender?');
     assert.equal(requests.at(-1).question,'How do I use materials in Blender?');
+    await ask('Learning status');
+    assert.equal(requests.at(-1).trainingCommand,true);
+    assert.deepEqual(requests.at(-1).history,[]);
+    assert.deepEqual(requests.at(-1).memories,[]);
+    await ask('Teach: Test question => Owner answer');
+    assert.equal(requests.at(-1).trainingCommand,true);
+    await ask('Tell me a joke again');
+    assert.doesNotMatch(JSON.stringify(requests.at(-1)),/Owner answer|Test question|Learning status/);
     const fileCount=requests.length;
+    await ask('Feature status');
+    assert.match(await page.locator('.nxa-assistant').last().innerText(),/25\. Projects/);
+    await page.evaluate(()=>{
+      class LocalSpeech{
+        get processLocally(){return true;}
+        set processLocally(v){}
+        start(){this.onresult({results:[[{transcript:'Local draft only'}]]});this.onend();}
+        abort(){}
+      }
+      window.SpeechRecognition=LocalSpeech;
+    });
+    await ask('Dictate');
+    assert.equal(await q.inputValue(),'Local draft only');
+    assert.equal(requests.length,fileCount);
+    await q.fill('');
     await page.evaluate(()=>{
       window.spoken=[];
       window.nxReadMessageAloud=text=>window.spoken.push(text);
