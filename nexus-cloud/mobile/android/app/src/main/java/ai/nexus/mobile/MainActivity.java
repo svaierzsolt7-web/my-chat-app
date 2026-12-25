@@ -16,11 +16,16 @@ public class MainActivity extends Activity {
  private void render(){
  messages.removeAllViews();
  String all=transcript.getText().toString();
- if(all.isEmpty()){TextView welcome=label("What are we building today?",26,Color.WHITE);welcome.setPadding(dp(12),dp(48),dp(12),dp(12));messages.addView(welcome);messages.addView(label("Write code, plan a project, or ask a question.",15,0xffa5a9b5));}
- else {for(String item:all.split("\\n\\n(?=You: |Nexus: )")){boolean user=item.startsWith("You: ");TextView bubble=label(item.replaceFirst("^(You: |Nexus: )","").trim(),16,0xffeeeeef);bubble.setTextIsSelectable(true);bubble.setPadding(dp(14),dp(12),dp(14),dp(12));bubble.setBackground(surface(user?0xff29354a:0xff1b2029,18));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(user?dp(40):0,dp(8),user?0:dp(16),dp(8));messages.addView(label(user?"YOU":"NEXUS",11,0xffa5a9b5));messages.addView(bubble,p);}}
+ if(all.isEmpty()){TextView welcome=label("What are we building today?",26,Color.WHITE);welcome.setPadding(dp(8),dp(80),dp(8),dp(16));welcome.setGravity(17);welcome.setTypeface(null,1);messages.addView(welcome);suggest("⌘   Write code","Help me write code for ");suggest("◇   Build a Roblox game","Help me design a Roblox game.");suggest("✧   Explore an idea","Help me explore an idea.");}
+ else {for(String item:all.split("\\n\\n(?=You: |Nexus: )")){boolean user=item.startsWith("You: ");TextView bubble=label(item.replaceFirst("^(You: |Nexus: )","").trim(),16,0xffeeeeef);bubble.setTextIsSelectable(true);bubble.setLineSpacing(dp(4),1f);bubble.setPadding(dp(14),dp(12),dp(14),dp(12));bubble.setBackground(surface(user?0xff303030:0xff171717,18));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(user?dp(40):0,dp(8),user?0:dp(16),dp(8));if(!user)messages.addView(label("Nexus",13,0xffaaaaaa));messages.addView(bubble,p);}}
  scroll.post(()->scroll.fullScroll(android.view.View.FOCUS_DOWN));
  }
  private boolean ready=false;
+ private boolean generating=false;
+ private EditText composer;
+ private TextView action(String text,Runnable run){TextView t=label(text,22,0xffeeeeee);t.setGravity(17);t.setMinWidth(dp(48));t.setMinHeight(dp(48));t.setOnClickListener(v->run.run());return t;}
+ private void suggest(String title,String prompt){TextView t=label(title,15,0xffdddddd);t.setPadding(dp(16),dp(14),dp(16),dp(14));t.setBackground(surface(0xff252525,16));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(8);messages.addView(t,p);t.setOnClickListener(v->{composer.setText(prompt);composer.requestFocus();});}
+
  private void append(String text){
  transcript.append(text+"\n\n"); render();
  getPreferences(0).edit().putString("transcript",transcript.getText().toString()).apply();
@@ -54,22 +59,22 @@ public class MainActivity extends Activity {
  @Override protected void onDestroy(){io.shutdownNow();engine.close();super.onDestroy();}
  @Override public void onCreate(Bundle state) {
  super.onCreate(state);
- LinearLayout layout=new LinearLayout(this); layout.setOrientation(1); layout.setPadding(dp(16),dp(36),dp(16),dp(16)); layout.setBackgroundColor(Color.rgb(16,19,24));
- TextView title=new TextView(this); title.setText("Nexus AI"); title.setTextSize(23); title.setTextColor(Color.WHITE); layout.addView(title);
+ LinearLayout layout=new LinearLayout(this); layout.setOrientation(1); layout.setPadding(dp(14),dp(12),dp(14),dp(10)); layout.setBackgroundColor(0xff171717);getWindow().setStatusBarColor(0xff171717);getWindow().setNavigationBarColor(0xff171717);getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);layout.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets x=i.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime());v.setPadding(dp(14),x.top+dp(8),dp(14),x.bottom+dp(8));return i;});
+ TextView title=new TextView(this); title.setText("Nexus AI"); title.setTextSize(23); title.setTextColor(Color.WHITE); LinearLayout header=new LinearLayout(this);header.setGravity(android.view.Gravity.CENTER_VERTICAL);layout.addView(header);title.setText("Nexus ▾");title.setTextSize(20);title.setTypeface(null,1);
  ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo(); getSystemService(ActivityManager.class).getMemoryInfo(info);
- status=new TextView(this); status.setText(String.format("Device RAM: %.1f GiB\nAvailable: %.1f GiB\nInference engine not installed",info.totalMem/1073741824.0,info.availMem/1073741824.0)); status.setTextColor(Color.LTGRAY); layout.addView(status);
+ status=new TextView(this); status.setText(NativeEngine.available()?"Local · Select a model":"Local engine unavailable"); status.setTextColor(Color.LTGRAY); status.setTextSize(12);layout.addView(status);
  Button choose=new Button(this); choose.setText("Select GGUF model"); choose.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,10);});
  Button update=new Button(this); update.setText("Check for updates"); update.setOnClickListener(v->UpdateManager.check(this,true));
  transcript=new TextView(this);transcript.setTextColor(Color.WHITE);transcript.setText(getPreferences(0).getString("transcript",""));
  scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
- EditText input=new EditText(this);input.setHint("Ask Nexus");input.setTextColor(Color.WHITE);input.setBackground(surface(0xff222833,20));input.setPadding(dp(16),dp(12),dp(16),dp(12));input.setHintTextColor(0xffa5a9b5);layout.addView(input);
- Button send=new Button(this);send.setText("Send ↑");send.setTextColor(Color.WHITE);send.setBackground(surface(0xff435cc7,20));layout.addView(send);
+ LinearLayout dock=new LinearLayout(this);dock.setGravity(android.view.Gravity.CENTER_VERTICAL);dock.setPadding(dp(8),dp(4),dp(8),dp(4));dock.setBackground(surface(0xff2b2b2b,28));EditText input=new EditText(this);composer=input;input.setMaxLines(5);input.setTextSize(16);input.setHint("Ask Nexus");input.setTextColor(Color.WHITE);input.setBackgroundColor(Color.TRANSPARENT);input.setPadding(dp(16),dp(12),dp(16),dp(12));input.setHintTextColor(0xffa5a9b5);dock.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+ Button send=new Button(this);send.setText("↑");send.setTextSize(24);send.setTextColor(0xff171717);send.setMinWidth(0);send.setMinimumWidth(0);send.setPadding(0,0,0,0);send.setBackground(surface(Color.WHITE,24));dock.addView(send,new LinearLayout.LayoutParams(dp(44),dp(44)));layout.addView(dock);TextView footer=label("Nexus runs locally on your device",11,0xff888888);footer.setGravity(17);footer.setPadding(0,dp(8),0,0);layout.addView(footer);
  send.setOnClickListener(v->{String prompt=input.getText().toString().trim();if(!ready){status.setText("Load a model first");return;}if(prompt.isEmpty())return;
  String previous=transcript.getText().toString();String context=previous.substring(Math.max(0,previous.length()-2500));
- append("You: "+prompt);input.setText("");send.setEnabled(false);choose.setEnabled(false);
- io.submit(()->{try{String answer=engine.ask("You are Nexus, a coding assistant.\n"+context+"\nUser: "+prompt+"\nAssistant:").get();runOnUiThread(()->append("Nexus: "+answer));}catch(Exception ex){runOnUiThread(()->status.setText("Inference error: "+ex.getMessage()));}finally{runOnUiThread(()->{send.setEnabled(true);choose.setEnabled(true);});}});
+ append("You: "+prompt);input.setText("");generating=true;send.setEnabled(false);choose.setEnabled(false);status.setText("Nexus is thinking…");
+ io.submit(()->{try{String answer=engine.ask("You are Nexus, a coding assistant.\n"+context+"\nUser: "+prompt+"\nAssistant:").get();runOnUiThread(()->append("Nexus: "+answer));}catch(Exception ex){runOnUiThread(()->status.setText("Inference error: "+ex.getMessage()));}finally{runOnUiThread(()->{generating=false;send.setEnabled(true);choose.setEnabled(true);status.setText("Local · Model ready");});}});
  });
- Button clear=new Button(this);clear.setText("Clear conversation");clear.setOnClickListener(v->{transcript.setText("");render();getPreferences(0).edit().remove("transcript").apply();});Button menu=new Button(this);menu.setText("Settings · Models · Updates");menu.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Nexus settings").setItems(new String[]{"Import model","Check for updates","New conversation"},(d,w)->{if(w==0)choose.performClick();else if(w==1)update.performClick();else clear.performClick();}).show());layout.addView(menu,1);
+ Button clear=new Button(this);clear.setText("Clear conversation");clear.setOnClickListener(v->{transcript.setText("");render();getPreferences(0).edit().remove("transcript").apply();});Button menu=new Button(this);menu.setText("Settings · Models · Updates");menu.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Nexus settings").setItems(new String[]{"Import model","Check for updates","New conversation"},(d,w)->{if(generating)return;if(w==0)choose.performClick();else if(w==1)update.performClick();else clear.performClick();}).show());header.addView(action("☰",()->menu.performClick()));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));title.setOnClickListener(v->menu.performClick());header.addView(action("＋",()->{if(!generating)new android.app.AlertDialog.Builder(this).setMessage("Clear current conversation?").setNegativeButton("Cancel",null).setPositiveButton("New chat",(d,w)->clear.performClick()).show();}));
  setContentView(layout);
  render();restoreModel();
  UpdateManager.check(this,false);
