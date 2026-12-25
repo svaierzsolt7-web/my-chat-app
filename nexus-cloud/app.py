@@ -1,5 +1,8 @@
 import os, sqlite3, threading, time
 from pathlib import Path
+import json
+from agent import develop
+from memory import Memory
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import HTMLResponse
@@ -50,6 +53,11 @@ def worker():
             time.sleep(2)
             continue
         try:
+            if row[1].startswith("/build "):
+                result = json.dumps(develop(model, Path(db).resolve().parent / "projects" / str(row[0]), row[1][7:]))
+                with connect() as c:
+                    c.execute("UPDATE tasks SET status='completed',result=? WHERE id=?", (result,row[0]))
+                continue
             response = model.create_chat_completion(messages=[{"role":"system","content":"You are Nexus, a software engineering assistant. Produce precise code and tests. Do not claim to have executed tools."},{"role":"user","content":row[1]}],max_tokens=2048)
             result = response["choices"][0]["message"]["content"]
             status = "completed"
