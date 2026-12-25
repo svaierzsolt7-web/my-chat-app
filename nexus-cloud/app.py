@@ -4,7 +4,9 @@ import json
 from agent import develop
 from memory import Memory
 from workspace import Workspace
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
+import io
+import zipfile
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import HTMLResponse
@@ -104,6 +106,24 @@ def project_file(task_id: int, path: str):
         return project_workspace(task_id).read(path)
     except (ValueError, OSError):
         raise HTTPException(404, "File unavailable")
+
+@app.get("/projects/{task_id}/download", dependencies=[Depends(authorize)])
+def download_project(task_id: int):
+    ws = project_workspace(task_id)
+    buffer = io.BytesIO()
+    total = 0
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name in ws.list_files():
+            try:
+                data = ws.read(name).encode("utf-8")
+            except (ValueError, OSError):
+                raise HTTPException(409, "Project contains an unreadable file")
+            total += len(data)
+            if total > 10000000:
+                raise HTTPException(413, "Project export exceeds size limit")
+            archive.writestr(name, data)
+    buffer.seek(0)
+    return StreamingResponse(buffer, media_type="application/zip", headers={"Content-Disposition":f'attachment; filename="nexus-project-{task_id}.zip"'})
 
 class Note(BaseModel):
     body: str = Field(min_length=1, max_length=100000)
