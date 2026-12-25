@@ -47,6 +47,14 @@ def status():
 
 @app.post("/tasks", dependencies=[Depends(authorize)])
 def submit(task: Task):
+    if task.prompt.startswith("/continue "):
+        try:
+            parts = task.prompt.split(" ",2)
+            project_workspace(int(parts[1]))
+            if not parts[2].strip():
+                raise ValueError()
+        except (ValueError, IndexError):
+            raise HTTPException(400,"Use /continue PROJECT_ID instructions")
     with connect() as c:
         c.execute("BEGIN IMMEDIATE")
         if c.execute("SELECT count(*) FROM tasks WHERE status IN ('queued','running')").fetchone()[0] >= 20:
@@ -107,6 +115,16 @@ def worker():
                 reference = fetch_reference(url)
                 Memory(db).add("global",reference["source"],reference["text"])
                 result = json.dumps({"source":reference["source"],"characters":len(reference["text"])})
+                with connect() as c:
+                    c.execute("UPDATE tasks SET status='completed',result=? WHERE id=?", (result,row[0]))
+                continue
+            if row[1].startswith("/continue "):
+                parts = row[1].split(" ",2)
+                project_id = int(parts[1])
+                ws = project_workspace(project_id)
+                objective = parts[2]
+                refs = Memory(db).search(str(project_id),objective) + Memory(db).search("global",objective)
+                result = json.dumps(develop(model,ws.root,objective,references=refs))
                 with connect() as c:
                     c.execute("UPDATE tasks SET status='completed',result=? WHERE id=?", (result,row[0]))
                 continue
