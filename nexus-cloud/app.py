@@ -31,9 +31,12 @@ def connect():
     return sqlite3.connect(db, timeout=30)
 with connect() as c:
     c.execute("CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, prompt TEXT NOT NULL, status TEXT NOT NULL, result TEXT)")
+    if "conversation" not in [row[1] for row in c.execute("PRAGMA table_info(tasks)")]:
+        c.execute("ALTER TABLE tasks ADD COLUMN conversation TEXT NOT NULL DEFAULT 'default'")
     c.execute("UPDATE tasks SET status='queued' WHERE status='running'")
 
 class Task(BaseModel):
+    conversation: str = Field(default="default", pattern=r"^[a-zA-Z0-9_-]{1,64}$")
     prompt: str = Field(min_length=1, max_length=24000)
 
 @app.get("/health")
@@ -60,7 +63,7 @@ def submit(task: Task):
         c.execute("BEGIN IMMEDIATE")
         if c.execute("SELECT count(*) FROM tasks WHERE status IN ('queued','running')").fetchone()[0] >= 20:
             raise HTTPException(429, "Task queue full")
-        cur = c.execute("INSERT INTO tasks(prompt,status) VALUES (?, 'queued')", (task.prompt,))
+        cur = c.execute("INSERT INTO tasks(prompt,status,conversation) VALUES (?, 'queued',?)", (task.prompt,task.conversation))
         return {"id": cur.lastrowid}
 
 @app.get("/tasks", dependencies=[Depends(authorize)])
@@ -102,7 +105,7 @@ def worker():
     while True:
         with connect() as c:
             c.execute("BEGIN IMMEDIATE")
-            row = c.execute("SELECT id,prompt FROM tasks WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
+            row = c.execute("SELECT id,prompt,conversation FROM tasks WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
             if row:
                 c.execute("UPDATE tasks SET status='running' WHERE id=?", (row[0],))
         if not row:
@@ -133,7 +136,13 @@ def worker():
                 with connect() as c:
                     c.execute("UPDATE tasks SET status='completed',result=? WHERE id=?", (result,row[0]))
                 continue
-            response = model.create_chat_completion(messages=[{"role":"system","content":"You are Nexus, a software engineering assistant. Produce precise code and tests. Do not claim to have executed tools."},{"role":"user","content":row[1]}],max_tokens=2048)
+            with connect() as c:
+                history = c.execute("SELECT prompt,result FROM tasks WHERE conversation=? AND id<? AND status='completed' AND substr(prompt,1,1)!='/' ORDER BY id DESC LIMIT 4",(row[2],row[0])).fetchall()
+            messages = [{"role":"system","content":"You are Nexus, a software engineering assistant. Produce precise code and tests. Do not claim to have executed tools."}]
+            for prompt, answer in reversed(history):
+                messages.extend([{"role":"user","content":prompt[:1000]},{"role":"assistant","content":(answer or "")[:1000]}])
+            messages.append({"role":"user","content":row[1]})
+            response = model.create_chat_completion(messages=messages,max_tokens=2048)
             result = response["choices"][0]["message"]["content"]
             status = "completed"
         except Exception as e:
