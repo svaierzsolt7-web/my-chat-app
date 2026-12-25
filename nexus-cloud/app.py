@@ -60,6 +60,29 @@ def tasks():
         c.row_factory = sqlite3.Row
         return [dict(row) for row in c.execute("SELECT * FROM tasks ORDER BY id DESC LIMIT 100")]
 
+RESEARCH_CURRICULUM = (
+    "https://docs.python.org/3/tutorial/classes.html",
+    "https://docs.python.org/3/library/asyncio.html",
+    "https://luau.org/syntax",
+    "https://create.roblox.com/docs/scripting",
+    "https://docs.blender.org/api/current/info_quickstart.html",
+    "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+    "https://www.sqlite.org/lang.html",
+)
+
+def schedule_research():
+    if os.getenv("NEXUS_IDLE_RESEARCH","0") != "1":
+        return
+    with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT 1 FROM tasks WHERE status IN ('queued','running') LIMIT 1").fetchone():
+            return
+        for url in RESEARCH_CURRICULUM:
+            prompt = "/research " + url
+            if not c.execute("SELECT 1 FROM tasks WHERE prompt=? LIMIT 1",(prompt,)).fetchone():
+                c.execute("INSERT INTO tasks(prompt,status) VALUES (?, 'queued')",(prompt,))
+                break
+
 def worker():
     from llama_cpp import Llama
     try:
@@ -75,6 +98,7 @@ def worker():
             if row:
                 c.execute("UPDATE tasks SET status='running' WHERE id=?", (row[0],))
         if not row:
+            schedule_research()
             time.sleep(2)
             continue
         try:
