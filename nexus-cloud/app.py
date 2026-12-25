@@ -17,6 +17,7 @@ token = os.environ["NEXUS_TOKEN"]
 if len(token) < 32:
     raise RuntimeError("NEXUS_TOKEN must contain at least 32 characters")
 auth = HTTPBearer()
+worker_state = {"ready": False, "error": None}
 def authorize(c: HTTPAuthorizationCredentials = Depends(auth)):
     if not secrets.compare_digest(c.credentials, token):
         raise HTTPException(403, "Invalid token")
@@ -30,9 +31,22 @@ with connect() as c:
 class Task(BaseModel):
     prompt: str = Field(min_length=1, max_length=24000)
 
+@app.get("/health")
+def health():
+    return {"ready": worker_state["ready"]}
+
+@app.get("/status", dependencies=[Depends(authorize)])
+def status():
+    with connect() as c:
+        counts = dict(c.execute("SELECT status,count(*) FROM tasks GROUP BY status"))
+    return {"worker":dict(worker_state),"tasks":counts}
+
 @app.post("/tasks", dependencies=[Depends(authorize)])
 def submit(task: Task):
     with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT count(*) FROM tasks WHERE status IN ('queued','running')").fetchone()[0] >= 20:
+            raise HTTPException(429, "Task queue full")
         cur = c.execute("INSERT INTO tasks(prompt,status) VALUES (?, 'queued')", (task.prompt,))
         return {"id": cur.lastrowid}
 
@@ -44,7 +58,12 @@ def tasks():
 
 def worker():
     from llama_cpp import Llama
-    model = Llama(model_path=os.environ["NEXUS_MODEL"], n_ctx=int(os.getenv("NEXUS_CONTEXT","8192")), verbose=False)
+    try:
+        model = Llama(model_path=os.environ["NEXUS_MODEL"], n_ctx=int(os.getenv("NEXUS_CONTEXT","8192")), verbose=False)
+    except Exception as exc:
+        worker_state["error"] = type(exc).__name__
+        return
+    worker_state["ready"] = True
     while True:
         with connect() as c:
             c.execute("BEGIN IMMEDIATE")
