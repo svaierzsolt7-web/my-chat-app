@@ -2,6 +2,7 @@ import os, sqlite3, threading, time
 from pathlib import Path
 import json
 from agent import develop
+from model_runtime import load_model
 from memory import Memory
 from research import fetch_reference
 from urllib.parse import urlsplit
@@ -92,9 +93,8 @@ def schedule_research():
                 break
 
 def worker():
-    from llama_cpp import Llama
     try:
-        model = Llama(model_path=os.environ["NEXUS_MODEL"], n_ctx=int(os.getenv("NEXUS_CONTEXT","8192")), verbose=False)
+        model = load_model()
     except Exception as exc:
         worker_state["error"] = type(exc).__name__
         return
