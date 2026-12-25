@@ -3,6 +3,8 @@ from pathlib import Path
 import json
 from agent import develop
 from memory import Memory
+from workspace import Workspace
+from fastapi.responses import PlainTextResponse
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import HTMLResponse
@@ -65,6 +67,39 @@ def worker():
             result, status = str(e), "failed"
         with connect() as c:
             c.execute("UPDATE tasks SET status=?,result=? WHERE id=?", (status,result,row[0]))
+
+def project_workspace(task_id):
+    with connect() as c:
+        row = c.execute("SELECT prompt FROM tasks WHERE id=?", (task_id,)).fetchone()
+    if not row or not row[0].startswith("/build "):
+        raise HTTPException(404, "Project not found")
+    return Workspace(Path(db).resolve().parent / "projects" / str(task_id))
+
+@app.get("/projects/{task_id}/files", dependencies=[Depends(authorize)])
+def project_files(task_id: int):
+    return project_workspace(task_id).list_files()
+
+@app.get("/projects/{task_id}/file", dependencies=[Depends(authorize)], response_class=PlainTextResponse)
+def project_file(task_id: int, path: str):
+    try:
+        return project_workspace(task_id).read(path)
+    except (ValueError, OSError):
+        raise HTTPException(404, "File unavailable")
+
+class Note(BaseModel):
+    body: str = Field(min_length=1, max_length=100000)
+    source: str = Field(default="owner", max_length=256)
+
+@app.post("/projects/{task_id}/memory", dependencies=[Depends(authorize)])
+def add_note(task_id: int, note: Note):
+    project_workspace(task_id)
+    Memory(db).add(str(task_id), note.source, note.body)
+    return {"saved": True}
+
+@app.get("/projects/{task_id}/memory", dependencies=[Depends(authorize)])
+def search_notes(task_id: int, q: str):
+    project_workspace(task_id)
+    return Memory(db).search(str(task_id), q)
 
 @app.on_event("startup")
 def start():
