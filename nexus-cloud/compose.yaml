@@ -6,7 +6,9 @@ services:
       - '127.0.0.1:8000:8000'
     environment:
       NEXUS_TOKEN: ${NEXUS_TOKEN:?Set a strong access token}
-      NEXUS_MODEL: /models/model.gguf
+      NEXUS_MODEL: ${NEXUS_MODEL:-}
+      NEXUS_MODEL_DIR: /models
+      NEXUS_MODEL_MAX_BYTES: ${NEXUS_MODEL_MAX_BYTES:-4000000000}
       NEXUS_CONTEXT: '8192'
       NEXUS_IDLE_RESEARCH: '1'
     volumes:
