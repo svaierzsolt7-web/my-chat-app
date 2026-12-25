@@ -21,6 +21,25 @@ public class MainActivity extends Activity {
  scroll.post(()->scroll.fullScroll(android.view.View.FOCUS_DOWN));
  }
  private boolean ready=false;
+ private boolean downloading=false;
+ private void downloadModel(){
+ if(downloading||generating)return;
+ new android.app.AlertDialog.Builder(this).setTitle("Install local AI").setMessage("Qwen2.5-Coder 0.5B, approximately 400 MB. Wi-Fi recommended. No API fees.").setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->{
+ downloading=true;ready=false;status.setText("Downloading model…");
+ io.submit(()->{java.io.File tmp=new java.io.File(getFilesDir(),"download.gguf");try{
+ if(!NativeEngine.available())throw new java.io.IOException("Local engine unavailable");
+ if(getFilesDir().getUsableSpace()<1000000000L)throw new java.io.IOException("Insufficient storage");
+ java.net.HttpURLConnection connection=(java.net.HttpURLConnection)new java.net.URL("https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf").openConnection();
+ connection.setConnectTimeout(20000);connection.setReadTimeout(30000);
+ try(java.io.InputStream in=connection.getInputStream();java.io.OutputStream out=new java.io.FileOutputStream(tmp)){
+ byte[] header=new byte[4];new java.io.DataInputStream(in).readFully(header);if(!java.util.Arrays.equals(header,new byte[]{71,71,85,70}))throw new java.io.IOException("Invalid model");
+ out.write(header);byte[] buf=new byte[65536];int n;long total=4,last=0;while((n=in.read(buf))!=-1){total+=n;if(total>1000000000L)throw new java.io.IOException("Model too large");out.write(buf,0,n);if(total-last>5000000){last=total;final long mb=total/1000000;runOnUiThread(()->status.setText("Downloading · "+mb+" MB"));}}}finally{connection.disconnect();}
+ java.io.File model=new java.io.File(getFilesDir(),"model.gguf");if(!tmp.renameTo(model))throw new java.io.IOException("Cannot save model");
+ boolean ok=engine.open(model.getAbsolutePath(),2048,4).get();runOnUiThread(()->{ready=ok;status.setText(ok?"Local · Qwen Coder ready":"Model load failed");});
+ }catch(Exception e){tmp.delete();runOnUiThread(()->status.setText("Download error: "+e.getMessage()));}finally{runOnUiThread(()->downloading=false);}});
+ }).show();
+ }
+
  private boolean generating=false;
  private EditText composer;
  private TextView action(String text,Runnable run){TextView t=label(text,22,0xffeeeeee);t.setGravity(17);t.setMinWidth(dp(48));t.setMinHeight(dp(48));t.setOnClickListener(v->run.run());return t;}
@@ -74,7 +93,7 @@ public class MainActivity extends Activity {
  append("You: "+prompt);input.setText("");generating=true;send.setEnabled(false);choose.setEnabled(false);status.setText("Nexus is thinking…");
  io.submit(()->{try{String answer=engine.ask("You are Nexus, a coding assistant.\n"+context+"\nUser: "+prompt+"\nAssistant:").get();runOnUiThread(()->append("Nexus: "+answer));}catch(Exception ex){runOnUiThread(()->status.setText("Inference error: "+ex.getMessage()));}finally{runOnUiThread(()->{generating=false;send.setEnabled(true);choose.setEnabled(true);status.setText("Local · Model ready");});}});
  });
- Button clear=new Button(this);clear.setText("Clear conversation");clear.setOnClickListener(v->{transcript.setText("");render();getPreferences(0).edit().remove("transcript").apply();});Button menu=new Button(this);menu.setText("Settings · Models · Updates");menu.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Nexus settings").setItems(new String[]{"Import model","Check for updates","New conversation"},(d,w)->{if(generating)return;if(w==0)choose.performClick();else if(w==1)update.performClick();else clear.performClick();}).show());header.addView(action("☰",()->menu.performClick()));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));title.setOnClickListener(v->menu.performClick());header.addView(action("＋",()->{if(!generating)new android.app.AlertDialog.Builder(this).setMessage("Clear current conversation?").setNegativeButton("Cancel",null).setPositiveButton("New chat",(d,w)->clear.performClick()).show();}));
+ Button clear=new Button(this);clear.setText("Clear conversation");clear.setOnClickListener(v->{transcript.setText("");render();getPreferences(0).edit().remove("transcript").apply();});Button menu=new Button(this);menu.setText("Settings · Models · Updates");menu.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Nexus settings").setItems(new String[]{"Download local AI","Import model","Check for updates","New conversation"},(d,w)->{if(generating||downloading)return;if(w==0)downloadModel();else if(w==1)choose.performClick();else if(w==2)update.performClick();else clear.performClick();}).show());header.addView(action("☰",()->menu.performClick()));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));title.setOnClickListener(v->menu.performClick());header.addView(action("＋",()->{if(!generating)new android.app.AlertDialog.Builder(this).setMessage("Clear current conversation?").setNegativeButton("Cancel",null).setPositiveButton("New chat",(d,w)->clear.performClick()).show();}));
  setContentView(layout);
  render();restoreModel();
  UpdateManager.check(this,false);
