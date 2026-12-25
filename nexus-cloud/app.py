@@ -1,0 +1,67 @@
+import os, sqlite3, threading, time
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+import secrets
+
+app = FastAPI(title="Nexus AI Cloud")
+db = os.getenv("NEXUS_DB", "nexus.db")
+token = os.environ["NEXUS_TOKEN"]
+if len(token) < 32:
+    raise RuntimeError("NEXUS_TOKEN must contain at least 32 characters")
+auth = HTTPBearer()
+def authorize(c: HTTPAuthorizationCredentials = Depends(auth)):
+    if not secrets.compare_digest(c.credentials, token):
+        raise HTTPException(403, "Invalid token")
+
+def connect():
+    return sqlite3.connect(db, timeout=30)
+with connect() as c:
+    c.execute("CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, prompt TEXT NOT NULL, status TEXT NOT NULL, result TEXT)")
+    c.execute("UPDATE tasks SET status='queued' WHERE status='running'")
+
+class Task(BaseModel):
+    prompt: str = Field(min_length=1, max_length=24000)
+
+@app.post("/tasks", dependencies=[Depends(authorize)])
+def submit(task: Task):
+    with connect() as c:
+        cur = c.execute("INSERT INTO tasks(prompt,status) VALUES (?, 'queued')", (task.prompt,))
+        return {"id": cur.lastrowid}
+
+@app.get("/tasks", dependencies=[Depends(authorize)])
+def tasks():
+    with connect() as c:
+        c.row_factory = sqlite3.Row
+        return [dict(row) for row in c.execute("SELECT * FROM tasks ORDER BY id DESC LIMIT 100")]
+
+def worker():
+    from llama_cpp import Llama
+    model = Llama(model_path=os.environ["NEXUS_MODEL"], n_ctx=int(os.getenv("NEXUS_CONTEXT","8192")), verbose=False)
+    while True:
+        with connect() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row = c.execute("SELECT id,prompt FROM tasks WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
+            if row:
+                c.execute("UPDATE tasks SET status='running' WHERE id=?", (row[0],))
+        if not row:
+            time.sleep(2)
+            continue
+        try:
+            response = model.create_chat_completion(messages=[{"role":"system","content":"You are Nexus, a software engineering assistant. Produce precise code and tests. Do not claim to have executed tools."},{"role":"user","content":row[1]}],max_tokens=2048)
+            result = response["choices"][0]["message"]["content"]
+            status = "completed"
+        except Exception as e:
+            result, status = str(e), "failed"
+        with connect() as c:
+            c.execute("UPDATE tasks SET status=?,result=? WHERE id=?", (status,result,row[0]))
+
+@app.on_event("startup")
+def start():
+    threading.Thread(target=worker, daemon=True).start()
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return Path(__file__).with_name("index.html").read_text()
