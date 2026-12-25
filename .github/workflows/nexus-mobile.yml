@@ -5,7 +5,7 @@ on:
     paths: ['nexus-cloud/mobile/android/**', '.github/workflows/nexus-mobile.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,9 +20,17 @@ jobs:
           gradle-version: '8.9'
       - name: Compile preview APK
         working-directory: nexus-cloud/mobile/android
-        run: gradle --no-daemon assembleDebug
+        run: |
+          sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode $((GITHUB_RUN_NUMBER + 100))/" app/build.gradle
+          gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: nexus-mobile-preview
           path: nexus-cloud/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish mobile preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp nexus-cloud/mobile/android/app/build/outputs/apk/debug/app-debug.apk nexus-mobile.apk
+          gh release create "mobile-$((GITHUB_RUN_NUMBER + 100))" nexus-mobile.apk --target "$GITHUB_SHA" --title "Nexus Mobile build $GITHUB_RUN_NUMBER" --notes "Development preview. Debug signing may differ between builds; back up data before replacing an installation."
