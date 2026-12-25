@@ -1,0 +1,3 @@
+# Deployment
+
+Provision a Linux host with enough RAM for the selected GGUF model. Install Docker and Compose. Place an appropriately licensed instruction-tuned GGUF checkpoint at models/model.gguf. Set NEXUS_TOKEN to a randomly generated secret of at least 32 characters in the host environment (never commit it). Run docker compose up -d --build from this directory. The service binds to localhost only. Use an authenticated HTTPS reverse proxy for remote access. Persist the nexus-data volume. Check docker compose logs for model loading errors before submitting tasks. Use a single worker; this prototype does not support distributed task claims. No host or model is provisioned by these files. Do not expose the backend publicly without HTTPS and resource limits.
