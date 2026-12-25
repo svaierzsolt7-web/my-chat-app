@@ -1,0 +1,15 @@
+services:
+  nexus:
+    build: .
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8000:8000'
+    environment:
+      NEXUS_TOKEN: ${NEXUS_TOKEN:?Set a strong access token}
+      NEXUS_MODEL: /models/model.gguf
+      NEXUS_CONTEXT: '8192'
+    volumes:
+      - nexus-data:/data
+      - ./models:/models:ro
+volumes:
+  nexus-data:
