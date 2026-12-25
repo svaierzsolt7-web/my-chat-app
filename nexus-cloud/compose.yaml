@@ -8,6 +8,7 @@ services:
       NEXUS_TOKEN: ${NEXUS_TOKEN:?Set a strong access token}
       NEXUS_MODEL: /models/model.gguf
       NEXUS_CONTEXT: '8192'
+      NEXUS_IDLE_RESEARCH: '1'
     volumes:
       - nexus-data:/data
       - ./models:/models:ro
