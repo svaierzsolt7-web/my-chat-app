@@ -3,8 +3,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py index.html agent.py workspace.py memory.py verify.py test_workspace.py ./
-RUN python -m unittest test_workspace
+COPY app.py index.html agent.py workspace.py memory.py verify.py test_workspace.py test_verify.py ./
+RUN python -m unittest test_workspace test_verify
 RUN useradd -m -u 10001 nexus && mkdir /data && chown nexus:nexus /data
 USER nexus
 ENV NEXUS_DB=/data/nexus.db
