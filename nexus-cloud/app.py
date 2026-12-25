@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 from agent import develop
 from memory import Memory
+from research import fetch_reference
 from workspace import Workspace
 from fastapi.responses import PlainTextResponse, StreamingResponse
 import io
@@ -124,6 +125,19 @@ def download_project(task_id: int):
             archive.writestr(name, data)
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="application/zip", headers={"Content-Disposition":f'attachment; filename="nexus-project-{task_id}.zip"'})
+
+class Reference(BaseModel):
+    url: str = Field(max_length=2048)
+
+@app.post("/projects/{task_id}/research", dependencies=[Depends(authorize)])
+def research(task_id: int, reference: Reference):
+    project_workspace(task_id)
+    try:
+        result = fetch_reference(reference.url)
+        Memory(db).add(str(task_id),result["source"],result["text"])
+        return {"source":result["source"],"characters":len(result["text"])}
+    except (ValueError, OSError):
+        raise HTTPException(400,"Reference unavailable or not allowed")
 
 class Note(BaseModel):
     body: str = Field(min_length=1, max_length=100000)
