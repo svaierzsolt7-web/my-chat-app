@@ -4,6 +4,7 @@ import json
 from agent import develop
 from memory import Memory
 from research import fetch_reference
+from urllib.parse import urlsplit
 from workspace import Workspace
 from fastapi.responses import PlainTextResponse, StreamingResponse
 import io
@@ -77,8 +78,16 @@ def worker():
             time.sleep(2)
             continue
         try:
+            if row[1].startswith("/research "):
+                url = row[1][10:].strip()
+                reference = fetch_reference(url)
+                Memory(db).add("global",reference["source"],reference["text"])
+                result = json.dumps({"source":reference["source"],"characters":len(reference["text"])})
+                with connect() as c:
+                    c.execute("UPDATE tasks SET status='completed',result=? WHERE id=?", (result,row[0]))
+                continue
             if row[1].startswith("/build "):
-                result = json.dumps(develop(model, Path(db).resolve().parent / "projects" / str(row[0]), row[1][7:]))
+                result = json.dumps(develop(model, Path(db).resolve().parent / "projects" / str(row[0]), row[1][7:], references=Memory(db).search("global",row[1][7:])))
                 with connect() as c:
                     c.execute("UPDATE tasks SET status='completed',result=? WHERE id=?", (result,row[0]))
                 continue
